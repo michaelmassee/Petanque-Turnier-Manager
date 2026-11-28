@@ -14,10 +14,12 @@ import java.time.Instant;
 import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
+import java.util.regex.Pattern;
 
 import org.apache.commons.lang3.StringUtils;
 import org.apache.logging.log4j.LogManager;
@@ -75,6 +77,9 @@ public class TournamentSyncClient extends PtmOnlineHttpClient implements Auftrag
     private static final String TIMER_ZUSTAND = "state";
     private static final String TIMER_LAEUFT = "running";
     private static final String TIMER_RESTZEIT = "remainingSec";
+    private static final String TIMER_HINTERGRUNDFARBE = "backgroundColor";
+    /** Format der Hintergrundfarbe, das PTM-Online annimmt ({@code #rrggbb}). */
+    private static final Pattern TIMER_FARBE = Pattern.compile("#[0-9a-fA-F]{6}");
 
     /** Liegt nach jedem {@code updated_at}: der Anmeldeabruf liefert damit nur den Turnierzustand. */
     static final Instant NACH_ALLEN_ANMELDUNGEN = Instant.parse("9999-12-31T00:00:00Z");
@@ -417,7 +422,8 @@ public class TournamentSyncClient extends PtmOnlineHttpClient implements Auftrag
 
     /**
      * Nutzlast des Timers als absoluter Stand: {@code running} bzw. {@code paused} mit Restzeit, sonst
-     * {@code stopped}. Ein abgelaufener Timer wird als laufend mit Restzeit 0 übertragen („Zeit abgelaufen“).
+     * {@code stopped}. Ein abgelaufener Timer wird als laufend mit Restzeit 0 übertragen („Zeit abgelaufen“). Die
+     * Hintergrundfarbe aus dem Timer-Dialog geht mit, damit PTM-Online den Timer wie die lokale Timer-Seite färbt.
      */
     static String timerBody(TimerState state, long dauerSekunden) {
         JsonObject body = new JsonObject();
@@ -434,6 +440,10 @@ public class TournamentSyncClient extends PtmOnlineHttpClient implements Auftrag
             body.addProperty("durationSec", dauerSekunden);
         }
         body.addProperty("label", StringUtils.left(StringUtils.defaultString(state.bezeichnung()), TIMER_LABEL_MAX));
+        String farbe = state.hintergrundFarbe();
+        if (farbe != null && TIMER_FARBE.matcher(farbe).matches()) {
+            body.addProperty(TIMER_HINTERGRUNDFARBE, farbe.toLowerCase(Locale.ROOT));
+        }
         return body.toString();
     }
 

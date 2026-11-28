@@ -11,6 +11,7 @@ import java.io.IOException;
 import java.net.URI;
 import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
+import java.time.Duration;
 import java.time.Instant;
 import java.net.http.HttpClient;
 import java.net.http.HttpHeaders;
@@ -566,18 +567,19 @@ public class TournamentSyncClientTest {
     void timerBodyUebertraegtDenAbsolutenStand() {
         assertThat(JsonParser.parseString(TournamentSyncClient.timerBody(
                 new TimerState("29:21", 1761, TimerZustand.LAEUFT, "Test", "#000000", false), 3000)))
-                .isEqualTo(JsonParser.parseString(
-                        "{\"state\":\"running\",\"remainingSec\":1761,\"durationSec\":3000,\"label\":\"Test\"}"));
+                .isEqualTo(JsonParser.parseString("{\"state\":\"running\",\"remainingSec\":1761,\"durationSec\":3000,"
+                        + "\"label\":\"Test\",\"backgroundColor\":\"#000000\"}"));
         assertThat(JsonParser.parseString(TournamentSyncClient.timerBody(
                 new TimerState("05:00", 300, TimerZustand.PAUSIERT, "", "#000000", false), 600)))
-                .isEqualTo(JsonParser.parseString(
-                        "{\"state\":\"paused\",\"remainingSec\":300,\"durationSec\":600,\"label\":\"\"}"));
+                .isEqualTo(JsonParser.parseString("{\"state\":\"paused\",\"remainingSec\":300,\"durationSec\":600,"
+                        + "\"label\":\"\",\"backgroundColor\":\"#000000\"}"));
     }
 
     @Test
     void timerBodyNachStoppOhneRestzeit() {
         assertThat(JsonParser.parseString(TournamentSyncClient.timerBody(TimerState.inaktiv(), 600)))
-                .isEqualTo(JsonParser.parseString("{\"state\":\"stopped\",\"durationSec\":600,\"label\":\"\"}"));
+                .isEqualTo(JsonParser.parseString(
+                        "{\"state\":\"stopped\",\"durationSec\":600,\"label\":\"\",\"backgroundColor\":\"#000000\"}"));
     }
 
     @Test
@@ -590,5 +592,34 @@ public class TournamentSyncClientTest {
         assertThat(body.get("remainingSec").getAsLong()).isZero();
         assertThat(body.has("durationSec")).isFalse();
         assertThat(body.get("label").getAsString()).hasSize(60);
+    }
+
+    @Test
+    void timerBodyUebertraegtDieHintergrundfarbe() {
+        var body = JsonParser.parseString(TournamentSyncClient.timerBody(
+                new TimerState("29:21", 1761, TimerZustand.LAEUFT, "", "#3A6Bc8", false), 3000)).getAsJsonObject();
+
+        assertThat(body.get("backgroundColor").getAsString()).isEqualTo("#3a6bc8");
+    }
+
+    @Test
+    void timerBodyOhneUngueltigeHintergrundfarbe() {
+        for (String farbe : new String[] { null, "", "blau", "#12345", "#1234567" }) {
+            var body = JsonParser.parseString(TournamentSyncClient.timerBody(
+                    new TimerState("29:21", 1761, TimerZustand.LAEUFT, "", farbe, false), 3000)).getAsJsonObject();
+            assertThat(body.has("backgroundColor")).as("Farbe %s", farbe).isFalse();
+        }
+    }
+
+    @Test
+    void nachgestellterTimerBehaeltDieHintergrundfarbe() {
+        String body = TournamentSyncClient.timerBody(
+                new TimerState("29:21", 1761, TimerZustand.LAEUFT, "", "#3a6bc8", false), 3000);
+
+        var nachgestellt = JsonParser.parseString(
+                TournamentSyncClient.timerBodyNachgestellt(body, Duration.ofSeconds(5)).orElseThrow()).getAsJsonObject();
+
+        assertThat(nachgestellt.get("remainingSec").getAsLong()).isEqualTo(1756);
+        assertThat(nachgestellt.get("backgroundColor").getAsString()).isEqualTo("#3a6bc8");
     }
 }
