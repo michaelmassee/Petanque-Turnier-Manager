@@ -207,6 +207,7 @@ Details und Implementierungsmuster: `turniersysteme/BLATTSCHUTZ.md`
 
 **Kritische Regeln:**
 - `zelleStylesAktualisieren(ws)` **vor** jedem `protect()` – sonst LO-RuntimeException
+- Lazy-Unprotect **pro Blatt**: `ensureUnprotectedInScope(zielSheet)`, wenn das Zielblatt bekannt ist. Die Variante ohne Parameter entsperrt alle Blätter und ist nur für Strukturänderungen gedacht. Grund: Jedes protect/unprotect zeichnet in LO neu, und Hintergrundläufe nach jeder Eingabe ließen sonst die gerade getippte Zelle in der Spielrunde flackern
 - `setPropertyValue("ConditionalFormat", ...)` bei aktivem Sheet-Schutz: **lautlos** gelöscht → vor `upDateSheet()` entsperren
 - `CellProtection.IsLocked = false` (nicht IsProtected) für editierbare Bereiche; Klasse `com.sun.star.util.CellProtection`
 - Neues System: `FooBlattschutzKonfiguration implements IBlattschutzKonfiguration` + `BlattschutzRegistry.register()`

@@ -17,6 +17,7 @@ import de.petanqueturniermanager.BaseCalcUITest;
 import de.petanqueturniermanager.basesheet.meldeliste.TurnierSystem;
 import de.petanqueturniermanager.exception.GenerateException;
 import de.petanqueturniermanager.helper.Lo;
+import de.petanqueturniermanager.helper.position.Position;
 import de.petanqueturniermanager.helper.position.RangePosition;
 import de.petanqueturniermanager.helper.sheet.RangeHelper;
 import de.petanqueturniermanager.helper.sheet.rangedata.RangeData;
@@ -120,23 +121,25 @@ public class BlattschutzScopeRegressionUITest extends BaseCalcUITest {
      * Regression für die in {@code mitFallbackEntsperrt} beschriebene Lücke: innerhalb eines
      * aktiven Command-Scopes wird ein Sheet, das nicht Teil der {@code berechneSchutzInfos()}
      * der aktiven Konfiguration ist (hier simuliert durch manuelles Protect NACH Scope-Start),
-     * physisch trotzdem noch gesperrt sein. Der Schreibvorgang muss trotzdem gelingen.
+     * physisch trotzdem noch gesperrt sein. Der Schreibvorgang muss trotzdem gelingen. Das
+     * Blatt wird dafür einzeln entsperrt und spätestens beim Scope-Ende wieder geschützt.
      */
     @Test
     void setDataInRange_innerhalbScopeAberSheetPhysischGesperrt_schreibtTrotzdem() throws GenerateException {
         TurnierModus.get().setAktivForTest(true);
+        XSpreadsheet sheet = sheetHlp.getSheetByIdx(0);
+        XProtectable protectable = Lo.qi(XProtectable.class, sheet);
         try (var _ = BlattschutzManager.get().scopeFuer(TurnierSystem.SCHWEIZER, wkingSpreadsheet)) {
-            XSpreadsheet sheet = sheetHlp.getSheetByIdx(0);
-            XProtectable protectable = Lo.qi(XProtectable.class, sheet);
             protectable.protect("");
             assertThat(protectable.isProtected()).isTrue();
 
             RangeHelper.from(sheet, doc, RangePosition.from(0, 0))
                     .setDataInRange(new RangeData(new Object[][] { { "FallbackImScope" } }));
 
-            assertThat(protectable.isProtected()).isTrue();
+            assertThat(sheetHlp.getTextFromCell(sheet, Position.from(0, 0))).isEqualTo("FallbackImScope");
         } finally {
             TurnierModus.get().setAktivForTest(false);
         }
+        assertThat(protectable.isProtected()).as("Schutz nach dem Scope wiederhergestellt").isTrue();
     }
 }

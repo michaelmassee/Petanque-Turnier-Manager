@@ -224,7 +224,7 @@ public class SortHelper {
 
 		// LO bricht das Sortieren eines gesperrten Bereichs per API lautlos ab (SortOperation:
 		// ScEditableTester + bApi) – im Turnier-Modus ist z.B. die Nr-Spalte gesperrt.
-		BlattschutzManager.get().ensureUnprotectedInScope();
+		BlattschutzManager.get().ensureUnprotectedInScope(xSpreadsheet);
 		xSortable.sort(aSortDesc);
 	}
 

@@ -82,7 +82,7 @@ public final class NichtGewertetFormatHelper {
 		checkNotNull(xSheet);
 		checkNotNull(tabelle);
 		CellStyleHelper.from(xDoc, new NichtGewertetStyle()).apply();
-		BlattschutzManager.get().ensureUnprotectedInScope();
+		BlattschutzManager.get().ensureUnprotectedInScope(xSheet);
 
 		List<RangePosition> formatBereiche = formatBereicheInTabelle(xSheet, tabelle);
 		for (RangePosition bereich : formatBereiche) {
@@ -102,7 +102,7 @@ public final class NichtGewertetFormatHelper {
 		checkNotNull(xDoc);
 		checkNotNull(xSheet);
 		checkNotNull(tabelle);
-		BlattschutzManager.get().ensureUnprotectedInScope();
+		BlattschutzManager.get().ensureUnprotectedInScope(xSheet);
 		for (RangePosition bereich : formatBereicheInTabelle(xSheet, tabelle)) {
 			ohneNichtGewertetNeuSchreiben(xDoc, xSheet, bereich);
 		}

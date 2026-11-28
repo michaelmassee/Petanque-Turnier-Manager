@@ -8,14 +8,21 @@ import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 
 import com.sun.star.beans.XPropertySet;
+import com.sun.star.container.XNamed;
 import com.sun.star.sheet.XSpreadsheet;
 import com.sun.star.sheet.XSpreadsheetDocument;
 import com.sun.star.util.CellProtection;
 import com.sun.star.util.XProtectable;
 
 import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.function.Predicate;
 
 import de.petanqueturniermanager.basesheet.meldeliste.MeleeAnmeldungKonstanten;
 import de.petanqueturniermanager.basesheet.meldeliste.TurnierSystem;
@@ -51,6 +58,13 @@ import de.petanqueturniermanager.toolbar.TurnierModus;
  * aufrufen (z.B. {@code NewSheet.forceCreate()}, das ein Sheet entfernt und
  * neu, ungeschützt anlegt). Pro Kommando also höchstens ein entsperren-Aufruf
  * (lazy) und genau ein schützen-Aufruf am Ende.
+ * <p>
+ * <b>Pro Blatt:</b> Schreibvorgänge, die ihr Zielblatt kennen, rufen
+ * {@link #ensureUnprotectedInScope(XSpreadsheet)} und entsperren nur dieses Blatt.
+ * Beim Scope-Ende werden dann nur diese und physisch ungeschützte Blätter neu
+ * geschützt. Grund: Jedes protect/unprotect zeichnet in LO das Gitter neu. Ein
+ * Hintergrundlauf (Rangliste nachziehen für Webserver/PTM-Online) ließ sonst bei
+ * jeder Eingabe die gerade getippte Zelle in der Spielrunde kurz verschwinden.
  * <p>
  * Hinweis: Auch {@code setDataInRange} triggert den Lazy-Unprotect. Auf Sheets
  * mit editierbarem Datenbereich (Zellen mit {@code IsLocked=false}) wäre das
@@ -88,7 +102,13 @@ public class BlattschutzManager {
         final IBlattschutzKonfiguration konfig;
         final WorkingSpreadsheet ws;
         int refCount;
+        /** Alle Blätter der Konfiguration wurden entsperrt ({@link #ensureUnprotectedInScope()}). */
         boolean wurdeEntsperrt;
+        /**
+         * Einzeln entsperrte Blätter ({@link #ensureUnprotectedInScope(XSpreadsheet)}), nach Blattname – nicht
+         * per Objektidentität, UNO liefert für dasselbe Blatt verschiedene Proxies.
+         */
+        final Map<String, XSpreadsheet> einzelnEntsperrt = new LinkedHashMap<>();
 
         ScopeState(IBlattschutzKonfiguration k, WorkingSpreadsheet w) {
             konfig = k;
@@ -102,6 +122,8 @@ public class BlattschutzManager {
     // Test-Counter: zählen die echten doEntsperren/doSchuetzen-Aufrufe.
     private final AtomicInteger unprotectCount = new AtomicInteger();
     private final AtomicInteger protectCount = new AtomicInteger();
+    /** Test-Zähler: Blattnamen, die physisch entsperrt wurden (einzeln oder komplett). */
+    private final Map<String, AtomicInteger> entsperrtProBlatt = new ConcurrentHashMap<>();
 
     private BlattschutzManager() {
     }
@@ -162,9 +184,9 @@ public class BlattschutzManager {
             // bereits vor doSchuetzen true und bleibt erhalten.
             var xDoc = state.ws.getWorkingSpreadsheetDocument();
             if (xDoc == null) {
-                doSchuetzen(state.konfig, state.ws);
+                schuetzeNachScope(state);
             } else {
-                new DocumentPropertiesHelper(xDoc).ohneModifiedFlag(() -> doSchuetzen(state.konfig, state.ws));
+                new DocumentPropertiesHelper(xDoc).ohneModifiedFlag(() -> schuetzeNachScope(state));
             }
         } finally {
             SCOPE.remove();
@@ -198,6 +220,27 @@ public class BlattschutzManager {
         if (!state.wurdeEntsperrt) {
             doEntsperren(state.konfig, state.ws);
             state.wurdeEntsperrt = true;
+        }
+    }
+
+    /**
+     * Wie {@link #ensureUnprotectedInScope()}, entsperrt aber nur {@code sheet}. Für Schreibvorgänge, die ihr
+     * Zielblatt kennen: Ein Hintergrundlauf, der nur die Rangliste nachzieht, lässt so die übrigen Blätter
+     * unberührt. Jedes protect/unprotect zeichnet in LO das ganze Gitter neu, und eine Zelle, die der Anwender
+     * gerade in der Spielrunde tippt, verschwindet dabei kurz.
+     */
+    public void ensureUnprotectedInScope(XSpreadsheet sheet) {
+        ScopeState state = SCOPE.get();
+        if (state == null) {
+            ensureUnprotectedInScope();
+            return;
+        }
+        if (state.wurdeEntsperrt) {
+            return;
+        }
+        String name = blattname(sheet);
+        if (state.einzelnEntsperrt.putIfAbsent(name, sheet) == null) {
+            entsperreSheet(sheet);
         }
     }
 
@@ -281,6 +324,40 @@ public class BlattschutzManager {
     // ── Interne Implementierung (ohne Scope-Check) ──────────────────────────
 
     private void doSchuetzen(IBlattschutzKonfiguration konfiguration, WorkingSpreadsheet ws) {
+        doSchuetzen(konfiguration, ws, info -> true);
+    }
+
+    /**
+     * Schützt beim Scope-Ende. Wurde im Scope komplett entsperrt, werden alle Blätter neu geschützt. Sonst nur die
+     * einzeln entsperrten und die physisch ungeschützten Blätter (z.&nbsp;B. von {@code NewSheet.forceCreate()} neu
+     * angelegte). Gesperrte, unberührte Blätter bleiben, wie sie sind: kein Neuzeichnen, kein Flackern einer gerade
+     * bearbeiteten Zelle.
+     */
+    private void schuetzeNachScope(ScopeState state) {
+        if (state.wurdeEntsperrt) {
+            doSchuetzen(state.konfig, state.ws);
+            return;
+        }
+        Set<String> bearbeitet = new HashSet<>();
+        doSchuetzen(state.konfig, state.ws, info -> {
+            String name = blattname(info.sheet());
+            bearbeitet.add(name);
+            return state.einzelnEntsperrt.containsKey(name) || !istGeschuetzt(info.sheet());
+        });
+        // Einzeln entsperrte Blätter außerhalb der Konfiguration: ursprünglichen Schutz wiederherstellen.
+        state.einzelnEntsperrt.forEach((name, sheet) -> {
+            if (!bearbeitet.contains(name)) {
+                try {
+                    schuetzeSheet(sheet);
+                } catch (RuntimeException e) {
+                    logger.warn("Sheet '{}' konnte nicht wieder gesperrt werden: {}", name, e.getMessage(), e);
+                }
+            }
+        });
+    }
+
+    private void doSchuetzen(IBlattschutzKonfiguration konfiguration, WorkingSpreadsheet ws,
+            Predicate<SheetSchutzInfo> zuSchuetzen) {
         protectCount.incrementAndGet();
         // Schritt 1: CellStyles sichern BEVOR irgendein Sheet geschützt wird
         konfiguration.zelleStylesAktualisieren(ws);
@@ -291,6 +368,9 @@ public class BlattschutzManager {
         // Schritt 3: Pro Sheet entsperren → Zellschutz → sperren
         for (var info : infos) {
             try {
+                if (!zuSchuetzen.test(info)) {
+                    continue;
+                }
                 entsperreSheet(info.sheet());
                 for (var range : info.editierbareBereich()) {
                     setzeZellSchutzFreigegeben(info.sheet(), range);
@@ -362,7 +442,16 @@ public class BlattschutzManager {
         var xProt = Lo.qi(XProtectable.class, sheet);
         if (xProt.isProtected()) {
             xProt.unprotect("");
+            entsperrtProBlatt.computeIfAbsent(blattname(sheet), name -> new AtomicInteger()).incrementAndGet();
         }
+    }
+
+    private static boolean istGeschuetzt(XSpreadsheet sheet) {
+        return Lo.qi(XProtectable.class, sheet).isProtected();
+    }
+
+    private static String blattname(XSpreadsheet sheet) {
+        return Lo.qi(XNamed.class, sheet).getName();
     }
 
     /**
@@ -381,7 +470,7 @@ public class BlattschutzManager {
     /** Wie {@link #schreibeEntsperrt}, für Schreibvorgänge mit Ergebnis oder geprüfter Exception. */
     public <T, E extends Exception> T mitEntsperrt(XSpreadsheet sheet, Schreibvorgang<T, E> schreibvorgang) throws E {
         if (SCOPE.get() != null) {
-            ensureUnprotectedInScope();
+            ensureUnprotectedInScope(sheet);
         }
         return physischEntsperrt(sheet, schreibvorgang);
     }
@@ -482,10 +571,20 @@ public class BlattschutzManager {
         return unprotectCount.get();
     }
 
+    /**
+     * Nur für Tests: wie oft ein Blatt seit dem letzten Reset von {@code BlattschutzManager} entsperrt wurde
+     * (Scope-Entsperren und Schutz-Erneuerung, ohne das temporäre Entsperren für Zellstile).
+     */
+    public int getEntsperrtAnzahl(String blattname) {
+        var zaehler = entsperrtProBlatt.get(blattname);
+        return zaehler == null ? 0 : zaehler.get();
+    }
+
     /** Nur für Tests: setzt die Call-Counter zurück. */
-    void resetCallCounters() {
+    public void resetCallCounters() {
         protectCount.set(0);
         unprotectCount.set(0);
+        entsperrtProBlatt.clear();
     }
 
     /** Nur für Tests: räumt den ThreadLocal-Scope auf (z. B. zwischen Test-Methoden). */

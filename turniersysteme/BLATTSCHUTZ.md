@@ -45,10 +45,20 @@ und garantiert **ein** abschließendes Schützen auslöst:
 | Methode | Zweck |
 |---|---|
 | `beginCommandScope(konfig, ws)` | Öffnet den Scope; entsperrt noch **nicht** |
-| `ensureUnprotectedInScope()` | Entsperrt lazy beim ersten Bedarf (z. B. aus `ConditionalFormatHelper`, `RangeHelper.clearRange`/`setDataInRange`); weitere Aufrufe im selben Scope sind No-Ops |
-| `endCommandScope()` | Schließt den äußersten Scope; führt **immer** ein abschließendes `doSchuetzen()` aus – auch wenn `ensureUnprotectedInScope()` nie gefeuert hat (deckt Doc-Struktur-Mutationen wie `NewSheet.forceCreate()` ab) |
+| `ensureUnprotectedInScope(sheet)` | **Standard für Schreibvorgänge mit bekanntem Zielblatt** (`RangeHelper`, `ConditionalFormatHelper`, `SortHelper`, `NichtGewertetFormatHelper`, `mitEntsperrt`): entsperrt lazy **nur dieses Blatt**; weitere Aufrufe für dasselbe Blatt sind No-Ops |
+| `ensureUnprotectedInScope()` | Entsperrt lazy **alle** Blätter der Konfiguration – nur für Strukturänderungen bzw. Schreibvorgänge über mehrere Blätter (`NewSheet`, Wertung umschalten, Mêlée-Anmeldung übernehmen) |
+| `endCommandScope()` | Schließt den äußersten Scope; führt **immer** ein abschließendes `doSchuetzen()` aus – auch wenn kein Trigger gefeuert hat (deckt Doc-Struktur-Mutationen wie `NewSheet.forceCreate()` ab). Wurde nicht komplett entsperrt, werden nur einzeln entsperrte und physisch ungeschützte Blätter neu geschützt; gesperrte, unberührte Blätter bleiben unangetastet |
 | `scopeFuer(TurnierSystem, WorkingSpreadsheet)` | Convenience-`AutoCloseable` für Aufrufer außerhalb eines `SheetRunner` (z. B. modale Dialoge im `ProtocolHandler`-Pfad); No-Op wenn Turnier-Modus inaktiv oder kein Mapping registriert |
 | `mitFallbackEntsperrt(sheet, Runnable)` | Physische Absicherung direkt am Schreibpunkt, falls der globale `TurnierModus.istAktiv()`-Flag (pro Prozess, nicht pro Dokument) vom tatsächlichen Sheet-Zustand abweicht |
+
+**Warum pro Blatt:** Jedes protect/unprotect löst in LO `PostPaintGridAll()` aus, und das Neusetzen von
+`CellProtection` zeichnet die betroffenen Zellen neu. Hintergrundläufe (Rangliste nachziehen für Webserver und
+PTM-Online) laufen nach jeder Eingabe. Solange sie jedes Blatt entsperrten und sperrten, verschwand die gerade
+getippte Zelle in der Spielrunde kurz. Regressionstests: `BlattschutzManagerScopeTest`,
+`SchweizerRanglisteNachziehenSpielrundeUnberuehrtUITest`.
+
+`CellStyleHelper.apply()` entsperrt nur noch, wenn der Stil fehlt oder ein Wert abweicht. Ein Entsperren vor
+`CellStyleHelper` ist daher nicht nötig.
 
 Innerhalb eines aktiven Scopes sind die öffentlichen `schuetzen()`/`entsperren()`-Aufrufe No-Ops.
 Außerhalb eines Scopes wirft `ensureUnprotectedInScope()` eine `IllegalStateException`, wenn der
@@ -107,7 +117,7 @@ das abschließende Schützen passiert automatisch bei `endCommandScope()`.
 
 ```java
 // Aktuelles Muster – z. B. ConditionalFormatHelper.setzeConditionalFormat() / RangeHelper.clearRange():
-BlattschutzManager.get().ensureUnprotectedInScope();
+BlattschutzManager.get().ensureUnprotectedInScope(zielSheet);
 // ... Style-/ConditionalFormat-Mutation ...
 // Schützen NICHT hier – passiert automatisch am Ende des umschließenden
 // BlattschutzManager.endCommandScope() (bzw. scopeFuer(...)-try-with-resources)

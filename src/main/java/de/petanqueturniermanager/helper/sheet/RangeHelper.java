@@ -83,7 +83,7 @@ public class RangeHelper {
 			XSheetOperation xSheetOp = Lo.qi(com.sun.star.sheet.XSheetOperation.class, xRangetoClear);
 			// clearContents mit CellFlags.STYLES löscht Cell-Styles – im Turnier-Modus
 			// muss das Sheet dafür entsperrt sein (Lazy-Trigger im offenen Scope).
-			BlattschutzManager.get().ensureUnprotectedInScope();
+			BlattschutzManager.get().ensureUnprotectedInScope(xSpreadsheet);
 			xSheetOp.clearContents(CellFlags.ANNOTATION | CellFlags.DATETIME | CellFlags.EDITATTR | CellFlags.FORMATTED
 					| CellFlags.FORMULA | CellFlags.HARDATTR | CellFlags.OBJECTS | CellFlags.STRING | CellFlags.STYLES
 					| CellFlags.VALUE);
@@ -166,7 +166,7 @@ public class RangeHelper {
 
 			// setDataArray() wirft RuntimeException auf voll gesperrten Sheets (z.B. Rangliste-Sheets im
 			// Turnier-Modus). Lazy-Entsperren im aktiven Scope; außerhalb eines Scopes No-Op.
-			BlattschutzManager.get().ensureUnprotectedInScope();
+			BlattschutzManager.get().ensureUnprotectedInScope(xSpreadsheet);
 			// Fallback: der Scope-Zustand kann vom physischen Blattschutz dieses konkreten Sheets
 			// abweichen (siehe mitFallbackEntsperrt).
 			// Ohne diese Absicherung crasht setDataArray() auf einem noch gesperrten Sheet.
@@ -218,6 +218,11 @@ public class RangeHelper {
 
 	public RangePosition getRangePos() {
 		return rangePos;
+	}
+
+	/** Das Blatt, auf dem dieser Bereich liegt. */
+	public XSpreadsheet getSheet() {
+		return xSpreadsheet;
 	}
 
 }

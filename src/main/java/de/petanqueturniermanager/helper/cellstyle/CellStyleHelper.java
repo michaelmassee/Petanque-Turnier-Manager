@@ -6,13 +6,14 @@ package de.petanqueturniermanager.helper.cellstyle;
 
 import static com.google.common.base.Preconditions.checkNotNull;
 
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
-
-import java.util.ArrayList;
-import java.util.List;
 
 import com.sun.star.beans.XPropertySet;
 import com.sun.star.container.NoSuchElementException;
@@ -86,56 +87,85 @@ public class CellStyleHelper {
 	}
 
 	private void applyAufDokument(XSpreadsheetDocument currentSpreadsheetDocument) {
-		var styleName = cellStyleDef.getName();
+		try {
+			var xCellStylesNA = holeZellstile(currentSpreadsheetDocument);
+			var styleName = cellStyleDef.getName();
+			var vorhandenerStil = xCellStylesNA.hasByName(styleName)
+					? Lo.qi(XPropertySet.class, xCellStylesNA.getByName(styleName))
+					: null;
+			var aenderungen = ermittleAenderungen(vorhandenerStil);
+			if (vorhandenerStil != null && aenderungen.isEmpty()) {
+				// Stil ist aktuell: keine Blätter entsperren. Jedes protect/unprotect zeichnet in LO das ganze
+				// Gitter neu und lässt eine gerade getippte Zelle kurz verschwinden.
+				return;
+			}
+			schreibeStil(currentSpreadsheetDocument, xCellStylesNA, vorhandenerStil, aenderungen);
+		} catch (Exception e) {
+			getLogger().error(e.getMessage(), e);
+		}
+	}
 
+	private static XNameContainer holeZellstile(XSpreadsheetDocument doc) throws Exception {
+		var xFamiliesSupplier = Lo.qi(XStyleFamiliesSupplier.class, doc);
+		return Lo.qi(XNameContainer.class, xFamiliesSupplier.getStyleFamilies().getByName("CellStyles"));
+	}
+
+	/**
+	 * Liest nur: welche Properties der Definition weichen vom vorhandenen Stil ab? Ohne vorhandenen Stil sind alle
+	 * Properties zu setzen.
+	 */
+	private Map<String, Object> ermittleAenderungen(XPropertySet vorhandenerStil) throws Exception {
+		Map<String, Object> aenderungen = new LinkedHashMap<>();
+		for (var eintrag : cellStyleDef.getCellProperties().entrySet()) {
+			if (vorhandenerStil == null || weichtAb(vorhandenerStil, eintrag.getKey(), eintrag.getValue())) {
+				aenderungen.put(eintrag.getKey(), eintrag.getValue());
+			}
+		}
+		return aenderungen;
+	}
+
+	private static boolean weichtAb(XPropertySet stil, String propKey, Object neuerWert) throws Exception {
+		return stil.getPropertySetInfo().hasPropertyByName(propKey)
+				&& !Objects.equals(neuerWert, stil.getPropertyValue(propKey));
+	}
+
+	private void schreibeStil(XSpreadsheetDocument doc, XNameContainer xCellStylesNA, XPropertySet vorhandenerStil,
+			Map<String, Object> aenderungen) throws Exception {
+		var styleName = cellStyleDef.getName();
 		// LO-Einschränkung (sc/source/ui/unoobj/styleuno.cxx): Zellstile können nicht
 		// geändert werden, solange irgendein Sheet im Doc tab-geschützt ist. Daher
 		// alle Sheets mit leerem Passwort temporär entsperren, Style schreiben,
 		// danach Schutz wiederherstellen. Passwortgeschützte Sheets (durch User)
-		// bleiben gesperrt – dort logged der Catch-Zweig wie zuvor.
-		var temporaerEntsperrt = entsperreAlleSheetsMitLeeremPasswort(currentSpreadsheetDocument);
+		// bleiben gesperrt – dort logged der Catch-Zweig.
+		var temporaerEntsperrt = entsperreAlleSheetsMitLeeremPasswort(doc);
 		try {
-			var xFamiliesSupplier = Lo.qi(XStyleFamiliesSupplier.class, currentSpreadsheetDocument);
-			var xFamiliesNA = xFamiliesSupplier.getStyleFamilies();
-			var aCellStylesObj = xFamiliesNA.getByName("CellStyles");
-			var xCellStylesNA = Lo.qi(XNameContainer.class, aCellStylesObj);
-
-			Object aCellStyle;
-			try {
-				aCellStyle = xCellStylesNA.getByName(styleName);
-			} catch (NoSuchElementException e) {
-				// create a new cell style
-				var xDocServiceManager = Lo.qi(XMultiServiceFactory.class, currentSpreadsheetDocument);
-				aCellStyle = xDocServiceManager.createInstance("com.sun.star.style.CellStyle");
-				xCellStylesNA.insertByName(styleName, aCellStyle);
-			}
-
-			// modify properties of the (new) style
-			var xPropSet = Lo.qi(XPropertySet.class, aCellStyle);
-			for (var propKey : cellStyleDef.getCellProperties().keySet()) {
-				if (xPropSet.getPropertySetInfo().hasPropertyByName(propKey)) {
-					var neuerWert = cellStyleDef.getCellProperties().get(propKey);
-					var aktuellerWert = xPropSet.getPropertyValue(propKey);
-					if (!Objects.equals(neuerWert, aktuellerWert)) {
-						xPropSet.setPropertyValue(propKey, neuerWert);
-					}
+			var xPropSet = vorhandenerStil != null ? vorhandenerStil : legeStilAn(doc, xCellStylesNA, styleName);
+			for (var eintrag : aenderungen.entrySet()) {
+				if (xPropSet.getPropertySetInfo().hasPropertyByName(eintrag.getKey())) {
+					xPropSet.setPropertyValue(eintrag.getKey(), eintrag.getValue());
 				}
 			}
 		} catch (RuntimeException e) {
-			if (!temporaerEntsperrt.isEmpty()) {
+			if (temporaerEntsperrt.isEmpty()) {
+				getLogger().error(e.getMessage(), e);
+			} else {
 				getLogger().warn(
 						"Zellstil '{}' konnte nicht gesetzt werden – LO-Einschränkung: " +
 						"Zellstile können nicht geändert werden, solange ein Sheet im Dokument " +
 						"tab-geschützt ist. (sc/source/ui/unoobj/styleuno.cxx)",
-						styleName);
-			} else {
-				getLogger().error(e.getMessage(), e);
+						styleName, e);
 			}
-		} catch (Exception e) {
-			getLogger().error(e.getMessage(), e);
 		} finally {
 			schuetzeWiederMitLeeremPasswort(temporaerEntsperrt);
 		}
+	}
+
+	private static XPropertySet legeStilAn(XSpreadsheetDocument doc, XNameContainer xCellStylesNA, String styleName)
+			throws Exception {
+		var xDocServiceManager = Lo.qi(XMultiServiceFactory.class, doc);
+		var aCellStyle = xDocServiceManager.createInstance("com.sun.star.style.CellStyle");
+		xCellStylesNA.insertByName(styleName, aCellStyle);
+		return Lo.qi(XPropertySet.class, aCellStyle);
 	}
 
 	/**
@@ -158,11 +188,11 @@ public class CellStyleHelper {
 							entsperrt.add(xProt);
 						}
 					} catch (RuntimeException e) {
-						// Sheet mit Passwort – überspringen, bleibt geschützt
+						getLogger().debug("Sheet '{}' mit Passwort – bleibt geschützt", name, e);
 					}
 				}
 			} catch (NoSuchElementException | WrappedTargetException e) {
-				// Sheet nicht zugreifbar – überspringen
+				getLogger().debug("Sheet '{}' nicht zugreifbar – übersprungen", name, e);
 			}
 		}
 		return entsperrt;
@@ -173,7 +203,7 @@ public class CellStyleHelper {
 			try {
 				xProt.protect("");
 			} catch (RuntimeException e) {
-				getLogger().warn("Sheet-Schutz konnte nicht wiederhergestellt werden: {}", e.getMessage());
+				getLogger().warn("Sheet-Schutz konnte nicht wiederhergestellt werden: {}", e.getMessage(), e);
 			}
 		}
 	}

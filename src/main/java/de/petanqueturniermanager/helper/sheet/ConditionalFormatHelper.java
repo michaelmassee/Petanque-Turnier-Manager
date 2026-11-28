@@ -127,7 +127,8 @@ public class ConditionalFormatHelper extends BaseHelper {
 
 	private static void clearOnlyBereich(ISheet sheet, RangePosition bereich) {
 		try {
-			XPropertySet xPropSet = RangeHelper.from(sheet, bereich).getPropertySet();
+			RangeHelper rangeHelper = RangeHelper.from(sheet, bereich);
+			XPropertySet xPropSet = rangeHelper.getPropertySet();
 			com.sun.star.sheet.XSheetConditionalEntries xEntries = Lo.qi(
 					com.sun.star.sheet.XSheetConditionalEntries.class,
 					xPropSet.getPropertyValue("ConditionalFormat"));
@@ -136,7 +137,7 @@ public class ConditionalFormatHelper extends BaseHelper {
 			}
 			xEntries.clear();
 			// LO verwirft setPropertyValue("ConditionalFormat") lautlos bei tab-geschütztem Sheet
-			BlattschutzManager.get().ensureUnprotectedInScope();
+			BlattschutzManager.get().ensureUnprotectedInScope(rangeHelper.getSheet());
 			xPropSet.setPropertyValue("ConditionalFormat", xEntries);
 		} catch (Exception e) {
 			logger.error(e.getMessage(), e);
@@ -220,15 +221,14 @@ public class ConditionalFormatHelper extends BaseHelper {
 
 	public ConditionalFormatHelper styleIsFehler() {
 		FehlerStyle fehlerStyle = new FehlerStyle();
-		BlattschutzManager.get().ensureUnprotectedInScope();
+		// Kein Entsperren nötig: CellStyleHelper entsperrt selbst, und nur wenn sich der Stil ändert.
 		CellStyleHelper.from(getISheet(), fehlerStyle).apply();
 		styleName = fehlerStyle.getName();
 		return this;
 	}
 
 	public ConditionalFormatHelper style(AbstractCellStyleDef cellStyleDef) {
-		// add/update Style
-		BlattschutzManager.get().ensureUnprotectedInScope();
+		// add/update Style – CellStyleHelper entsperrt selbst, und nur wenn sich der Stil ändert.
 		CellStyleHelper.from(getISheet(), cellStyleDef).apply();
 		styleName = cellStyleDef.getName();
 		return this;
@@ -298,7 +298,7 @@ public class ConditionalFormatHelper extends BaseHelper {
 			xEntries.addNew(aCondition);
 			// LO verwirft setPropertyValue("ConditionalFormat") lautlos bei tab-geschütztem Sheet
 			// und löscht dabei den alten Eintrag – Scope sicherstellt dass Sheet entsperrt ist.
-			BlattschutzManager.get().ensureUnprotectedInScope();
+			BlattschutzManager.get().ensureUnprotectedInScope(rangeHelper.getSheet());
 			xPropSet.setPropertyValue("ConditionalFormat", xEntries);
 		} catch (RuntimeException e) {
 			// LO verwirft setPropertyValue("ConditionalFormat") bei tab-geschütztem Sheet
