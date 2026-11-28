@@ -9,6 +9,7 @@ import de.petanqueturniermanager.exception.GenerateException;
 import de.petanqueturniermanager.helper.position.RangePosition;
 import de.petanqueturniermanager.helper.sheet.RangeHelper;
 import de.petanqueturniermanager.helper.sheet.rangedata.RangeData;
+import de.petanqueturniermanager.supermelee.konfiguration.SuperMeleeMode;
 import de.petanqueturniermanager.supermelee.konfiguration.SuperMeleePropertiesSpalte;
 import de.petanqueturniermanager.supermelee.meldeliste.TestSuperMeleeMeldeListeErstellen;
 import de.petanqueturniermanager.basesheet.meldeliste.TurnierSystem;
@@ -104,6 +105,36 @@ public class SpielrundeGrenzwertUITest extends BaseCalcUITest {
             assertThat(zeile.get(4).getStringVal()).as("Zeile %d: Team B Spieler 2", i).isNotBlank();
             assertThat(zeile.get(5).getStringVal()).as("Zeile %d: Team B Spieler 3 muss leer sein (Doublette)", i).isBlank();
         }
+        assertDritteSpielerSpaltenSichtbar(spielrundeSheet, false);
+    }
+
+    /**
+     * Regression: 20 Spieler im Doublette-Modus ergeben ohne „Gleiche Paarungen“ nur Doubletten. Die Spalten des
+     * dritten Spielers blieben trotzdem sichtbar, weil nur die Doublette-Rückfrage sie ausblendete.
+     */
+    @Test
+    public void testDoubletteModusNurDoublettenBlendetDritteSpalteAus() throws GenerateException {
+        testMeldeListeErstellen.initMitAlleDieSpielen(20, SuperMeleeMode.Doublette);
+        new SpielrundeSheet_Naechste(wkingSpreadsheet).run();
+
+        XSpreadsheet spielrundeSheet = sheetHlp.findByName(SpielrundeSheetKonstanten.sheetName(1, 1));
+        assertThat(spielrundeSheet).isNotNull();
+        assertDritteSpielerSpaltenSichtbar(spielrundeSheet, false);
+    }
+
+    @Test
+    public void testRundeMitTriplettesZeigtDritteSpalte() throws GenerateException {
+        testMeldeListeErstellen.initMitAlleDieSpielen(6);
+        new SpielrundeSheet_Naechste(wkingSpreadsheet).run();
+
+        assertDritteSpielerSpaltenSichtbar(sheetHlp.findByName(SpielrundeSheetKonstanten.sheetName(1, 1)), true);
+    }
+
+    private void assertDritteSpielerSpaltenSichtbar(XSpreadsheet spielrundeSheet, boolean sichtbar) {
+        assertThat(istSpalteSichtbar(spielrundeSheet, SpielrundeSheetKonstanten.ERSTE_SPALTE_RUNDESPIELPLAN + 2))
+                .as("Spalte Team A Spieler 3").isEqualTo(sichtbar);
+        assertThat(istSpalteSichtbar(spielrundeSheet, SpielrundeSheetKonstanten.ERSTE_SPALTE_RUNDESPIELPLAN + 5))
+                .as("Spalte Team B Spieler 3").isEqualTo(sichtbar);
     }
 
     /**

@@ -53,7 +53,11 @@ public class TestSuperMeleeMeldeListeErstellen {
 	}
 
 	public int initMitAlleDieSpielen(int anzMeldungen) throws GenerateException {
-		meldeListeSheetNew.createMeldelisteWithParams(SuperMeleeMode.Triplette); // kein Dialog
+		return initMitAlleDieSpielen(anzMeldungen, SuperMeleeMode.Triplette);
+	}
+
+	public int initMitAlleDieSpielen(int anzMeldungen, SuperMeleeMode modus) throws GenerateException {
+		meldeListeSheetNew.createMeldelisteWithParams(modus); // kein Dialog
 		int anzdidInsertMeldungen = testMeldungenEinfuegenAllepielen(anzMeldungen, 0);
 		meldeListeSheetUpdate.run();// do not start a Thread !
 		return anzdidInsertMeldungen;

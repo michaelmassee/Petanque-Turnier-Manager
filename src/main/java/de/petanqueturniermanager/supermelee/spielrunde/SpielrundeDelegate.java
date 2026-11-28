@@ -292,7 +292,7 @@ class SpielrundeDelegate implements SpielrundeSheetKonstanten {
 		vertikaleErgbnisseFormulaEinfuegen(meleeSpielRunde);
 		datenErsteSpalte();
 		datenformatieren(sheet.getXSpreadSheet());
-		wennNurDoubletteRundeDannSpaltenAusblenden(sheet.getXSpreadSheet(), doubletteRunde);
+		wennNurDoubletteRundeDannSpaltenAusblenden(sheet.getXSpreadSheet(), meleeSpielRunde);
 		printBereichDefinieren(sheet.getXSpreadSheet());
 		if (konfigurationSheet.getSpielrundePlan()) {
 			new SpielrundePlan(sheet.getWorkingSpreadsheet()).generate();
@@ -749,13 +749,23 @@ class SpielrundeDelegate implements SpielrundeSheetKonstanten {
 		SpielrundeFooterHelper.schreibeFooterUndErweitereDruckbereich(sheet, xsheet, sheet.getWorkingSpreadsheet());
 	}
 
-	private void wennNurDoubletteRundeDannSpaltenAusblenden(XSpreadsheet xsheet, boolean doubletteRunde)
+	/**
+	 * Blendet die Spalten des dritten Spielers aus, wenn die ausgeloste Runde nur Doubletten enthält. Maßgeblich ist
+	 * die Runde selbst, nicht die Doublette-Rückfrage: Auch ohne „Gleiche Paarungen“ ergibt etwa der Doublette-Modus
+	 * mit einer durch 4 teilbaren Spielerzahl nur Doubletten.
+	 */
+	private void wennNurDoubletteRundeDannSpaltenAusblenden(XSpreadsheet xsheet, MeleeSpielRunde spielRunde)
 			throws GenerateException {
-		if (doubletteRunde) {
+		if (istNurDoubletteRunde(spielRunde)) {
 			sheet.processBoxinfo("processbox.meldungen.ausblenden");
-			sheet.getSheetHelper().setColumnProperty(xsheet, ERSTE_SPALTE_RUNDESPIELPLAN + 2, "IsVisible", false);
-			sheet.getSheetHelper().setColumnProperty(xsheet, ERSTE_SPALTE_RUNDESPIELPLAN + 5, "IsVisible", false);
+			sheet.getSheetHelper().setColumnVisible(xsheet, ERSTE_SPALTE_RUNDESPIELPLAN + 2, false);
+			sheet.getSheetHelper().setColumnVisible(xsheet, ERSTE_SPALTE_RUNDESPIELPLAN + 5, false);
 		}
+	}
+
+	/** Kein Team der Runde hat einen dritten Spieler. */
+	static boolean istNurDoubletteRunde(MeleeSpielRunde spielRunde) {
+		return spielRunde.teams().stream().allMatch(team -> team.size() <= 2);
 	}
 
 	private void datenformatieren(XSpreadsheet xsheet) throws GenerateException {
