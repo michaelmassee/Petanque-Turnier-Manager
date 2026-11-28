@@ -223,6 +223,32 @@ class BlattschutzManagerScopeTest {
     }
 
     @Test
+    void einzelnEntsperrtesBlattAusserhalbKonfig_danachKomplettEntsperrt_wirdWiederGeschuetzt() {
+        var rangliste = new TestBlatt("Rangliste", true);
+        var fremdesBlatt = new TestBlatt("Fremd", true);
+
+        manager.beginCommandScope(konfigMit(rangliste), ws);
+        manager.ensureUnprotectedInScope(fremdesBlatt.sheet());
+        manager.ensureUnprotectedInScope();
+        manager.endCommandScope();
+
+        assertThat(fremdesBlatt.istGeschuetzt()).isTrue();
+        assertThat(rangliste.istGeschuetzt()).isTrue();
+    }
+
+    @Test
+    void ungeschuetztesBlattAusserhalbKonfig_bleibtUngeschuetzt() {
+        var fremdesBlatt = new TestBlatt("Fremd", false);
+
+        manager.beginCommandScope(konfigA, ws);
+        manager.ensureUnprotectedInScope(fremdesBlatt.sheet());
+        manager.endCommandScope();
+
+        assertThat(fremdesBlatt.istGeschuetzt()).isFalse();
+        verify(fremdesBlatt.schutz(), never()).protect("");
+    }
+
+    @Test
     void komplettEntsperrt_alleBlaetterNeuGeschuetzt() {
         var rangliste = new TestBlatt("Rangliste", true);
         var spielrunde = new TestBlatt("1. Spielrunde", true);

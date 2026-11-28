@@ -105,8 +105,14 @@ public class BlattschutzManager {
         /** Alle Blätter der Konfiguration wurden entsperrt ({@link #ensureUnprotectedInScope()}). */
         boolean wurdeEntsperrt;
         /**
-         * Einzeln entsperrte Blätter ({@link #ensureUnprotectedInScope(XSpreadsheet)}), nach Blattname – nicht
+         * Blätter, die {@link #ensureUnprotectedInScope(XSpreadsheet)} schon geprüft hat, nach Blattname – nicht
          * per Objektidentität, UNO liefert für dasselbe Blatt verschiedene Proxies.
+         */
+        final Set<String> einzelnGeprueft = new HashSet<>();
+        /**
+         * Davon die Blätter, die tatsächlich gesperrt waren und entsperrt wurden. Nur sie werden am Scope-Ende
+         * wieder gesperrt, wenn sie außerhalb der Konfiguration liegen – ein vorher ungeschütztes Blatt bleibt
+         * ungeschützt.
          */
         final Map<String, XSpreadsheet> einzelnEntsperrt = new LinkedHashMap<>();
 
@@ -239,8 +245,8 @@ public class BlattschutzManager {
             return;
         }
         String name = blattname(sheet);
-        if (state.einzelnEntsperrt.putIfAbsent(name, sheet) == null) {
-            entsperreSheet(sheet);
+        if (state.einzelnGeprueft.add(name) && entsperreSheet(sheet)) {
+            state.einzelnEntsperrt.put(name, sheet);
         }
     }
 
@@ -332,21 +338,24 @@ public class BlattschutzManager {
      * einzeln entsperrten und die physisch ungeschützten Blätter (z.&nbsp;B. von {@code NewSheet.forceCreate()} neu
      * angelegte). Gesperrte, unberührte Blätter bleiben, wie sie sind: kein Neuzeichnen, kein Flackern einer gerade
      * bearbeiteten Zelle.
+     * <p>
+     * In beiden Fällen werden danach einzeln entsperrte Blätter außerhalb der Konfiguration wieder gesperrt – auch
+     * wenn nach dem Einzel-Entsperren noch komplett entsperrt wurde.
      */
     private void schuetzeNachScope(ScopeState state) {
-        if (state.wurdeEntsperrt) {
-            doSchuetzen(state.konfig, state.ws);
-            return;
-        }
-        Set<String> bearbeitet = new HashSet<>();
+        Set<String> konfigBlaetter = new HashSet<>();
         doSchuetzen(state.konfig, state.ws, info -> {
             String name = blattname(info.sheet());
-            bearbeitet.add(name);
-            return state.einzelnEntsperrt.containsKey(name) || !istGeschuetzt(info.sheet());
+            konfigBlaetter.add(name);
+            return state.wurdeEntsperrt || state.einzelnEntsperrt.containsKey(name) || !istGeschuetzt(info.sheet());
         });
-        // Einzeln entsperrte Blätter außerhalb der Konfiguration: ursprünglichen Schutz wiederherstellen.
+        stelleEinzelnEntsperrteWiederHer(state, konfigBlaetter);
+    }
+
+    /** Sperrt einzeln entsperrte Blätter außerhalb der Konfiguration wieder, die {@code doSchuetzen} nicht erfasst. */
+    private void stelleEinzelnEntsperrteWiederHer(ScopeState state, Set<String> konfigBlaetter) {
         state.einzelnEntsperrt.forEach((name, sheet) -> {
-            if (!bearbeitet.contains(name)) {
+            if (!konfigBlaetter.contains(name)) {
                 try {
                     schuetzeSheet(sheet);
                 } catch (RuntimeException e) {
@@ -438,12 +447,15 @@ public class BlattschutzManager {
         Lo.qi(XProtectable.class, sheet).protect("");
     }
 
-    private void entsperreSheet(XSpreadsheet sheet) {
+    /** Entsperrt {@code sheet}, falls es gesperrt ist; liefert, ob es entsperrt wurde. */
+    private boolean entsperreSheet(XSpreadsheet sheet) {
         var xProt = Lo.qi(XProtectable.class, sheet);
-        if (xProt.isProtected()) {
-            xProt.unprotect("");
-            entsperrtProBlatt.computeIfAbsent(blattname(sheet), name -> new AtomicInteger()).incrementAndGet();
+        if (!xProt.isProtected()) {
+            return false;
         }
+        xProt.unprotect("");
+        entsperrtProBlatt.computeIfAbsent(blattname(sheet), name -> new AtomicInteger()).incrementAndGet();
+        return true;
     }
 
     private static boolean istGeschuetzt(XSpreadsheet sheet) {
