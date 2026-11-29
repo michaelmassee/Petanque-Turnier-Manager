@@ -62,8 +62,8 @@ import de.petanqueturniermanager.spielerdb.MeleeAnmeldungZiel;
  * vollständige Teilnahme-Stand. Beides entsteht erst, wenn der Aufrufer die erstellte Runde bestätigt
  * ({@link PtmOnlineTurnierstart}). Ebenso nimmt eine Folgerunde ein online zurückgesetztes oder abgeschlossenes
  * Turnier wieder auf ({@link Rundenstart#FOLGERUNDE}). Gesendet wird im Hintergrund ({@link PtmOnlineLiveBeobachter}) mit Wiederholung bei
- * Netzfehlern: die Auslosung wartet nie auf das Netz. Lokale Meldungen ohne Online-Zuordnung bleiben ab dem Start rein
- * lokal (E-13).
+ * Netzfehlern: die Auslosung wartet nie auf das Netz. Lokale Meldungen ohne Online-Zuordnung legt der Start vorher an;
+ * spätere Nachmeldungen legt der Hintergrund-Abgleich auch nach dem Start an – das Dokument ist Master.
  * <p>
  * No-Op, wenn PTM-Online nicht konfiguriert oder das Dokument nicht verbunden ist. Bei pausiertem Sync entsteht vor
  * der ersten Runde nur auf ausdrücklichen Wunsch der Übergang zu {@code running} (P-58), sonst nichts.

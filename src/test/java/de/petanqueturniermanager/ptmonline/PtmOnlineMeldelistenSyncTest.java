@@ -7,6 +7,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 
 import org.jspecify.annotations.Nullable;
@@ -135,7 +136,15 @@ class PtmOnlineMeldelistenSyncTest {
     }
 
     @Test
-    void neueMeldungWirdBisZumTurnierstartAngelegt() {
+    void nimmtAnlagenBisZumAbschlussAn() {
+        assertThat(PtmOnlineAuftraege.nimmtAnlagenAn(Optional.empty())).as("Status unbekannt").isTrue();
+        assertThat(PtmOnlineAuftraege.nimmtAnlagenAn(Optional.of("registration"))).as("Anmeldephase").isTrue();
+        assertThat(PtmOnlineAuftraege.nimmtAnlagenAn(Optional.of("running"))).as("Nachmeldung nach dem Start").isTrue();
+        assertThat(PtmOnlineAuftraege.nimmtAnlagenAn(Optional.of("finished"))).as("abgeschlossen").isFalse();
+    }
+
+    @Test
+    void neueMeldungWirdBisZumTurnierabschlussAngelegt() {
         LokaleMeldung neu = new LokaleMeldung(5, "uuid-neu", List.of(spieler("Lena", "Lokal", 5)), "Vor-Ort", true);
 
         assertThat(ermittle(List.of(neu), zuordnungen(Map.of(), Map.of(), Set.of())).aktionen()).singleElement()
@@ -144,7 +153,7 @@ class PtmOnlineMeldelistenSyncTest {
                     assertThat(anlage.anmeldung().teamName()).isEqualTo("Vor-Ort");
                 });
         assertThat(sync.ermittle(TURNIER, Formation.DOUBLETTE, MIT_VEREINSSPALTE, false, List.of(neu),
-                zuordnungen(Map.of(), Map.of(), Set.of())).aktionen()).as("nach dem Start").isEmpty();
+                zuordnungen(Map.of(), Map.of(), Set.of())).aktionen()).as("nach dem Abschluss").isEmpty();
     }
 
     @Test

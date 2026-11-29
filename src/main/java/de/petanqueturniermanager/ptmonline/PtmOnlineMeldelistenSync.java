@@ -34,8 +34,9 @@ import de.petanqueturniermanager.spielerdb.MeldelisteZiel;
  * <ul>
  * <li>geänderte Namen und Teamnamen zugeordneter Meldungen → Änderungsauftrag; auch online zwischenzeitlich geänderte
  * Stände werden überschrieben,</li>
- * <li>neue Meldungen mit lokaler UUID → Online-Anlage (bis zum Turnierstart; eine gleichnamige, noch nicht verknüpfte
- * Online-Anmeldung lehnt PTM-Online ab, die verknüpft der manuelle Abgleich),</li>
+ * <li>neue Meldungen mit lokaler UUID → Online-Anlage (bis zum Turnierabschluss, auch Nachmeldungen nach dem Start;
+ * eine gleichnamige, noch nicht verknüpfte Online-Anmeldung lehnt PTM-Online ab, die verknüpft der manuelle
+ * Abgleich),</li>
  * <li>gelöschte Meldungen → Online-Stornierung, erst wenn die Zeile in zwei aufeinanderfolgenden Läufen fehlt. Kehrt
  * die Zeile vor dem Versand zurück, wird die Stornierung zurückgenommen. Die zuletzt gesehenen Online-IDs stehen im
  * Dokument ({@link PtmOnlineRegistrationMapping#getGeseheneOnlineIds}): Wird eine Zeile gelöscht und das Dokument vor
@@ -189,7 +190,7 @@ final class PtmOnlineMeldelistenSync {
         Zuordnungen zuordnungen = new Zuordnungen(mapping.getOnlineIdsProUuid(), mapping.getZusaetzeProUuid(),
                 mapping.getRohStatusProUuid(), PtmOnlineAuftraege.gesperrteMeldungen(bestand));
         Ergebnis ergebnis = ermittle(tournamentId, ziel.getFormation(), ziel.hatVereinsspalte(),
-                !PtmOnlineAuftraege.istGestartet(mapping.getOnlineStatus()), meldungen, zuordnungen);
+                PtmOnlineAuftraege.nimmtAnlagenAn(mapping.getOnlineStatus()), meldungen, zuordnungen);
         Map<String, Integer> revisionen = mapping.getExecutionRevisionenProUuid();
         for (Aktion aktion : ergebnis.aktionen()) {
             switch (aktion) {
@@ -220,7 +221,7 @@ final class PtmOnlineMeldelistenSync {
         Zuordnungen zuordnungen = new Zuordnungen(mapping.getOnlineIdsProUuid(), mapping.getZusaetzeProUuid(),
                 mapping.getRohStatusProUuid(), PtmOnlineAuftraege.gesperrteMeldungen(bestand));
         List<Anlage> anlagen = new PtmOnlineMeldelistenSync().ermittle(verbindung.tournamentId(),
-                ziel.getFormation(), ziel.hatVereinsspalte(), !PtmOnlineAuftraege.istGestartet(mapping.getOnlineStatus()),
+                ziel.getFormation(), ziel.hatVereinsspalte(), PtmOnlineAuftraege.nimmtAnlagenAn(mapping.getOnlineStatus()),
                 leseMeldungen(ziel), zuordnungen).aktionen().stream()
                 .filter(Anlage.class::isInstance).map(Anlage.class::cast).toList();
         for (Anlage anlage : anlagen) {
@@ -290,7 +291,7 @@ final class PtmOnlineMeldelistenSync {
      * Vergleicht die Meldeliste mit den Zuordnungen (ohne Dokumentzugriff).
      *
      * @param vereinsspalte die Meldeliste führt den Verein; sonst geht der zuletzt abgeglichene Online-Verein zurück
-     * @param anlageErlaubt das Online-Turnier läuft noch nicht – danach lehnt PTM-Online Anlagen ab
+     * @param anlageErlaubt das Online-Turnier ist noch nicht abgeschlossen – danach lehnt PTM-Online Anlagen ab
      */
     Ergebnis ermittle(String tournamentId, Formation formation, boolean vereinsspalte, boolean anlageErlaubt,
             List<LokaleMeldung> meldungen, Zuordnungen zuordnungen) {

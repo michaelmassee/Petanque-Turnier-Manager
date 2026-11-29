@@ -1016,7 +1016,8 @@ public final class RegistrationImportTask {
 
     /**
      * Legt alle lokalen Meldungen ohne Online-Zuordnung als Aufträge an (Teilnahme inaktiv – den Check-in meldet die
-     * Check-in-Erkennung) und sendet sie. Nach dem Turnierstart lehnt PTM-Online ab; die Meldungen bleiben lokal.
+     * Check-in-Erkennung) und sendet sie, auch Nachmeldungen nach dem Turnierstart. Erst ein abgeschlossenes Turnier
+     * lehnt PTM-Online ab; die Meldungen bleiben dann lokal.
      * Bei Spieltagen (Supermêlée) gehören nur die am aktiven Spieltag gemeldeten Zeilen zu dessen Online-Turnier;
      * der übrige Spielerpool bleibt rein lokal.
      */

@@ -531,10 +531,12 @@ public final class PtmOnlineAuftraege {
         }
     }
 
-    /** Ob das Online-Turnier laut Sync-Zustand läuft oder abgeschlossen ist; danach lehnt PTM-Online Anlagen ab. */
-    static boolean istGestartet(Optional<String> onlineStatus) {
-        return onlineStatus.filter(status -> ONLINE_STATUS_LAEUFT.equals(status)
-                || ONLINE_STATUS_ABGESCHLOSSEN.equals(status)).isPresent();
+    /**
+     * Ob PTM-Online Online-Anlagen aus dem Dokument annimmt: bis zum Abschluss, auch nach {@code running} – das
+     * Dokument ist Master, Nachmeldungen gehen ebenfalls online.
+     */
+    static boolean nimmtAnlagenAn(Optional<String> onlineStatus) {
+        return onlineStatus.filter(ONLINE_STATUS_ABGESCHLOSSEN::equals).isEmpty();
     }
 
     /**
