@@ -25,6 +25,7 @@ import de.petanqueturniermanager.SheetRunner;
 import de.petanqueturniermanager.basesheet.konfiguration.BasePropertiesSpalte;
 import de.petanqueturniermanager.basesheet.meldeliste.Formation;
 import de.petanqueturniermanager.basesheet.meldeliste.TurnierSystem;
+import de.petanqueturniermanager.comp.LibreOfficePtmOnlineSpeicher;
 import de.petanqueturniermanager.helper.Lo;
 import de.petanqueturniermanager.helper.msgbox.MessageBox;
 import de.petanqueturniermanager.helper.sheet.SheetMetadataHelper;
@@ -306,6 +307,30 @@ class PtmOnlineAbgleichSheetRunnerUITest extends BaseCalcUITest {
                 TURNIER_ID, ziel).fehlend();
 
         assertThat(fehlend).as("aus der Meldeliste angelegte Anmeldung fehlt nicht").isEmpty();
+    }
+
+    /**
+     * Regression: Online-Turnier leer, Meldungen nur lokal erfasst. Der Turnierstart legt sie vor {@code running} online
+     * an und übernimmt die Zuordnung – sonst lehnt PTM-Online die Anlage danach ab und die Online-Runde bleibt leer.
+     */
+    @Test
+    void turnierstartLegtLokaleMeldungenVorDemStartOnlineAn() throws Exception {
+        MessageBox.setDialogeUeberspringen(true);
+        server.close();
+        server = new PtmOnlineTestServer(TURNIER_ID, "{\"registrations\":[]}");
+        String uuid = uuidVonHans();
+        int teamNr = ziel.getTeamNrAusZeile(ziel.findeZeileMitName("Hans Müller"));
+
+        LibreOfficePtmOnlineSpeicher.setZugangsdatenForTest(server.zugangsdaten());
+        try {
+            wieImSheetRunner(() -> PtmOnlineSpielrundeSync.abgleichen(wkingSpreadsheet, TurnierSystem.SCHWEIZER,
+                    Rundenstart.ERSTE_RUNDE, Set.of(teamNr), Set.of(teamNr), Set.of()));
+        } finally {
+            LibreOfficePtmOnlineSpeicher.setZugangsdatenForTest(null);
+        }
+
+        assertThat(server.anzahlOnlineAngelegt()).as("lokale Meldung vor dem Start online angelegt").isEqualTo(1);
+        assertThat(mapping.getOnlineId(uuid)).as("Zuordnung sofort übernommen").contains("online-1");
     }
 
     /** Rundenstart meldet die lokale Setzposition (Meldeliste ist Master), nicht die Team-Nr. */

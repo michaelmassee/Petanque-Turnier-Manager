@@ -209,6 +209,27 @@ final class PtmOnlineMeldelistenSync {
     }
 
     /**
+     * Vor dem Turnierstart (KP-05): erfasst nur die noch nicht online angelegten Meldungen als Anlage-Auftrag, damit
+     * sie vor {@code running} hinausgehen. Änderungen und Stornierungen bleiben dem Hintergrund-Abgleich.
+     *
+     * @return Anzahl der erfassten Anlagen
+     */
+    static int erfasseAnlagen(AuftragsBestand bestand, PtmOnlineVerbindung verbindung) throws GenerateException {
+        PtmOnlineRegistrationMapping mapping = verbindung.mapping();
+        MeldelisteZiel ziel = verbindung.ziel();
+        Zuordnungen zuordnungen = new Zuordnungen(mapping.getOnlineIdsProUuid(), mapping.getZusaetzeProUuid(),
+                mapping.getRohStatusProUuid(), PtmOnlineAuftraege.gesperrteMeldungen(bestand));
+        List<Anlage> anlagen = new PtmOnlineMeldelistenSync().ermittle(verbindung.tournamentId(),
+                ziel.getFormation(), ziel.hatVereinsspalte(), !PtmOnlineAuftraege.istGestartet(mapping.getOnlineStatus()),
+                leseMeldungen(ziel), zuordnungen).aktionen().stream()
+                .filter(Anlage.class::isInstance).map(Anlage.class::cast).toList();
+        for (Anlage anlage : anlagen) {
+            legeAn(bestand, verbindung.tournamentId(), ziel, anlage);
+        }
+        return anlagen.size();
+    }
+
+    /**
      * Beim ersten Lauf je Online-Turnier: den im Dokument gespeicherten Stand übernehmen. Im Speicher schon bekannte
      * Zuordnungen ({@link #uebernehmen}) haben Vorrang.
      */

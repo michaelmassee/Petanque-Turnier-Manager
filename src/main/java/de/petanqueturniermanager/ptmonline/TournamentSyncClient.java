@@ -107,6 +107,21 @@ public class TournamentSyncClient extends PtmOnlineHttpClient implements Auftrag
         super(httpClient, baseUrl, apiKey, null, null, timeout);
     }
 
+    /**
+     * Gebundener Client mit kurzem Zeitlimit für Schreibaufträge, auf die der Turnierstart warten muss: bei schlechtem
+     * Netz lieber schnell ohne Online-Anlage weiter als lange blockieren.
+     */
+    static TournamentSyncClient gebundenMitKurzemTimeout(String baseUrl, String apiKey, String syncDocumentId,
+            String leaseToken, Duration timeout) {
+        return new TournamentSyncClient(HttpClient.newBuilder().connectTimeout(timeout).build(), baseUrl, apiKey,
+                syncDocumentId, leaseToken, timeout);
+    }
+
+    private TournamentSyncClient(HttpClient httpClient, String baseUrl, String apiKey, String syncDocumentId,
+            String leaseToken, Duration timeout) {
+        super(httpClient, baseUrl, apiKey, syncDocumentId, leaseToken, timeout);
+    }
+
     TournamentSyncClient(HttpClient httpClient, String baseUrl, String apiKey) {
         super(httpClient, baseUrl, apiKey);
     }

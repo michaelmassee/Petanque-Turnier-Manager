@@ -37,6 +37,7 @@ import de.petanqueturniermanager.helper.LoMainThread;
 import de.petanqueturniermanager.helper.msgbox.MessageBox;
 import de.petanqueturniermanager.helper.msgbox.MessageBoxResult;
 import de.petanqueturniermanager.helper.msgbox.MessageBoxTypeEnum;
+import de.petanqueturniermanager.helper.msgbox.ProcessBox;
 import de.petanqueturniermanager.model.IMeldung;
 import de.petanqueturniermanager.model.IMeldungen;
 import de.petanqueturniermanager.model.Spieler;
@@ -149,10 +150,9 @@ public final class PtmOnlineSpielrundeSync {
     private static PtmOnlineTurnierstart abgleichen(WorkingSpreadsheet ws, PtmOnlineVerbindung verbindung,
             Rundenstart rundenstart, Set<Integer> alleTeamNummern, Set<Integer> aktiveTeamNummern,
             Set<Integer> ausgestiegeneTeamNummern) throws GenerateException {
-        XComponentContext ctx = ws.getxContext();
         boolean pausiert = !istSyncAktiv(verbindung.mapping());
         Turnierbeginn beginn = switch (rundenstart) {
-            case ERSTE_RUNDE -> turnierbeginn(ctx, verbindung, pausiert);
+            case ERSTE_RUNDE -> turnierbeginn(ws, verbindung, pausiert);
             case FOLGERUNDE -> wiederaufnahme(verbindung.mapping(), pausiert);
             case KEINER -> null;
         };
@@ -185,13 +185,45 @@ public final class PtmOnlineSpielrundeSync {
         }
     }
 
-    /** Erste Runde: bei pausiertem Sync Rückfrage, ob {@code running} trotzdem gesendet wird, sonst Vorabcheck. */
-    private static Turnierbeginn turnierbeginn(XComponentContext ctx, PtmOnlineVerbindung verbindung,
+    /**
+     * Erste Runde: bei pausiertem Sync Rückfrage, ob {@code running} trotzdem gesendet wird. Sonst zuerst die noch nicht
+     * online angelegten lokalen Meldungen anlegen, danach der Vorabcheck.
+     */
+    private static Turnierbeginn turnierbeginn(WorkingSpreadsheet ws, PtmOnlineVerbindung verbindung,
             boolean pausiert) throws GenerateException {
+        XComponentContext ctx = ws.getxContext();
         if (pausiert) {
             return new Turnierbeginn(nurStartSendenTrotzPause(ctx), false, false, true);
         }
+        legeLokaleMeldungenOnlineAn(ws, verbindung);
         return new Turnierbeginn(true, vorabcheckBestaetigt(ctx, verbindung), false, false);
+    }
+
+    /**
+     * Lokal erfasste Meldungen ohne Online-Anlage gehen vor {@code running} hinaus: Der Start schließt die Anmeldung,
+     * danach lehnt PTM-Online jede Anlage ab, und die Online-Runde bliebe für diese Meldungen leer. Der
+     * Hintergrund-Abgleich erfasst neue Meldungen erst, wenn sie eine lokale UUID tragen – die vergibt oft erst das
+     * „Meldeliste aktualisieren“ des Rundenstarts. Gesendet wird synchron mit kurzem Zeitlimit; ohne Netz bleiben die
+     * Meldungen lokal (KP-05), die Auslosung läuft trotzdem.
+     */
+    private static void legeLokaleMeldungenOnlineAn(WorkingSpreadsheet ws, PtmOnlineVerbindung verbindung)
+            throws GenerateException {
+        PtmOnlineRegistrationMapping mapping = verbindung.mapping();
+        AuftragsBestand bestand = PtmOnlineAuftraege.bestand(ws, mapping, verbindung.spieltagNr());
+        int anzahl = PtmOnlineMeldelistenSync.erfasseAnlagen(bestand, verbindung);
+        if (anzahl == 0) {
+            return;
+        }
+        ProcessBox.from().info(I18n.get("ptmonline.processbox.lokale_meldungen_anlegen", anzahl));
+        try {
+            PtmOnlineAuftraege.SynchronerVersand versand = PtmOnlineAuftraege.sendeSynchron(bestand, mapping,
+                    verbindung.gebundenerClient(RegistrationImportTask.TIMEOUT_VOR_TURNIERSTART), false);
+            logger.info("PTM-Online: {} lokale Meldungen vor dem Turnierstart angelegt, {} angenommen, Versand {}",
+                    anzahl, versand.anwendung().angelegt(), versand.stopp());
+        } catch (InterruptedException e) {
+            logger.debug("PTM-Online: Online-Anlage vor Turnierstart abgebrochen", e);
+            throw SheetRunner.verarbeitungAbgebrochen();
+        }
     }
 
     /**

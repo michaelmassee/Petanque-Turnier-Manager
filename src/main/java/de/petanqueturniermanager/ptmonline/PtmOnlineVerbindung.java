@@ -3,6 +3,7 @@
  */
 package de.petanqueturniermanager.ptmonline;
 
+import java.time.Duration;
 import java.util.Optional;
 
 import org.jspecify.annotations.Nullable;
@@ -67,11 +68,27 @@ record PtmOnlineVerbindung(LibreOfficePtmOnlineSpeicher.Zugangsdaten config, Mel
      * @throws GenerateException wenn die Dokumentbindung lokal unvollständig oder nicht lesbar ist
      */
     TournamentSyncClient gebundenerClient() throws GenerateException {
-        Optional<String> syncDocumentId = mapping.getSyncDocumentId();
-        Optional<String> leaseToken = mapping.getLeaseToken();
-        if (syncDocumentId.isEmpty() || leaseToken.isEmpty()) {
-            throw new GenerateException(I18n.get("ptmonline.fehler.dokumentbindung_unvollstaendig"));
-        }
-        return new TournamentSyncClient(config.baseUrl(), config.apiKey(), syncDocumentId.get(), leaseToken.get());
+        return new TournamentSyncClient(config.baseUrl(), config.apiKey(), syncDocumentId(), leaseToken());
+    }
+
+    /**
+     * Wie {@link #gebundenerClient()}, aber mit kurzem Zeitlimit je Anfrage – für Aufträge, auf die der Turnierstart
+     * wartet.
+     */
+    TournamentSyncClient gebundenerClient(Duration timeout) throws GenerateException {
+        return TournamentSyncClient.gebundenMitKurzemTimeout(config.baseUrl(), config.apiKey(), syncDocumentId(),
+                leaseToken(), timeout);
+    }
+
+    private String syncDocumentId() throws GenerateException {
+        return mapping.getSyncDocumentId().orElseThrow(PtmOnlineVerbindung::bindungUnvollstaendig);
+    }
+
+    private String leaseToken() throws GenerateException {
+        return mapping.getLeaseToken().orElseThrow(PtmOnlineVerbindung::bindungUnvollstaendig);
+    }
+
+    private static GenerateException bindungUnvollstaendig() {
+        return new GenerateException(I18n.get("ptmonline.fehler.dokumentbindung_unvollstaendig"));
     }
 }
