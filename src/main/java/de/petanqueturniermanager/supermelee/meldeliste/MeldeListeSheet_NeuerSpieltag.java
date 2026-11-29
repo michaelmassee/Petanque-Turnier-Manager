@@ -14,6 +14,7 @@ import com.sun.star.sheet.XSpreadsheet;
 import de.petanqueturniermanager.SheetRunner;
 import de.petanqueturniermanager.basesheet.meldeliste.IMeldeliste;
 import de.petanqueturniermanager.basesheet.meldeliste.MeldungenSpalte;
+import de.petanqueturniermanager.basesheet.spielrunde.RundenErgebnisPruefung;
 import de.petanqueturniermanager.comp.WorkingSpreadsheet;
 import de.petanqueturniermanager.exception.GenerateException;
 import de.petanqueturniermanager.helper.i18n.SheetNamen;
@@ -27,6 +28,7 @@ import de.petanqueturniermanager.ptmonline.PtmOnlineSpieltagWechsel;
 import de.petanqueturniermanager.supermelee.SpielRundeNr;
 import de.petanqueturniermanager.supermelee.SpielTagNr;
 import de.petanqueturniermanager.supermelee.konfiguration.SuperMeleeKonfigurationSheet;
+import de.petanqueturniermanager.supermelee.spielrunde.SupermeleeRundenErgebnisse;
 
 public class MeldeListeSheet_NeuerSpieltag extends SheetRunner implements IMeldeliste<SpielerMeldungen, Spieler> {
 
@@ -188,6 +190,21 @@ public class MeldeListeSheet_NeuerSpieltag extends SheetRunner implements IMelde
 
 	@Override
 	protected void doRun() throws GenerateException {
-		naechsteSpieltag();
+		if (letzterSpieltagAbgeschlossenOderBestaetigt()) {
+			naechsteSpieltag();
+		}
+	}
+
+	/**
+	 * Offene Ergebnisse in der letzten Spielrunde des bisherigen Spieltags verfälschen die Endrangliste genauso
+	 * wie innerhalb eines Spieltags – daher dieselbe Rückfrage wie vor der nächsten Spielrunde.
+	 */
+	private boolean letzterSpieltagAbgeschlossenOderBestaetigt() throws GenerateException {
+		int bisherigerSpieltag = countAnzSpieltageInMeldeliste();
+		if (bisherigerSpieltag < 1) {
+			return true;
+		}
+		return RundenErgebnisPruefung.darfFortfahren(getWorkingSpreadsheet(),
+				SupermeleeRundenErgebnisse.letzteRunde(getWorkingSpreadsheet(), SpielTagNr.from(bisherigerSpieltag)));
 	}
 }

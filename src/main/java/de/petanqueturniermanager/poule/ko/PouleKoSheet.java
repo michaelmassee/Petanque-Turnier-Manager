@@ -29,7 +29,10 @@ import de.petanqueturniermanager.model.TeamMeldungen;
 import de.petanqueturniermanager.poule.konfiguration.PouleKonfigurationSheet;
 import de.petanqueturniermanager.poule.meldeliste.PouleMeldeListeSheetUpdate;
 import de.petanqueturniermanager.poule.rangliste.PouleVorrundenRanglisteSheetUpdate;
+import de.petanqueturniermanager.poule.vorrunde.AbstractPouleVorrundeSheet;
 import de.petanqueturniermanager.basesheet.meldeliste.TurnierSystem;
+import de.petanqueturniermanager.basesheet.spielrunde.ErgebnisPaarung;
+import de.petanqueturniermanager.basesheet.spielrunde.RundenErgebnisPruefung;
 import de.petanqueturniermanager.ptmonline.PtmOnlineLiveAusloeser;
 
 /**
@@ -71,6 +74,10 @@ public class PouleKoSheet extends SheetRunner implements ISheet, PtmOnlineLiveAu
     @Override
     public void doRun() throws GenerateException {
         processBoxinfo("processbox.poule.ko.erstellen");
+
+        if (!RundenErgebnisPruefung.darfFortfahren(getWorkingSpreadsheet(), vorrundenPaarungen())) {
+            return;
+        }
 
         PouleVorrundenRanglisteSheetUpdate ranglisteUpdate = pruefeUndAktualisiereVorrundenRangliste();
         if (ranglisteUpdate == null) {
@@ -184,5 +191,16 @@ public class PouleKoSheet extends SheetRunner implements ISheet, PtmOnlineLiveAu
                 getSheetHelper().removeSheet(sheetName);
             }
         }
+    }
+
+    /**
+     * Paarungen der Vorrunde – für die Einteilung der KO-Runden zählt jedes Ergebnis.
+     */
+    private List<ErgebnisPaarung> vorrundenPaarungen() {
+        XSpreadsheet vorrunde = SheetMetadataHelper.findeSheetUndHeile(
+                getWorkingSpreadsheet().getWorkingSpreadsheetDocument(), SheetMetadataHelper.SCHLUESSEL_POULE_VORRUNDE,
+                SheetNamen.pouleVorrunde());
+        return RundenErgebnisPruefung.leseBlatt(getWorkingSpreadsheet(), vorrunde,
+                AbstractPouleVorrundeSheet.ERGEBNIS_LAYOUT);
     }
 }

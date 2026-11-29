@@ -3,6 +3,8 @@
  */
 package de.petanqueturniermanager.poule.vorrunde;
 
+import java.util.List;
+
 import com.sun.star.awt.FontWeight;
 import com.sun.star.sheet.XSpreadsheet;
 import com.sun.star.table.CellHoriJustify;
@@ -29,6 +31,7 @@ import de.petanqueturniermanager.helper.i18n.I18n;
 import de.petanqueturniermanager.helper.i18n.SheetNamen;
 import de.petanqueturniermanager.helper.position.Position;
 import de.petanqueturniermanager.helper.position.RangePosition;
+import de.petanqueturniermanager.basesheet.spielrunde.ErgebnisBlattLayout;
 import de.petanqueturniermanager.basesheet.spielrunde.SpielrundeFooterHelper;
 import de.petanqueturniermanager.helper.print.PrintArea;
 import de.petanqueturniermanager.helper.sheet.EditierbaresZelleFormatHelper;
@@ -55,6 +58,11 @@ public abstract class AbstractPouleVorrundeSheet extends SheetRunner implements 
     public static final int SPALTE_ERG_A        = 7;
     public static final int SPALTE_ERG_B        = 8;
     protected static final int SPALTE_FEHLER    = 9;
+
+    /** Lage der Paarungen (Teamnummer und -name) und Ergebnisse für die Prüfung vor der KO-Runde. */
+    public static final ErgebnisBlattLayout ERGEBNIS_LAYOUT = new ErgebnisBlattLayout(ERSTE_DATEN_ZEILE,
+            SPALTE_BESCHR, ErgebnisBlattLayout.OHNE_PRAEFIX, List.of(SPALTE_TEAM_A_NR, SPALTE_TEAM_A_NAME),
+            List.of(SPALTE_TEAM_B_NR, SPALTE_TEAM_B_NAME), SPALTE_ERG_A, SPALTE_ERG_B);
 
     protected static final int VIERER_POULE_DATEN_ZEILEN = 5;
     protected static final int DREIER_POULE_DATEN_ZEILEN = 3;

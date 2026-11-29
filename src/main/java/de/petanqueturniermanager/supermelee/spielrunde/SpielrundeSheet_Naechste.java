@@ -32,6 +32,7 @@ import de.petanqueturniermanager.supermelee.endrangliste.EndranglisteSheetUpdate
 import de.petanqueturniermanager.supermelee.konfiguration.SuperMeleeKonfigurationSheet;
 import de.petanqueturniermanager.supermelee.meldeliste.MeldeListeSheet_Update;
 import de.petanqueturniermanager.basesheet.meldeliste.TurnierSystem;
+import de.petanqueturniermanager.basesheet.spielrunde.RundenErgebnisPruefung;
 import de.petanqueturniermanager.supermelee.spieltagrangliste.SpieltagRanglisteSheet;
 import de.petanqueturniermanager.supermelee.spieltagrangliste.SpieltagRanglisteSheetUpdate;
 
@@ -197,7 +198,14 @@ public class SpielrundeSheet_Naechste extends SheetRunner
 		}
 
 		int neueSpielrunde = aktuelleSpielrunde.getNr();
-		if (getSheetHelper().findByName(getSheetName(getSpielTag(), getSpielRundeNr())) != null) {
+		XSpreadsheet aktuellesSheet = getSheetHelper().findByName(getSheetName(getSpielTag(), getSpielRundeNr()));
+		if (aktuellesSheet != null) {
+			// Aktuelle Runde vorhanden → offene Ergebnisse nur nach Rückfrage übergehen
+			if (!RundenErgebnisPruefung.darfFortfahren(getWorkingSpreadsheet(), SupermeleeRundenErgebnisse
+					.runde(getWorkingSpreadsheet(), getSpielTag(), aktuelleSpielrunde.getNr()))) {
+				getSheetHelper().setActiveSheet(aktuellesSheet);
+				return false;
+			}
 			neueSpielrunde++;
 		}
 

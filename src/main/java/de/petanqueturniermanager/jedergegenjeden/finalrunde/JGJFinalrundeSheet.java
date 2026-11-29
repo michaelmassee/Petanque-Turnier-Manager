@@ -14,6 +14,8 @@ import com.sun.star.sheet.XSpreadsheet;
 import de.petanqueturniermanager.SheetRunner;
 import de.petanqueturniermanager.algorithmen.common.GruppenAufteilungRechner;
 import de.petanqueturniermanager.basesheet.meldeliste.TurnierSystem;
+import de.petanqueturniermanager.basesheet.spielrunde.ErgebnisPaarung;
+import de.petanqueturniermanager.basesheet.spielrunde.RundenErgebnisPruefung;
 import de.petanqueturniermanager.comp.WorkingSpreadsheet;
 import de.petanqueturniermanager.exception.GenerateException;
 import de.petanqueturniermanager.helper.ISheet;
@@ -24,11 +26,11 @@ import de.petanqueturniermanager.helper.msgbox.MessageBoxResult;
 import de.petanqueturniermanager.helper.msgbox.MessageBoxTypeEnum;
 import de.petanqueturniermanager.helper.sheet.DefaultSheetPos;
 import de.petanqueturniermanager.helper.sheet.SheetMetadataHelper;
+import de.petanqueturniermanager.jedergegenjeden.spielplan.JGJSpielPlanSheet;
 import de.petanqueturniermanager.helper.sheet.TurnierSheet;
 import de.petanqueturniermanager.jedergegenjeden.konfiguration.JGJKonfigurationSheet;
 import de.petanqueturniermanager.jedergegenjeden.meldeliste.JGJMeldeListeSheet_Update;
 import de.petanqueturniermanager.jedergegenjeden.rangliste.JGJGesamtranglisteSheet;
-import de.petanqueturniermanager.jedergegenjeden.rangliste.JGJRanglisteRechner;
 import de.petanqueturniermanager.jedergegenjeden.rangliste.JGJRanglisteRechner.TeamStats;
 import de.petanqueturniermanager.ko.KoTurnierbaumSheet;
 import de.petanqueturniermanager.model.TeamMeldungen;
@@ -63,6 +65,10 @@ public class JGJFinalrundeSheet extends SheetRunner implements ISheet, PtmOnline
 	@Override
 	public void doRun() throws GenerateException {
 		processBoxinfo("processbox.jgj.finalrunde.erstellen");
+
+		if (!RundenErgebnisPruefung.darfFortfahren(getWorkingSpreadsheet(), spielplanPaarungen())) {
+			return;
+		}
 
 		if (!pruefeUndAktualisiereGesamtrangliste()) {
 			return;
@@ -183,5 +189,15 @@ public class JGJFinalrundeSheet extends SheetRunner implements ISheet, PtmOnline
 				getSheetHelper().removeSheet(sheetName);
 			}
 		}
+	}
+
+	/**
+	 * Paarungen des Spielplans – für die Einteilung der Finalgruppen zählt jedes Ergebnis.
+	 */
+	private List<ErgebnisPaarung> spielplanPaarungen() {
+		XSpreadsheet spielplan = SheetMetadataHelper.findeSheetUndHeile(
+				getWorkingSpreadsheet().getWorkingSpreadsheetDocument(), SheetMetadataHelper.SCHLUESSEL_JGJ_SPIELPLAN,
+				JGJSpielPlanSheet.LEGACY_SHEET_NAMEN);
+		return RundenErgebnisPruefung.leseBlatt(getWorkingSpreadsheet(), spielplan, JGJSpielPlanSheet.ERGEBNIS_LAYOUT);
 	}
 }

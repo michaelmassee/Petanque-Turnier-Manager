@@ -34,6 +34,7 @@ import de.petanqueturniermanager.helper.msgbox.MessageBoxTypeEnum;
 import de.petanqueturniermanager.helper.msgbox.ProcessBox;
 import de.petanqueturniermanager.helper.position.Position;
 import de.petanqueturniermanager.helper.position.RangePosition;
+import de.petanqueturniermanager.basesheet.spielrunde.ErgebnisBlattLayout;
 import de.petanqueturniermanager.basesheet.spielrunde.SpielrundeFooterHelper;
 import de.petanqueturniermanager.basesheet.spielrunde.SpielrundeHelper;
 import de.petanqueturniermanager.helper.print.PrintArea;
@@ -88,6 +89,11 @@ public class JGJSpielPlanSheet extends SheetRunner implements ISheet, PtmOnlineL
 	public static final int SPIELPNKT_A_SPALTE = NAME_B_SPALTE + 1;
 	public static final int SPIELPNKT_B_SPALTE = SPIELPNKT_A_SPALTE + 1;
 	public static final int EINGABE_VALIDIERUNG_SPALTE = SPIELPNKT_B_SPALTE + 1;
+
+	/** Lage der Paarungen und Ergebnisse für die Prüfung vor der Finalrunde. */
+	public static final ErgebnisBlattLayout ERGEBNIS_LAYOUT = ErgebnisBlattLayout.einspaltig(
+			ERSTE_SPIELTAG_DATEN_ZEILE, SPIEL_NR_SPALTE, ErgebnisBlattLayout.KEY_SPIEL, NAME_A_SPALTE, NAME_B_SPALTE,
+			SPIELPNKT_A_SPALTE, SPIELPNKT_B_SPALTE);
 
 	private static final int PUNKTE_NR_WIDTH = AbstractSuperMeleeRanglisteFormatter.ENDSUMME_NUMBER_WIDTH;
 

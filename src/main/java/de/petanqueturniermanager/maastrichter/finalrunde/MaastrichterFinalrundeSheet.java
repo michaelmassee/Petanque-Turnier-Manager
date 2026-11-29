@@ -38,7 +38,10 @@ import de.petanqueturniermanager.model.Team;
 import de.petanqueturniermanager.model.TeamMeldungen;
 import de.petanqueturniermanager.maastrichter.meldeliste.MaastrichterMeldeListeSheetUpdate;
 import de.petanqueturniermanager.basesheet.meldeliste.TurnierSystem;
+import de.petanqueturniermanager.basesheet.spielrunde.ErgebnisPaarung;
+import de.petanqueturniermanager.basesheet.spielrunde.RundenErgebnisPruefung;
 import de.petanqueturniermanager.ptmonline.PtmOnlineLiveAusloeser;
+import de.petanqueturniermanager.schweizer.spielrunde.SchweizerAbstractSpielrundeSheet;
 
 /**
  * Erstellt die Finalrundenblätter (A-Finale, B-Finale, C-Finale, D-Finale) für das
@@ -92,6 +95,10 @@ public class MaastrichterFinalrundeSheet extends SheetRunner implements ISheet, 
 	@Override
 	public void doRun() throws GenerateException {
 		processBoxinfo("processbox.maastrichter.finalrunde.erstellen");
+
+		if (!RundenErgebnisPruefung.darfFortfahren(getWorkingSpreadsheet(), vorrundenPaarungen())) {
+			return;
+		}
 
 		MaastrichterVorrundenRanglisteSheetUpdate ranglisteUpdate = pruefeUndAktualisiereVorrundenRangliste();
 		if (ranglisteUpdate == null) {
@@ -217,6 +224,22 @@ public class MaastrichterFinalrundeSheet extends SheetRunner implements ISheet, 
 	}
 
 	private record Finalgruppe(String buchstabe, TeamMeldungen teams) {}
+
+	/**
+	 * Paarungen aller Vorrunden – für die Setzliste der Finalrunden zählt jedes Ergebnis.
+	 */
+	private List<ErgebnisPaarung> vorrundenPaarungen() {
+		var xDoc = getWorkingSpreadsheet().getWorkingSpreadsheetDocument();
+		List<ErgebnisPaarung> paarungen = new ArrayList<>();
+		for (int runde = 1;; runde++) {
+			var vorrunde = SheetMetadataHelper.findeSheet(xDoc, SheetMetadataHelper.schluesselMaastrichterVorrunde(runde));
+			if (vorrunde.isEmpty()) {
+				return paarungen;
+			}
+			paarungen.addAll(RundenErgebnisPruefung.leseBlatt(getWorkingSpreadsheet(), vorrunde.get(),
+					SchweizerAbstractSpielrundeSheet.ERGEBNIS_LAYOUT));
+		}
+	}
 
 	private boolean irgendeinFinaleSheetVorhanden() throws GenerateException {
 		for (char c = 'A'; c <= 'Z'; c++) {

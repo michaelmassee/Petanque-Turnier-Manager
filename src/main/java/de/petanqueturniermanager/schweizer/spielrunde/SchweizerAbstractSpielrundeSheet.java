@@ -43,6 +43,7 @@ import de.petanqueturniermanager.basesheet.meldeliste.TeamAnzeige;
 import de.petanqueturniermanager.basesheet.meldeliste.MeldelisteUuidIndex;
 import de.petanqueturniermanager.basesheet.meldeliste.TeamAnzeigeHelper;
 import de.petanqueturniermanager.basesheet.meldeliste.TurnierSystem;
+import de.petanqueturniermanager.basesheet.spielrunde.ErgebnisBlattLayout;
 import de.petanqueturniermanager.basesheet.spielrunde.IZeitplanSpielrundeSheet;
 import de.petanqueturniermanager.basesheet.spielrunde.SpielrundeFooterHelper;
 import de.petanqueturniermanager.basesheet.spielrunde.SpielrundeHelper;
@@ -54,7 +55,6 @@ import de.petanqueturniermanager.helper.border.BorderFactory;
 import de.petanqueturniermanager.helper.cellstyle.SpielrundeHintergrundFarbeGeradeStyle;
 import de.petanqueturniermanager.helper.cellstyle.SpielrundeHintergrundFarbeUnGeradeStyle;
 import de.petanqueturniermanager.helper.cellvalue.StringCellValue;
-import de.petanqueturniermanager.helper.cellvalue.properties.ColumnProperties;
 import de.petanqueturniermanager.helper.i18n.I18n;
 import de.petanqueturniermanager.helper.i18n.SheetNamen;
 import de.petanqueturniermanager.helper.msgbox.MessageBox;
@@ -117,6 +117,11 @@ public abstract class SchweizerAbstractSpielrundeSheet extends SheetRunner imple
 	 */
 	public static final int ZEIT_SPALTE = ERG_TEAM_B_SPALTE + 1;
 	public static final int FEHLER_SPALTE = ZEIT_SPALTE + 1;
+
+	/** Lage der Paarungen und Ergebnisse für die Prüfung vor der nächsten Runde. */
+	public static final ErgebnisBlattLayout ERGEBNIS_LAYOUT = ErgebnisBlattLayout.einspaltig(ERSTE_DATEN_ZEILE,
+			BAHN_NR_SPALTE, ErgebnisBlattLayout.KEY_NR, TEAM_A_SPALTE, TEAM_B_SPALTE, ERG_TEAM_A_SPALTE,
+			ERG_TEAM_B_SPALTE);
 
 	private final SchweizerKonfigurationSheet konfigurationSheet;
 	private final SchweizerMeldeListeSheetUpdate meldeListe;

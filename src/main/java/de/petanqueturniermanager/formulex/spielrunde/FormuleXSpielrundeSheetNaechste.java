@@ -4,11 +4,13 @@
 package de.petanqueturniermanager.formulex.spielrunde;
 
 import java.util.HashSet;
+import java.util.List;
 import java.util.Set;
 
 import com.sun.star.sheet.XSpreadsheet;
 
-import de.petanqueturniermanager.basesheet.spielrunde.ErgebnisEingabe;
+import de.petanqueturniermanager.basesheet.spielrunde.ErgebnisPaarung;
+import de.petanqueturniermanager.basesheet.spielrunde.RundenErgebnisPruefung;
 import de.petanqueturniermanager.comp.WorkingSpreadsheet;
 import de.petanqueturniermanager.exception.GenerateException;
 import de.petanqueturniermanager.formulex.rangliste.FormuleXRanglisteSheetUpdate;
@@ -16,12 +18,8 @@ import de.petanqueturniermanager.helper.i18n.I18n;
 import de.petanqueturniermanager.helper.msgbox.MessageBox;
 import de.petanqueturniermanager.helper.msgbox.MessageBoxResult;
 import de.petanqueturniermanager.helper.msgbox.MessageBoxTypeEnum;
-import de.petanqueturniermanager.helper.position.RangePosition;
 import de.petanqueturniermanager.helper.rangliste.IRanglistenAktualisierer;
-import de.petanqueturniermanager.helper.sheet.RangeHelper;
 import de.petanqueturniermanager.helper.sheet.SheetMetadataHelper;
-import de.petanqueturniermanager.helper.sheet.rangedata.RangeData;
-import de.petanqueturniermanager.helper.sheet.rangedata.RowData;
 import de.petanqueturniermanager.model.TeamMeldungen;
 import de.petanqueturniermanager.ptmonline.PtmOnlineSpielrundeSync;
 import de.petanqueturniermanager.ptmonline.PtmOnlineTurnierstart;
@@ -103,12 +101,8 @@ public class FormuleXSpielrundeSheetNaechste extends FormuleXAbstractSpielrundeS
 
         int neueSpielrundeNr = aktuelleSpielrunde.getNr();
         if (getXSpreadSheet() != null) {
-            if (!alleErgebnisseEingetragen(aktuelleSpielrunde)) {
+            if (!RundenErgebnisPruefung.darfFortfahren(getWorkingSpreadsheet(), ergebnisPaarungen(aktuelleSpielrunde))) {
                 getSheetHelper().setActiveSheet(getXSpreadSheet());
-                MessageBox.from(getxContext(), MessageBoxTypeEnum.ERROR_OK)
-                        .caption(I18n.get("msg.caption.naechste.runde.nicht.moeglich"))
-                        .message(I18n.get("msg.text.naechste.runde.ergebnisse.fehlen", aktuelleSpielrunde.getNr()))
-                        .show();
                 return false;
             }
             neueSpielrundeNr++;
@@ -148,34 +142,10 @@ public class FormuleXSpielrundeSheetNaechste extends FormuleXAbstractSpielrundeS
         return () -> new FormuleXRanglisteSheetUpdate(getWorkingSpreadsheet()).doRun();
     }
 
-    private boolean alleErgebnisseEingetragen(SpielRundeNr spielRundeNr) throws GenerateException {
-        var xDoc = getWorkingSpreadsheet().getWorkingSpreadsheetDocument();
-        XSpreadsheet sheet = SheetMetadataHelper.findeSheetUndHeile(xDoc,
+    private List<ErgebnisPaarung> ergebnisPaarungen(SpielRundeNr spielRundeNr) {
+        XSpreadsheet sheet = SheetMetadataHelper.findeSheetUndHeile(
+                getWorkingSpreadsheet().getWorkingSpreadsheetDocument(),
                 getSpielrundeSchluessel(spielRundeNr.getNr()), getSheetName(spielRundeNr));
-        if (sheet == null) {
-            return true;
-        }
-        RangePosition readRange = RangePosition.from(TEAM_A_SPALTE, ERSTE_DATEN_ZEILE, ERG_TEAM_B_SPALTE,
-                ERSTE_DATEN_ZEILE + 999);
-        RangeData rowsData = RangeHelper
-                .from(sheet, getWorkingSpreadsheet().getWorkingSpreadsheetDocument(), readRange).getDataFromRange();
-
-        for (RowData row : rowsData) {
-            if (row.size() < 2) {
-                break;
-            }
-            int nrA = row.get(0).getIntVal(0);
-            if (nrA <= 0) {
-                break;
-            }
-            int nrB = row.get(1).getIntVal(0);
-            if (nrB <= 0) {
-                continue; // Freilos-Zeile, kein Ergebnis nötig
-            }
-            if (!ErgebnisEingabe.istEingetragen(row.get(2), row.get(3))) {
-                return false;
-            }
-        }
-        return true;
+        return RundenErgebnisPruefung.leseBlatt(getWorkingSpreadsheet(), sheet, ERGEBNIS_LAYOUT);
     }
 }

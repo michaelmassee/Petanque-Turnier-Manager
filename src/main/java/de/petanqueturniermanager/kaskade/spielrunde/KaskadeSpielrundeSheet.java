@@ -34,7 +34,9 @@ import de.petanqueturniermanager.basesheet.meldeliste.MeldeListeHelper;
 import de.petanqueturniermanager.basesheet.meldeliste.MeldelisteUuidIndex;
 import de.petanqueturniermanager.basesheet.meldeliste.TeamNummernVergabe;
 import de.petanqueturniermanager.basesheet.meldeliste.TurnierSystem;
-import de.petanqueturniermanager.basesheet.spielrunde.ErgebnisEingabe;
+import de.petanqueturniermanager.basesheet.spielrunde.ErgebnisBlattLayout;
+import de.petanqueturniermanager.basesheet.spielrunde.ErgebnisPaarung;
+import de.petanqueturniermanager.basesheet.spielrunde.RundenErgebnisPruefung;
 import de.petanqueturniermanager.basesheet.spielrunde.SpielrundeFooterHelper;
 import de.petanqueturniermanager.basesheet.spielrunde.SpielrundeHelper;
 import de.petanqueturniermanager.comp.WorkingSpreadsheet;
@@ -97,6 +99,11 @@ public class KaskadeSpielrundeSheet extends SheetRunner implements ISheet, PtmOn
     public static final int ZWEITE_HEADER_ZEILE = 1;
     public static final int ERSTE_DATEN_ZEILE   = ZWEITE_HEADER_ZEILE + 1;
 
+    /** Lage der Paarungen und Ergebnisse für die Prüfung vor der nächsten Runde. */
+    public static final ErgebnisBlattLayout ERGEBNIS_LAYOUT = ErgebnisBlattLayout.einspaltig(ERSTE_DATEN_ZEILE,
+            SPIEL_NR_SPALTE, ErgebnisBlattLayout.KEY_SPIEL, TEAM_A_SPALTE, TEAM_B_SPALTE, ERG_TEAM_A_SPALTE,
+            ERG_TEAM_B_SPALTE);
+
     private static final int CHARHEIGHT_NR              = 18;
     private static final int CHARHEIGHT_TEAM            = 28;
     private static final int CHARHEIGHT_ERGEBNIS        = 28;
@@ -155,23 +162,21 @@ public class KaskadeSpielrundeSheet extends SheetRunner implements ISheet, PtmOn
             return;
         }
 
+        // Auch vor den KO-Feldern: die letzte Kaskadenrunde entscheidet über die Feldzuordnung.
+        if (aktiveRunde > 0 && !RundenErgebnisPruefung.darfFortfahren(getWorkingSpreadsheet(),
+                ergebnisPaarungen(aktiveRunde))) {
+            var aktuelleSheet = getXSpreadSheet();
+            if (aktuelleSheet != null) {
+                getSheetHelper().setActiveSheet(aktuelleSheet);
+            }
+            return;
+        }
+
         if (aktiveRunde >= anzahlKaskaden) {
             processBoxinfo("kaskade.spielrunde.alle.kaskaden.abgeschlossen", anzahlKaskaden);
             // KaskadeKoFeldSheet erstellt zuerst intern die Gruppenrangliste, dann alle KO-Felder
             new KaskadeKoFeldSheet(getWorkingSpreadsheet()).doRun();
             konfigurationSheet.setKoFelderErstellt(true);
-            return;
-        }
-
-        if (aktiveRunde > 0 && !alleErgebnisseEingetragen(aktiveRunde)) {
-            var aktuelleSheet = getXSpreadSheet();
-            if (aktuelleSheet != null) {
-                getSheetHelper().setActiveSheet(aktuelleSheet);
-            }
-            MessageBox.from(getxContext(), MessageBoxTypeEnum.ERROR_OK)
-                    .caption(I18n.get("msg.caption.naechste.runde.nicht.moeglich"))
-                    .message(I18n.get("kaskade.spielrunde.fehler.ergebnisse.fehlen", aktiveRunde))
-                    .show();
             return;
         }
 
@@ -686,36 +691,10 @@ public class KaskadeSpielrundeSheet extends SheetRunner implements ISheet, PtmOn
         return ERSTE_DATEN_ZEILE + nrDaten.size() - 1;
     }
 
-    /**
-     * Prüft ob in der Kaskadenrunde {@code rundeNr} alle Spiele (außer Freilose) ein Ergebnis haben.
-     */
-    private boolean alleErgebnisseEingetragen(int rundeNr) throws GenerateException {
-        var xDoc  = getWorkingSpreadsheet().getWorkingSpreadsheetDocument();
-        var sheet = SheetMetadataHelper.findeSheetUndHeile(xDoc,
+    private List<ErgebnisPaarung> ergebnisPaarungen(int rundeNr) {
+        var sheet = SheetMetadataHelper.findeSheetUndHeile(getWorkingSpreadsheet().getWorkingSpreadsheetDocument(),
                 SheetMetadataHelper.schluesselKaskadenRunde(rundeNr), SheetNamen.kaskadenRunde(rundeNr));
-        if (sheet == null) {
-            return true;
-        }
-
-        // Lese SPIEL_NR..ERG_TEAM_B (relative Offsets: 0=NR, 1=TeamA, 2=TeamB, 3=ErgA, 4=ErgB)
-        var readRange = RangePosition.from(SPIEL_NR_SPALTE, ERSTE_DATEN_ZEILE, ERG_TEAM_B_SPALTE,
-                ERSTE_DATEN_ZEILE + 999);
-        var rowsData = RangeHelper.from(sheet, xDoc, readRange).getDataFromRange();
-
-        for (var row : rowsData) {
-            if (row.size() < 2 || row.get(0).getIntVal(0) <= 0) {
-                break; // Ende der Daten
-            }
-            // Freilos-Zeile: Team B leer
-            var teamBStr = row.get(2).getStringVal();
-            if (teamBStr == null || teamBStr.isEmpty()) {
-                continue;
-            }
-            if (!ErgebnisEingabe.istEingetragen(row.get(3), row.get(4))) {
-                return false;
-            }
-        }
-        return true;
+        return RundenErgebnisPruefung.leseBlatt(getWorkingSpreadsheet(), sheet, ERGEBNIS_LAYOUT);
     }
 
     /**

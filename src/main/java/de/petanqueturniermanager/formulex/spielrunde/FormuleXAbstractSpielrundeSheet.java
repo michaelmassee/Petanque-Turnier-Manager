@@ -37,11 +37,11 @@ import de.petanqueturniermanager.algorithmen.formulex.FormuleXErgebnis;
 import de.petanqueturniermanager.algorithmen.formulex.FormuleXRanglisteRechner;
 import de.petanqueturniermanager.algorithmen.formulex.FormuleXTeamErgebnis;
 import de.petanqueturniermanager.basesheet.SheetTabFarben;
-import de.petanqueturniermanager.basesheet.konfiguration.IZeitplanPropertiesSpalte;
 import de.petanqueturniermanager.basesheet.meldeliste.MeldeListeHelper;
 import de.petanqueturniermanager.basesheet.meldeliste.MeldelisteUuidIndex;
 import de.petanqueturniermanager.basesheet.meldeliste.TurnierSystem;
 import de.petanqueturniermanager.basesheet.meldeliste.WertungsTeilnehmer;
+import de.petanqueturniermanager.basesheet.spielrunde.ErgebnisBlattLayout;
 import de.petanqueturniermanager.basesheet.spielrunde.IZeitplanSpielrundeSheet;
 import de.petanqueturniermanager.basesheet.spielrunde.SpielrundeFooterHelper;
 import de.petanqueturniermanager.basesheet.spielrunde.SpielrundeHelper;
@@ -110,6 +110,11 @@ public abstract class FormuleXAbstractSpielrundeSheet extends SheetRunner implem
      */
     public static final int ZEIT_SPALTE = ERG_TEAM_B_SPALTE + 1;
     public static final int FEHLER_SPALTE = ZEIT_SPALTE + 1;
+
+    /** Lage der Paarungen und Ergebnisse für die Prüfung vor der nächsten Runde. */
+    public static final ErgebnisBlattLayout ERGEBNIS_LAYOUT = ErgebnisBlattLayout.einspaltig(ERSTE_DATEN_ZEILE,
+            BAHN_NR_SPALTE, ErgebnisBlattLayout.KEY_NR, TEAM_A_SPALTE, TEAM_B_SPALTE, ERG_TEAM_A_SPALTE,
+            ERG_TEAM_B_SPALTE);
 
     private static final int MIN_MELDUNGEN = 4;
 

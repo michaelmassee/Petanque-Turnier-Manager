@@ -1,6 +1,7 @@
 package de.petanqueturniermanager.schweizer.spielrunde;
 
 import java.util.HashSet;
+import java.util.List;
 import java.util.Set;
 
 import com.sun.star.sheet.XSpreadsheet;
@@ -12,12 +13,8 @@ import de.petanqueturniermanager.helper.i18n.I18n;
 import de.petanqueturniermanager.helper.msgbox.MessageBox;
 import de.petanqueturniermanager.helper.msgbox.MessageBoxResult;
 import de.petanqueturniermanager.helper.msgbox.MessageBoxTypeEnum;
-import de.petanqueturniermanager.helper.position.RangePosition;
 import de.petanqueturniermanager.helper.rangliste.IRanglistenAktualisierer;
-import de.petanqueturniermanager.helper.sheet.RangeHelper;
 import de.petanqueturniermanager.helper.sheet.SheetMetadataHelper;
-import de.petanqueturniermanager.helper.sheet.rangedata.RangeData;
-import de.petanqueturniermanager.helper.sheet.rangedata.RowData;
 import de.petanqueturniermanager.model.TeamMeldungen;
 import de.petanqueturniermanager.ptmonline.PtmOnlineSpielrundeSync;
 import de.petanqueturniermanager.ptmonline.PtmOnlineTurnierstart;
@@ -25,7 +22,8 @@ import de.petanqueturniermanager.ptmonline.Rundenstart;
 import de.petanqueturniermanager.schweizer.rangliste.SchweizerRanglisteSheetUpdate;
 import de.petanqueturniermanager.supermelee.SpielRundeNr;
 import de.petanqueturniermanager.basesheet.meldeliste.TurnierSystem;
-import de.petanqueturniermanager.basesheet.spielrunde.ErgebnisEingabe;
+import de.petanqueturniermanager.basesheet.spielrunde.ErgebnisPaarung;
+import de.petanqueturniermanager.basesheet.spielrunde.RundenErgebnisPruefung;
 
 /**
  * Erstellung 26.03.2024 / Michael Massee
@@ -105,13 +103,9 @@ public class SchweizerSpielrundeSheetNaechste extends SchweizerAbstractSpielrund
 		// Ermitteln ob es eine aktuelle Runde gibt (= Sheet vorhanden); Metadaten-first via getXSpreadSheet()
 		int neueSpielrunde = aktuelleSpielrunde.getNr();
 		if (getXSpreadSheet() != null) {
-			// Aktuelle Runde vorhanden → prüfen ob alle Ergebnisse eingetragen sind
-			if (!alleErgebnisseEingetragen(aktuelleSpielrunde)) {
+			// Aktuelle Runde vorhanden → offene Ergebnisse nur nach Rückfrage übergehen
+			if (!RundenErgebnisPruefung.darfFortfahren(getWorkingSpreadsheet(), ergebnisPaarungen(aktuelleSpielrunde))) {
 				getSheetHelper().setActiveSheet(getXSpreadSheet());
-				MessageBox.from(getxContext(), MessageBoxTypeEnum.ERROR_OK)
-						.caption(I18n.get("msg.caption.naechste.runde.nicht.moeglich"))
-						.message(I18n.get("msg.text.naechste.runde.ergebnisse.fehlen", aktuelleSpielrunde.getNr()))
-						.show();
 				return false;
 			}
 			neueSpielrunde++;
@@ -176,47 +170,11 @@ public class SchweizerSpielrundeSheetNaechste extends SchweizerAbstractSpielrund
 		return () -> new SchweizerRanglisteSheetUpdate(getWorkingSpreadsheet()).doRun();
 	}
 
-	/**
-	 * Prüft ob in der angegebenen Runde alle Paarungen (ohne Freilos) ein Ergebnis haben.
-	 * Eingetragen bedeutet: beide Ergebniszellen enthalten eine Zahl ({@link ErgebnisEingabe}).
-	 */
-	private boolean alleErgebnisseEingetragen(SpielRundeNr spielRundeNr) throws GenerateException {
-		var xDoc = getWorkingSpreadsheet().getWorkingSpreadsheetDocument();
-		XSpreadsheet sheet = SheetMetadataHelper.findeSheetUndHeile(xDoc,
+	private List<ErgebnisPaarung> ergebnisPaarungen(SpielRundeNr spielRundeNr) {
+		XSpreadsheet sheet = SheetMetadataHelper.findeSheetUndHeile(
+				getWorkingSpreadsheet().getWorkingSpreadsheetDocument(),
 				getSpielrundeSchluessel(spielRundeNr.getNr()), getSheetName(spielRundeNr));
-		if (sheet == null) {
-			return true;
-		}
-		RangePosition readRange = RangePosition.from(TEAM_A_SPALTE, ERSTE_DATEN_ZEILE, ERG_TEAM_B_SPALTE,
-				ERSTE_DATEN_ZEILE + 999);
-		RangeData rowsData = RangeHelper
-				.from(sheet, getWorkingSpreadsheet().getWorkingSpreadsheetDocument(), readRange).getDataFromRange();
-
-		for (RowData row : rowsData) {
-			if (row.size() < 2) {
-				break;
-			}
-			int nrA = row.get(0).getIntVal(0);
-			if (nrA <= 0) {
-				// Name statt Zahl → keine Ergebnisprüfung möglich per int, String-Inhalt prüfen
-				String valA = row.get(0).getStringVal();
-				if (valA == null || valA.isEmpty()) {
-					break; // Ende der Daten
-				}
-			}
-			// Team B: leer = Freilos, Freilos braucht kein Ergebnis
-			int nrB = row.get(1).getIntVal(0);
-			if (nrB <= 0) {
-				String valB = row.get(1).getStringVal();
-				if (valB == null || valB.isEmpty()) {
-					continue; // Freilos-Zeile
-				}
-			}
-			if (!ErgebnisEingabe.istEingetragen(row.get(2), row.get(3))) {
-				return false;
-			}
-		}
-		return true;
+		return RundenErgebnisPruefung.leseBlatt(getWorkingSpreadsheet(), sheet, ERGEBNIS_LAYOUT);
 	}
 
 }

@@ -1,5 +1,8 @@
 package de.petanqueturniermanager.supermelee.spielrunde;
 
+import java.util.List;
+
+import de.petanqueturniermanager.basesheet.spielrunde.ErgebnisBlattLayout;
 import de.petanqueturniermanager.helper.i18n.SheetNamen;
 
 /** Gemeinsame Konstanten für Supermelee-Spielrunden-Sheets. */
@@ -33,4 +36,11 @@ public interface SpielrundeSheetKonstanten {
 	int SPALTE_VERTIKALE_ERGEBNISSE_BA_NR = ERSTE_SPALTE_VERTIKALE_ERGEBNISSE + 4;
 
 	int LETZTE_SPALTE = ERSTE_SPIELERNR_SPALTE + 5;
+
+	/** Lage der Paarungen (Spielernamen je Team) und Ergebnisse für die Prüfung vor der nächsten Runde. */
+	ErgebnisBlattLayout ERGEBNIS_LAYOUT = new ErgebnisBlattLayout(ERSTE_DATEN_ZEILE, NUMMER_SPALTE_RUNDESPIELPLAN,
+			ErgebnisBlattLayout.KEY_NR,
+			List.of(ERSTE_SPALTE_RUNDESPIELPLAN, ERSTE_SPALTE_RUNDESPIELPLAN + 1, ERSTE_SPALTE_RUNDESPIELPLAN + 2),
+			List.of(ERSTE_SPALTE_RUNDESPIELPLAN + 3, ERSTE_SPALTE_RUNDESPIELPLAN + 4, ERSTE_SPALTE_RUNDESPIELPLAN + 5),
+			ERSTE_SPALTE_ERGEBNISSE, ERSTE_SPALTE_ERGEBNISSE + 1);
 }
