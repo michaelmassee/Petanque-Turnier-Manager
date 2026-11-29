@@ -487,9 +487,12 @@ public final class RegistrationImportTask {
         // Nur lesen: Zeilen ohne UUID sind nicht verknüpft, ihre UUID entsteht erst beim Abgleich.
         Map<Integer, String> uuidProZeile = vorhandeneUuidsProZeile(ziel);
         Map<String, String> onlineIdProUuid = mapping.getOnlineIdsProUuid();
+        Set<String> lokaleUuids = uuidProZeile.values().stream().filter(Objects::nonNull)
+                .collect(Collectors.toUnmodifiableSet());
         List<String> fehlend = new ArrayList<>();
         for (RegistrationDto reg : registrations) {
-            if (!istImportierbar(reg) || mapping.istBereitsImportiert(reg.id())) {
+            if (!istImportierbar(reg) || mapping.istBereitsImportiert(reg.id())
+                    || stammtAusDerMeldeliste(reg, lokaleUuids)) {
                 continue;
             }
             boolean freieZeileVorhanden = vorhandeneZeilen
@@ -501,6 +504,16 @@ public final class RegistrationImportTask {
         }
         aktualisiereKontoKonflikte(mapping, abruf.konflikte());
         return new Vorabcheck(fehlend, anmeldungOnlineGeschlossen(abruf.stand()));
+    }
+
+    /**
+     * Die Anmeldung hat der Hintergrund-Abgleich aus einer Zeile der Meldeliste online angelegt: Sie trägt deren lokale
+     * UUID. Die Zuordnung hält das Dokument erst fest, wenn es die Antwort des Anlage-Auftrags anwendet – startet die
+     * Turnierleitung das Turnier vorher, fehlte die Anmeldung sonst scheinbar in der Meldeliste.
+     */
+    static boolean stammtAusDerMeldeliste(RegistrationDto registration, Set<String> lokaleUuids) {
+        return registration.localRegistrationUuid() != null
+                && lokaleUuids.contains(registration.localRegistrationUuid());
     }
 
     /**

@@ -288,6 +288,26 @@ class PtmOnlineAbgleichSheetRunnerUITest extends BaseCalcUITest {
         assertThat(mapping.getLastSync()).as("späterer Abgleich ruft die fehlenden weiter ab").isEmpty();
     }
 
+    /**
+     * Regression: Der Hintergrund-Abgleich hat eine lokal erfasste Meldung online angelegt, das Dokument hat die
+     * Antwort aber noch nicht angewendet. Die Prüfung vor dem Turnierstart erkennt die Anmeldung an ihrer lokalen UUID
+     * und meldet sie nicht als fehlend.
+     */
+    @Test
+    void pruefungVorTurnierstartUebergehtOnlineAngelegteLokaleMeldung() throws Exception {
+        server.close();
+        server = new PtmOnlineTestServer(TURNIER_ID, """
+                {"registrations":[
+                  {"id":"r9","tournamentId":"t1","firstName":"Hans","lastName":"Müller","status":"confirmed",
+                   "localRegistrationUuid":"%s"}
+                ]}""".formatted(uuidVonHans()));
+
+        List<String> fehlend = RegistrationImportTask.pruefeVorTurnierstart(server.zugangsdaten(), mapping,
+                TURNIER_ID, ziel).fehlend();
+
+        assertThat(fehlend).as("aus der Meldeliste angelegte Anmeldung fehlt nicht").isEmpty();
+    }
+
     /** Rundenstart meldet die lokale Setzposition (Meldeliste ist Master), nicht die Team-Nr. */
     @Test
     void rundenstartMeldetLokaleSetzpositionStattTeamNr() throws Exception {
