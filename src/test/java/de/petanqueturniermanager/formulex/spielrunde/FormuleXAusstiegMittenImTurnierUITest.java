@@ -94,7 +94,7 @@ public class FormuleXAusstiegMittenImTurnierUITest extends BaseCalcUITest {
         FormuleXRanglisteSheet ranglisteSheet = new FormuleXRanglisteSheet(wkingSpreadsheet);
         ranglisteSheet.doRun();
 
-        XSpreadsheet rangliste = sheetHlp.findByName(de.petanqueturniermanager.helper.i18n.SheetNamen.formulexRangliste());
+        XSpreadsheet rangliste = sheetHlp.findByName(de.petanqueturniermanager.helper.i18n.SheetNamen.rangliste());
         assertThat(rangliste).as("Rangliste-Sheet").isNotNull();
 
         RangePosition ranglisteRange = RangePosition.from(
@@ -202,7 +202,7 @@ public class FormuleXAusstiegMittenImTurnierUITest extends BaseCalcUITest {
 
         new FormuleXRanglisteSheet(wkingSpreadsheet).doRun();
         XSpreadsheet rangliste = sheetHlp.findByName(
-                de.petanqueturniermanager.helper.i18n.SheetNamen.formulexRangliste());
+                de.petanqueturniermanager.helper.i18n.SheetNamen.rangliste());
         RangeData ranglisteData = RangeHelper.from(rangliste, wkingSpreadsheet.getWorkingSpreadsheetDocument(),
                 RangePosition.from(FormuleXRanglisteSheet.TEAM_NR_SPALTE, FormuleXRanglisteSheet.ERSTE_DATEN_ZEILE,
                         FormuleXRanglisteSheet.SIEGE_SPALTE, FormuleXRanglisteSheet.ERSTE_DATEN_ZEILE + ANZ_TEAMS - 1))

@@ -113,7 +113,7 @@ public class FormuleXRanglisteSheet extends SheetRunner implements IRangliste, I
         return SheetMetadataHelper.findeSheetUndHeile(
                 getWorkingSpreadsheet().getWorkingSpreadsheetDocument(),
                 SheetMetadataHelper.SCHLUESSEL_FORMULEX_RANGLISTE,
-                SheetNamen.formulexRangliste());
+                SheetNamen.rangliste());
     }
 
     @Override
@@ -130,7 +130,7 @@ public class FormuleXRanglisteSheet extends SheetRunner implements IRangliste, I
         LOGGER.debug("doRunIntern START – Thread='{}'", Thread.currentThread().getName());
         processBoxinfo("processbox.rangliste.einfuegen");
 
-        NewSheet.from(this, SheetNamen.formulexRangliste(), SheetMetadataHelper.SCHLUESSEL_FORMULEX_RANGLISTE)
+        NewSheet.from(this, SheetNamen.rangliste(), SheetMetadataHelper.SCHLUESSEL_FORMULEX_RANGLISTE)
                 .pos(DefaultSheetPos.SCHWEIZER_ENDRANGLISTE)
                 .forceCreate()
                 .hideGrid()

@@ -34,7 +34,6 @@ public final class SheetNamen {
     public static final String KEY_KASKADE_KONFIGURATION            = "sheet.name.kaskade.konfiguration";
     public static final String KEY_FORMULEX_KONFIGURATION           = "sheet.name.formulex.konfiguration";
     public static final String KEY_TRIPTETE_KONFIGURATION           = "sheet.name.triptete.konfiguration";
-    public static final String KEY_FORMULEX_RANGLISTE               = "sheet.name.formulex.rangliste";
     public static final String KEY_KO_RUNDE                        = "sheet.name.ko.runde";
     public static final String KEY_CADRAGE                          = "sheet.name.cadrage";
     public static final String KEY_VORRUNDEN_ERGEBNISSE             = "sheet.name.vorrunden.ergebnisse";
@@ -142,7 +141,6 @@ public final class SheetNamen {
     public static final String LEGACY_FORMULEX_KONFIGURATION        = "Formule X Konfiguration";
     public static final String LEGACY_TRIPTETE_KONFIGURATION         = "Trip-Tête Konfiguration";
     public static final String LEGACY_FORMULEX_SPIELRUNDE_PRAEFIX   = "Spielrunde";
-    public static final String LEGACY_FORMULEX_RANGLISTE            = "Formule X Rangliste";
     public static final String LEGACY_KASKADE_RUNDE_PRAEFIX          = "Kaskaden-Runde";
     public static final String LEGACY_KASKADE_FELD_PRAEFIX           = "Kaskade";
     public static final String LEGACY_KASKADE_FELD_SUFFIX            = "Feld";
@@ -232,10 +230,6 @@ public final class SheetNamen {
 
     public static String tripTeteKonfiguration() {
         return getOderFallback(KEY_TRIPTETE_KONFIGURATION, LEGACY_TRIPTETE_KONFIGURATION);
-    }
-
-    public static String formulexRangliste() {
-        return getOderFallback(KEY_FORMULEX_RANGLISTE, LEGACY_FORMULEX_RANGLISTE);
     }
 
     public static String koRunde() {

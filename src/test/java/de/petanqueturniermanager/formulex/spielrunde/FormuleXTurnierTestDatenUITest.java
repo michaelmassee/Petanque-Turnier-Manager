@@ -53,7 +53,7 @@ public class FormuleXTurnierTestDatenUITest extends BaseCalcUITest {
 
 		assertThat(sheetHlp.findByName(SheetNamen.meldeliste()))
 				.as("Meldeliste-Sheet muss existieren").isNotNull();
-		assertThat(sheetHlp.findByName(SheetNamen.formulexRangliste()))
+		assertThat(sheetHlp.findByName(SheetNamen.rangliste()))
 				.as("Formule-X-Rangliste-Sheet muss existieren").isNotNull();
 		assertThat(sheetHlp.findByName(SheetNamen.teilnehmer()))
 				.as("Teilnehmer-Sheet muss existieren").isNotNull();
@@ -82,7 +82,7 @@ public class FormuleXTurnierTestDatenUITest extends BaseCalcUITest {
 			erwartung.put(SheetNamen.formulexSpielrunde(runde),
 					SheetMetadataHelper.schluesselFormuleXSpielrunde(runde));
 		}
-		erwartung.put(SheetNamen.formulexRangliste(), SheetMetadataHelper.SCHLUESSEL_FORMULEX_RANGLISTE);
+		erwartung.put(SheetNamen.rangliste(), SheetMetadataHelper.SCHLUESSEL_FORMULEX_RANGLISTE);
 		erwartung.put(SheetNamen.teilnehmer(), SheetMetadataHelper.SCHLUESSEL_TEILNEHMER);
 
 		pruefeJedesBlattTraegtKorrektenSchluessel(erwartung);
@@ -124,7 +124,7 @@ public class FormuleXTurnierTestDatenUITest extends BaseCalcUITest {
 	}
 
 	private void validiereRanglistePerJson() throws GenerateException {
-		XSpreadsheet rangliste = sheetHlp.findByName(SheetNamen.formulexRangliste());
+		XSpreadsheet rangliste = sheetHlp.findByName(SheetNamen.rangliste());
 		// Rangliste: Nr/Team/Platz/Siege/Wertung/Punkte+/Punkte-/Punkte-Diff – Spalten 0..7 für 39 Teams.
 		RangePosition ranglisteRange = RangePosition.from(0, 2, 7, 2 + ANZ_TEAMS - 1);
 
@@ -148,7 +148,7 @@ public class FormuleXTurnierTestDatenUITest extends BaseCalcUITest {
 		mitKioskModus(TurnierSystem.FORMULEX, () ->
 				new FormuleXRanglisteSheetUpdate(wkingSpreadsheet).doRun());
 
-		assertThat(sheetHlp.findByName(SheetNamen.formulexRangliste()))
+		assertThat(sheetHlp.findByName(SheetNamen.rangliste()))
 				.as("FormuleX-Rangliste muss nach Kiosk-Update weiterhin existieren")
 				.isNotNull();
 	}

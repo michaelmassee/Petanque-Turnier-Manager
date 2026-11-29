@@ -254,7 +254,7 @@ public class FormuleXZeitplanUITest extends BaseCalcUITest {
 
 		new FormuleXRanglisteSheetUpdate(wkingSpreadsheet).doRun();
 
-		XSpreadsheet rangliste = sheetHlp.findByName(SheetNamen.formulexRangliste());
+		XSpreadsheet rangliste = sheetHlp.findByName(SheetNamen.rangliste());
 		assertThat(rangliste).isNotNull();
 
 		RangePosition ranglisteRange = RangePosition.from(

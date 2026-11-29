@@ -34,7 +34,7 @@ public class FormuleXExportInVerzeichnis extends AbstractExportInVerzeichnis {
 
         String meldelisteSheetName = sheetNamePerSchluessel(SheetMetadataHelper.SCHLUESSEL_FORMULEX_MELDELISTE, SheetNamen.meldeliste());
         String teilnehmerlisteSheetName = sheetNamePerSchluessel(SheetMetadataHelper.SCHLUESSEL_TEILNEHMER, SheetNamen.teilnehmer());
-        String ranglisteSheetName = sheetNamePerSchluessel(SheetMetadataHelper.SCHLUESSEL_FORMULEX_RANGLISTE, SheetNamen.formulexRangliste());
+        String ranglisteSheetName = sheetNamePerSchluessel(SheetMetadataHelper.SCHLUESSEL_FORMULEX_RANGLISTE, SheetNamen.rangliste());
         boolean meldelisteExportieren = konfiguration.isMeldelisteExportieren();
         boolean teilnehmerlisteExportieren = konfiguration.isTeilnehmerlisteExportieren();
         var spielrunden = konfiguration.isSpielrundenExportieren()
@@ -49,7 +49,7 @@ public class FormuleXExportInVerzeichnis extends AbstractExportInVerzeichnis {
         if (getFormat().istEinDokument()) {
             List<ExportHtmlSeite.Section> sections = sectionsMitOptionalerMeldelisteUndRangliste(
                     meldelisteSheetName, meldelisteExportieren, teilnehmerlisteSheetName, teilnehmerlisteExportieren,
-                    I18n.get("export.nav.formulex.rangliste"), ranglisteSheetName, null);
+                    I18n.get("export.nav.rangliste"), ranglisteSheetName, null);
             for (var runde : spielrunden) {
                 sections.add(new ExportHtmlSeite.Section("spielrunde-" + runde.rundeNr(), runde.sheetName(),
                         runde.sheetName(), null));
@@ -73,7 +73,7 @@ public class FormuleXExportInVerzeichnis extends AbstractExportInVerzeichnis {
         processBox().info(I18n.get("export.info.pdf"));
         List<Path> exportierteDateien = new ArrayList<>();
 
-        Path pdfRangliste = exportierePdfAusHtml(ranglisteSheetName, I18n.get("export.nav.formulex.rangliste"),
+        Path pdfRangliste = exportierePdfAusHtml(ranglisteSheetName, I18n.get("export.nav.rangliste"),
                 titel, turnierlogoUrl, zielVerzeichnis);
         if (pdfRangliste != null) {
             exportierteDateien.add(pdfRangliste);
@@ -82,7 +82,7 @@ public class FormuleXExportInVerzeichnis extends AbstractExportInVerzeichnis {
         processBox().info(I18n.get("export.info.html"));
         List<ExportHtmlSeite.Section> sections = sectionsMitOptionalerMeldelisteUndRangliste(
                 meldelisteSheetName, meldelisteExportieren, teilnehmerlisteSheetName, teilnehmerlisteExportieren,
-                I18n.get("export.nav.formulex.rangliste"), ranglisteSheetName, buildPdfUrl(pdfRangliste));
+                I18n.get("export.nav.rangliste"), ranglisteSheetName, buildPdfUrl(pdfRangliste));
         for (var runde : spielrunden) {
             Path pdf = exportierePdfAusHtml(runde.sheetName(), runde.sheetName(), titel, turnierlogoUrl, zielVerzeichnis);
             if (pdf != null) {

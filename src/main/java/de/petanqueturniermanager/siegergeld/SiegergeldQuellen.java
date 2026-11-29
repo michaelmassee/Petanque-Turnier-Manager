@@ -55,7 +55,7 @@ public final class SiegergeldQuellen {
 				SheetMetadataHelper.SCHLUESSEL_FORMULEX_RANGLISTE, "A",
 				FormuleXRanglisteSheet.ERSTE_DATEN_ZEILE, FormuleXRanglisteSheet.TEAM_NR_SPALTE,
 				FormuleXRanglisteSheet.TEAM_NAME_SPALTE, FormuleXRanglisteSheet.PLATZ_SPALTE,
-				SheetNamen.LEGACY_FORMULEX_RANGLISTE,
+				SheetNamen.LEGACY_RANGLISTE,
 				() -> new FormuleXMeldeListeSheetUpdate(ws).getAktiveMeldungen().size()));
 		case TRIPTETE -> Optional.of(new RanglistenSiegergeldQuelle(ws,
 				SheetMetadataHelper.SCHLUESSEL_TRIPTETE_RANGLISTE, "A",

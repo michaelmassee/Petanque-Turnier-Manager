@@ -148,8 +148,8 @@ class AlleSystemeHtmlExportSnapshotTest {
     private List<ExportHtmlSeite.Section> sectionsFormuleX() {
         return List.of(
                 section("meldeliste", SheetNamen.meldeliste(), SheetNamen.meldeliste(), null),
-                section("rangliste", SheetNamen.formulexRangliste(), SheetNamen.formulexRangliste(),
-                        "pdf/Formule-X-Rangliste.pdf"));
+                section("rangliste", SheetNamen.rangliste(), SheetNamen.rangliste(),
+                        "pdf/Rangliste.pdf"));
     }
 
     private List<ExportHtmlSeite.Section> sectionsTripTete() {

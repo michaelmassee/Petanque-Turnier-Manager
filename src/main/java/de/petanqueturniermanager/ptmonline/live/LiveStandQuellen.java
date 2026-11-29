@@ -89,7 +89,7 @@ public final class LiveStandQuellen {
                 SheetMetadataHelper::schluesselFormuleXSpielrunde, SheetNamen::formulexSpielrunde,
                 FormuleXAbstractSpielrundeSheet.ERSTE_DATEN_ZEILE, mitBahn).leseRunden();
         RanglistenBlattLeser rangliste = new RanglistenBlattLeser(SheetMetadataHelper.SCHLUESSEL_FORMULEX_RANGLISTE,
-                SheetNamen.formulexRangliste(), FormuleXRanglisteSheet.ERSTE_DATEN_ZEILE, FORMULEX_RANGLISTE);
+                SheetNamen.rangliste(), FormuleXRanglisteSheet.ERSTE_DATEN_ZEILE, FORMULEX_RANGLISTE);
         return new LiveTurnierStand(new LiveRundenFolge().anhaengen(runden).runden(), rangliste.lese(ws));
     }
 

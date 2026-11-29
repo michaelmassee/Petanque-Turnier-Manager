@@ -43,9 +43,13 @@ final class AlteBlattnamen {
 	/**
 	 * Meldeliste (2026-11-23): NL „Deelnemerslijst“ meinte die Teilnehmerliste, FR „Liste des inscriptions“ wurde an
 	 * PTM-Online („Liste des inscrits“) angeglichen.
+	 * <p>
+	 * Formule-X-Rangliste (2026-11-29): heißt wie in den anderen Systemen nur noch „Rangliste“.
 	 */
 	static final List<Umbenennung> UMBENENNUNGEN = List.of(
-			new Umbenennung(SheetNamen::meldeliste, List.of("Deelnemerslijst", "Liste des inscriptions")));
+			new Umbenennung(SheetNamen::meldeliste, List.of("Deelnemerslijst", "Liste des inscriptions")),
+			new Umbenennung(SheetNamen::rangliste, List.of("Formule X Rangliste", "Formule X Ranking",
+					"Classement Formule X", "Formule X Ranglijst", "Clasificación Formule X")));
 
 	private AlteBlattnamen() {
 	}
