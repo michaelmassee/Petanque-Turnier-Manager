@@ -44,6 +44,8 @@ import com.sun.star.ui.dialogs.XFolderPicker2;
 import com.sun.star.util.URL;
 import com.sun.star.uno.XComponentContext;
 
+import de.petanqueturniermanager.ptmonline.PtmOnlineRegistrationMapping;
+import de.petanqueturniermanager.onlinesync.SpieltagKontext;
 import de.petanqueturniermanager.SheetRunner;
 import de.petanqueturniermanager.ankuendigung.AnkuendigungAktion;
 import de.petanqueturniermanager.basesheet.konfiguration.BasePropertiesSpalte;
@@ -2319,6 +2321,19 @@ public class ProtocolHandler extends WeakBase implements XDispatchProvider, XDis
 		return isEnabled(command, document);
 	}
 
+	/**
+	 * Alle PTM-Online-Befehle außer „Verbinden“ setzen ein mit einem Online-Turnier verbundenes Dokument voraus
+	 * (bei Supermêlée der aktive Spieltag). Gelesen wird das Dokument, zu dem der Status gehört – nicht das gerade
+	 * fokussierte.
+	 */
+	private static boolean istPtmOnlineVerbunden(WorkingSpreadsheet ws, TurnierSystem ts) throws GenerateException {
+		if (ts == TurnierSystem.KEIN) {
+			return false;
+		}
+		Integer spieltagNr = SpieltagKontext.aktiverSpieltagOderNull(ws, ts);
+		return new PtmOnlineRegistrationMapping(ws, ts, spieltagNr).getTournamentId().isPresent();
+	}
+
 	private static boolean isEnabled(String command, XSpreadsheetDocument document) {
 		if (command.startsWith("ptmonline_") && !PtmOnlineAktivierung.istAktiv()) return false;
 		if (CMD_PTMONLINE_MENU.equals(command)) return true;
@@ -2553,7 +2568,7 @@ public class ProtocolHandler extends WeakBase implements XDispatchProvider, XDis
 				 CMD_PTMONLINE_IM_BROWSER_OEFFNEN,
 				 CMD_PTMONLINE_TURNIERSEITE_OEFFNEN,
 				 CMD_PTMONLINE_LIVE_QR_OEFFNEN,
-				 CMD_PTMONLINE_TURNIER_ABSCHLIESSEN          -> ts != TurnierSystem.KEIN;
+				 CMD_PTMONLINE_TURNIER_ABSCHLIESSEN          -> istPtmOnlineVerbunden(ws, ts);
 			case CMD_TIMER_STARTEN_DIALOG                   -> timerInaktivOderBeendet();
 			case CMD_TIMER_PAUSE_FORTSETZEN,
 				 CMD_TIMER_STOPPEN,
