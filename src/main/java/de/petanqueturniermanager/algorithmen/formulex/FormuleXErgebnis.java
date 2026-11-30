@@ -13,13 +13,13 @@ import java.util.List;
  * <ul>
  *   <li><i>Einzelspiel</i>: {@code eigenePunkte}/{@code kassiertePunkte} stammen aus
  *       genau einem Match; {@link #istSieger()} und
- *       {@link FormuleX#berechneWertung(FormuleXErgebnis, int)} sind direkt
+ *       {@link FormuleX#berechneWertung(FormuleXErgebnis, int, FreilosPunkte)} sind direkt
  *       anwendbar.</li>
  *   <li><i>Aggregat über mehrere Runden</i>: {@code eigenePunkte}/{@code kassiertePunkte}
  *       sind Summen über alle bisher gespielten Runden. In diesem Modus liefert
  *       {@link #istSieger()} <b>keine</b> sinnvolle Aussage über die Sieg-Bilanz, weil
  *       knappe Siege durch eine hohe Niederlage in der Summe „verloren“ aussehen
- *       können. {@link FormuleX#berechneWertung(FormuleXErgebnis, int)} darf hier
+ *       können. {@link FormuleX#berechneWertung(FormuleXErgebnis, int, FreilosPunkte)} darf hier
  *       <b>nicht</b> verwendet werden — stattdessen muss die Wertungssumme spielweise
  *       extern aufsummiert werden (siehe {@link FormuleXTeamErgebnis} und
  *       {@link FormuleXRanglisteRechner}, die für die eigentliche Ranglisten-/

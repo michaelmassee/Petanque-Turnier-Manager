@@ -3,6 +3,7 @@
  */
 package de.petanqueturniermanager.formulex.konfiguration;
 
+import de.petanqueturniermanager.algorithmen.formulex.FreilosPunkte;
 import de.petanqueturniermanager.basesheet.konfiguration.BaseKonfigurationSheet;
 import de.petanqueturniermanager.basesheet.konfiguration.IFreispielPropertiesSpalte;
 import de.petanqueturniermanager.basesheet.konfiguration.IKonfigurationSheet;
@@ -151,6 +152,13 @@ public class FormuleXKonfigurationSheet extends BaseKonfigurationSheet
     @Override
     public Integer getFreispielPunkteMinus() {
         return propertiesSpalte.getFreispielPunkteMinus();
+    }
+
+    /**
+     * @return die konfigurierten Freilos-Punkte für die Formule-X-Wertung
+     */
+    public FreilosPunkte getFreilosPunkte() {
+        return new FreilosPunkte(getFreispielPunktePlus(), getFreispielPunkteMinus());
     }
 
     @Override

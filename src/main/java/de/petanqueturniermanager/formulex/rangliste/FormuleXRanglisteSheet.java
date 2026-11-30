@@ -267,7 +267,9 @@ public class FormuleXRanglisteSheet extends SheetRunner implements IRangliste, I
             spielErgebnisseMap.put(team.getNr(), new ArrayList<>());
         }
 
-        int siegaufschlag = new FormuleX().getSiegaufschlag(bisSpielrunde);
+        var formuleX = new FormuleX();
+        int siegaufschlag = formuleX.getSiegaufschlag(bisSpielrunde);
+        int freilosWertung = formuleX.getFreilosWertung(bisSpielrunde, getKonfigurationSheet().getFreilosPunkte());
         var xDoc = getWorkingSpreadsheet().getWorkingSpreadsheetDocument();
         for (int runde = 1; runde <= bisSpielrunde; runde++) {
             SheetRunner.testDoCancelTask();
@@ -282,7 +284,8 @@ public class FormuleXRanglisteSheet extends SheetRunner implements IRangliste, I
                 LOGGER.debug("leseAlleRunden: Runde {} – nicht gewertet, übersprungen", runde);
                 continue;
             }
-            leseRundeEin(rundeSheet, meldungen, teamsMitPartie, statsMap, spielErgebnisseMap, siegaufschlag);
+            leseRundeEin(rundeSheet, meldungen, teamsMitPartie, statsMap, spielErgebnisseMap, siegaufschlag,
+                    freilosWertung);
         }
 
         List<FormuleXTeamErgebnis> ergebnisse = new ArrayList<>();
@@ -298,7 +301,7 @@ public class FormuleXRanglisteSheet extends SheetRunner implements IRangliste, I
 
     private void leseRundeEin(XSpreadsheet rundeSheet, TeamMeldungen meldungen, Set<Integer> teamsMitPartie,
             Map<Integer, int[]> statsMap, Map<Integer, List<FormuleXTeamErgebnis.SpielErgebnisGegen>> spielErgebnisseMap,
-            int siegaufschlag) throws GenerateException {
+            int siegaufschlag, int freilosWertung) throws GenerateException {
         var readRange = RangePosition.from(
                 FormuleXAbstractSpielrundeSheet.TEAM_A_SPALTE,
                 FormuleXAbstractSpielrundeSheet.ERSTE_DATEN_ZEILE,
@@ -325,7 +328,7 @@ public class FormuleXRanglisteSheet extends SheetRunner implements IRangliste, I
             if (nrB <= 0) {
                 int[] s = statsMap.computeIfAbsent(nrA, k -> new int[STATS_LEN]);
                 s[STATS_SIEGE]++; // Freilos zählt als Sieg (Doku 4.2)
-                s[STATS_WERTUNG] += 126;
+                s[STATS_WERTUNG] += freilosWertung;
                 continue;
             }
             if (meldungen.getTeam(nrB) == null) {

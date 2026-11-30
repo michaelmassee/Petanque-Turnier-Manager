@@ -1,9 +1,9 @@
 # Kapitel 08 – Formule X
 
-Das **Formule‑X‑System** ist ein modernes, praxisorientiertes Rundensystem aus dem französischen Pétanque‑Turnierbetrieb. Es wurde entwickelt, um **große Teilnehmerfelder**, **zeitbegrenzte Spiele** und **viele garantierte Partien pro Team** effizient zu organisieren. Verifizierten Quellen:
-- den offiziellen Beschreibungen auf petanque-turnier.de citeturn37search57,
-- der technischen Erläuterung des TV Dreieichenhain citeturn37search58,
-- sowie Erfahrungsberichten aus Vereinen und Verbänden.
+Das **Formule‑X‑System** ist ein modernes, praxisorientiertes Rundensystem aus dem französischen Pétanque‑Turnierbetrieb. Es wurde entwickelt, um **große Teilnehmerfelder**, **zeitbegrenzte Spiele** und **viele garantierte Partien pro Team** effizient zu organisieren. Grundlage dieses Kapitels (Quellen nicht abschließend verifiziert):
+- Beschreibungen auf petanque-turnier.de,
+- die technische Erläuterung des TV Dreieichenhain,
+- Erfahrungsberichte aus Vereinen und Verbänden.
 
 Das Kapitel enthält:
 - Funktionslogik
@@ -21,12 +21,12 @@ Das Kapitel enthält:
 Formule‑X ist ein **Rundensystem mit Wertungspunkten**, das zeitlich effizient ist und eine **vollständige Rangliste** erstellt – ganz ohne Buchholz, Feinbuchholz oder Gegnerabhängigkeit. Alle Teams spielen immer **gleich viele Runden**, niemand scheidet aus.
 
 Wesentliche Merkmale laut Quelle:
-- Formule‑X wird häufig mit **Zeitbegrenzung** gespielt. citeturn37search57
-- Die **erste Runde wird frei gelost**. citeturn37search57
-- Danach spielt gemäß Rangliste: **1 vs 2**, **3 vs 4**, **5 vs 6** usw. citeturn37search57
-- Der Sieger erhält eine **Wertung nach spezieller Formel** (dazu unten). citeturn37search58
-- Rematches werden durch **Tauschlogik** vermieden. citeturn37search58
-- Ideal für **viele Runden pro Tag** (4–8 oder mehr). citeturn37search57
+- Formule‑X wird häufig mit **Zeitbegrenzung** gespielt.
+- Die **erste Runde wird frei gelost**.
+- Danach spielt gemäß Rangliste: **1 vs 2**, **3 vs 4**, **5 vs 6** usw.
+- Der Sieger erhält eine **Wertung nach spezieller Formel** (dazu unten).
+- Rematches werden durch **Tauschlogik** vermieden.
+- Ideal für **viele Runden pro Tag** (4–8 oder mehr).
 
 Formule‑X ist besonders in Frankreich verbreitet und gewinnt in Deutschland an Bedeutung.
 
@@ -37,22 +37,19 @@ Die Wertungsformel entscheidet die Rangliste. Laut beiden Hauptquellen gilt:
 
 ## 2.1 Formel für Sieger
 > **Wertungsscore = Siegaufschlag + eigene Punkte + Differenzpunkte**  
-citeturn37search58
 
 Beispiel: Sieg 13:7 → 100 + 13 + (13–7) = **119 Punkte**.
 
 ## 2.2 Formel für Verlierer
 > **Wertungsscore = eigene Punkte**  
-citeturn37search58
 
 Beispiel: 7 Punkte → **7 Punkte**.
 
 ## 2.3 Siegaufschlag („Bonus X“)
-Laut petanque-turnier.de:  
+Staffelung nach Anzahl der bisher gespielten Runden:  
 - **bis 4 Runden:** 100 Punkte  
 - **5–8 Runden:** 200 Punkte  
 - **9–12 Runden:** 300 Punkte  
-citeturn37search57
 
 Damit bleibt die Rangliste auch bei vielen Runden eindeutig.
 
@@ -82,7 +79,7 @@ Implementierung: `algorithmen/formulex/FormuleXRanglisteRechner.java`.
 Ein großer Vorteil: Formule‑X **erlaubt gewertete Ergebnisse unter 13 Punkten** – entscheidend für Zeitbegrenzungen.
 
 Beispiel laut Quelle:
-- Spiel endet mit **10:4** nach Ablauf der Zeit → Wertungsscore: 100 + 10 + 6 = **116 Punkte**. citeturn37search58
+- Spiel endet mit **10:4** nach Ablauf der Zeit → Wertungsscore: 100 + 10 + 6 = **116 Punkte**.
 
 Diese Eigenschaft macht Formule‑X ideal für:
 - Abendturniere
@@ -93,7 +90,7 @@ Diese Eigenschaft macht Formule‑X ideal für:
 # 4. Paarungsalgorithmus (offizielle Logik)
 
 Quellen übereinstimmend:
-- **Runde 1:** freie Losung. citeturn37search57
+- **Runde 1:** freie Losung.
 - **Runde ≥2:** Sortierung nach Wertungspunkten.
 - Paarungen:
   - Rang 1 vs Rang 2
@@ -102,7 +99,6 @@ Quellen übereinstimmend:
 - **Keine Doppelspiele!**  
 Wenn 1 schon gegen 2 gespielt hat:
   - 1 vs 3, 2 vs 4  
-  citeturn37search58
 
 ### 4.1 Rematch‑Vermeidung
 Die Turniersoftware nutzt dasselbe Verfahren wie beim Schweizer System (`WiederholungsarmePaarung`):
@@ -113,9 +109,28 @@ Die Turniersoftware nutzt dasselbe Verfahren wie beim Schweizer System (`Wiederh
   gibt es darunter kein Paar mehr zum Tauschen (bis Version 5.37.80 entstand dort eine vermeidbare Wiederholung).
 
 ### 4.2 Freilos (BYE)
-- Nur bei ungerader Teamzahl.  
-- Freilos → zählt als Sieg → 100 + 13 + 13 = **126 Punkte** (max. Score).  
-citeturn37search57
+- Nur bei ungerader Teamzahl.
+- Freilos → zählt als Sieg mit den konfigurierten Punkten `Freispiel Punkte +` / `Freispiel Punkte -`
+  (Standard 13:0):
+
+  > **Freilos-Wertung = Siegaufschlag + Plus + (Plus − Minus)**
+
+- Der Siegaufschlag wächst mit der Rundenzahl (2.3), die Freilos-Wertung wächst mit. Wie bei Siegen gilt
+  rückwirkend der Aufschlag der bisher gespielten Runden. Bei Standard 13:0:
+
+  | Gespielte Runden | Siegaufschlag | schwächster Sieg (13:12) | Freilos (13:0) |
+  |---|---|---|---|
+  | bis 4 | 100 | 114 | 126 |
+  | 5–8 | 200 | 214 | 226 |
+  | ab 9 | 300 | 314 | 326 |
+
+- Ein fester Wert (früher 126) würde das Freilos-Team ab 5 Runden innerhalb seiner Siegesgruppe ans Ende
+  stellen (Issue #39).
+- Plus ≤ Minus ist erlaubt: Das Freilos zählt trotzdem als Sieg, die Differenz geht mit null oder negativ ein
+  (7:13 → Aufschlag + 7 − 6).
+- Die Werte werden beim Berechnen aus der aktuellen Konfiguration gelesen. Eine Änderung mitten im Turnier
+  wirkt auf alle bisherigen Freilose; die vorbelegten Freilos-Zellen älterer Runden zeigen dann noch die alten
+  Werte.
 
 ### 4.3 Ausstieg und Wiedereinstieg eines Teams (PTM)
 In der Meldeliste steht Aktiv = 1 für „nimmt teil“ und Aktiv = 2 für „ausgestiegen“. Ein Team kann jederzeit
@@ -206,16 +221,15 @@ Backtracking bei Wiederholungen.
 
 ### Finale
 Option 1: **Platz 1 ist Turniersieger**  
-Option 2: **1 vs 2 im Endspiel** (französisch verbreitet).  citeturn37search58
+Option 2: **1 vs 2 im Endspiel** (französisch verbreitet).
 
 ---
 ## 6.3 Beispiel: 64 Teams – hoher Rundendruck
 
-### Rundenanzahl laut petanque-turnier.de
+### Rundenanzahl (Richtwerte)
 - bis 16 Teams → 4 Runden
 - bis 32 Teams → 5 Runden
 - bis 64 Teams → 6 Runden  
-citeturn37search57
 
 ### Ablauf
 - R1: freie Losung
@@ -232,16 +246,16 @@ Große Unterschiede in der Spielstärke werden durch hohe Siegaufschläge verst�
 # 7. Vor- & Nachteile laut Quellen
 
 ## Vorteile
-- unabhängig von Gegnerstärke (keine Buchholz‑Logik)  citeturn37search57
-- perfekt für große Felder + Zeitbegrenzung  citeturn37search57
-- klare Rangliste durch Summenwertung  citeturn37search58
+- unabhängig von Gegnerstärke (keine Buchholz‑Logik)
+- perfekt für große Felder + Zeitbegrenzung
+- klare Rangliste durch Summenwertung
 - fair gegenüber Teams, die viele Punkte machen  
 - flexibel: Runden frei wählbar
 
 ## Nachteile
-- wenig „Drama“ gegenüber klassischem Finale  citeturn37search61
+- wenig „Drama“ gegenüber klassischem Finale
 - großer Vorteil für Teams mit hohen Punktesiegen
-- Überraschungssiege (z. B. 13:12 nach 0:12) werden kaum belohnt  citeturn37search61
+- Überraschungssiege (z. B. 13:12 nach 0:12) werden kaum belohnt
 
 ---
 # 8. Empfehlungen für Turnierleitungen

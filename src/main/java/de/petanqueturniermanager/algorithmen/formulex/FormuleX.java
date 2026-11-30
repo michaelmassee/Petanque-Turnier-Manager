@@ -31,7 +31,8 @@ import de.petanqueturniermanager.model.TeamPaarung;
  * <ul>
  *   <li>Sieger: Siegaufschlag + eigene Punkte + Differenzpunkte</li>
  *   <li>Verlierer: eigene Punkte</li>
- *   <li>Freilos (BYE): 126 Punkte (fix)</li>
+ *   <li>Freilos (BYE): wie ein Sieg mit den konfigurierten Freilos-Punkten,
+ *       siehe {@link #getFreilosWertung(int, FreilosPunkte)}</li>
  * </ul>
  * <p>
  * <b>Paarung:</b>
@@ -50,26 +51,42 @@ public class FormuleX {
 	 * <p>
 	 * <b>Formel:</b>
 	 * <ul>
-	 *   <li>Freilos: 126 Punkte (fix)</li>
+	 *   <li>Freilos: {@link #getFreilosWertung(int, FreilosPunkte)}</li>
 	 *   <li>Verlierer: eigene Punkte</li>
 	 *   <li>Sieger: Siegaufschlag + eigene Punkte + Differenz</li>
 	 * </ul>
 	 *
-	 * @param ergebnis das Team-Ergebnis
-	 * @param runden   Anzahl der bisher gespielten Runden (für Siegaufschlag)
+	 * @param ergebnis      das Team-Ergebnis
+	 * @param runden        Anzahl der bisher gespielten Runden (für Siegaufschlag)
+	 * @param freilosPunkte konfigurierte Freilos-Punkte
 	 * @return berechneter Wertungsscore
 	 */
-	public int berechneWertung(FormuleXErgebnis ergebnis, int runden) {
+	public int berechneWertung(FormuleXErgebnis ergebnis, int runden, FreilosPunkte freilosPunkte) {
 		if (ergebnis.hatteFreilos()) {
-			return 126;
+			return getFreilosWertung(runden, freilosPunkte);
 		}
 
 		if (!ergebnis.istSieger()) {
 			return ergebnis.eigenePunkte();
 		}
 
-		int siegaufschlag = getSiegaufschlag(runden);
-		return siegaufschlag + ergebnis.eigenePunkte() + ergebnis.punktedifferenz();
+		return getSiegaufschlag(runden) + ergebnis.eigenePunkte() + ergebnis.punktedifferenz();
+	}
+
+	/**
+	 * Wertungspunkte für ein Freilos (BYE). Das Freilos zählt als Sieg mit den konfigurierten Punkten:
+	 * <b>Siegaufschlag + Plus + (Plus − Minus)</b>.
+	 * <p>
+	 * Weil der Siegaufschlag mit der Rundenzahl wächst, wächst auch die Freilos-Wertung mit – sonst fiele
+	 * ein Team mit Freilos ab 5 Runden innerhalb seiner Siegesgruppe ans Ende. Bei den Standardwerten 13:0
+	 * ergibt das 126 / 226 / 326.
+	 *
+	 * @param runden        Anzahl der bisher gespielten Runden (für Siegaufschlag)
+	 * @param freilosPunkte konfigurierte Freilos-Punkte
+	 * @return Wertungspunkte des Freilos
+	 */
+	public int getFreilosWertung(int runden, FreilosPunkte freilosPunkte) {
+		return getSiegaufschlag(runden) + freilosPunkte.wertungOhneSiegaufschlag();
 	}
 
 	/**

@@ -38,7 +38,7 @@ public class FormuleXTest {
 	public void testWertungsscoreSieger() {
 		// 13:7 → Sieger: 100 + 13 + 6 = 119
 		FormuleXErgebnis ergebnis = new FormuleXErgebnis(1, 13, 7, List.of(2), false);
-		int score = formuleX.berechneWertung(ergebnis, 4);
+		int score = formuleX.berechneWertung(ergebnis, 4, FreilosPunkte.STANDARD);
 		assertThat(score).isEqualTo(119);
 	}
 
@@ -46,7 +46,7 @@ public class FormuleXTest {
 	public void testWertungsscoreVerlierer() {
 		// 7:13 → Verlierer: nur eigene Punkte
 		FormuleXErgebnis ergebnis = new FormuleXErgebnis(1, 7, 13, List.of(2), false);
-		int score = formuleX.berechneWertung(ergebnis, 4);
+		int score = formuleX.berechneWertung(ergebnis, 4, FreilosPunkte.STANDARD);
 		assertThat(score).isEqualTo(7);
 	}
 
@@ -54,15 +54,15 @@ public class FormuleXTest {
 	public void testWertungsscoreZeitlimit() {
 		// 10:4 → Sieger: 100 + 10 + 6 = 116 (Zeitlimit-Spiel)
 		FormuleXErgebnis ergebnis = new FormuleXErgebnis(1, 10, 4, List.of(2), false);
-		int score = formuleX.berechneWertung(ergebnis, 4);
+		int score = formuleX.berechneWertung(ergebnis, 4, FreilosPunkte.STANDARD);
 		assertThat(score).isEqualTo(116);
 	}
 
 	@Test
 	public void testWertungsscoreFreilos() {
-		// Freilos: immer 126 Punkte (fix)
+		// Freilos bei Standard 13:0 und Siegaufschlag 100: 100 + 13 + 13 = 126
 		FormuleXErgebnis ergebnis = new FormuleXErgebnis(1, 0, 0, List.of(), true);
-		int score = formuleX.berechneWertung(ergebnis, 4);
+		int score = formuleX.berechneWertung(ergebnis, 4, FreilosPunkte.STANDARD);
 		assertThat(score).isEqualTo(126);
 	}
 
@@ -331,14 +331,49 @@ public class FormuleXTest {
 		// 5:5 → kein Sieg → nur eigene Punkte
 		FormuleXErgebnis ergebnis = new FormuleXErgebnis(1, 5, 5, List.of(2), false);
 		assertThat(ergebnis.istSieger()).isFalse();
-		assertThat(formuleX.berechneWertung(ergebnis, 4)).isEqualTo(5);
+		assertThat(formuleX.berechneWertung(ergebnis, 4, FreilosPunkte.STANDARD)).isEqualTo(5);
 	}
 
 	@Test
 	public void testFreilosIgnoriertPunkte() {
-		// Freilos: immer 126, egal welche Punkte gesetzt sind
+		// Freilos: Ergebnis-Punkte werden ignoriert, es zählen nur die Freilos-Punkte
 		FormuleXErgebnis ergebnis = new FormuleXErgebnis(1, 13, 0, List.of(), true);
-		assertThat(formuleX.berechneWertung(ergebnis, 4)).isEqualTo(126);
+		assertThat(formuleX.berechneWertung(ergebnis, 4, FreilosPunkte.STANDARD)).isEqualTo(126);
+	}
+
+	@Test
+	public void testFreilosWertungSkaliertMitSiegaufschlag() {
+		// Standard 13:0 → Siegaufschlag + 13 + 13
+		assertThat(formuleX.getFreilosWertung(4, FreilosPunkte.STANDARD)).isEqualTo(126);
+		assertThat(formuleX.getFreilosWertung(5, FreilosPunkte.STANDARD)).isEqualTo(226);
+		assertThat(formuleX.getFreilosWertung(8, FreilosPunkte.STANDARD)).isEqualTo(226);
+		assertThat(formuleX.getFreilosWertung(9, FreilosPunkte.STANDARD)).isEqualTo(326);
+	}
+
+	@Test
+	public void testFreilosWertungLiegtImSiegerBereich() {
+		// Ab 5 Runden darf das Freilos nicht unter dem schwächsten Sieg (13:12) liegen
+		int schwaechsterSieg = formuleX.berechneWertung(new FormuleXErgebnis(1, 13, 12, List.of(2), false), 5,
+				FreilosPunkte.STANDARD);
+		assertThat(formuleX.getFreilosWertung(5, FreilosPunkte.STANDARD)).isGreaterThan(schwaechsterSieg);
+	}
+
+	@Test
+	public void testFreilosWertungMitKonfiguriertenPunkten() {
+		// 13:7 → 200 + 13 + 6 = 219
+		assertThat(formuleX.getFreilosWertung(6, new FreilosPunkte(13, 7))).isEqualTo(219);
+	}
+
+	@Test
+	public void testFreilosWertungPlusKleinerMinus() {
+		// 7:13 → Freilos zählt trotzdem als Sieg: 100 + 7 − 6 = 101
+		assertThat(formuleX.getFreilosWertung(3, new FreilosPunkte(7, 13))).isEqualTo(101);
+	}
+
+	@Test
+	public void testBerechneWertungFreilosNutztFreilosPunkte() {
+		FormuleXErgebnis ergebnis = new FormuleXErgebnis(1, 0, 0, List.of(), true);
+		assertThat(formuleX.berechneWertung(ergebnis, 9, new FreilosPunkte(13, 12))).isEqualTo(314);
 	}
 
 	@Test

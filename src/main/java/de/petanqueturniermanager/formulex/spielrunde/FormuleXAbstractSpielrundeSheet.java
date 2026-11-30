@@ -237,7 +237,8 @@ public abstract class FormuleXAbstractSpielrundeSheet extends SheetRunner implem
      * {@link FormuleXErgebnis} mit aggregierten eigene/kassierte Punkte und Gegnern,
      * sowie die spielweise aufsummierte Formule-X-Wertung. Die Wertungssumme muss
      * <b>außerhalb</b> der aggregierten Records geführt werden, weil
-     * {@link FormuleX#berechneWertung(FormuleXErgebnis, int)} pro Einzelspiel
+     * {@link FormuleX#berechneWertung(FormuleXErgebnis, int,
+     * de.petanqueturniermanager.algorithmen.formulex.FreilosPunkte)} pro Einzelspiel
      * konzipiert ist und auf Aggregaten ({@code Σ eigenePunkte > Σ kassiertePunkte})
      * falsche Sieger-/Verlierer-Entscheidungen trifft.
      */
@@ -309,7 +310,10 @@ public abstract class FormuleXAbstractSpielrundeSheet extends SheetRunner implem
             spielErgebnisseProTeam.put(teamNr, new ArrayList<>());
         }
 
-        int siegaufschlag = new FormuleX().getSiegaufschlag(Math.max(bisSpielrunde, 1));
+        int gespielteRunden = Math.max(bisSpielrunde, 1);
+        var formuleX = new FormuleX();
+        int siegaufschlag = formuleX.getSiegaufschlag(gespielteRunden);
+        int freilosWertung = formuleX.getFreilosWertung(gespielteRunden, getKonfigurationSheet().getFreilosPunkte());
 
         if (bisSpielrunde >= abSpielrunde && bisSpielrunde >= 1) {
             int spielrunde = Math.max(abSpielrunde, 1);
@@ -326,7 +330,7 @@ public abstract class FormuleXAbstractSpielrundeSheet extends SheetRunner implem
                     continue;
                 }
                 leseRundeEin(sheet, historischeTeamNrn, teamsMitPartie, rawPointsMap, gegnerMap, freilosTeams,
-                        wertungProTeam, siegeProTeam, spielErgebnisseProTeam, siegaufschlag);
+                        wertungProTeam, siegeProTeam, spielErgebnisseProTeam, siegaufschlag, freilosWertung);
             }
         }
 
@@ -370,8 +374,8 @@ public abstract class FormuleXAbstractSpielrundeSheet extends SheetRunner implem
             Map<Integer, int[]> rawPointsMap,
             Map<Integer, List<Integer>> gegnerMap, Set<Integer> freilosTeams,
             Map<Integer, Integer> wertungProTeam, Map<Integer, Integer> siegeProTeam,
-            Map<Integer, List<FormuleXTeamErgebnis.SpielErgebnisGegen>> spielErgebnisseProTeam, int siegaufschlag)
-            throws GenerateException {
+            Map<Integer, List<FormuleXTeamErgebnis.SpielErgebnisGegen>> spielErgebnisseProTeam, int siegaufschlag,
+            int freilosWertung) throws GenerateException {
         RangePosition readRange = RangePosition.from(TEAM_A_SPALTE, ERSTE_DATEN_ZEILE, ERG_TEAM_B_SPALTE,
                 ERSTE_DATEN_ZEILE + 999);
         RangeData rowsData = RangeHelper
@@ -393,7 +397,7 @@ public abstract class FormuleXAbstractSpielrundeSheet extends SheetRunner implem
             int nrB = row.get(1).getIntVal(0); // TEAM_B (relativ: 1)
             if (nrB <= 0) {
                 freilosTeams.add(nrA);
-                wertungProTeam.merge(nrA, 126, Integer::sum);
+                wertungProTeam.merge(nrA, freilosWertung, Integer::sum);
                 siegeProTeam.merge(nrA, 1, Integer::sum); // Freilos zählt als Sieg (Doku 4.2)
                 continue;
             }
