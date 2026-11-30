@@ -1,6 +1,9 @@
 package de.petanqueturniermanager.spielerdb.ui;
 
+import static com.google.common.base.Preconditions.checkNotNull;
+
 import java.util.ArrayList;
+import java.util.EnumSet;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
@@ -8,6 +11,7 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.Timer;
 import java.util.TimerTask;
+import java.util.function.Consumer;
 import java.util.stream.Collectors;
 
 import org.apache.logging.log4j.LogManager;
@@ -37,6 +41,7 @@ import de.petanqueturniermanager.spielerdb.MeldelisteZiel;
 import de.petanqueturniermanager.spielerdb.MeldelisteZiel.MeldelisteSchreibException;
 import de.petanqueturniermanager.spielerdb.SpielerDatensatz;
 import de.petanqueturniermanager.spielerdb.SpielerDbException;
+import de.petanqueturniermanager.spielerdb.SpielerDbUebernahmeZiel;
 import de.petanqueturniermanager.spielerdb.SpielerMitVerein;
 import de.petanqueturniermanager.spielerdb.SpielerRepository;
 import de.petanqueturniermanager.spielerdb.VereinRepository;
@@ -46,13 +51,17 @@ import de.petanqueturniermanager.spielerdb.VereinRepository;
  *
  * <p>Zwei Modi:
  * <ul>
- *   <li><b>Verwaltung</b> ({@code ziel == null}): nur CRUD auf der DB, kein
+ *   <li><b>Verwaltung</b> (ohne Ziele): nur CRUD auf der DB, kein
  *       Übernehmen-Button.</li>
- *   <li><b>Übernahme</b> ({@code ziel != null}): zusätzlich „In Meldeliste
+ *   <li><b>Übernahme</b> (mit Zielen): zusätzlich „In Meldeliste
  *       übernehmen". Bei Formation DOUBLETTE/TRIPLETTE wird ein Sammel-Panel
  *       eingeblendet, das 2 bzw. 3 Spieler sammelt und atomar als Block in
  *       aufeinanderfolgende Zeilen schreibt.</li>
  * </ul>
+ *
+ * <p>Gibt es mehrere Ziele (Mêlée-Anmeldung und Meldeliste), wählt eine Auswahl rechts oben die Liste; das erste
+ * Ziel ist vorbelegt. Die Mêlée-Anmeldung nimmt immer Einzelspieler auf, das Sammel-Panel erscheint nur bei einem
+ * Ziel mit Teamblöcken.
  *
  * <p>Live-Filter: Eingabe ab 2 Zeichen löst Prefix-Suche aus
  * (siehe {@link SpielerRepository#findByNamePart}). Doppelten-Schutz prüft
@@ -80,15 +89,21 @@ public final class SpielerSucheDialog extends AbstractUnoDialog {
     private final SpielerRepository spielerRepo;
     private final VereinRepository vereinRepo;
     private final LabelRepository labelRepo;
-    @Nullable private final MeldelisteZiel ziel;
+    /** Wählbare Ziele, das vorbelegte zuerst; leer im Verwaltungs-Modus. */
+    private final List<SpielerDbUebernahmeZiel> ziele;
+    /** Wird nach jedem Wechsel des Ziels aufgerufen, z.&nbsp;B. um das Zielblatt anzuzeigen. */
+    private final Consumer<SpielerDbUebernahmeZiel> beimZielwechsel;
+    @Nullable private SpielerDbUebernahmeZiel aktuellesZiel;
+    /** Schreib-Adapter des aktuellen Ziels; {@code null} im Verwaltungs-Modus. */
+    @Nullable private MeldelisteZiel ziel;
 
     @Nullable private UnoControlsHelper controls;
     @Nullable private XDialog xDialog;
     /** Single-Shot-Timer fürs automatische Leeren des Inline-Status-Labels nach erfolgreicher Übernahme. */
     @Nullable private Timer statusTimer;
     private static final int STATUS_ANZEIGEDAUER_MS = 3000;
-    /** Summe der über die Dialog-Lebensdauer in die Meldeliste übernommenen Spieler. */
-    private int anzahlUebernommeneSpieler = 0;
+    /** Listen, in die über die Dialog-Lebensdauer mindestens ein Spieler übernommen wurde. */
+    private final Set<SpielerDbUebernahmeZiel.Art> artenMitUebernahme = EnumSet.noneOf(SpielerDbUebernahmeZiel.Art.class);
 
     /** Rohe (ungefilterte) Trefferliste aus dem Repository – Quelle für Re-Renderings nach Sammelliste-Mutationen. */
     private List<SpielerMitVerein> rohTreffer = List.of();
@@ -110,14 +125,30 @@ public final class SpielerSucheDialog extends AbstractUnoDialog {
     /** Item-Liste der Label-Filter-Dropdown — analog zu {@link #vereinsnamenSortiert}. */
     private List<String> labelnamenSortiert = List.of();
 
+    /** Verwaltungs-Modus: nur Pflege der Spieler-DB, keine Übernahme. */
     public SpielerSucheDialog(XComponentContext xContext, SpielerRepository spielerRepo,
-            VereinRepository vereinRepo, LabelRepository labelRepo,
-            @Nullable MeldelisteZiel ziel) {
+            VereinRepository vereinRepo, LabelRepository labelRepo) {
+        this(xContext, spielerRepo, vereinRepo, labelRepo, List.of(), neu -> { /* kein Ziel */ });
+    }
+
+    /**
+     * Übernahme-Modus.
+     *
+     * @param ziele           wählbare Ziele, das vorbelegte zuerst
+     * @param beimZielwechsel wird nach jedem Wechsel des Ziels in der Auswahl aufgerufen
+     */
+    public SpielerSucheDialog(XComponentContext xContext, SpielerRepository spielerRepo,
+            VereinRepository vereinRepo, LabelRepository labelRepo, List<SpielerDbUebernahmeZiel> ziele,
+            Consumer<SpielerDbUebernahmeZiel> beimZielwechsel) {
         super(xContext);
         this.spielerRepo = spielerRepo;
         this.vereinRepo = vereinRepo;
         this.labelRepo = labelRepo;
-        this.ziel = ziel;
+        this.ziele = List.copyOf(ziele);
+        this.beimZielwechsel = checkNotNull(beimZielwechsel);
+        if (!this.ziele.isEmpty()) {
+            setzeZiel(this.ziele.getFirst());
+        }
     }
 
     public void zeigen() throws com.sun.star.uno.Exception {
@@ -130,26 +161,38 @@ public final class SpielerSucheDialog extends AbstractUnoDialog {
     }
 
     /**
-     * Liefert {@code true}, wenn über die Dialog-Lebensdauer mindestens ein Spieler
-     * in die Meldeliste übernommen wurde. Der Aufrufer kann daraufhin nach dem
-     * Schließen einen "Meldeliste aktualisieren"-Lauf anstoßen (Team-Nr-Vergabe).
+     * Listen, in die über die Dialog-Lebensdauer mindestens ein Spieler übernommen wurde. Der Aufrufer stößt
+     * daraufhin nach dem Schließen den passenden Aktualisieren-Lauf an (z.&nbsp;B. Team-Nr-Vergabe der Meldeliste).
      */
-    public boolean wurdenSpielerUebernommen() {
-        return anzahlUebernommeneSpieler > 0;
+    public Set<SpielerDbUebernahmeZiel.Art> getArtenMitUebernahme() {
+        return Set.copyOf(artenMitUebernahme);
     }
 
     @Override protected String getTitel() {
-        if (ziel == null) {
+        SpielerDbUebernahmeZiel aktuell = aktuellesZiel;
+        if (aktuell == null) {
             return I18n.get("spielerdb.suche.titel");
         }
+        if (aktuell.istMeleeAnmeldung()) {
+            return I18n.get("spielerdb.suche.titel_uebernahme_melee", aktuell.ziel().getSystemBezeichnung());
+        }
         return I18n.get("spielerdb.suche.titel_uebernahme",
-                ziel.getSystemBezeichnung(), ziel.getFormation().getBezeichnung());
+                aktuell.ziel().getSystemBezeichnung(), aktuell.ziel().getFormation().getBezeichnung());
     }
     @Override protected int getBreite() { return B; }
     @Override protected int getHoehe() { return H; }
     @Override protected boolean istVeraenderbar() { return false; }
 
+    private void setzeZiel(SpielerDbUebernahmeZiel neu) {
+        this.aktuellesZiel = neu;
+        this.ziel = neu.ziel();
+    }
+
     private boolean istUebernahmeModus() { return ziel != null; }
+    /** Ob eines der wählbaren Ziele Teamblöcke sammelt – dann wird das Sammel-Panel angelegt. */
+    private boolean hatBlockZiel() {
+        return ziele.stream().anyMatch(z -> z.ziel().getFormation().getAnzSpieler() > 1);
+    }
     private boolean istBlockModus() { return ziel != null && spielerProBlock() > 1; }
     private int spielerProBlock() { return ziel == null ? 1 : ziel.getFormation().getAnzSpieler(); }
 
@@ -193,16 +236,22 @@ public final class SpielerSucheDialog extends AbstractUnoDialog {
                 ladeLabelFilterItems(),
                 LBLFILTER_X, LBLFILTER_Y, LBLFILTER_W, LBLFILTER_H);
 
+        // Ziel-Auswahl: nur bei mehreren Zielen (Mêlée-Anmeldung und Meldeliste), erstes vorbelegt.
+        if (ziele.size() > 1) {
+            controls.fixedText("lblZiel", I18n.get("spielerdb.suche.ziel.label"),
+                    BTN_X, VEREIN_LABEL_Y, BTN_W, 10);
+            controls.dropdownListBox("lstZiel",
+                    ziele.stream().map(z -> I18n.get(z.art().getI18nKey())).toArray(String[]::new),
+                    BTN_X, LBLFILTER_Y, BTN_W, LBLFILTER_H);
+        }
+
         // Trefferliste
         controls.listBox("lstTreffer", LIST_X, LIST_Y, LIST_W, LIST_H);
 
         // Buttons rechts
         int by = LIST_Y;
         if (istUebernahmeModus()) {
-            String label = istBlockModus()
-                    ? I18n.get("spielerdb.suche.btn.team_schreiben")
-                    : I18n.get("spielerdb.suche.btn.uebernehmen");
-            controls.button("btnUebernehmen", label, BTN_X, by, BTN_W, BTN_H);
+            controls.button("btnUebernehmen", uebernehmenLabel(), BTN_X, by, BTN_W, BTN_H);
             controls.enabled("btnUebernehmen", false);
             by += 18;
         }
@@ -221,7 +270,7 @@ public final class SpielerSucheDialog extends AbstractUnoDialog {
             by += MELDELISTE_STATUS_H + 4;
         }
 
-        if (istBlockModus()) {
+        if (hatBlockZiel()) {
             controls.fixedText("lblTeam", "", BTN_X, by, BTN_W, 10);
             by += 14;
             controls.button("btnVerwerfen", I18n.get("spielerdb.suche.btn.verwerfen"), BTN_X, by, BTN_W, BTN_H);
@@ -239,10 +288,7 @@ public final class SpielerSucheDialog extends AbstractUnoDialog {
 
         // Hinweis-Text
         if (istUebernahmeModus()) {
-            String hinweis = istBlockModus()
-                    ? I18n.get("spielerdb.suche.hinweis_doppelklick_team")
-                    : I18n.get("spielerdb.suche.hinweis_doppelklick");
-            controls.fixedText("lblHinweis", hinweis, LIST_X, FOOTER_Y, LIST_W, 10);
+            controls.fixedText("lblHinweis", hinweisText(), LIST_X, FOOTER_Y, LIST_W, 10);
             // Inline-Erfolgs-Status (rechts unten, neben dem Hinweis-Text). Wird nach
             // erfolgreicher Übernahme von schreibeUndMelde() gesetzt und nach kurzer
             // Zeit automatisch wieder geleert. Ersetzt die früher modale INFO-MessageBox.
@@ -263,6 +309,11 @@ public final class SpielerSucheDialog extends AbstractUnoDialog {
             controls.registriereActionListener("btnUebernehmen", this::beimUebernehmen);
             // Filter-Wechsel re-triggert die aktuelle Suche, damit Aus-/Einblenden sofort wirkt.
             controls.registriereCheckBoxListener("chkFilterGemeldet", this::beimSuchTextGeaendert);
+            zeigeSammelPanel(istBlockModus());
+        }
+        if (ziele.size() > 1) {
+            controls.registriereListBoxAuswahl("lstZiel",
+                    this::beimZielAuswahl, () -> { /* Doppelklick ohne Aktion */ });
         }
         // Vereins-Filter: Auswahl-Wechsel triggert Re-Render der Trefferliste.
         controls.registriereListBoxAuswahl("lstFilterVerein",
@@ -272,6 +323,65 @@ public final class SpielerSucheDialog extends AbstractUnoDialog {
 
         // Initial-Trefferliste
         ladeAlle();
+    }
+
+    // ---- Ziel-Auswahl ----
+
+    private String uebernehmenLabel() {
+        if (istBlockModus()) {
+            return I18n.get("spielerdb.suche.btn.team_schreiben");
+        }
+        SpielerDbUebernahmeZiel aktuell = aktuellesZiel;
+        return aktuell != null && aktuell.istMeleeAnmeldung()
+                ? I18n.get("spielerdb.suche.btn.uebernehmen_melee")
+                : I18n.get("spielerdb.suche.btn.uebernehmen");
+    }
+
+    private String hinweisText() {
+        return istBlockModus()
+                ? I18n.get("spielerdb.suche.hinweis_doppelklick_team")
+                : I18n.get("spielerdb.suche.hinweis_doppelklick");
+    }
+
+    private void zeigeSammelPanel(boolean sichtbar) {
+        UnoControlsHelper c = this.controls;
+        if (c == null) {
+            return;
+        }
+        for (String name : List.of("lblTeam", "btnVerwerfen", "lstTeamAuswahl")) {
+            c.sichtbar(name, sichtbar);
+        }
+    }
+
+    /**
+     * Wechselt das Ziel: Sammel-Panel, Beschriftungen, Titel, Status und der Filter „bereits gemeldet“ beziehen sich
+     * danach auf die neue Liste. Eine halb gesammelte Team-Auswahl wird verworfen.
+     */
+    private void beimZielAuswahl() {
+        UnoControlsHelper c = this.controls;
+        if (c == null) {
+            return;
+        }
+        short idx = c.ausgewaehlterIndex("lstZiel");
+        if (idx < 0 || idx >= ziele.size() || ziele.get(idx).equals(aktuellesZiel)) {
+            return;
+        }
+        SpielerDbUebernahmeZiel neu = ziele.get(idx);
+        setzeZiel(neu);
+        teamAuswahl.clear();
+        aktualisiereTeamAnzeige();
+        zeigeSammelPanel(istBlockModus());
+        c.label("btnUebernehmen", uebernehmenLabel());
+        c.enabled("btnUebernehmen", false);
+        c.label("lblHinweis", hinweisText());
+        XDialog dialog = this.xDialog;
+        if (dialog != null) {
+            dialog.setTitle(getTitel());
+        }
+        aktualisiereGemeldeteCache();
+        aktualisiereMeldelisteStatus();
+        setzeTreffer(rohTreffer);
+        beimZielwechsel.accept(neu);
     }
 
     // ---- Suche / Anzeige ----
@@ -736,7 +846,10 @@ public final class SpielerSucheDialog extends AbstractUnoDialog {
         }
         try {
             int n = ziel.schreibeBlock(spieler);
-            anzahlUebernommeneSpieler += n;
+            SpielerDbUebernahmeZiel aktuell = aktuellesZiel;
+            if (aktuell != null && n > 0) {
+                artenMitUebernahme.add(aktuell.art());
+            }
             zeigeKurzStatus(I18n.get("spielerdb.info.uebernommen", n));
             // Frisch übernommene Spieler aus der sichtbaren Trefferliste entfernen,
             // wenn der Filter aktiv ist — sonst tauchen sie weiter auf.

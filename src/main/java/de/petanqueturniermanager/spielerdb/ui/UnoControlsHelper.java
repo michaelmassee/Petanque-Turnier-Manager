@@ -16,6 +16,7 @@ import com.sun.star.awt.XItemListener;
 import com.sun.star.awt.XListBox;
 import com.sun.star.awt.XTextComponent;
 import com.sun.star.awt.XTextListener;
+import com.sun.star.awt.XWindow;
 import com.sun.star.beans.XPropertySet;
 import com.sun.star.container.NoSuchElementException;
 import com.sun.star.container.XNameContainer;
@@ -245,6 +246,15 @@ final class UnoControlsHelper {
         } catch (com.sun.star.uno.Exception e) {
             logger.warn("Enabled konnte nicht gesetzt werden für '{}': {}", name, e.getMessage());
         }
+    }
+
+    /** Blendet ein Control ein oder aus (wirkt auch vor dem Anzeigen des Dialogs). */
+    void sichtbar(String name, boolean sichtbar) {
+        XControl ctrl = xcc.getControl(name);
+        if (ctrl == null) {
+            return;
+        }
+        Lo.qi(XWindow.class, ctrl).setVisible(sichtbar);
     }
 
     void label(String name, String label) {

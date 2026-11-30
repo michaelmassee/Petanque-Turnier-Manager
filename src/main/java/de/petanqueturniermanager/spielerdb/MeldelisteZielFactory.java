@@ -1,10 +1,14 @@
 package de.petanqueturniermanager.spielerdb;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Optional;
 
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 import org.jspecify.annotations.Nullable;
+
+import com.sun.star.sheet.XSpreadsheet;
 
 import de.petanqueturniermanager.SheetRunner;
 import de.petanqueturniermanager.basesheet.konfiguration.MeleeAnmeldungKonfiguration;
@@ -16,6 +20,7 @@ import de.petanqueturniermanager.formulex.konfiguration.FormuleXKonfigurationShe
 import de.petanqueturniermanager.formulex.meldeliste.FormuleXMeldeListeSheetUpdate;
 import de.petanqueturniermanager.helper.DocumentPropertiesHelper;
 import de.petanqueturniermanager.helper.i18n.SheetNamen;
+import de.petanqueturniermanager.helper.sheet.SheetMetadataHelper;
 import de.petanqueturniermanager.jedergegenjeden.konfiguration.JGJKonfigurationSheet;
 import de.petanqueturniermanager.jedergegenjeden.meldeliste.JGJMeldeListeSheet_Update;
 import de.petanqueturniermanager.kaskade.konfiguration.KaskadeKonfigurationSheet;
@@ -115,14 +120,7 @@ public final class MeldelisteZielFactory {
      * auch, wenn das Sheet noch fehlt; {@link #aktualisiereZielSynchron} legt es an.
      */
     public static Optional<MeldelisteZiel> fuerPtmOnline(WorkingSpreadsheet ws) {
-        if (MeleeAnmeldungKonfiguration.istAktiv(ws)) {
-            TurnierSystem ts = new DocumentPropertiesHelper(ws).getTurnierSystemAusDocument();
-            Optional<String> schluessel = MeleeAnmeldungKonfiguration.metadatenSchluessel(ts);
-            if (schluessel.isPresent()) {
-                return Optional.of(new MeleeAnmeldungZiel(ws, ts, schluessel.get()));
-            }
-        }
-        return fuerPtmOnlineMeldeliste(ws);
+        return meleeAnmeldung(ws).or(() -> fuerPtmOnlineMeldeliste(ws));
     }
 
     /**
@@ -138,6 +136,63 @@ public final class MeldelisteZielFactory {
         AbstractMeleeAnmeldungSheet meleeSheet = MeleeAnmeldungKonfiguration.meleeAnmeldungSheet(ws)
                 .orElseThrow(() -> new GenerateException(I18n.get("ptmonline.fehler.melee_aktualisieren")));
         meleeSheet.generate();
+    }
+
+    /**
+     * Wählbare Ziele der Spieler-DB-Übernahme und Quellen des Abgleichs, das vorbelegte zuerst: Bei eingeschalteter
+     * Mêlée-Anmeldung das Mêlée-Anmeldung-Sheet, danach die Meldeliste ({@link #fuerAktivesSheet}). Leer, wenn das
+     * Dokument keines von beiden bietet. Das Mêlée-Ziel entsteht auch, wenn das Sheet noch fehlt; der Aufrufer legt es
+     * vor dem Schreiben mit {@link #stelleMeleeAnmeldungBereit} an.
+     */
+    public static List<SpielerDbUebernahmeZiel> fuerSpielerDb(WorkingSpreadsheet ws) {
+        List<SpielerDbUebernahmeZiel> ziele = new ArrayList<>(2);
+        meleeAnmeldung(ws).ifPresent(
+                ziel -> ziele.add(new SpielerDbUebernahmeZiel(SpielerDbUebernahmeZiel.Art.MELEE_ANMELDUNG, ziel)));
+        fuerAktivesSheet(ws).ifPresent(
+                ziel -> ziele.add(new SpielerDbUebernahmeZiel(SpielerDbUebernahmeZiel.Art.MELDELISTE, ziel)));
+        return List.copyOf(ziele);
+    }
+
+    /**
+     * Legt das Mêlée-Anmeldung-Sheet synchron an, falls es noch fehlt; ein vorhandenes bleibt unverändert. Ohne
+     * eingeschaltete Mêlée-Anmeldung geschieht nichts.
+     */
+    public static void stelleMeleeAnmeldungBereit(WorkingSpreadsheet ws) throws GenerateException {
+        if (meleeAnmeldungsBlatt(ws).isEmpty()) {
+            aktualisiereMeleeAnmeldung(ws);
+        }
+    }
+
+    /**
+     * Baut das Mêlée-Anmeldung-Sheet synchron und datenerhaltend neu auf (Nummern, Formate, Druckbereich), z.&nbsp;B.
+     * nach einer Übernahme aus der Spieler-DB. Ohne eingeschaltete Mêlée-Anmeldung geschieht nichts.
+     */
+    public static void aktualisiereMeleeAnmeldung(WorkingSpreadsheet ws) throws GenerateException {
+        if (!MeleeAnmeldungKonfiguration.istAktiv(ws)) {
+            return;
+        }
+        MeleeAnmeldungKonfiguration.meleeAnmeldungSheet(ws)
+                .orElseThrow(() -> new GenerateException(I18n.get("ptmonline.fehler.melee_aktualisieren")))
+                .generate();
+    }
+
+    /** Das vorhandene Mêlée-Anmeldung-Sheet; leer ohne eingeschaltete Mêlée-Anmeldung oder solange es fehlt. */
+    public static Optional<XSpreadsheet> meleeAnmeldungsBlatt(WorkingSpreadsheet ws) {
+        if (!MeleeAnmeldungKonfiguration.istAktiv(ws)) {
+            return Optional.empty();
+        }
+        TurnierSystem ts = new DocumentPropertiesHelper(ws).getTurnierSystemAusDocument();
+        return MeleeAnmeldungKonfiguration.metadatenSchluessel(ts)
+                .flatMap(schluessel -> SheetMetadataHelper.findeSheet(ws.getWorkingSpreadsheetDocument(), schluessel));
+    }
+
+    private static Optional<MeldelisteZiel> meleeAnmeldung(WorkingSpreadsheet ws) {
+        if (!MeleeAnmeldungKonfiguration.istAktiv(ws)) {
+            return Optional.empty();
+        }
+        TurnierSystem ts = new DocumentPropertiesHelper(ws).getTurnierSystemAusDocument();
+        return MeleeAnmeldungKonfiguration.metadatenSchluessel(ts)
+                .map(schluessel -> new MeleeAnmeldungZiel(ws, ts, schluessel));
     }
 
     /** Meldeliste für die Spieler-DB-Übernahme; bei „Nur Teamname“ gibt es keine Spieler und damit kein Ziel. */

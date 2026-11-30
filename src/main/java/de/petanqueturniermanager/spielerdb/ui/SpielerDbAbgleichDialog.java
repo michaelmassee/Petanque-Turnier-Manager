@@ -37,6 +37,7 @@ import de.petanqueturniermanager.spielerdb.LabelRepository;
 import de.petanqueturniermanager.spielerdb.MeldelisteSpielerDaten;
 import de.petanqueturniermanager.spielerdb.SpielerDatensatz;
 import de.petanqueturniermanager.spielerdb.SpielerDbException;
+import de.petanqueturniermanager.spielerdb.SpielerDbUebernahmeZiel;
 import de.petanqueturniermanager.spielerdb.SpielerMitVerein;
 import de.petanqueturniermanager.spielerdb.SpielerRepository;
 import de.petanqueturniermanager.spielerdb.matching.SpielerMatchKeyNormalizer;
@@ -53,6 +54,9 @@ import de.petanqueturniermanager.spielerdb.VereinRepository;
  * automatisch in der DB angelegt. Doppel-Vorkommen in der Meldeliste werden
  * über denselben Match-Schlüssel zusammengefasst, sodass jeder fehlende Spieler
  * nur einmal importiert wird (mit der Zeile der ersten Fundstelle).
+ *
+ * <p>Bei mehreren Quellen (Mêlée-Anmeldung und Meldeliste) wählt eine Auswahl rechts oben die Liste; die erste ist
+ * vorbelegt. Ein Wechsel liest die Fehlend-Liste neu ein.
  */
 public final class SpielerDbAbgleichDialog extends AbstractUnoDialog {
 
@@ -66,7 +70,9 @@ public final class SpielerDbAbgleichDialog extends AbstractUnoDialog {
 
     private final SpielerRepository spielerRepo;
     private final VereinRepository vereinRepo;
-    private final AbgleichQuelle quelle;
+    /** Wählbare Quellen mit Bezeichnung; leer, wenn der Dialog nur eine feste Quelle kennt. */
+    private final List<SpielerDbUebernahmeZiel> quellen;
+    private AbgleichQuelle quelle;
     @Nullable private final AbgleichStatusSenke senke;
     @Nullable private final LabelRepository labelRepo;
 
@@ -95,10 +101,27 @@ public final class SpielerDbAbgleichDialog extends AbstractUnoDialog {
     public SpielerDbAbgleichDialog(XComponentContext xContext, SpielerRepository spielerRepo,
             VereinRepository vereinRepo, AbgleichQuelle quelle, @Nullable AbgleichStatusSenke senke,
             @Nullable LabelRepository labelRepo) {
+        this(xContext, spielerRepo, vereinRepo, quelle, List.of(), senke, labelRepo);
+    }
+
+    /**
+     * Abgleich mit wählbarer Quelle.
+     *
+     * @param quellen wählbare Listen, die vorbelegte zuerst
+     */
+    public SpielerDbAbgleichDialog(XComponentContext xContext, SpielerRepository spielerRepo,
+            VereinRepository vereinRepo, List<SpielerDbUebernahmeZiel> quellen, @Nullable LabelRepository labelRepo) {
+        this(xContext, spielerRepo, vereinRepo, quellen.getFirst().ziel(), quellen, null, labelRepo);
+    }
+
+    private SpielerDbAbgleichDialog(XComponentContext xContext, SpielerRepository spielerRepo,
+            VereinRepository vereinRepo, AbgleichQuelle quelle, List<SpielerDbUebernahmeZiel> quellen,
+            @Nullable AbgleichStatusSenke senke, @Nullable LabelRepository labelRepo) {
         super(xContext);
         this.spielerRepo = spielerRepo;
         this.vereinRepo = vereinRepo;
         this.quelle = quelle;
+        this.quellen = List.copyOf(quellen);
         this.senke = senke;
         this.labelRepo = labelRepo;
     }
@@ -141,6 +164,16 @@ public final class SpielerDbAbgleichDialog extends AbstractUnoDialog {
         by += 14;
         ladeAlleLabels();
         c.dropdownListBox("cmbLabel", labelDropdownItems(), BTN_X, by, BTN_W, BTN_H);
+
+        if (quellen.size() > 1) {
+            by += 32;
+            c.fixedText("lblQuelle", I18n.get("spielerdb.abgleich.quelle.label"), BTN_X, by, BTN_W, KOPF_H);
+            by += 14;
+            c.dropdownListBox("lstQuelle",
+                    quellen.stream().map(q -> I18n.get(q.art().getI18nKey())).toArray(String[]::new),
+                    BTN_X, by, BTN_W, BTN_H);
+            c.registriereListBoxAuswahl("lstQuelle", this::beimQuellenwechsel, () -> { /* ohne Aktion */ });
+        }
 
         c.button("btnSchliessen", I18n.get("spielerdb.suche.btn.schliessen"),
                 BTN_X, H - 22, BTN_W, BTN_H, (short) PushButtonType.OK_value);
@@ -190,6 +223,20 @@ public final class SpielerDbAbgleichDialog extends AbstractUnoDialog {
     }
 
     // ---- Match-Logik ----
+
+    /** Liest nach einem Wechsel der Quelle die Fehlend-Liste der neuen Liste ein. */
+    private void beimQuellenwechsel() {
+        UnoControlsHelper c = this.controls;
+        if (c == null) {
+            return;
+        }
+        short idx = c.ausgewaehlterIndex("lstQuelle");
+        if (idx < 0 || idx >= quellen.size() || quellen.get(idx).ziel() == quelle) {
+            return;
+        }
+        quelle = quellen.get(idx).ziel();
+        ladeFehlende();
+    }
 
     private void ladeFehlende() {
         UnoControlsHelper c = this.controls;

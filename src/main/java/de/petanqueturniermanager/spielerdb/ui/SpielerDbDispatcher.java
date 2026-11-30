@@ -1,5 +1,6 @@
 package de.petanqueturniermanager.spielerdb.ui;
 
+import java.util.List;
 import java.util.Optional;
 
 import org.apache.logging.log4j.LogManager;
@@ -27,7 +28,7 @@ import de.petanqueturniermanager.helper.msgbox.MessageBox;
 import de.petanqueturniermanager.helper.msgbox.MessageBoxTypeEnum;
 import de.petanqueturniermanager.helper.msgbox.ProcessBox;
 import de.petanqueturniermanager.spielerdb.LabelRepository;
-import de.petanqueturniermanager.spielerdb.MeldelisteZiel;
+import de.petanqueturniermanager.spielerdb.SpielerDbUebernahmeZiel;
 import de.petanqueturniermanager.spielerdb.MeldelisteZielFactory;
 import de.petanqueturniermanager.spielerdb.SpielerDbConnection;
 import de.petanqueturniermanager.spielerdb.SpielerDbException;
@@ -70,8 +71,7 @@ public final class SpielerDbDispatcher {
             new SpielerSucheDialog(ws.getxContext(),
                     new SpielerRepository(conn.get()),
                     new VereinRepository(conn.get()),
-                    new LabelRepository(conn.get()),
-                    null /* Verwaltungsmodus */).zeigen();
+                    new LabelRepository(conn.get())).zeigen();
         } catch (com.sun.star.uno.Exception | RuntimeException e) {
             logger.error("Spieler-Suche-Dialog fehlgeschlagen", e);
         } finally {
@@ -81,10 +81,14 @@ public final class SpielerDbDispatcher {
         }
     }
 
+    /**
+     * Übernahme aus der Spieler-DB. Bei eingeschalteter Mêlée-Anmeldung wählt der Dialog zwischen Mêlée-Anmeldung
+     * (vorbelegt, wird bei Bedarf angelegt) und Meldeliste.
+     */
     public static void uebernehmenInMeldeliste(WorkingSpreadsheet ws) {
         XComponentContext ctx = ws.getxContext();
-        Optional<MeldelisteZiel> ziel = MeldelisteZielFactory.fuerAktivesSheet(ws);
-        if (ziel.isEmpty()) {
+        List<SpielerDbUebernahmeZiel> ziele = MeldelisteZielFactory.fuerSpielerDb(ws);
+        if (ziele.isEmpty()) {
             zeigeFehlerKeinZiel(ctx, ws);
             return;
         }
@@ -92,7 +96,7 @@ public final class SpielerDbDispatcher {
         if (conn.isEmpty()) {
             return;
         }
-        aktiviereMeldelisteSheet(ws);
+        TurnierSystem ts = aktivesTurnierSystem(ws);
         ProcessBox pb = ProcessBox.from();
         boolean warSichtbar = pb.istSichtbar();
         if (warSichtbar) {
@@ -102,20 +106,30 @@ public final class SpielerDbDispatcher {
                 new SpielerRepository(conn.get()),
                 new VereinRepository(conn.get()),
                 new LabelRepository(conn.get()),
-                ziel.get());
-        try (var _ = BlattschutzManager.get().scopeFuer(aktivesTurnierSystem(ws), ws)) {
+                ziele, neu -> aktiviereZielSheet(ws, neu));
+        try (var _ = BlattschutzManager.get().scopeFuer(ts, ws)) {
+            if (ziele.stream().anyMatch(SpielerDbUebernahmeZiel::istMeleeAnmeldung)) {
+                MeldelisteZielFactory.stelleMeleeAnmeldungBereit(ws);
+            }
+            aktiviereZielSheet(ws, ziele.getFirst());
             dialog.zeigen();
-        } catch (com.sun.star.uno.Exception e) {
+            // Mêlée-Anmeldung synchron im Scope neu aufbauen (Nummern, Formate) – noch vor dem Meldeliste-Lauf,
+            // der als eigener SheetRunner startet.
+            if (dialog.getArtenMitUebernahme().contains(SpielerDbUebernahmeZiel.Art.MELEE_ANMELDUNG)) {
+                MeldelisteZielFactory.aktualisiereMeleeAnmeldung(ws);
+            }
+        } catch (com.sun.star.uno.Exception | GenerateException e) {
             logger.error("Spieler-Suche-Dialog fehlgeschlagen", e);
+            zeigeFehler(ctx, e);
         } finally {
             if (warSichtbar) {
                 pb.visibleWennAutomatisch();
             }
         }
         // Nach Dialog-Schließen (Scope geschlossen, ProcessBox wiederhergestellt):
-        // wurden Spieler übernommen, vergibt der Aktualisieren-Lauf die Team-Nr.
-        if (dialog.wurdenSpielerUebernommen()) {
-            starteMeldelisteUpdate(ws, aktivesTurnierSystem(ws));
+        // wurden Spieler in die Meldeliste übernommen, vergibt der Aktualisieren-Lauf die Team-Nr.
+        if (dialog.getArtenMitUebernahme().contains(SpielerDbUebernahmeZiel.Art.MELDELISTE)) {
+            starteMeldelisteUpdate(ws, ts);
         }
     }
 
@@ -148,10 +162,11 @@ public final class SpielerDbDispatcher {
         }
     }
 
+    /** Abgleich mit der Spieler-DB; bei eingeschalteter Mêlée-Anmeldung wählt der Dialog die Liste. */
     public static void abgleichMitMeldeliste(WorkingSpreadsheet ws) {
         XComponentContext ctx = ws.getxContext();
-        Optional<MeldelisteZiel> ziel = MeldelisteZielFactory.fuerAktivesSheet(ws);
-        if (ziel.isEmpty()) {
+        List<SpielerDbUebernahmeZiel> ziele = MeldelisteZielFactory.fuerSpielerDb(ws);
+        if (ziele.isEmpty()) {
             zeigeFehlerKeinZiel(ctx, ws);
             return;
         }
@@ -168,7 +183,7 @@ public final class SpielerDbDispatcher {
             new SpielerDbAbgleichDialog(ctx,
                     new SpielerRepository(conn.get()),
                     new VereinRepository(conn.get()),
-                    ziel.get(),
+                    ziele,
                     new LabelRepository(conn.get())).zeigen();
         } catch (com.sun.star.uno.Exception | RuntimeException e) {
             logger.error("Spieler-DB-Abgleich-Dialog fehlgeschlagen", e);
@@ -347,29 +362,28 @@ public final class SpielerDbDispatcher {
     }
 
     /**
-     * Aktiviert das Meldeliste-Sheet im Vordergrund, damit der Anwender beim
-     * Öffnen des Übernahme-Dialogs den Schreibkontext sieht. Fehler werden
-     * stillschweigend geloggt — die Aktivierung ist UX-Komfort und darf den
-     * Dialog-Workflow nicht blockieren.
+     * Zeigt das Blatt des Ziels im Vordergrund, damit der Anwender beim Übernehmen den Schreibkontext sieht. Fehler
+     * werden nur geloggt — die Aktivierung ist UX-Komfort und darf den Dialog-Workflow nicht blockieren.
      */
-    private static void aktiviereMeldelisteSheet(WorkingSpreadsheet ws) {
+    private static void aktiviereZielSheet(WorkingSpreadsheet ws, SpielerDbUebernahmeZiel ziel) {
         try {
             SheetHelper sh = new SheetHelper(ws);
-            XSpreadsheet meldeliste = sh.findByName(SheetNamen.meldeliste());
-            if (meldeliste != null) {
-                sh.setActiveSheet(meldeliste);
-            }
+            Optional<XSpreadsheet> blatt = ziel.istMeleeAnmeldung()
+                    ? MeldelisteZielFactory.meleeAnmeldungsBlatt(ws)
+                    : Optional.ofNullable(sh.findByName(SheetNamen.meldeliste()));
+            blatt.ifPresent(sh::setActiveSheet);
         } catch (RuntimeException e) {
-            logger.warn("Meldeliste-Sheet konnte nicht aktiviert werden", e);
+            logger.warn("Ziel-Sheet der Spieler-Übernahme konnte nicht aktiviert werden", e);
         }
     }
 
-    /**
-     * Ermittelt das Turniersystem des aktuellen Dokuments. Die Spieler-DB-Dialoge
-     * laufen direkt aus {@code ProtocolHandler.behandleDialogBefehl} ohne
-     * {@code SheetRunner}, daher müssen sie selbst einen {@link BlattschutzManager}-
-     * Scope öffnen, sonst werfen Sheet-Schreibvorgänge im Turnier-Modus.
-     */
+    private static void zeigeFehler(XComponentContext ctx, Exception e) {
+        MessageBox.from(ctx, MessageBoxTypeEnum.ERROR_OK)
+                .caption(I18n.get("spielerdb.fehler.titel"))
+                .message(e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage())
+                .show();
+    }
+
     private static TurnierSystem aktivesTurnierSystem(WorkingSpreadsheet ws) {
         return new DocumentPropertiesHelper(ws).getTurnierSystemAusDocument();
     }
