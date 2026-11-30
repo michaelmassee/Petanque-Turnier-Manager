@@ -40,12 +40,14 @@ public final class PtmOnlineDokumentAktivitaet {
     /**
      * Vorübergehende Störung: PTM-Online wird später erneut versucht.
      *
+     * @param kanal            Weg, auf dem PTM-Online scheiterte
      * @param grund            fertig übersetzter Grund
      * @param seit             Beginn der Störungsphase
      * @param naechsterVersuch geplanter nächster Versuch, sofern bekannt
      * @param wartend          Anzahl noch nicht übertragener Änderungen
      */
-    public record Stoerung(String grund, Instant seit, Optional<Instant> naechsterVersuch, int wartend) {
+    public record Stoerung(Kanal kanal, String grund, Instant seit, Optional<Instant> naechsterVersuch,
+            int wartend) {
     }
 
     /**
@@ -53,7 +55,7 @@ public final class PtmOnlineDokumentAktivitaet {
      *
      * @param aktivitaet         laufender Vorgang, sobald er lange genug läuft
      * @param zuletzt            letzter nennenswerter Vorgang
-     * @param letzteUebertragung letzter erfolgreicher Kontakt mit PTM-Online in dieser Sitzung
+     * @param letzteUebertragung letzter vollständig erfolgreicher Versand in dieser Sitzung
      * @param stoerung           vorübergehende Störung
      * @param halt               Grund eines endgültigen Halts (Eingreifen der Turnierleitung nötig)
      * @param protokoll          jüngste Einträge, neuester zuerst
@@ -89,15 +91,21 @@ public final class PtmOnlineDokumentAktivitaet {
     }
 
     /**
-     * PTM-Online hat geantwortet. Beendet eine Störungsphase.
+     * PTM-Online hat über diesen Kanal geantwortet. Ein erfolgreicher Versand beendet jede Störungsphase und gilt als
+     * letzte Übertragung; ein erfolgreicher Abruf beendet nur eine Störung beim Abrufen – wartende Änderungen bleiben
+     * sonst hinter regelmäßigen Abrufen verborgen.
      *
      * @return ob dadurch eine Störungsphase endete
      */
-    public synchronized boolean erreicht() {
-        letzteUebertragung = uhr.instant();
-        boolean warGestoert = stoerung != null;
+    public synchronized boolean erreicht(Kanal kanal) {
+        Stoerung bisher = stoerung;
+        if (kanal == Kanal.VERSAND) {
+            letzteUebertragung = uhr.instant();
+        } else if (bisher != null && bisher.kanal() == Kanal.VERSAND) {
+            return false;
+        }
         stoerung = null;
-        return warGestoert;
+        return bisher != null;
     }
 
     /** Ein Vorgang ist erledigt; nennenswerte erscheinen zusätzlich als „Zuletzt“. */
@@ -116,15 +124,19 @@ public final class PtmOnlineDokumentAktivitaet {
 
     /**
      * PTM-Online war nicht erreichbar oder hat mit einem Fehler geantwortet; es wird später erneut versucht. Eine
-     * laufende Störungsphase behält ihren Beginn, damit die Schwelle der Infoleiste nicht immer neu beginnt.
+     * laufende Störungsphase behält ihren Beginn, damit die Schwelle der Infoleiste nicht immer neu beginnt. Eine
+     * Störung beim Versand hat Vorrang: ein gescheiterter Abruf überschreibt sie nicht.
      *
      * @return ob damit eine neue Störungsphase beginnt
      */
-    public synchronized boolean gestoert(String grund, @Nullable Instant naechsterVersuch, int wartend) {
+    public synchronized boolean gestoert(Kanal kanal, String grund, @Nullable Instant naechsterVersuch, int wartend) {
         Stoerung bisher = stoerung;
+        if (kanal == Kanal.ABRUF && bisher != null && bisher.kanal() == Kanal.VERSAND) {
+            return false;
+        }
         Instant jetzt = uhr.instant();
-        stoerung = new Stoerung(grund, bisher == null ? jetzt : bisher.seit(), Optional.ofNullable(naechsterVersuch),
-                wartend);
+        stoerung = new Stoerung(kanal, grund, bisher == null ? jetzt : bisher.seit(),
+                Optional.ofNullable(naechsterVersuch), wartend);
         if (bisher == null || !bisher.grund().equals(grund)) {
             protokolliere(new ProtokollEintrag(jetzt, grund, true));
         }

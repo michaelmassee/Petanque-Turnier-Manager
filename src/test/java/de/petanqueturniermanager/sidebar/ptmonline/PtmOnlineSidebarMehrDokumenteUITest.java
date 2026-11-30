@@ -34,6 +34,7 @@ import de.petanqueturniermanager.onlinesync.OnlineTournamentDto;
 import de.petanqueturniermanager.ptmonline.PtmOnlineRegistrationMapping;
 import de.petanqueturniermanager.ptmonline.dto.SyncBindingDto;
 import de.petanqueturniermanager.ptmonline.status.Bedeutung;
+import de.petanqueturniermanager.ptmonline.status.Kanal;
 import de.petanqueturniermanager.ptmonline.status.PtmOnlineAktivitaeten;
 import de.petanqueturniermanager.schweizer.meldeliste.SchweizerMeldeListeSheetNew;
 import de.petanqueturniermanager.sidebar.PetanqueTurnierManagerPanelFactory;
@@ -84,7 +85,7 @@ class PtmOnlineSidebarMehrDokumenteUITest extends BaseCalcUITest {
 
         String erstesOid = PtmOnlineAktivitaeten.oid(doc);
         String zweitesOid = PtmOnlineAktivitaeten.oid(zweitesDokument);
-        PtmOnlineAktivitaeten.gestoert(erstesOid, I18n.get("sidebar.ptmonline.stoerung.netz"), null, 3);
+        PtmOnlineAktivitaeten.gestoert(erstesOid, Kanal.VERSAND, I18n.get("sidebar.ptmonline.stoerung.netz"), null, 3);
         PtmOnlineAktivitaeten.uebertragen(zweitesOid, I18n.get("sidebar.ptmonline.meldungen_angelegt", 12),
                 Bedeutung.NENNENSWERT);
         PtmOnlineAktivitaeten.angehalten(zweitesOid, I18n.get("sidebar.ptmonline.halt.bindung_abgeloest"));

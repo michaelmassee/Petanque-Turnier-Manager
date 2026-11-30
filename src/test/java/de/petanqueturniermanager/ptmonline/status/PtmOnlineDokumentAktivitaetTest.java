@@ -15,6 +15,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 import de.petanqueturniermanager.ptmonline.status.PtmOnlineDokumentAktivitaet.Ansicht;
+import de.petanqueturniermanager.ptmonline.status.PtmOnlineDokumentAktivitaet.Stoerung;
 
 @DisplayName("PTM-Online-Aktivitätsstand eines Dokuments")
 class PtmOnlineDokumentAktivitaetTest {
@@ -127,12 +128,12 @@ class PtmOnlineDokumentAktivitaetTest {
     @Test
     @DisplayName("Störung: Infoleiste erst nach zwei Minuten, Beginn bleibt bei Wiederholungen")
     void stoerungMitSchwelle() {
-        assertThat(aktivitaet.gestoert("Keine Verbindung", START.plusSeconds(3), 3)).as("neue Phase").isTrue();
+        assertThat(aktivitaet.gestoert(Kanal.VERSAND, "Keine Verbindung", START.plusSeconds(3), 3)).as("neue Phase").isTrue();
         assertThat(aktivitaet.ansicht().infoleiste()).isFalse();
         assertThat(aktivitaet.naechsteAenderung()).contains(PtmOnlineDokumentAktivitaet.INFOLEISTE_AB);
 
         uhr.vor(Duration.ofMinutes(1));
-        assertThat(aktivitaet.gestoert("Keine Verbindung", START.plusSeconds(66), 4)).as("gleiche Phase").isFalse();
+        assertThat(aktivitaet.gestoert(Kanal.VERSAND, "Keine Verbindung", START.plusSeconds(66), 4)).as("gleiche Phase").isFalse();
         assertThat(aktivitaet.ansicht().stoerung()).hasValueSatisfying(stoerung -> {
             assertThat(stoerung.seit()).isEqualTo(START);
             assertThat(stoerung.wartend()).isEqualTo(4);
@@ -146,23 +147,55 @@ class PtmOnlineDokumentAktivitaetTest {
     }
 
     @Test
-    @DisplayName("Erfolgreicher Kontakt beendet die Störung und setzt die letzte Übertragung")
-    void erreichtBeendetStoerung() {
-        aktivitaet.gestoert("Keine Verbindung", null, 0);
+    @DisplayName("Erfolgreicher Versand beendet die Störung und setzt die letzte Übertragung")
+    void versandBeendetStoerung() {
+        aktivitaet.gestoert(Kanal.VERSAND, "Keine Verbindung", null, 0);
         uhr.vor(Duration.ofMinutes(3));
 
-        assertThat(aktivitaet.erreicht()).isTrue();
+        assertThat(aktivitaet.erreicht(Kanal.VERSAND)).isTrue();
         assertThat(aktivitaet.ansicht().stoerung()).isEmpty();
         assertThat(aktivitaet.ansicht().infoleiste()).isFalse();
         assertThat(aktivitaet.ansicht().letzteUebertragung()).contains(START.plus(Duration.ofMinutes(3)));
-        assertThat(aktivitaet.erreicht()).as("ohne Störung").isFalse();
+        assertThat(aktivitaet.erreicht(Kanal.VERSAND)).as("ohne Störung").isFalse();
+    }
+
+    @Test
+    @DisplayName("Erfolgreiche Abrufe verdecken keine scheiternden Übertragungen")
+    void abrufBeendetKeineVersandstoerung() {
+        aktivitaet.gestoert(Kanal.VERSAND, "Keine Verbindung", null, 3);
+        for (int minute = 1; minute <= 4; minute++) {
+            uhr.vor(Duration.ofMinutes(1));
+            assertThat(aktivitaet.erreicht(Kanal.ABRUF)).as("Abruf in Minute %d", minute).isFalse();
+            aktivitaet.gestoert(Kanal.VERSAND, "Keine Verbindung", null, 3);
+        }
+
+        Ansicht ansicht = aktivitaet.ansicht();
+        assertThat(ansicht.stoerung()).hasValueSatisfying(stoerung -> {
+            assertThat(stoerung.seit()).as("Phase läuft seit dem ersten Fehlschlag").isEqualTo(START);
+            assertThat(stoerung.wartend()).isEqualTo(3);
+        });
+        assertThat(ansicht.infoleiste()).as("nach vier Minuten").isTrue();
+        assertThat(ansicht.letzteUebertragung()).as("ein Abruf ist keine Übertragung").isEmpty();
+    }
+
+    @Test
+    @DisplayName("Ein gescheiterter Abruf überschreibt keine Versandstörung, ein Abruf beendet seine eigene")
+    void abrufstoerung() {
+        aktivitaet.gestoert(Kanal.VERSAND, "Keine Verbindung", null, 2);
+        assertThat(aktivitaet.gestoert(Kanal.ABRUF, "Abruf gescheitert", null, 0)).isFalse();
+        assertThat(aktivitaet.ansicht().stoerung()).map(Stoerung::grund).contains("Keine Verbindung");
+
+        aktivitaet.erreicht(Kanal.VERSAND);
+        assertThat(aktivitaet.gestoert(Kanal.ABRUF, "Abruf gescheitert", null, 0)).as("neue Phase").isTrue();
+        assertThat(aktivitaet.erreicht(Kanal.ABRUF)).isTrue();
+        assertThat(aktivitaet.ansicht().stoerung()).isEmpty();
     }
 
     @Test
     @DisplayName("Endgültiger Halt verlangt sofort die Infoleiste, bis er aufgehoben wird")
     void haltSofortInfoleiste() {
         aktivitaet.begonnen("Sende Rangliste …");
-        aktivitaet.gestoert("Keine Verbindung", null, 0);
+        aktivitaet.gestoert(Kanal.VERSAND, "Keine Verbindung", null, 0);
 
         assertThat(aktivitaet.angehalten("Turnier gelöscht")).isTrue();
         assertThat(aktivitaet.angehalten("Turnier gelöscht")).as("schon angehalten").isFalse();

@@ -84,24 +84,24 @@ public final class PtmOnlineAktivitaeten {
         aendere(oid, PtmOnlineDokumentAktivitaet::beendet);
     }
 
-    /** PTM-Online hat geantwortet (auch bei Routine ohne Protokolleintrag). */
-    public static void erreicht(String oid) {
-        aendere(oid, stand -> {
-            if (stand.erreicht()) {
-                logger.info("PTM-Online: wieder erreichbar, Störung beendet");
-            }
-        });
+    /** PTM-Online hat über diesen Kanal geantwortet (auch bei Routine ohne Protokolleintrag). */
+    public static void erreicht(String oid, Kanal kanal) {
+        aendere(oid, stand -> erreicht(stand, kanal));
     }
 
-    /** PTM-Online hat einen Vorgang angenommen: erreicht und erledigt in einem Schritt. */
+    /** Ein Versand wurde vollständig angenommen: erreicht und erledigt in einem Schritt. */
     public static void uebertragen(String oid, String text, Bedeutung bedeutung) {
         logger.debug("PTM-Online-Status {}: übertragen – {}", oid, text);
         aendere(oid, stand -> {
-            if (stand.erreicht()) {
-                logger.info("PTM-Online: wieder erreichbar, Störung beendet");
-            }
+            erreicht(stand, Kanal.VERSAND);
             stand.erledigt(text, bedeutung);
         });
+    }
+
+    private static void erreicht(PtmOnlineDokumentAktivitaet stand, Kanal kanal) {
+        if (stand.erreicht(kanal)) {
+            logger.info("PTM-Online: wieder erreichbar, Störung beendet");
+        }
     }
 
     /** Ein Vorgang im Dokument ist erledigt, ohne dass dabei übertragen wurde (z.&nbsp;B. Ergebnisse übernommen). */
@@ -115,9 +115,10 @@ public final class PtmOnlineAktivitaeten {
         aendere(oid, stand -> stand.fehlgeschlagen(text));
     }
 
-    public static void gestoert(String oid, String grund, @Nullable Instant naechsterVersuch, int wartend) {
+    public static void gestoert(String oid, Kanal kanal, String grund, @Nullable Instant naechsterVersuch,
+            int wartend) {
         aendere(oid, stand -> {
-            if (stand.gestoert(grund, naechsterVersuch, wartend)) {
+            if (stand.gestoert(kanal, grund, naechsterVersuch, wartend)) {
                 logger.info("PTM-Online: Störung – {}", grund);
             } else {
                 logger.debug("PTM-Online-Status {}: weiter gestört – {}, {} wartend, nächster Versuch {}", oid, grund,
@@ -138,12 +139,18 @@ public final class PtmOnlineAktivitaeten {
         aendere(oid, PtmOnlineDokumentAktivitaet::haltAufgehoben);
     }
 
-    /** Dokument geschlossen: Stand und geplante Nachmeldung verwerfen. */
+    /**
+     * Dokument geschlossen oder Verbindung getrennt: Stand und geplante Nachmeldung verwerfen. Die Listener werden
+     * benachrichtigt, damit Sidebar und Infoleiste einen alten Halt oder eine alte Störung nicht weiter zeigen.
+     */
     public static void vergessen(String oid) {
-        STAENDE.remove(oid);
         ScheduledFuture<?> geplant = NACHMELDUNGEN.remove(oid);
         if (geplant != null) {
             geplant.cancel(false);
+        }
+        if (STAENDE.remove(oid) != null) {
+            logger.debug("PTM-Online-Status {}: verworfen", oid);
+            benachrichtige(oid);
         }
     }
 
@@ -157,6 +164,11 @@ public final class PtmOnlineAktivitaeten {
     }
 
     private static void melde(String oid) {
+        benachrichtige(oid);
+        planeNachmeldung(oid);
+    }
+
+    private static void benachrichtige(String oid) {
         for (PtmOnlineAktivitaetsListener listener : LISTENER) {
             try {
                 listener.aktivitaetGeaendert(oid);
@@ -165,7 +177,6 @@ public final class PtmOnlineAktivitaeten {
                 logger.error("PTM-Online-Status: Listener fehlgeschlagen", e);
             }
         }
-        planeNachmeldung(oid);
     }
 
     private static void planeNachmeldung(String oid) {
@@ -193,5 +204,10 @@ public final class PtmOnlineAktivitaeten {
     /** Nur für Tests: alle Stände verwerfen. */
     public static void zuruecksetzenFuerTest() {
         List.copyOf(STAENDE.keySet()).forEach(PtmOnlineAktivitaeten::vergessen);
+    }
+
+    /** Nur für Tests: ob für das Dokument ein Stand geführt wird. */
+    static boolean hatStand(String oid) {
+        return STAENDE.containsKey(oid);
     }
 }

@@ -19,12 +19,15 @@ import de.petanqueturniermanager.ptmonline.auftrag.SyncAuftrag;
 import de.petanqueturniermanager.ptmonline.auftrag.versand.VersandErgebnis;
 import de.petanqueturniermanager.ptmonline.auftrag.versand.VersandStopp;
 import de.petanqueturniermanager.ptmonline.status.Bedeutung;
+import de.petanqueturniermanager.ptmonline.status.Kanal;
 import de.petanqueturniermanager.ptmonline.status.PtmOnlineAktivitaeten;
 
 /**
  * Meldet einen Versandlauf an den Aktivitätsstand des Dokuments ({@link PtmOnlineAktivitaeten}): Beginn mit den
  * Auftragsarten, je angenommener Art einen Protokolleintrag und am Ende eine Störung, falls später erneut gesendet
- * wird. Ein Lauf ohne Aufträge meldet nichts. Nicht thread-sicher – gehört zu genau einem Versandlauf.
+ * wird. Nur ein vollständig durchgelaufener Versand beendet eine Störung – ein teilweise angenommener Lauf mit
+ * wartenden Aufträgen setzt die Schwelle der Infoleiste nicht zurück. Ein Lauf ohne Aufträge meldet nichts. Nicht
+ * thread-sicher – gehört zu genau einem Versandlauf.
  */
 final class PtmOnlineVersandBericht {
 
@@ -67,27 +70,26 @@ final class PtmOnlineVersandBericht {
             return;
         }
         PtmOnlineAktivitaeten.beendet(oid);
-        if (verarbeitet > 0) {
-            PtmOnlineAktivitaeten.erreicht(oid);
-        }
         angenommen.forEach(this::meldeAngenommen);
         if (stopp.spaeterErneut()) {
-            PtmOnlineAktivitaeten.gestoert(oid, grund(stopp), Instant.now().plusMillis(naechsterVersuchMs),
-                    anzahl - verarbeitet);
+            PtmOnlineAktivitaeten.gestoert(oid, Kanal.VERSAND, grund(stopp),
+                    Instant.now().plusMillis(naechsterVersuchMs), anzahl - verarbeitet);
+        } else if (verarbeitet > 0) {
+            PtmOnlineAktivitaeten.erreicht(oid, Kanal.VERSAND);
         }
     }
 
     private void meldeAngenommen(AuftragsArt art, int zahl) {
         switch (art) {
-            // Routine ohne eigenen Protokolleintrag: zählt nur als erfolgreiche Übertragung.
-            case TIMER -> PtmOnlineAktivitaeten.erreicht(oid);
+            // Routine ohne eigenen Protokolleintrag.
+            case TIMER -> logger.debug("PTM-Online: {} Timer-Aufträge angenommen", zahl);
             case ANMELDUNG_ANLEGEN -> {
                 logger.info("PTM-Online: {} Meldungen online angelegt", zahl);
-                PtmOnlineAktivitaeten.uebertragen(oid, I18n.get("sidebar.ptmonline.meldungen_angelegt", zahl),
+                PtmOnlineAktivitaeten.erledigt(oid, I18n.get("sidebar.ptmonline.meldungen_angelegt", zahl),
                         Bedeutung.NENNENSWERT);
             }
-            default -> PtmOnlineAktivitaeten.uebertragen(oid,
-                    I18n.get("sidebar.ptmonline.uebertragen", art.anzeige()), Bedeutung.ROUTINE);
+            default -> PtmOnlineAktivitaeten.erledigt(oid, I18n.get("sidebar.ptmonline.uebertragen", art.anzeige()),
+                    Bedeutung.ROUTINE);
         }
     }
 

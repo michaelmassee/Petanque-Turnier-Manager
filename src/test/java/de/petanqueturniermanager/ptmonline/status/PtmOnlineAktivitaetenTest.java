@@ -33,7 +33,7 @@ class PtmOnlineAktivitaetenTest {
     @Test
     @DisplayName("Stände sind je Dokument getrennt")
     void standJeDokument() {
-        PtmOnlineAktivitaeten.gestoert("dok-a", "Keine Verbindung", null, 2);
+        PtmOnlineAktivitaeten.gestoert("dok-a", Kanal.VERSAND, "Keine Verbindung", null, 2);
         PtmOnlineAktivitaeten.uebertragen("dok-b", "Rangliste übertragen", Bedeutung.ROUTINE);
 
         assertThat(PtmOnlineAktivitaeten.ansicht("dok-a").stoerung()).isPresent();
@@ -77,18 +77,25 @@ class PtmOnlineAktivitaetenTest {
         });
         lausche(gemeldet::add);
 
-        PtmOnlineAktivitaeten.erreicht("dok-a");
+        PtmOnlineAktivitaeten.erreicht("dok-a", Kanal.ABRUF);
 
         assertThat(gemeldet).containsExactly("dok-a");
     }
 
     @Test
-    @DisplayName("Vergessen verwirft den Stand eines geschlossenen Dokuments")
+    @DisplayName("Vergessen (Trennen, Schließen) verwirft den Stand und benachrichtigt die Anzeigen")
     void vergessen() {
-        PtmOnlineAktivitaeten.angehalten("dok-a", "Turnier gelöscht");
+        PtmOnlineAktivitaeten.angehalten("dok-a", "Anderes Dokument hat übernommen");
+        List<String> gemeldet = new CopyOnWriteArrayList<>();
+        lausche(gemeldet::add);
 
         PtmOnlineAktivitaeten.vergessen("dok-a");
 
         assertThat(PtmOnlineAktivitaeten.ansicht("dok-a").halt()).isEmpty();
+        assertThat(PtmOnlineAktivitaeten.hatStand("dok-a")).isFalse();
+        assertThat(gemeldet).as("Sidebar und Infoleiste räumen ab").containsExactly("dok-a");
+
+        PtmOnlineAktivitaeten.vergessen("dok-a");
+        assertThat(gemeldet).as("ohne Stand keine weitere Meldung").hasSize(1);
     }
 }

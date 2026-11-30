@@ -46,8 +46,10 @@ import de.petanqueturniermanager.model.Team;
 import de.petanqueturniermanager.model.TeamMeldungen;
 import de.petanqueturniermanager.ptmonline.auftrag.AuftragsBestand;
 import de.petanqueturniermanager.ptmonline.auftrag.SyncAuftrag;
+import de.petanqueturniermanager.ptmonline.auftrag.versand.VersandStopp;
 import de.petanqueturniermanager.ptmonline.dto.MeleeTeamDto;
 import de.petanqueturniermanager.ptmonline.status.Bedeutung;
+import de.petanqueturniermanager.ptmonline.status.Kanal;
 import de.petanqueturniermanager.ptmonline.status.PtmOnlineAktivitaeten;
 import de.petanqueturniermanager.spielerdb.MeldelisteZiel;
 import de.petanqueturniermanager.spielerdb.MeldelisteSpielerDaten;
@@ -237,12 +239,14 @@ public final class PtmOnlineSpielrundeSync {
     private static void meldeTurnierstartAnlage(String oid, int anzahl, PtmOnlineAuftraege.SynchronerVersand versand) {
         int angelegt = versand.anwendung().angelegt();
         if (angelegt > 0) {
-            PtmOnlineAktivitaeten.uebertragen(oid, I18n.get("sidebar.ptmonline.turnierstart_angelegt", angelegt),
+            PtmOnlineAktivitaeten.erledigt(oid, I18n.get("sidebar.ptmonline.turnierstart_angelegt", angelegt),
                     Bedeutung.NENNENSWERT);
         }
         if (versand.stopp().spaeterErneut()) {
-            PtmOnlineAktivitaeten.gestoert(oid, PtmOnlineVersandBericht.grund(versand.stopp()), null,
+            PtmOnlineAktivitaeten.gestoert(oid, Kanal.VERSAND, PtmOnlineVersandBericht.grund(versand.stopp()), null,
                     anzahl - angelegt);
+        } else if (versand.stopp() == VersandStopp.FERTIG) {
+            PtmOnlineAktivitaeten.erreicht(oid, Kanal.VERSAND);
         }
     }
 

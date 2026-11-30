@@ -28,6 +28,7 @@ import de.petanqueturniermanager.helper.i18n.I18n;
 import de.petanqueturniermanager.onlinesync.OnlineTournamentDto;
 import de.petanqueturniermanager.ptmonline.PtmOnlineRegistrationMapping;
 import de.petanqueturniermanager.ptmonline.dto.SyncBindingDto;
+import de.petanqueturniermanager.ptmonline.status.PtmOnlineAktivitaeten;
 import de.petanqueturniermanager.schweizer.meldeliste.SchweizerMeldeListeSheetNew;
 import de.petanqueturniermanager.sidebar.PetanqueTurnierManagerPanelFactory;
 import de.petanqueturniermanager.sidebar.ptmonline.PtmOnlineSidebarContent.Zeilen;
@@ -107,6 +108,33 @@ class PtmOnlineSidebarUITest extends BaseCalcUITest {
         zugang("test", false);
         assertThat(content.zeilen().verbindung()).as("bei deaktivierter Verbindung")
                 .isEqualTo(I18n.get("sidebar.ptmonline.nicht_aktiv"));
+    }
+
+    @Test
+    @DisplayName("Nach dem Trennen verschwinden alter Halt und alte Störung")
+    void trennenVerwirftAktivitaet() throws Exception {
+        zugang("test", true);
+        new SchweizerMeldeListeSheetNew(wkingSpreadsheet).createMeldelisteWithParams(Formation.TETE, false, false);
+        docPropHelper.setIntProperty(BasePropertiesSpalte.KONFIG_PROP_NAME_TURNIERSYSTEM,
+                TurnierSystem.SCHWEIZER.getId());
+        PtmOnlineSidebarContent content = (PtmOnlineSidebarContent) neuesPanel().getRealInterface();
+        PtmOnlineRegistrationMapping mapping = new PtmOnlineRegistrationMapping(wkingSpreadsheet,
+                TurnierSystem.SCHWEIZER, null);
+        OnlineTournamentDto turnier = new OnlineTournamentDto();
+        turnier.id = "t1";
+        turnier.name = "Testturnier";
+        turnier.status = "running";
+        mapping.verbinden(turnier, new SyncBindingDto(true, "e9e9caec-e0b1-4fe0-8fee-a229279b9f73", 1),
+                "01234567890123456789012345678901");
+        String oid = PtmOnlineAktivitaeten.oid(doc);
+        PtmOnlineAktivitaeten.angehalten(oid, I18n.get("sidebar.ptmonline.halt.bindung_abgeloest"));
+        assertThat(content.zeilen().fehler()).as("Halt vor dem Trennen").isPresent();
+
+        mapping.trennen();
+
+        assertThat(content.zeilen()).isEqualTo(Zeilen.nur("sidebar.ptmonline.nicht_verbunden"));
+        assertThat(PtmOnlineAktivitaeten.ansicht(oid).halt()).as("Stand verworfen").isEmpty();
+        assertThat(PtmOnlineAktivitaeten.ansicht(oid).infoleiste()).isFalse();
     }
 
     private PtmOnlineSidebarPanel neuesPanel() {

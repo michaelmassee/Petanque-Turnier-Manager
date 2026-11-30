@@ -104,11 +104,6 @@ public class PtmOnlineSidebarContent extends BaseSidebarContent {
                     Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty(), List.of());
         }
 
-        Zeilen mitFehler(Optional<String> neuerFehler) {
-            return new Zeilen(verbindung, letzterSync, onlineStatus, aktivitaet, zuletzt, warnung, warnungDetail,
-                    neuerFehler, protokoll);
-        }
-
         /** Alle Zeilen unter der Verbindung; das Protokoll mit fester Länge, damit die Zahl der Zeilen feststeht. */
         List<Optional<String>> ausblendbare() {
             List<Optional<String>> zeilen = new ArrayList<>(List.of(letzterSync, onlineStatus, aktivitaet, zuletzt,
@@ -228,7 +223,6 @@ public class PtmOnlineSidebarContent extends BaseSidebarContent {
         if (ws == null || system == null || system == TurnierSystem.KEIN) {
             return Zeilen.nur("sidebar.ptmonline.nicht_verbunden");
         }
-        Ansicht ansicht = PtmOnlineAktivitaeten.ansicht(PtmOnlineAktivitaeten.oid(ws.getWorkingSpreadsheetDocument()));
         Integer spieltagNr = null;
         try {
             spieltagNr = SpieltagKontext.aktiverSpieltagOderNull(ws, system);
@@ -237,9 +231,9 @@ public class PtmOnlineSidebarContent extends BaseSidebarContent {
         }
         PtmOnlineSyncStatus status = PtmOnlineSyncSpeicher.leseStatus(ws, spieltagNr);
         if (!status.verbunden()) {
-            // Z. B. Online-Turnier gelöscht: der Grund bleibt sichtbar.
-            return Zeilen.nur("sidebar.ptmonline.nicht_verbunden").mitFehler(fehler(ansicht));
+            return Zeilen.nur("sidebar.ptmonline.nicht_verbunden");
         }
+        Ansicht ansicht = PtmOnlineAktivitaeten.ansicht(PtmOnlineAktivitaeten.oid(ws.getWorkingSpreadsheetDocument()));
         Optional<String> warnung = ansicht.stoerung()
                 .map(stoerung -> I18n.get("sidebar.ptmonline.warnung", stoerung.grund()));
         return new Zeilen(

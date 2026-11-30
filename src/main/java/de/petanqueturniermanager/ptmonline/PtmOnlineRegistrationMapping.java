@@ -30,10 +30,11 @@ import de.petanqueturniermanager.onlinesync.speicher.PtmOnlineSyncSpeicher;
 import de.petanqueturniermanager.onlinesync.speicher.ZuordnungsAnzeige;
 import de.petanqueturniermanager.onlinesync.speicher.ZuordnungsZusatz;
 import de.petanqueturniermanager.ptmonline.auftrag.AuftragsBestand;
-import de.petanqueturniermanager.ptmonline.dto.SyncBindingDto;
 import de.petanqueturniermanager.ptmonline.dto.RegistrationAnswerDto;
 import de.petanqueturniermanager.ptmonline.dto.RegistrationDto;
 import de.petanqueturniermanager.ptmonline.dto.RegistrationFeeDto;
+import de.petanqueturniermanager.ptmonline.dto.SyncBindingDto;
+import de.petanqueturniermanager.ptmonline.status.PtmOnlineAktivitaeten;
 import de.petanqueturniermanager.spielerdb.MeldelisteZiel;
 import de.petanqueturniermanager.spielerdb.MeldelisteZielFactory;
 
@@ -94,12 +95,17 @@ public class PtmOnlineRegistrationMapping {
 
     /**
      * Leert den gespeicherten Zustand samt geladenem Auftragsbestand und entfernt das Info-Blatt (Gegenstück zu
-     * {@link #verbinden}).
+     * {@link #verbinden}). Ein alter Aktivitätsstand (Störung, Halt, Infoleiste) gilt danach nicht mehr.
      */
     public void trennen() throws GenerateException {
         PtmOnlineAuftraege.getrennt(ws.getWorkingSpreadsheetDocument(), spieltagNr);
         speicher.trennen();
         syncSheet.entfernen();
+        aktivitaetVerwerfen();
+    }
+
+    private void aktivitaetVerwerfen() {
+        PtmOnlineAktivitaeten.vergessen(PtmOnlineAktivitaeten.oid(ws.getWorkingSpreadsheetDocument()));
     }
 
     // ── Zuordnung lokale Meldung ↔ Online-Anmeldung ─────────────────────────
@@ -386,9 +392,13 @@ public class PtmOnlineRegistrationMapping {
         speicher.setPausiert(pausiert);
     }
 
-    /** Archiviert die getrennte Verbindung: Zustand und Blatt bleiben zur Einsicht, gelten aber als nicht verbunden. */
+    /**
+     * Archiviert die getrennte Verbindung: Zustand und Blatt bleiben zur Einsicht, gelten aber als nicht verbunden. Der
+     * Aktivitätsstand wird wie beim {@link #trennen} verworfen.
+     */
     public void archivieren() throws GenerateException {
         speicher.archivieren();
+        aktivitaetVerwerfen();
     }
 
     /** @see PtmOnlineSyncSpeicher#getOnlineStatus() */
