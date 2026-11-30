@@ -66,7 +66,7 @@ public class JGJFinalrundeSheet extends SheetRunner implements ISheet, PtmOnline
 	public void doRun() throws GenerateException {
 		processBoxinfo("processbox.jgj.finalrunde.erstellen");
 
-		if (!RundenErgebnisPruefung.darfFortfahren(getWorkingSpreadsheet(), spielplanPaarungen())) {
+		if (!RundenErgebnisPruefung.sindVollstaendig(getWorkingSpreadsheet(), spielplanPaarungen())) {
 			return;
 		}
 

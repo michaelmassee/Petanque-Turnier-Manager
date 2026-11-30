@@ -17,8 +17,8 @@ import de.petanqueturniermanager.helper.sheet.rangedata.RangeData;
 import de.petanqueturniermanager.helper.sheet.rangedata.RowData;
 
 /**
- * Testhilfe für die Rundenprüfung: entfernt das erste eingetragene Ergebnis eines Blatts und kann es wieder
- * eintragen.
+ * Testhilfe für die Rundenprüfung: entfernt das erste eingetragene Ergebnis eines Blatts oder macht es zum
+ * Gleichstand und kann das ursprüngliche Ergebnis wieder eintragen.
  */
 public final class ErgebnisEntfernen {
 
@@ -44,18 +44,33 @@ public final class ErgebnisEntfernen {
 	 */
 	public static ErgebnisEntfernen ausErsterPaarung(WorkingSpreadsheet workingSpreadsheet, XSpreadsheet sheet,
 			ErgebnisBlattLayout layout) {
+		ErgebnisEntfernen gemerkt = merkeErstePaarung(workingSpreadsheet, sheet, layout);
+		RangeHelper.from(sheet, workingSpreadsheet.getWorkingSpreadsheetDocument(), ergebnisBereich(layout, gemerkt.zeile))
+				.clearRange();
+		return gemerkt;
+	}
+
+	/**
+	 * Trägt in die erste Paarung mit eingetragenem Ergebnis einen Gleichstand ein (beide Teams gleiche Punkte).
+	 */
+	public static ErgebnisEntfernen alsGleichstandInErsterPaarung(WorkingSpreadsheet workingSpreadsheet,
+			XSpreadsheet sheet, ErgebnisBlattLayout layout, int punkte) throws GenerateException {
+		ErgebnisEntfernen gemerkt = merkeErstePaarung(workingSpreadsheet, sheet, layout);
+		gemerkt.schreibe(punkte, punkte);
+		return gemerkt;
+	}
+
+	private static ErgebnisEntfernen merkeErstePaarung(WorkingSpreadsheet workingSpreadsheet, XSpreadsheet sheet,
+			ErgebnisBlattLayout layout) {
 		assertThat(sheet).as("Ergebnisblatt").isNotNull();
-		var xDoc = workingSpreadsheet.getWorkingSpreadsheetDocument();
-		RangeData daten = RangeHelper.from(sheet, xDoc, layout.leseBereich(SheetHelper.letzteBelegteZeile(sheet)))
-				.getDataFromRange();
+		RangeData daten = RangeHelper.from(sheet, workingSpreadsheet.getWorkingSpreadsheetDocument(),
+				layout.leseBereich(SheetHelper.letzteBelegteZeile(sheet))).getDataFromRange();
 		for (int index = 0; index < daten.size(); index++) {
 			RangeData zeilenDaten = new RangeData();
 			zeilenDaten.add(daten.get(index));
 			for (ErgebnisPaarung paarung : layout.paarungen("", zeilenDaten)) {
 				if (ErgebnisEingabe.istEingetragen(paarung.ergebnisA(), paarung.ergebnisB())) {
-					int zeile = layout.ersteDatenZeile() + index;
-					RangeHelper.from(sheet, xDoc, ergebnisBereich(layout, zeile)).clearRange();
-					return new ErgebnisEntfernen(workingSpreadsheet, sheet, layout, zeile,
+					return new ErgebnisEntfernen(workingSpreadsheet, sheet, layout, layout.ersteDatenZeile() + index,
 							paarung.ergebnisA().getIntVal(), paarung.ergebnisB().getIntVal());
 				}
 			}
@@ -64,13 +79,17 @@ public final class ErgebnisEntfernen {
 	}
 
 	/**
-	 * Trägt das entfernte Ergebnis wieder ein.
+	 * Trägt das ursprüngliche Ergebnis wieder ein.
 	 */
 	public void wiederherstellen() throws GenerateException {
+		schreibe(punkteA, punkteB);
+	}
+
+	private void schreibe(int ergebnisA, int ergebnisB) throws GenerateException {
 		RangeData daten = new RangeData();
 		RowData row = daten.addNewRow();
-		row.newInt(punkteA);
-		row.newInt(punkteB);
+		row.newInt(ergebnisA);
+		row.newInt(ergebnisB);
 		RangeHelper.from(sheet, workingSpreadsheet.getWorkingSpreadsheetDocument(),
 				daten.getRangePosition(Position.from(layout.ergebnisASpalte(), zeile))).setDataInRange(daten);
 	}

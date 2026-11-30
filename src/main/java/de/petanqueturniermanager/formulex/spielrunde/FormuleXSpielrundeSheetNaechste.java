@@ -101,7 +101,7 @@ public class FormuleXSpielrundeSheetNaechste extends FormuleXAbstractSpielrundeS
 
         int neueSpielrundeNr = aktuelleSpielrunde.getNr();
         if (getXSpreadSheet() != null) {
-            if (!RundenErgebnisPruefung.darfFortfahren(getWorkingSpreadsheet(), ergebnisPaarungen(aktuelleSpielrunde))) {
+            if (!RundenErgebnisPruefung.sindVollstaendig(getWorkingSpreadsheet(), ergebnisPaarungen(aktuelleSpielrunde))) {
                 getSheetHelper().setActiveSheet(getXSpreadSheet());
                 return false;
             }

@@ -200,8 +200,8 @@ public class SpielrundeSheet_Naechste extends SheetRunner
 		int neueSpielrunde = aktuelleSpielrunde.getNr();
 		XSpreadsheet aktuellesSheet = getSheetHelper().findByName(getSheetName(getSpielTag(), getSpielRundeNr()));
 		if (aktuellesSheet != null) {
-			// Aktuelle Runde vorhanden → offene Ergebnisse nur nach Rückfrage übergehen
-			if (!RundenErgebnisPruefung.darfFortfahren(getWorkingSpreadsheet(), SupermeleeRundenErgebnisse
+			// Aktuelle Runde vorhanden → offene Ergebnisse sperren die nächste Runde
+			if (!RundenErgebnisPruefung.sindVollstaendig(getWorkingSpreadsheet(), SupermeleeRundenErgebnisse
 					.runde(getWorkingSpreadsheet(), getSpielTag(), aktuelleSpielrunde.getNr()))) {
 				getSheetHelper().setActiveSheet(aktuellesSheet);
 				return false;

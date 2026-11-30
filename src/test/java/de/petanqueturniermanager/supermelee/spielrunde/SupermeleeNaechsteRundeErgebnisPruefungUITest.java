@@ -5,19 +5,18 @@ package de.petanqueturniermanager.supermelee.spielrunde;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 import de.petanqueturniermanager.BaseCalcUITest;
-import de.petanqueturniermanager.basesheet.spielrunde.RundenErgebnisPruefung;
 import de.petanqueturniermanager.exception.GenerateException;
 import de.petanqueturniermanager.helper.sheet.SheetMetadataHelper;
 import de.petanqueturniermanager.supermelee.meldeliste.MeldeListeSheet_NeuerSpieltag;
 import de.petanqueturniermanager.supermelee.meldeliste.TestSuperMeleeMeldeListeErstellen;
 
 /**
- * Supermêlée: Nächste Spielrunde und neuer Spieltag fragen bei fehlenden Ergebnissen nach.
+ * Supermêlée: Fehlende Ergebnisse sperren die nächste Spielrunde und den neuen Spieltag – auch übersprungene
+ * Dialoge (im Test „Ja“) ändern daran nichts.
  */
 public class SupermeleeNaechsteRundeErgebnisPruefungUITest extends BaseCalcUITest {
 
@@ -27,31 +26,16 @@ public class SupermeleeNaechsteRundeErgebnisPruefungUITest extends BaseCalcUITes
 		new SpielrundeSheet_Naechste(wkingSpreadsheet).run();
 	}
 
-	@AfterEach
-	public void pruefungZuruecksetzen() {
-		RundenErgebnisPruefung.setAbbrechenFuerTest(false);
+	@Test
+	public void naechsteSpielrunde_fehlendeErgebnisseSperren() {
+		new SpielrundeSheet_Naechste(wkingSpreadsheet).run();
+		assertThat(runde2Vorhanden()).as("fehlende Ergebnisse sperren: keine zweite Runde").isFalse();
 	}
 
 	@Test
-	public void naechsteSpielrunde_neinBrichtAb_jaErstelltRunde() {
-		RundenErgebnisPruefung.setAbbrechenFuerTest(true);
-		new SpielrundeSheet_Naechste(wkingSpreadsheet).run();
-		assertThat(runde2Vorhanden()).as("ohne Bestätigung keine zweite Runde").isFalse();
-
-		RundenErgebnisPruefung.setAbbrechenFuerTest(false);
-		new SpielrundeSheet_Naechste(wkingSpreadsheet).run();
-		assertThat(runde2Vorhanden()).as("nach Bestätigung entsteht die zweite Runde").isTrue();
-	}
-
-	@Test
-	public void neuerSpieltag_neinBrichtAb_jaLegtSpieltagAn() throws GenerateException {
-		RundenErgebnisPruefung.setAbbrechenFuerTest(true);
+	public void neuerSpieltag_fehlendeErgebnisseSperren() throws GenerateException {
 		new MeldeListeSheet_NeuerSpieltag(wkingSpreadsheet).run();
-		assertThat(anzahlSpieltage()).as("ohne Bestätigung kein neuer Spieltag").isEqualTo(1);
-
-		RundenErgebnisPruefung.setAbbrechenFuerTest(false);
-		new MeldeListeSheet_NeuerSpieltag(wkingSpreadsheet).run();
-		assertThat(anzahlSpieltage()).as("nach Bestätigung entsteht Spieltag 2").isEqualTo(2);
+		assertThat(anzahlSpieltage()).as("fehlende Ergebnisse sperren: kein neuer Spieltag").isEqualTo(1);
 	}
 
 	private boolean runde2Vorhanden() {

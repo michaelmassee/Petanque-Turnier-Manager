@@ -16,7 +16,7 @@ import de.petanqueturniermanager.basesheet.spielrunde.OffeneErgebnisse.Mangel;
 import de.petanqueturniermanager.helper.i18n.I18n;
 import de.petanqueturniermanager.helper.sheet.rangedata.CellData;
 
-/** Bewertung der Paarungen vor der nächsten Runde und Text der Rückfrage. */
+/** Bewertung der Paarungen vor der nächsten Runde und Text der Fehlermeldung. */
 class OffeneErgebnisseTest {
 
 	private static final CellData LEER = new CellData("");
@@ -62,7 +62,7 @@ class OffeneErgebnisseTest {
 		assertThat(text).startsWith("Für 2 Spiel(e) liegt noch kein gültiges Ergebnis vor:")
 				.contains("Spielrunde 1, Nr. 4: Team A – Team B (fehlt)")
 				.contains("Spielrunde 1: Team A – Team B (Gleichstand)")
-				.endsWith("Trotzdem fortfahren?");
+				.endsWith("Bitte zuerst alle Ergebnisse eintragen.");
 	}
 
 	@Test

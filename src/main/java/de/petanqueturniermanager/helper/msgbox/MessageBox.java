@@ -80,7 +80,6 @@ public class MessageBox extends AbstractMessageBox {
 			switch (type) {
 			case QUESTION_YES_NO:
 			case WARN_YES_NO:
-			case WARN_YES_NO_VORAUSWAHL_NEIN:
 			case WARN_YES_NO_CANCEL:
 				return MessageBoxResult.YES;
 			case QUESTION_OK_CANCEL:
@@ -118,10 +117,6 @@ public class MessageBox extends AbstractMessageBox {
 			break;
 		case WARN_YES_NO:
 			xMessageBox = newXMessageBox(MessageBoxType.WARNINGBOX, MessageBoxButtons.BUTTONS_YES_NO);
-			break;
-		case WARN_YES_NO_VORAUSWAHL_NEIN:
-			xMessageBox = newXMessageBox(MessageBoxType.WARNINGBOX,
-					MessageBoxButtons.BUTTONS_YES_NO | MessageBoxButtons.DEFAULT_BUTTON_NO);
 			break;
 		case WARN_YES_NO_CANCEL:
 			xMessageBox = newXMessageBox(MessageBoxType.WARNINGBOX, MessageBoxButtons.BUTTONS_YES_NO_CANCEL);

@@ -103,8 +103,8 @@ public class SchweizerSpielrundeSheetNaechste extends SchweizerAbstractSpielrund
 		// Ermitteln ob es eine aktuelle Runde gibt (= Sheet vorhanden); Metadaten-first via getXSpreadSheet()
 		int neueSpielrunde = aktuelleSpielrunde.getNr();
 		if (getXSpreadSheet() != null) {
-			// Aktuelle Runde vorhanden → offene Ergebnisse nur nach Rückfrage übergehen
-			if (!RundenErgebnisPruefung.darfFortfahren(getWorkingSpreadsheet(), ergebnisPaarungen(aktuelleSpielrunde))) {
+			// Aktuelle Runde vorhanden → offene Ergebnisse sperren die nächste Runde
+			if (!RundenErgebnisPruefung.sindVollstaendig(getWorkingSpreadsheet(), ergebnisPaarungen(aktuelleSpielrunde))) {
 				getSheetHelper().setActiveSheet(getXSpreadSheet());
 				return false;
 			}

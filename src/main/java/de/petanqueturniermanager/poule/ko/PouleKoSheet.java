@@ -75,7 +75,7 @@ public class PouleKoSheet extends SheetRunner implements ISheet, PtmOnlineLiveAu
     public void doRun() throws GenerateException {
         processBoxinfo("processbox.poule.ko.erstellen");
 
-        if (!RundenErgebnisPruefung.darfFortfahren(getWorkingSpreadsheet(), vorrundenPaarungen())) {
+        if (!RundenErgebnisPruefung.sindVollstaendig(getWorkingSpreadsheet(), vorrundenPaarungen())) {
             return;
         }
 

@@ -5,28 +5,50 @@ package de.petanqueturniermanager.kaskade;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
+
+import com.sun.star.sheet.XSpreadsheet;
 
 import de.petanqueturniermanager.BaseCalcUITest;
 import de.petanqueturniermanager.basesheet.spielrunde.ErgebnisEntfernen;
-import de.petanqueturniermanager.basesheet.spielrunde.RundenErgebnisPruefung;
 import de.petanqueturniermanager.exception.GenerateException;
 import de.petanqueturniermanager.helper.sheet.SheetMetadataHelper;
 import de.petanqueturniermanager.kaskade.spielrunde.KaskadeSpielrundeSheet;
 
 /**
- * Regression: Auch vor den KO-Feldern wird die letzte Kaskadenrunde auf fehlende Ergebnisse geprüft – vorher
- * wurden die Felder ohne jede Prüfung erstellt.
+ * Harte Sperre bei offenen Ergebnissen: vor der nächsten Kaskadenrunde und – Regression, vorher ungeprüft – vor
+ * den KO-Feldern.
  */
 public class KaskadeErgebnisPruefungUITest extends BaseCalcUITest {
 
 	private static final int ANZ_TEAMS = 12;
 	private static final int ANZ_KASKADEN = 2;
 
-	@AfterEach
-	public void pruefungZuruecksetzen() {
-		RundenErgebnisPruefung.setAbbrechenFuerTest(false);
+	@Test
+	public void ersteKaskadenrundeUnvollstaendig_naechsteRundeErstNachVollstaendigenErgebnissen()
+			throws GenerateException {
+		var testDaten = new KaskadeTurnierTestDaten(wkingSpreadsheet, ANZ_TEAMS, ANZ_KASKADEN);
+		testDaten.generate(1, false);
+		var entfernt = ErgebnisEntfernen.ausErsterPaarung(wkingSpreadsheet, kaskadenRunde(1),
+				KaskadeSpielrundeSheet.ERGEBNIS_LAYOUT);
+
+		testDaten.spielrundeSheet.naechsteRunde();
+		assertThat(kaskadenRundeVorhanden(2)).as("fehlendes Ergebnis sperrt: keine 2. Kaskadenrunde").isFalse();
+
+		entfernt.wiederherstellen();
+		testDaten.spielrundeSheet.naechsteRunde();
+		assertThat(kaskadenRundeVorhanden(2)).as("mit vollständigen Ergebnissen geht es weiter").isTrue();
+	}
+
+	@Test
+	public void gleichstand_sperrtNaechsteKaskadenrunde() throws GenerateException {
+		var testDaten = new KaskadeTurnierTestDaten(wkingSpreadsheet, ANZ_TEAMS, ANZ_KASKADEN);
+		testDaten.generate(1, false);
+		ErgebnisEntfernen.alsGleichstandInErsterPaarung(wkingSpreadsheet, kaskadenRunde(1),
+				KaskadeSpielrundeSheet.ERGEBNIS_LAYOUT, 13);
+
+		testDaten.spielrundeSheet.naechsteRunde();
+		assertThat(kaskadenRundeVorhanden(2)).as("Gleichstand sperrt: keine 2. Kaskadenrunde").isFalse();
 	}
 
 	@Test
@@ -34,18 +56,23 @@ public class KaskadeErgebnisPruefungUITest extends BaseCalcUITest {
 			throws GenerateException {
 		var testDaten = new KaskadeTurnierTestDaten(wkingSpreadsheet, ANZ_TEAMS, ANZ_KASKADEN);
 		testDaten.generate(ANZ_KASKADEN, false);
-		var entfernt = ErgebnisEntfernen.ausErsterPaarung(wkingSpreadsheet,
-				SheetMetadataHelper.findeSheet(doc, SheetMetadataHelper.schluesselKaskadenRunde(ANZ_KASKADEN))
-						.orElse(null),
+		var entfernt = ErgebnisEntfernen.ausErsterPaarung(wkingSpreadsheet, kaskadenRunde(ANZ_KASKADEN),
 				KaskadeSpielrundeSheet.ERGEBNIS_LAYOUT);
 
-		RundenErgebnisPruefung.setAbbrechenFuerTest(true);
 		testDaten.spielrundeSheet.naechsteRunde();
-		assertThat(koFeldAVorhanden()).as("ohne Bestätigung keine KO-Felder").isFalse();
+		assertThat(koFeldAVorhanden()).as("fehlendes Ergebnis sperrt: keine KO-Felder").isFalse();
 
 		entfernt.wiederherstellen();
 		testDaten.spielrundeSheet.naechsteRunde();
-		assertThat(koFeldAVorhanden()).as("vollständige Ergebnisse brauchen keine Rückfrage").isTrue();
+		assertThat(koFeldAVorhanden()).as("mit vollständigen Ergebnissen geht es weiter").isTrue();
+	}
+
+	private XSpreadsheet kaskadenRunde(int rundeNr) {
+		return SheetMetadataHelper.findeSheet(doc, SheetMetadataHelper.schluesselKaskadenRunde(rundeNr)).orElse(null);
+	}
+
+	private boolean kaskadenRundeVorhanden(int rundeNr) {
+		return kaskadenRunde(rundeNr) != null;
 	}
 
 	private boolean koFeldAVorhanden() {

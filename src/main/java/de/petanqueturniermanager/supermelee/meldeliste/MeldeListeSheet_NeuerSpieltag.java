@@ -190,21 +190,21 @@ public class MeldeListeSheet_NeuerSpieltag extends SheetRunner implements IMelde
 
 	@Override
 	protected void doRun() throws GenerateException {
-		if (letzterSpieltagAbgeschlossenOderBestaetigt()) {
+		if (letzterSpieltagAbgeschlossen()) {
 			naechsteSpieltag();
 		}
 	}
 
 	/**
 	 * Offene Ergebnisse in der letzten Spielrunde des bisherigen Spieltags verfälschen die Endrangliste genauso
-	 * wie innerhalb eines Spieltags – daher dieselbe Rückfrage wie vor der nächsten Spielrunde.
+	 * wie innerhalb eines Spieltags – daher dieselbe Sperre wie vor der nächsten Spielrunde.
 	 */
-	private boolean letzterSpieltagAbgeschlossenOderBestaetigt() throws GenerateException {
+	private boolean letzterSpieltagAbgeschlossen() throws GenerateException {
 		int bisherigerSpieltag = countAnzSpieltageInMeldeliste();
 		if (bisherigerSpieltag < 1) {
 			return true;
 		}
-		return RundenErgebnisPruefung.darfFortfahren(getWorkingSpreadsheet(),
+		return RundenErgebnisPruefung.sindVollstaendig(getWorkingSpreadsheet(),
 				SupermeleeRundenErgebnisse.letzteRunde(getWorkingSpreadsheet(), SpielTagNr.from(bisherigerSpieltag)));
 	}
 }

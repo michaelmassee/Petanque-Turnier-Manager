@@ -96,7 +96,7 @@ public class MaastrichterFinalrundeSheet extends SheetRunner implements ISheet, 
 	public void doRun() throws GenerateException {
 		processBoxinfo("processbox.maastrichter.finalrunde.erstellen");
 
-		if (!RundenErgebnisPruefung.darfFortfahren(getWorkingSpreadsheet(), vorrundenPaarungen())) {
+		if (!RundenErgebnisPruefung.sindVollstaendig(getWorkingSpreadsheet(), vorrundenPaarungen())) {
 			return;
 		}
 

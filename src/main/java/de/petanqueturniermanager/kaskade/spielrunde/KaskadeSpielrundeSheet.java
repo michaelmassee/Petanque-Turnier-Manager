@@ -163,7 +163,7 @@ public class KaskadeSpielrundeSheet extends SheetRunner implements ISheet, PtmOn
         }
 
         // Auch vor den KO-Feldern: die letzte Kaskadenrunde entscheidet über die Feldzuordnung.
-        if (aktiveRunde > 0 && !RundenErgebnisPruefung.darfFortfahren(getWorkingSpreadsheet(),
+        if (aktiveRunde > 0 && !RundenErgebnisPruefung.sindVollstaendig(getWorkingSpreadsheet(),
                 ergebnisPaarungen(aktiveRunde))) {
             var aktuelleSheet = getXSpreadSheet();
             if (aktuelleSheet != null) {

@@ -12,7 +12,7 @@ import java.util.List;
 import de.petanqueturniermanager.helper.i18n.I18n;
 
 /**
- * Paarungen ohne gültiges Ergebnis – Grundlage der Rückfrage, bevor die nächste Runde bzw. Phase erstellt
+ * Paarungen ohne gültiges Ergebnis – Grundlage der Sperre, bevor die nächste Runde bzw. Phase erstellt
  * wird. UNO-frei, damit die Bewertung ohne LibreOffice testbar ist.
  */
 public final class OffeneErgebnisse {
@@ -75,8 +75,8 @@ public final class OffeneErgebnisse {
 	}
 
 	/**
-	 * Text der Rückfrage: Anzahl, die ersten {@value #MAX_AUFGEFUEHRT} Paarungen und die Frage, ob trotzdem
-	 * fortgefahren werden soll.
+	 * Text der Fehlermeldung: Anzahl, die ersten {@value #MAX_AUFGEFUEHRT} Paarungen und die Aufforderung, die
+	 * Ergebnisse nachzutragen.
 	 */
 	public String meldungstext() {
 		StringBuilder liste = new StringBuilder();

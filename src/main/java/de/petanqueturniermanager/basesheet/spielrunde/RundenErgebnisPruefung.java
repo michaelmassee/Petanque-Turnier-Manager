@@ -11,7 +11,6 @@ import java.util.List;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 
-import com.google.common.annotations.VisibleForTesting;
 import com.sun.star.container.XNamed;
 import com.sun.star.sheet.XSpreadsheet;
 
@@ -19,7 +18,6 @@ import de.petanqueturniermanager.comp.WorkingSpreadsheet;
 import de.petanqueturniermanager.helper.Lo;
 import de.petanqueturniermanager.helper.i18n.I18n;
 import de.petanqueturniermanager.helper.msgbox.MessageBox;
-import de.petanqueturniermanager.helper.msgbox.MessageBoxResult;
 import de.petanqueturniermanager.helper.msgbox.MessageBoxTypeEnum;
 import de.petanqueturniermanager.helper.msgbox.ProcessBox;
 import de.petanqueturniermanager.helper.sheet.RangeHelper;
@@ -28,14 +26,12 @@ import de.petanqueturniermanager.helper.sheet.rangedata.RangeData;
 
 /**
  * Gemeinsame Prüfung aller Turniersysteme, bevor die nächste Runde bzw. Phase erstellt wird: Fehlen
- * Ergebnisse oder stehen Gleichstände, fragt der Anwender, ob trotzdem fortgefahren werden soll. „Nein“ ist
- * vorausgewählt.
+ * Ergebnisse oder stehen Gleichstände, bricht der Lauf ab (harte Sperre). Die Meldung nennt die offenen
+ * Paarungen.
  */
 public final class RundenErgebnisPruefung {
 
 	private static final Logger logger = LogManager.getLogger(RundenErgebnisPruefung.class);
-
-	private static volatile boolean abbrechenFuerTest = false;
 
 	private RundenErgebnisPruefung() {
 	}
@@ -63,33 +59,21 @@ public final class RundenErgebnisPruefung {
 	}
 
 	/**
-	 * Prüft die Paarungen und fragt bei offenen Ergebnissen nach.
+	 * Prüft die Paarungen. Sind Ergebnisse offen, erscheint eine Fehlermeldung mit den offenen Paarungen.
 	 *
-	 * @return {@code true}, wenn alle Ergebnisse vorliegen oder der Anwender trotzdem fortfahren will
+	 * @return {@code true}, wenn alle Ergebnisse vorliegen; sonst {@code false} – der Aufrufer bricht ab
 	 */
-	public static boolean darfFortfahren(WorkingSpreadsheet workingSpreadsheet, Collection<ErgebnisPaarung> paarungen) {
+	public static boolean sindVollstaendig(WorkingSpreadsheet workingSpreadsheet,
+			Collection<ErgebnisPaarung> paarungen) {
 		checkNotNull(workingSpreadsheet);
 		OffeneErgebnisse offene = OffeneErgebnisse.pruefe(paarungen);
 		if (offene.sindVollstaendig()) {
 			return true;
 		}
 		logger.info("{} Paarung(en) ohne gültiges Ergebnis vor dem Rundenstart", offene.eintraege().size());
-		boolean fortfahren = !abbrechenFuerTest && MessageBox
-				.from(workingSpreadsheet, MessageBoxTypeEnum.WARN_YES_NO_VORAUSWAHL_NEIN)
-				.caption(I18n.get("ergebnis.pruefung.caption")).message(offene.meldungstext())
-				.show() == MessageBoxResult.YES;
-		if (!fortfahren) {
-			ProcessBox.from().info(I18n.get("ergebnis.pruefung.abbruch"));
-		}
-		return fortfahren;
-	}
-
-	/**
-	 * Im Test übersprungene Dialoge antworten mit „Ja“. Damit der Abbruchpfad prüfbar bleibt, beantwortet
-	 * diese Schalterstellung die Rückfrage stattdessen mit „Nein“.
-	 */
-	@VisibleForTesting
-	public static void setAbbrechenFuerTest(boolean abbrechen) {
-		abbrechenFuerTest = abbrechen;
+		MessageBox.from(workingSpreadsheet, MessageBoxTypeEnum.ERROR_OK).caption(I18n.get("ergebnis.pruefung.caption"))
+				.message(offene.meldungstext()).show();
+		ProcessBox.from().info(I18n.get("ergebnis.pruefung.abbruch"));
+		return false;
 	}
 }
