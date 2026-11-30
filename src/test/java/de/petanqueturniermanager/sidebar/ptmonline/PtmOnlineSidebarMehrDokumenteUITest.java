@@ -67,7 +67,7 @@ class PtmOnlineSidebarMehrDokumenteUITest extends BaseCalcUITest {
             OfficeDocumentHelper.closeDoc(zweitesDokument);
             zweitesDokument = null;
         }
-        PtmOnlineAktivitaeten.zuruecksetzenFuerTest();
+        PtmOnlineAktivitaeten.allesVergessen();
         LibreOfficePtmOnlineSpeicher.setZugangsdatenForTest(null);
     }
 

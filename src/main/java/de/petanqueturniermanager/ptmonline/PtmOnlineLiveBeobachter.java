@@ -180,15 +180,7 @@ public final class PtmOnlineLiveBeobachter implements IGlobalEventListener {
                 PetanqueTurnierMngrSingleton.removeGlobalEventListener(bisher);
                 var entfernen = java.util.List.copyOf(bisher.beobachtungen.values());
                 bisher.stoppen();
-                LoMainThread.post(context, () -> entfernen.forEach(b -> {
-                    try {
-                        b.geschlossen = true;
-                        XModifyBroadcaster broadcaster = Lo.qi(XModifyBroadcaster.class, b.xDoc);
-                        if (broadcaster != null) broadcaster.removeModifyListener(b);
-                    } catch (DisposedException e) {
-                        // Dokument wurde zwischenzeitlich geschlossen.
-                    }
-                }));
+                LoMainThread.post(context, () -> entfernen.forEach(Beobachtung::abmelden));
             }
             return;
         }
@@ -215,6 +207,10 @@ public final class PtmOnlineLiveBeobachter implements IGlobalEventListener {
         }
     }
 
+    /**
+     * Ohne UNO-Aufrufe. Verwirft zuletzt den Aktivitätsstatus aller Dokumente, damit die Sidebar keine alte Störung
+     * oder keinen alten Halt weiter zeigt; stehende Infoleisten räumt {@link Beobachtung#abmelden()} ab.
+     */
     private void stoppen() {
         PtmOnlineAktivitaeten.removeListener(infoleistenListener);
         // Sofort-Signale ohne UNO trennen, bevor die Ausführung (Ping, Neuverbinden) endet.
@@ -227,6 +223,7 @@ public final class PtmOnlineLiveBeobachter implements IGlobalEventListener {
                 }
             }
         }
+        PtmOnlineAktivitaeten.allesVergessen();
     }
 
     /** Nur für Tests: denselben Shutdown ausführen und vor dem Office-Wechsel auf dessen Abschluss warten. */
@@ -475,6 +472,24 @@ public final class PtmOnlineLiveBeobachter implements IGlobalEventListener {
                 infoleistenText = PtmOnlineInfoleiste.aktualisiere(xDoc, PtmOnlineAktivitaeten.ansicht(oid),
                         infoleistenText);
             }
+        }
+
+        /**
+         * Nur auf dem Main-Thread, nach dem Deaktivieren: Änderungen nicht mehr beobachten und eine stehende
+         * Infoleiste entfernen (der Status ist dann schon verworfen).
+         */
+        void abmelden() {
+            geschlossen = true;
+            try {
+                XModifyBroadcaster broadcaster = Lo.qi(XModifyBroadcaster.class, xDoc);
+                if (broadcaster != null) {
+                    broadcaster.removeModifyListener(this);
+                }
+            } catch (DisposedException e) {
+                logger.debug("PTM-Online Live: Dokument {} bereits geschlossen", oid, e);
+                return;
+            }
+            infoleistenText = PtmOnlineInfoleiste.aktualisiere(xDoc, PtmOnlineAktivitaeten.ansicht(oid), infoleistenText);
         }
 
         void anstossen() {

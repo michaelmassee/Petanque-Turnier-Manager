@@ -201,8 +201,8 @@ public final class PtmOnlineAktivitaeten {
         }
     }
 
-    /** Nur für Tests: alle Stände verwerfen. */
-    public static void zuruecksetzenFuerTest() {
+    /** PTM-Online beendet (deaktiviert, Plugin-Ende): alle Stände verwerfen und die Anzeigen abräumen lassen. */
+    public static void allesVergessen() {
         List.copyOf(STAENDE.keySet()).forEach(PtmOnlineAktivitaeten::vergessen);
     }
 

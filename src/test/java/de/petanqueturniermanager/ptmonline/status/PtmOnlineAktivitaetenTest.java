@@ -22,7 +22,7 @@ class PtmOnlineAktivitaetenTest {
     @AfterEach
     void aufraeumen() {
         registriert.forEach(PtmOnlineAktivitaeten::removeListener);
-        PtmOnlineAktivitaeten.zuruecksetzenFuerTest();
+        PtmOnlineAktivitaeten.allesVergessen();
     }
 
     private void lausche(PtmOnlineAktivitaetsListener listener) {

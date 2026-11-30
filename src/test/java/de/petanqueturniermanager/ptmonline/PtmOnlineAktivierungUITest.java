@@ -11,6 +11,7 @@ import com.sun.star.awt.MenuItemType;
 import com.sun.star.awt.XPopupMenu;
 import com.sun.star.beans.XPropertySet;
 import com.sun.star.frame.XFrame;
+import com.sun.star.frame.XInfobarProvider;
 import com.sun.star.frame.XLayoutManager;
 import com.sun.star.frame.XModel;
 import com.sun.star.sheet.XSpreadsheetDocument;
@@ -19,10 +20,13 @@ import de.petanqueturniermanager.basesheet.konfiguration.BasePropertiesSpalte;
 import de.petanqueturniermanager.basesheet.meldeliste.Formation;
 import de.petanqueturniermanager.basesheet.meldeliste.TurnierSystem;
 import de.petanqueturniermanager.comp.LibreOfficePtmOnlineSpeicher;
+import de.petanqueturniermanager.comp.WorkingSpreadsheet;
+import de.petanqueturniermanager.helper.DocumentPropertiesHelper;
 import de.petanqueturniermanager.helper.Lo;
 import de.petanqueturniermanager.helper.LoMainThread;
 import de.petanqueturniermanager.onlinesync.OnlineTournamentDto;
 import de.petanqueturniermanager.ptmonline.dto.SyncBindingDto;
+import de.petanqueturniermanager.ptmonline.status.PtmOnlineAktivitaeten;
 import de.petanqueturniermanager.schweizer.meldeliste.SchweizerMeldeListeSheetNew;
 import de.petanqueturniermanager.comp.OfficeDocumentHelper;
 import de.petanqueturniermanager.comp.PtmOnlineMenuController;
@@ -88,6 +92,58 @@ class PtmOnlineAktivierungUITest extends BaseCalcUITest {
             PtmOnlineLiveBeobachter.zuruecksetzenFuerTest();
             assertThat(instanz.get(null)).isNull();
         }
+    }
+
+    @Test
+    void deaktivierenRaeumtStatusUndInfoleisteAb() throws Exception {
+        sichtbaresDokument = OfficeDocumentHelper.from(loader).createSichtbaresCalc();
+        var context = starter.getxComponentContext();
+        var ws = new WorkingSpreadsheet(context, sichtbaresDokument);
+        new SchweizerMeldeListeSheetNew(ws).createMeldelisteWithParams(Formation.TETE, false, false);
+        new DocumentPropertiesHelper(ws).setIntProperty(BasePropertiesSpalte.KONFIG_PROP_NAME_TURNIERSYSTEM,
+                TurnierSystem.SCHWEIZER.getId());
+        OnlineTournamentDto turnier = new OnlineTournamentDto();
+        turnier.id = "t1";
+        turnier.name = "Testturnier";
+        new PtmOnlineRegistrationMapping(ws, TurnierSystem.SCHWEIZER, null)
+                .verbinden(turnier, new SyncBindingDto(true, "e9e9caec-e0b1-4fe0-8fee-a229279b9f73", 1),
+                        "01234567890123456789012345678901");
+        XInfobarProvider leisten = Lo.qi(XInfobarProvider.class,
+                Lo.qi(XModel.class, sichtbaresDokument).getCurrentController());
+        String oid = PtmOnlineAktivitaeten.oid(sichtbaresDokument);
+
+        konfiguriere(new LibreOfficePtmOnlineSpeicher.Zugangsdaten("test", "http://127.0.0.1", true));
+        PtmOnlineAktivitaeten.angehalten(oid, "Anderes Dokument hat übernommen");
+        aufMainThread(() -> { });
+        assertThat(leisten.hasInfobar(PtmOnlineInfoleiste.ID)).as("Halt zeigt die Infoleiste").isTrue();
+
+        konfiguriere(new LibreOfficePtmOnlineSpeicher.Zugangsdaten("test", "http://127.0.0.1", false));
+        aufMainThread(() -> { });
+
+        assertThat(PtmOnlineAktivitaeten.ansicht(oid).halt()).as("Status verworfen").isEmpty();
+        assertThat(leisten.hasInfobar(PtmOnlineInfoleiste.ID)).as("Infoleiste abgeräumt").isFalse();
+    }
+
+    private void konfiguriere(LibreOfficePtmOnlineSpeicher.Zugangsdaten daten) throws Exception {
+        LibreOfficePtmOnlineSpeicher.setZugangsdatenForTest(daten);
+        aufMainThread(() -> PtmOnlineLiveBeobachter.konfigurationGeaendert(starter.getxComponentContext()));
+    }
+
+    /** Läuft nach allen bisher auf den Main-Thread gestellten Aufgaben (FIFO). */
+    private void aufMainThread(Runnable aufgabe) throws Exception {
+        CountDownLatch fertig = new CountDownLatch(1);
+        AtomicReference<Throwable> fehler = new AtomicReference<>();
+        LoMainThread.post(starter.getxComponentContext(), () -> {
+            try {
+                aufgabe.run();
+            } catch (Throwable e) {
+                fehler.set(e);
+            } finally {
+                fertig.countDown();
+            }
+        });
+        assertThat(fertig.await(10, TimeUnit.SECONDS)).isTrue();
+        assertThat(fehler.get()).isNull();
     }
 
     private void schalte(PtmOnlineMenuController menuController, LibreOfficePtmOnlineSpeicher.Zugangsdaten daten) throws Exception {
