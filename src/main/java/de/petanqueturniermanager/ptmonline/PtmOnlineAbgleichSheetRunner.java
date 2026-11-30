@@ -26,6 +26,8 @@ import de.petanqueturniermanager.helper.msgbox.MessageBoxTypeEnum;
 import de.petanqueturniermanager.ptmonline.RegistrationImportTask.AbgleichErgebnis;
 import de.petanqueturniermanager.ptmonline.auftrag.AuftragsBestand;
 import de.petanqueturniermanager.ptmonline.dto.ErgebnismeldungenDto;
+import de.petanqueturniermanager.ptmonline.status.Bedeutung;
+import de.petanqueturniermanager.ptmonline.status.PtmOnlineAktivitaeten;
 import de.petanqueturniermanager.spielerdb.MeldelisteZiel;
 import de.petanqueturniermanager.spielerdb.MeldelisteZielFactory;
 import de.petanqueturniermanager.spielerdb.MeleeAnmeldungZiel;
@@ -71,20 +73,37 @@ public final class PtmOnlineAbgleichSheetRunner extends SheetRunner implements P
             // Mêlée-Anmeldung-Sheet anlegen, falls es fehlt – sonst hätten Online-Anmeldungen kein Ziel.
             zielAktualisieren();
         }
+        String oid = PtmOnlineAktivitaeten.oid(xDoc);
+        PtmOnlineAktivitaeten.begonnen(oid, I18n.get("sidebar.ptmonline.aktivitaet.abgleich"));
         AbgleichErgebnis ergebnis;
         try {
-            ergebnis = gleicheAb();
+            ergebnis = gleicheAbMitDokumentstand();
+        } catch (GenerateException e) {
+            if (!SheetRunner.istAbbruch(e)) {
+                PtmOnlineAktivitaeten.fehlgeschlagen(oid, I18n.get("sidebar.ptmonline.abgleich_fehlgeschlagen"));
+            }
+            throw e;
+        } finally {
+            PtmOnlineAktivitaeten.beendet(oid);
+        }
+        PtmOnlineAktivitaeten.uebertragen(oid, I18n.get("sidebar.ptmonline.abgleich_abgeschlossen"),
+                Bedeutung.NENNENSWERT);
+        zeigeErgebnis(ergebnis);
+        if (ergebnis.schliessenAnbieten()) {
+            bieteAnmeldungSchliessenAn();
+        }
+    }
+
+    private AbgleichErgebnis gleicheAbMitDokumentstand() throws GenerateException {
+        try {
+            return gleicheAb();
         } catch (PtmOnlineDokumentGeforktException e) {
             getLogger().warn("PTM-Online: Abgleich angehalten, PTM-Online kennt neuere Aufträge dieses Dokuments", e);
             if (!PtmOnlineDokumentstand.frageUebernahme(getxContext())) {
                 throw e;
             }
             uebernehmeDokumentstand();
-            ergebnis = gleicheAb();
-        }
-        zeigeErgebnis(ergebnis);
-        if (ergebnis.schliessenAnbieten()) {
-            bieteAnmeldungSchliessenAn();
+            return gleicheAb();
         }
     }
 

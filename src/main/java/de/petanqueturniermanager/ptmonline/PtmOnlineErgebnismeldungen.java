@@ -41,6 +41,8 @@ import de.petanqueturniermanager.ptmonline.live.LiveRunde;
 import de.petanqueturniermanager.ptmonline.live.LiveStandQuelle;
 import de.petanqueturniermanager.ptmonline.live.LiveStandQuellen;
 import de.petanqueturniermanager.ptmonline.live.LiveTurnierStand;
+import de.petanqueturniermanager.ptmonline.status.Bedeutung;
+import de.petanqueturniermanager.ptmonline.status.PtmOnlineAktivitaeten;
 
 /**
  * Ergebnismeldungen von Spielern bei einem verbundenen Turnierdokument (E-27, E-28). Jede offene Meldung steht als
@@ -317,7 +319,17 @@ final class PtmOnlineErgebnismeldungen {
                 entscheidung, direkt, vorAenderung);
         PtmOnlineAuftraege.ergebnismeldungen(bestand, tournamentId, anwendung.entscheidungen());
         merkeEntschieden(bestand, tournamentId, anwendung.entscheidungen().keySet());
+        meldeUebernommene(ws, anwendung);
         return anwendung.offen();
+    }
+
+    /** Übernommene Ergebnisse erscheinen als „Zuletzt“ in der Sidebar. */
+    private static void meldeUebernommene(WorkingSpreadsheet ws, Anwendung anwendung) {
+        long uebernommen = anwendung.entscheidungen().values().stream().filter(Boolean::booleanValue).count();
+        if (uebernommen > 0) {
+            PtmOnlineAktivitaeten.erledigt(PtmOnlineAktivitaeten.oid(ws.getWorkingSpreadsheetDocument()),
+                    I18n.get("sidebar.ptmonline.ergebnisse_uebernommen", uebernommen), Bedeutung.NENNENSWERT);
+        }
     }
 
     /** Merkt entschiedene Meldungen, damit sie bis zur Annahme der Entscheidung nicht erneut als Fall erscheinen. */

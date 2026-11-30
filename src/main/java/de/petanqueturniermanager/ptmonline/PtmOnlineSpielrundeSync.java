@@ -47,6 +47,8 @@ import de.petanqueturniermanager.model.TeamMeldungen;
 import de.petanqueturniermanager.ptmonline.auftrag.AuftragsBestand;
 import de.petanqueturniermanager.ptmonline.auftrag.SyncAuftrag;
 import de.petanqueturniermanager.ptmonline.dto.MeleeTeamDto;
+import de.petanqueturniermanager.ptmonline.status.Bedeutung;
+import de.petanqueturniermanager.ptmonline.status.PtmOnlineAktivitaeten;
 import de.petanqueturniermanager.spielerdb.MeldelisteZiel;
 import de.petanqueturniermanager.spielerdb.MeldelisteSpielerDaten;
 import de.petanqueturniermanager.spielerdb.MeleeAnmeldungZiel;
@@ -215,14 +217,32 @@ public final class PtmOnlineSpielrundeSync {
             return;
         }
         ProcessBox.from().info(I18n.get("ptmonline.processbox.lokale_meldungen_anlegen", anzahl));
+        String oid = PtmOnlineAktivitaeten.oid(ws.getWorkingSpreadsheetDocument());
+        PtmOnlineAktivitaeten.begonnen(oid, I18n.get("sidebar.ptmonline.aktivitaet.turnierstart", anzahl));
         try {
             PtmOnlineAuftraege.SynchronerVersand versand = PtmOnlineAuftraege.sendeSynchron(bestand, mapping,
                     verbindung.gebundenerClient(RegistrationImportTask.TIMEOUT_VOR_TURNIERSTART), false);
             logger.info("PTM-Online: {} lokale Meldungen vor dem Turnierstart angelegt, {} angenommen, Versand {}",
                     anzahl, versand.anwendung().angelegt(), versand.stopp());
+            meldeTurnierstartAnlage(oid, anzahl, versand);
         } catch (InterruptedException e) {
             logger.debug("PTM-Online: Online-Anlage vor Turnierstart abgebrochen", e);
             throw SheetRunner.verarbeitungAbgebrochen();
+        } finally {
+            PtmOnlineAktivitaeten.beendet(oid);
+        }
+    }
+
+    /** Ergebnis der Online-Anlage vor dem Turnierstart für Sidebar und Infoleiste. */
+    private static void meldeTurnierstartAnlage(String oid, int anzahl, PtmOnlineAuftraege.SynchronerVersand versand) {
+        int angelegt = versand.anwendung().angelegt();
+        if (angelegt > 0) {
+            PtmOnlineAktivitaeten.uebertragen(oid, I18n.get("sidebar.ptmonline.turnierstart_angelegt", angelegt),
+                    Bedeutung.NENNENSWERT);
+        }
+        if (versand.stopp().spaeterErneut()) {
+            PtmOnlineAktivitaeten.gestoert(oid, PtmOnlineVersandBericht.grund(versand.stopp()), null,
+                    anzahl - angelegt);
         }
     }
 

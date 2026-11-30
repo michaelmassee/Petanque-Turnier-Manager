@@ -49,11 +49,14 @@ import de.petanqueturniermanager.helper.i18n.I18n;
 import de.petanqueturniermanager.helper.msgbox.MessageBox;
 import de.petanqueturniermanager.helper.msgbox.MessageBoxTypeEnum;
 import de.petanqueturniermanager.ptmonline.auftrag.AuftragsBestand;
+import de.petanqueturniermanager.ptmonline.auftrag.SyncAuftrag;
 import de.petanqueturniermanager.ptmonline.auftrag.versand.ErgebnismeldungsStand;
 import de.petanqueturniermanager.ptmonline.auftrag.versand.VersandErgebnis;
 import de.petanqueturniermanager.ptmonline.auftrag.versand.VersandStopp;
 import de.petanqueturniermanager.ptmonline.dto.ErgebnismeldungenDto;
 import de.petanqueturniermanager.ptmonline.dto.SyncStandDto;
+import de.petanqueturniermanager.ptmonline.status.PtmOnlineAktivitaeten;
+import de.petanqueturniermanager.ptmonline.status.PtmOnlineAktivitaetsListener;
 
 /**
  * Überträgt Schreibaufträge an PTM-Online, sobald sich ein verbundenes Turnierdokument ändert: Verbundene Dokumente
@@ -111,6 +114,8 @@ public final class PtmOnlineLiveBeobachter implements IGlobalEventListener {
 
     private final XComponentContext xContext;
     private volatile boolean beendet;
+    /** Feuert auf Fremd-Threads; die Infoleiste wird auf dem Main-Thread nachgeführt. */
+    private final PtmOnlineAktivitaetsListener infoleistenListener = this::infoleisteNachfuehren;
     private final Map<String, Beobachtung> beobachtungen = new ConcurrentHashMap<>();
     private final ScheduledExecutorService ausfuehrung = new ScheduledThreadPoolExecutor(1, r -> {
         Thread thread = new Thread(r, "PTM-Online-Live");
@@ -144,6 +149,7 @@ public final class PtmOnlineLiveBeobachter implements IGlobalEventListener {
                 System.identityHashCode(xContext), beobachter == null ? null : System.identityHashCode(beobachter.xContext));
         if (beobachter == null) {
             beobachter = new PtmOnlineLiveBeobachter(xContext);
+            PtmOnlineAktivitaeten.addListener(beobachter.infoleistenListener);
             instanz = beobachter;
         } else if (beobachter.beendet) {
             throw new IllegalStateException("PTM-Online-Live-Beobachter wird noch beendet");
@@ -209,6 +215,7 @@ public final class PtmOnlineLiveBeobachter implements IGlobalEventListener {
     }
 
     private void stoppen() {
+        PtmOnlineAktivitaeten.removeListener(infoleistenListener);
         // Sofort-Signale ohne UNO trennen, bevor die Ausführung (Ping, Neuverbinden) endet.
         beobachtungen.values().forEach(Beobachtung::aenderungsKanalSchliessen);
         synchronized (this) {
@@ -333,6 +340,14 @@ public final class PtmOnlineLiveBeobachter implements IGlobalEventListener {
         nachPauseUebertragen(xDoc, tournamentId);
     }
 
+    /** Fremd-Thread: nur die Infoleiste des beobachteten Dokuments auf dem Main-Thread nachführen lassen. */
+    private void infoleisteNachfuehren(String oid) {
+        Beobachtung beobachtung = beobachtungen.get(oid);
+        if (beobachtung != null && !beendet) {
+            beobachtung.planeInfoleiste();
+        }
+    }
+
     @Override
     public void onLoad(Object source) {
         if (beendet || !PtmOnlineAktivierung.istAktiv()) {
@@ -412,6 +427,10 @@ public final class PtmOnlineLiveBeobachter implements IGlobalEventListener {
         private final AtomicReference<@Nullable PtmOnlineAenderungsKanal> aenderungsKanal = new AtomicReference<>();
         /** Nur vom Thread „PTM-Online-Live“ verändert. */
         private long naechsteWiederholungMs = VERZOEGERUNG_MS;
+        /** Zuletzt in der Infoleiste gezeigter Text; nur auf dem Main-Thread geschrieben. */
+        private volatile @Nullable String infoleistenText;
+        /** Bündelt Statusänderungen zu einem Nachführen der Infoleiste. */
+        private final AtomicBoolean infoleisteGeplant = new AtomicBoolean();
         /** Nur vom Thread „PTM-Online-Live“ verwendet. */
         private final PtmOnlineStandAbrufWiederholung standAbrufWiederholung = new PtmOnlineStandAbrufWiederholung(
                 VERZOEGERUNG_MS, MAX_WIEDERHOLUNG_MS);
@@ -432,8 +451,26 @@ public final class PtmOnlineLiveBeobachter implements IGlobalEventListener {
             geschlossen = true;
             aenderungsKanalSchliessen();
             beobachtungen.remove(oid);
+            PtmOnlineAktivitaeten.vergessen(oid);
             PtmOnlineAuftraege.vergessen(xDoc);
             PtmOnlineTimer.vergessen(xDoc);
+        }
+
+        /** Fremd-Thread: nur wenn eine Infoleiste nötig ist oder steht, einmal auf den Main-Thread. */
+        void planeInfoleiste() {
+            boolean betroffen = infoleistenText != null || PtmOnlineAktivitaeten.ansicht(oid).infoleiste();
+            if (betroffen && infoleisteGeplant.compareAndSet(false, true)) {
+                LoMainThread.post(xContext, this::infoleisteAktualisieren);
+            }
+        }
+
+        /** Nur auf dem Main-Thread. */
+        private void infoleisteAktualisieren() {
+            infoleisteGeplant.set(false);
+            if (!beendet && !geschlossen) {
+                infoleistenText = PtmOnlineInfoleiste.aktualisiere(xDoc, PtmOnlineAktivitaeten.ansicht(oid),
+                        infoleistenText);
+            }
         }
 
         void anstossen() {
@@ -445,6 +482,7 @@ public final class PtmOnlineLiveBeobachter implements IGlobalEventListener {
             // Neue Bindung = neues Lease: das Sofort-Signal verbindet beim nächsten Abruf neu.
             aenderungsKanalSchliessen();
             angehalten.set(false);
+            PtmOnlineAktivitaeten.haltAufgehoben(oid);
             onlineStand = null;
             onlineStandAbgerufen = null;
             ergebnismeldungen = null;
@@ -502,6 +540,9 @@ public final class PtmOnlineLiveBeobachter implements IGlobalEventListener {
             } catch (GenerateException | RuntimeException e) {
                 logger.warn("PTM-Online Live: Durchlauf fehlgeschlagen, neuer Versuch in {} ms",
                         naechsteWiederholungMs, e);
+                PtmOnlineAktivitaeten.beendet(oid);
+                PtmOnlineAktivitaeten.gestoert(oid, I18n.get("sidebar.ptmonline.stoerung.durchlauf"),
+                        Instant.now().plusMillis(naechsteWiederholungMs), 0);
                 wiederholen();
             } catch (InterruptedException e) {
                 Thread.currentThread().interrupt();
@@ -577,7 +618,7 @@ public final class PtmOnlineLiveBeobachter implements IGlobalEventListener {
             Optional<SyncStandDto> stand = holeOnlineStand(client, tournamentId);
             OptionalLong wiederholung = standAbrufWiederholung.nachAbruf(rundenOffen, stand.isPresent());
             if (wiederholung.isPresent()) {
-                logger.info("PTM-Online: Runden-Abgleich offen, neuer Abruf in {} ms", wiederholung.getAsLong());
+                logger.debug("PTM-Online: Runden-Abgleich offen, neuer Abruf in {} ms", wiederholung.getAsLong());
                 offen.set(true);
                 planeEin(wiederholung.getAsLong());
             }
@@ -607,9 +648,12 @@ public final class PtmOnlineLiveBeobachter implements IGlobalEventListener {
         private Optional<SyncStandDto> holeOnlineStand(TournamentSyncClient client, String tournamentId)
                 throws InterruptedException {
             try {
-                return Optional.of(client.fetchSyncStand(tournamentId));
+                SyncStandDto stand = client.fetchSyncStand(tournamentId);
+                PtmOnlineAktivitaeten.erreicht(oid);
+                return Optional.of(stand);
             } catch (IOException e) {
-                logger.info("PTM-Online: Online-Zustand von {} nicht abrufbar, erfasse ohne", tournamentId, e);
+                logger.debug("PTM-Online: Online-Zustand von {} nicht abrufbar, erfasse ohne", tournamentId, e);
+                PtmOnlineAktivitaeten.gestoert(oid, PtmOnlineFehlerText.fuer(e), null, 0);
                 return Optional.empty();
             }
         }
@@ -620,13 +664,23 @@ public final class PtmOnlineLiveBeobachter implements IGlobalEventListener {
             try {
                 // Kein Nachstellen hier: Ein Ersatzauftrag ginge sonst ungespeichert hinaus. Das erledigt die
                 // unmittelbar vorausgehende Erfassung im Dokument-Kontext.
-                return PtmOnlineAuftraege.sendeMitEndstandSperre(bestand.zuSenden(pausiert),
-                        bestand.mitVersandVermerk(client), ergebnis -> {
-                            bestand.gesendet(ergebnis);
-                            beachteAblehnung(ergebnis);
-                            beachteHuckepack(ergebnis.antwort().ergebnismeldungen());
-                            beachteTurnierStatus(ergebnis.antwort().turnierStatus());
-                        });
+                List<SyncAuftrag> auftraege = bestand.zuSenden(pausiert);
+                PtmOnlineVersandBericht bericht = PtmOnlineVersandBericht.beginne(oid, auftraege);
+                VersandStopp stopp;
+                try {
+                    stopp = PtmOnlineAuftraege.sendeMitEndstandSperre(auftraege, bestand.mitVersandVermerk(client),
+                            ergebnis -> {
+                                bestand.gesendet(ergebnis);
+                                bericht.gesendet(ergebnis);
+                                beachteAblehnung(ergebnis);
+                                beachteHuckepack(ergebnis.antwort().ergebnismeldungen());
+                                beachteTurnierStatus(ergebnis.antwort().turnierStatus());
+                            });
+                } finally {
+                    PtmOnlineAktivitaeten.beendet(oid);
+                }
+                bericht.abgeschlossen(stopp, naechsteWiederholungMs);
+                return stopp;
             } finally {
                 bestand.versandSperre().unlock();
             }
@@ -714,9 +768,12 @@ public final class PtmOnlineLiveBeobachter implements IGlobalEventListener {
             ErgebnismeldungenDto abruf;
             try {
                 abruf = client.fetchErgebnismeldungen(tournamentId);
+                PtmOnlineAktivitaeten.erreicht(oid);
             } catch (IOException e) {
-                logger.info("PTM-Online: Ergebnismeldungen von {} nicht abrufbar, neuer Versuch in {} ms", tournamentId,
-                        ERGEBNISMELDUNGEN_ABRUF_MS, e);
+                logger.debug("PTM-Online: Ergebnismeldungen von {} nicht abrufbar, neuer Versuch in {} ms",
+                        tournamentId, ERGEBNISMELDUNGEN_ABRUF_MS, e);
+                PtmOnlineAktivitaeten.gestoert(oid, PtmOnlineFehlerText.fuer(e),
+                        Instant.now().plusMillis(ERGEBNISMELDUNGEN_ABRUF_MS), 0);
                 planeMeldungsAbruf(ERGEBNISMELDUNGEN_ABRUF_MS);
                 return;
             } catch (InterruptedException e) {
@@ -793,14 +850,23 @@ public final class PtmOnlineLiveBeobachter implements IGlobalEventListener {
             switch (stopp) {
                 case FERTIG -> naechsteWiederholungMs = VERZOEGERUNG_MS;
                 case NETZ, SERVERFEHLER, NICHT_BERECHTIGT -> {
-                    logger.info("PTM-Online: Versand angehalten ({}), neuer Versuch in {} ms", stopp,
+                    logger.debug("PTM-Online: Versand unterbrochen ({}), neuer Versuch in {} ms", stopp,
                             naechsteWiederholungMs);
                     wiederholen();
                 }
-                case DOKUMENT_GEFORKT -> frageNachDokumentstand(
-                        new DokumentstandFrage(bestand, verbindung.gebundenerClient(), verbindung.tournamentId()));
-                case BINDUNG_ABGELOEST -> halteAn("ptmonline.fehler.bindung_abgeloest");
-                case TURNIER_GELOESCHT -> verbindungAufheben(ws, ts, verbindung);
+                case DOKUMENT_GEFORKT -> {
+                    PtmOnlineAktivitaeten.angehalten(oid, I18n.get("sidebar.ptmonline.halt.dokument_geforkt"));
+                    frageNachDokumentstand(
+                            new DokumentstandFrage(bestand, verbindung.gebundenerClient(), verbindung.tournamentId()));
+                }
+                case BINDUNG_ABGELOEST -> {
+                    PtmOnlineAktivitaeten.angehalten(oid, I18n.get("sidebar.ptmonline.halt.bindung_abgeloest"));
+                    halteAn("ptmonline.fehler.bindung_abgeloest");
+                }
+                case TURNIER_GELOESCHT -> {
+                    PtmOnlineAktivitaeten.angehalten(oid, I18n.get("sidebar.ptmonline.halt.turnier_geloescht"));
+                    verbindungAufheben(ws, ts, verbindung);
+                }
             }
         }
 

@@ -78,8 +78,7 @@ class PtmOnlineSidebarUITest extends BaseCalcUITest {
                 TurnierSystem.SCHWEIZER.getId());
         PtmOnlineSidebarContent content = (PtmOnlineSidebarContent) neuesPanel().getRealInterface();
         assertThat(content.zeilen()).as("nicht verbunden: nur eine Zeile")
-                .isEqualTo(new Zeilen(I18n.get("sidebar.ptmonline.nicht_verbunden"), Optional.empty(),
-                        Optional.empty()));
+                .isEqualTo(Zeilen.nur("sidebar.ptmonline.nicht_verbunden"));
 
         PtmOnlineRegistrationMapping mapping = new PtmOnlineRegistrationMapping(wkingSpreadsheet,
                 TurnierSystem.SCHWEIZER, null);
@@ -89,10 +88,13 @@ class PtmOnlineSidebarUITest extends BaseCalcUITest {
         turnier.status = "draft";
         mapping.verbinden(turnier, new SyncBindingDto(true, "e9e9caec-e0b1-4fe0-8fee-a229279b9f73", 1),
                 "01234567890123456789012345678901");
-        assertThat(content.zeilen()).as("verbunden, noch ohne Sync")
-                .isEqualTo(new Zeilen(I18n.get("sidebar.ptmonline.verbunden"), Optional.empty(),
-                        Optional.of(I18n.get("sidebar.ptmonline.onlinestatus",
-                                I18n.get("ptmonline.onlinestatus.draft")))));
+        Zeilen verbunden = content.zeilen();
+        assertThat(verbunden.verbindung()).as("verbunden").isEqualTo(I18n.get("sidebar.ptmonline.verbunden"));
+        assertThat(verbunden.letzterSync()).as("noch ohne Sync").isEmpty();
+        assertThat(verbunden.onlineStatus()).contains(
+                I18n.get("sidebar.ptmonline.onlinestatus", I18n.get("ptmonline.onlinestatus.draft")));
+        assertThat(verbunden.ausblendbare()).as("ohne Hintergrundaktivität nur der Online-Status")
+                .filteredOn(Optional::isPresent).hasSize(1);
 
         mapping.setLastSync(Instant.parse("2026-11-13T20:20:00Z"));
         assertThat(content.zeilen().letzterSync()).as("mit Sync drei Zeilen").isPresent();
@@ -101,9 +103,7 @@ class PtmOnlineSidebarUITest extends BaseCalcUITest {
         assertThat(content.zeilen().verbindung()).isEqualTo(I18n.get("sidebar.ptmonline.pausiert"));
 
         zugang("", true);
-        assertThat(content.zeilen()).as("ohne API-Key")
-                .isEqualTo(new Zeilen(I18n.get("sidebar.ptmonline.nicht_aktiv"), Optional.empty(),
-                        Optional.empty()));
+        assertThat(content.zeilen()).as("ohne API-Key").isEqualTo(Zeilen.nur("sidebar.ptmonline.nicht_aktiv"));
         zugang("test", false);
         assertThat(content.zeilen().verbindung()).as("bei deaktivierter Verbindung")
                 .isEqualTo(I18n.get("sidebar.ptmonline.nicht_aktiv"));
