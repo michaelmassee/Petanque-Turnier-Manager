@@ -42,6 +42,9 @@ public class SchweizerPropertiesSpalte extends TeamAnzeigePropertiesSpalte imple
 
 	public static final String KONFIG_PROP_FREISPIEL_PUNKTE_PLUS  = "Freispiel Punkte +";
 	public static final String KONFIG_PROP_FREISPIEL_PUNKTE_MINUS = "Freispiel Punkte -";
+	/** Freilos-Punkte fließen in die Rangliste ein, daher auch in deren Sync-Signatur (SignaturQuellen). */
+	public static final int DEFAULT_FREISPIEL_PUNKTE_PLUS = 13;
+	public static final int DEFAULT_FREISPIEL_PUNKTE_MINUS = 7;
 
 	private static final String KONFIG_PROP_KOPF_ZEILE_LINKS = "Kopfzeile Links";
 	private static final String KONFIG_PROP_KOPF_ZEILE_MITTE = "Kopfzeile Mitte";
@@ -152,10 +155,10 @@ public class SchweizerPropertiesSpalte extends TeamAnzeigePropertiesSpalte imple
 				.setDescription("config.desc.schweizer.rangliste.freilos.spalte"));
 
 		KONFIG_PROPERTIES.add(ConfigProperty.from(ConfigPropertyType.INTEGER, KONFIG_PROP_FREISPIEL_PUNKTE_PLUS)
-				.setDefaultVal(13).setDescription("config.desc.freispiel.punkte.plus")
+				.setDefaultVal(DEFAULT_FREISPIEL_PUNKTE_PLUS).setDescription("config.desc.freispiel.punkte.plus")
 				.setShortDescription("config.label.freispiel.punkte.plus"));
 		KONFIG_PROPERTIES.add(ConfigProperty.from(ConfigPropertyType.INTEGER, KONFIG_PROP_FREISPIEL_PUNKTE_MINUS)
-				.setDefaultVal(7).setDescription("config.desc.freispiel.punkte.minus")
+				.setDefaultVal(DEFAULT_FREISPIEL_PUNKTE_MINUS).setDescription("config.desc.freispiel.punkte.minus")
 				.setShortDescription("config.label.freispiel.punkte.minus"));
 
 		KONFIG_PROPERTIES.add(ZeitplanConfigProperty.<Boolean>from(ConfigPropertyType.BOOLEAN, KONFIG_PROP_ZEITPLAN_AKTIV)

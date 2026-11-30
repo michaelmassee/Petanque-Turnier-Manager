@@ -144,7 +144,7 @@ public class SchweizerRanglisteSheet extends SheetRunner implements IRangliste {
 	 * {@link de.petanqueturniermanager.helper.sheetsync.SheetSyncListener}.
 	 */
 	protected EingabeSignatur getEingabeSignatur() {
-		return new EingabeSignatur(SignaturQuellen::fuerSchweizer);
+		return SignaturQuellen.schweizerRanglisteSignatur();
 	}
 
 	/**

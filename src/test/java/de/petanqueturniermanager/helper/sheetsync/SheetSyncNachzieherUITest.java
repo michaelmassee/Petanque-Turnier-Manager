@@ -53,7 +53,7 @@ class SheetSyncNachzieherUITest extends BaseCalcUITest {
 		nachzieher = SheetSyncNachzieher.eigeneRegistry();
 		nachzieher.registriere(SheetSyncListener.fuerSchluessel(wkingSpreadsheet.getxContext(),
 				SheetMetadataHelper.SCHLUESSEL_SCHWEIZER_RANGLISTE, TurnierSystem.SCHWEIZER,
-				new EingabeSignatur(SignaturQuellen::fuerSchweizer),
+				SignaturQuellen.schweizerRanglisteSignatur(),
 				(ws, ignored) -> new SchweizerRanglisteSheetUpdate(ws)));
 	}
 

@@ -41,7 +41,6 @@ import de.petanqueturniermanager.helper.print.PrintArea;
 import de.petanqueturniermanager.helper.rangliste.IRangliste;
 import de.petanqueturniermanager.helper.rangliste.RangListeSorter;
 import de.petanqueturniermanager.helper.rangliste.RangListeSpalte;
-import de.petanqueturniermanager.helper.sheetsync.EingabeSignatur;
 import de.petanqueturniermanager.helper.sheetsync.SheetSyncSignaturStore;
 import de.petanqueturniermanager.helper.rangliste.SignaturQuellen;
 import de.petanqueturniermanager.helper.sheet.DefaultSheetPos;
@@ -160,7 +159,7 @@ public class FormuleXRanglisteSheet extends SheetRunner implements IRangliste, I
         SheetSyncSignaturStore.commitVollaufbau(
                 getWorkingSpreadsheet().getWorkingSpreadsheetDocument(),
                 SheetMetadataHelper.SCHLUESSEL_FORMULEX_RANGLISTE,
-                new EingabeSignatur(SignaturQuellen::fuerFormuleX));
+                SignaturQuellen.formuleXRanglisteSignatur());
         LOGGER.debug("doRunIntern ENDE – Thread='{}'", Thread.currentThread().getName());
     }
 

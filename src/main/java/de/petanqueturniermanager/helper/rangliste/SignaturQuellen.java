@@ -11,6 +11,8 @@ import com.sun.star.sheet.XSpreadsheetDocument;
 
 import de.petanqueturniermanager.basesheet.konfiguration.BasePropertiesSpalte;
 import de.petanqueturniermanager.basesheet.meldeliste.TeilnehmerListeSortModus;
+import de.petanqueturniermanager.formulex.konfiguration.FormuleXPropertiesSpalte;
+import de.petanqueturniermanager.schweizer.konfiguration.SchweizerPropertiesSpalte;
 import de.petanqueturniermanager.helper.DocumentPropertiesHelper;
 import de.petanqueturniermanager.helper.sheet.SheetMetadataHelper;
 import de.petanqueturniermanager.helper.sheetsync.EingabeSignatur;
@@ -150,6 +152,24 @@ public final class SignaturQuellen {
         sammelePraefixSchluessel(xDoc, SheetMetadataHelper.SCHLUESSEL_FORMULEX_SPIELRUNDE_PREFIX,
                 "FORMULEX-SPIELRUNDE-", quellen, SignaturQuellen::spielrundeSchweizerLike);
         return quellen;
+    }
+
+    // ── Ranglisten-Signaturen mit Freilos-Punkten ─────────────────────────────
+    // Je eine Fabrik für Sync-Listener und Vollaufbau, damit beide denselben Hash bilden.
+
+    /** Signatur der Schweizer Rangliste: Eingabe-Blätter plus Freilos-Punkte. */
+    public static EingabeSignatur schweizerRanglisteSignatur() {
+        return new EingabeSignatur(SignaturQuellen::fuerSchweizer, SignaturQuellen::schweizerFreilosKontext);
+    }
+
+    /** Signatur der Maastrichter Vorrunden-Rangliste (Schweizer Wertung): Eingabe-Blätter plus Freilos-Punkte. */
+    public static EingabeSignatur maastrichterRanglisteSignatur() {
+        return new EingabeSignatur(SignaturQuellen::fuerMaastrichter, SignaturQuellen::schweizerFreilosKontext);
+    }
+
+    /** Signatur der Formule-X-Rangliste: Eingabe-Blätter plus Freilos-Punkte. */
+    public static EingabeSignatur formuleXRanglisteSignatur() {
+        return new EingabeSignatur(SignaturQuellen::fuerFormuleX, SignaturQuellen::formuleXFreilosKontext);
     }
 
     /** Quellen für Liga-Rangliste: Meldeliste + Spielplan. */
@@ -383,6 +403,35 @@ public final class SignaturQuellen {
         String wert = new DocumentPropertiesHelper(xDoc)
                 .getStringProperty(propertySchluessel, TeilnehmerListeSortModus.NAME.getKey());
         return propertySchluessel + "=" + wert;
+    }
+
+    // ── Zusatz-Kontext: Freilos-Punkte ─────────────────────────────────────────
+    // Schweizer (auch Maastrichter Vorrunde) und Formule X buchen Freilose beim Berechnen der Rangliste
+    // mit den Freilos-Punkten (+/-) aus den Dokument-Properties. Ohne sie im Hash bliebe die Rangliste
+    // nach einer Änderung in der Konfiguration veraltet. Die Defaults müssen denen der Konfiguration
+    // entsprechen: Legt der erste Konfig-Zugriff die fehlende Property an, bleibt der Hash gleich.
+
+    /** Zusatz-Kontext für Schweizer und Maastrichter: konfigurierte Freilos-Punkte. */
+    public static String schweizerFreilosKontext(XSpreadsheetDocument xDoc) {
+        return freilosKontext(xDoc, SchweizerPropertiesSpalte.KONFIG_PROP_FREISPIEL_PUNKTE_PLUS,
+                SchweizerPropertiesSpalte.DEFAULT_FREISPIEL_PUNKTE_PLUS,
+                SchweizerPropertiesSpalte.KONFIG_PROP_FREISPIEL_PUNKTE_MINUS,
+                SchweizerPropertiesSpalte.DEFAULT_FREISPIEL_PUNKTE_MINUS);
+    }
+
+    /** Zusatz-Kontext für die Formule-X-Rangliste: konfigurierte Freilos-Punkte. */
+    public static String formuleXFreilosKontext(XSpreadsheetDocument xDoc) {
+        return freilosKontext(xDoc, FormuleXPropertiesSpalte.KONFIG_PROP_FREISPIEL_PUNKTE_PLUS,
+                FormuleXPropertiesSpalte.DEFAULT_FREISPIEL_PUNKTE_PLUS,
+                FormuleXPropertiesSpalte.KONFIG_PROP_FREISPIEL_PUNKTE_MINUS,
+                FormuleXPropertiesSpalte.DEFAULT_FREISPIEL_PUNKTE_MINUS);
+    }
+
+    private static String freilosKontext(XSpreadsheetDocument xDoc, String plusSchluessel, int plusDefault,
+            String minusSchluessel, int minusDefault) {
+        DocumentPropertiesHelper properties = new DocumentPropertiesHelper(xDoc);
+        return plusSchluessel + "=" + properties.getIntProperty(plusSchluessel, plusDefault) + ";"
+                + minusSchluessel + "=" + properties.getIntProperty(minusSchluessel, minusDefault);
     }
 
     // ── Helfer für Prefix-Suche ─────────────────────────────────────────────

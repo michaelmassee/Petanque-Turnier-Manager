@@ -71,7 +71,8 @@ final class SheetSyncKatalog {
 	/**
 	 * @param mitPropertyTrigger zusätzlich auf {@code PropertiesChanged} reagieren: nötig für Listen, deren
 	 *                           Signatur einen Konfig-Zusatzkontext enthält (Sortiermodus der Teilnehmer-/Checkin-
-	 *                           Liste). Ein Wechsel im Konfig-Dialog löst sonst keinen Tab-Wechsel aus.
+	 *                           Liste, Freilos-Punkte von Schweizer/Maastrichter/Formule X). Ein Wechsel im Konfig-Dialog löst sonst keinen
+	 *                           Tab-Wechsel aus.
 	 */
 	record Eintrag(SheetSyncListener listener, boolean mitPropertyTrigger) {
 	}
@@ -93,19 +94,21 @@ final class SheetSyncKatalog {
 	}
 
 	private void ranglisten() {
-		ohnePropertyTrigger(mitErstaufbau(SheetSyncListener.fuerSchluessel(context,
+		// Schweizer, Maastrichter und Formule X: Freilos-Punkte stehen in der Signatur, eine Änderung im
+		// Konfig-Dialog muss den Abgleich daher selbst auslösen.
+		mitPropertyTrigger(mitErstaufbau(SheetSyncListener.fuerSchluessel(context,
 				SheetMetadataHelper.SCHLUESSEL_SCHWEIZER_RANGLISTE, TurnierSystem.SCHWEIZER,
-				new EingabeSignatur(SignaturQuellen::fuerSchweizer),
+				SignaturQuellen.schweizerRanglisteSignatur(),
 				(ws, ignored) -> new SchweizerRanglisteSheetUpdate(ws)),
 				SheetMetadataHelper.SCHLUESSEL_SCHWEIZER_RANGLISTE,
-				new EingabeSignatur(SignaturQuellen::fuerSchweizer),
+				SignaturQuellen.schweizerRanglisteSignatur(),
 				ws -> () -> new SchweizerRanglisteSheetUpdate(ws).doRun()));
-		ohnePropertyTrigger(mitErstaufbau(SheetSyncListener.fuerSchluessel(context,
+		mitPropertyTrigger(mitErstaufbau(SheetSyncListener.fuerSchluessel(context,
 				SheetMetadataHelper.SCHLUESSEL_MAASTRICHTER_VORRUNDEN_RANGLISTE, TurnierSystem.MAASTRICHTER,
-				new EingabeSignatur(SignaturQuellen::fuerMaastrichter),
+				SignaturQuellen.maastrichterRanglisteSignatur(),
 				(ws, ignored) -> new MaastrichterVorrundenRanglisteSheetUpdate(ws)),
 				SheetMetadataHelper.SCHLUESSEL_MAASTRICHTER_VORRUNDEN_RANGLISTE,
-				new EingabeSignatur(SignaturQuellen::fuerMaastrichter),
+				SignaturQuellen.maastrichterRanglisteSignatur(),
 				ws -> () -> new MaastrichterVorrundenRanglisteSheetUpdate(ws).doRun()));
 		ohnePropertyTrigger(mitErstaufbau(SheetSyncListener.fuerSchluessel(context,
 				SheetMetadataHelper.SCHLUESSEL_POULE_VORRUNDEN_RANGLISTE, TurnierSystem.POULE,
@@ -114,12 +117,12 @@ final class SheetSyncKatalog {
 				SheetMetadataHelper.SCHLUESSEL_POULE_VORRUNDEN_RANGLISTE,
 				new EingabeSignatur(SignaturQuellen::fuerPoule),
 				ws -> () -> new PouleVorrundenRanglisteSheetUpdate(ws).doRun()));
-		ohnePropertyTrigger(mitErstaufbau(SheetSyncListener.fuerSchluessel(context,
+		mitPropertyTrigger(mitErstaufbau(SheetSyncListener.fuerSchluessel(context,
 				SheetMetadataHelper.SCHLUESSEL_FORMULEX_RANGLISTE, TurnierSystem.FORMULEX,
-				new EingabeSignatur(SignaturQuellen::fuerFormuleX),
+				SignaturQuellen.formuleXRanglisteSignatur(),
 				(ws, ignored) -> new FormuleXRanglisteSheetUpdate(ws)),
 				SheetMetadataHelper.SCHLUESSEL_FORMULEX_RANGLISTE,
-				new EingabeSignatur(SignaturQuellen::fuerFormuleX),
+				SignaturQuellen.formuleXRanglisteSignatur(),
 				ws -> () -> new FormuleXRanglisteSheetUpdate(ws).doRun()));
 		ohnePropertyTrigger(mitErstaufbau(SheetSyncListener.fuerSchluessel(context,
 				SheetMetadataHelper.SCHLUESSEL_KASKADE_GRUPPENRANGLISTE, TurnierSystem.KASKADE,

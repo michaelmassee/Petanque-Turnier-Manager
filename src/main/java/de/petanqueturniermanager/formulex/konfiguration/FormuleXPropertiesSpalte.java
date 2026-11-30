@@ -56,8 +56,11 @@ public class FormuleXPropertiesSpalte extends TeamAnzeigePropertiesSpalte
     private static final String KONFIG_PROP_MELDELISTE_TEAMNAME    = "Meldeliste Teamname";
     private static final String KONFIG_PROP_MELDELISTE_VEREINSNAME = "Meldeliste Vereinsname";
 
-    private static final String KONFIG_PROP_FREISPIEL_PUNKTE_PLUS  = "Freispiel Punkte +";
-    private static final String KONFIG_PROP_FREISPIEL_PUNKTE_MINUS = "Freispiel Punkte -";
+    /** Freilos-Punkte fließen in die Rangliste ein, daher auch in deren Sync-Signatur (SignaturQuellen). */
+    public static final String KONFIG_PROP_FREISPIEL_PUNKTE_PLUS  = "Freispiel Punkte +";
+    public static final String KONFIG_PROP_FREISPIEL_PUNKTE_MINUS = "Freispiel Punkte -";
+    public static final int DEFAULT_FREISPIEL_PUNKTE_PLUS = 13;
+    public static final int DEFAULT_FREISPIEL_PUNKTE_MINUS = 0;
 
     static {
         KONFIG_PROPERTIES.add(HeaderFooterConfigProperty.from(KONFIG_PROP_KOPF_ZEILE_LINKS)
@@ -115,9 +118,9 @@ public class FormuleXPropertiesSpalte extends TeamAnzeigePropertiesSpalte
                 .addAuswahl(TeamAnzeige.NAME.name(), "Teamname"));
 
         KONFIG_PROPERTIES.add(ConfigProperty.from(ConfigPropertyType.INTEGER, KONFIG_PROP_FREISPIEL_PUNKTE_PLUS)
-                .setDefaultVal(13).setDescription("config.desc.freispiel.punkte.plus"));
+                .setDefaultVal(DEFAULT_FREISPIEL_PUNKTE_PLUS).setDescription("config.desc.freispiel.punkte.plus"));
         KONFIG_PROPERTIES.add(ConfigProperty.from(ConfigPropertyType.INTEGER, KONFIG_PROP_FREISPIEL_PUNKTE_MINUS)
-                .setDefaultVal(0).setDescription("config.desc.freispiel.punkte.minus"));
+                .setDefaultVal(DEFAULT_FREISPIEL_PUNKTE_MINUS).setDescription("config.desc.freispiel.punkte.minus"));
 
         KONFIG_PROPERTIES.add(ZeitplanConfigProperty.<Boolean>from(ConfigPropertyType.BOOLEAN, KONFIG_PROP_ZEITPLAN_AKTIV)
                 .setDefaultVal(false).setDescription("config.desc.zeitplan.aktiv"));

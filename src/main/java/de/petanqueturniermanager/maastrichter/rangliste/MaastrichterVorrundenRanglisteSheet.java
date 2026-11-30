@@ -90,7 +90,7 @@ public class MaastrichterVorrundenRanglisteSheet extends SchweizerRanglisteSheet
 
 	@Override
 	protected EingabeSignatur getEingabeSignatur() {
-		return new EingabeSignatur(SignaturQuellen::fuerMaastrichter);
+		return SignaturQuellen.maastrichterRanglisteSignatur();
 	}
 
 }
