@@ -5,9 +5,11 @@ import de.petanqueturniermanager.basesheet.meldeliste.TurnierSystem;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import de.petanqueturniermanager.BaseCalcUITest;
+import de.petanqueturniermanager.basesheet.spielrunde.ErgebnisseEintragen;
 import de.petanqueturniermanager.exception.GenerateException;
 import de.petanqueturniermanager.supermelee.SpielTagNr;
 import de.petanqueturniermanager.supermelee.konfiguration.SuperMeleePropertiesSpalte;
+import de.petanqueturniermanager.supermelee.spielrunde.SpielrundeSheetKonstanten;
 import de.petanqueturniermanager.supermelee.spielrunde.SpielrundeSheet_Naechste;
 import de.petanqueturniermanager.supermelee.spielrunde.SpielrundeSheet_Update;
 
@@ -91,6 +93,8 @@ public class MeldeListeNeuerSpieltagUITest extends BaseCalcUITest {
     public void testMehrereRundenInZweitemSpieltag() throws GenerateException {
         SpielrundeSheet_Naechste spielrundeSheetNaechste = new SpielrundeSheet_Naechste(wkingSpreadsheet);
         spielrundeSheetNaechste.run(); // 1.1. Spielrunde
+        ErgebnisseEintragen.inAlleOffenenPaarungen(wkingSpreadsheet, spielrundeSheetNaechste.getXSpreadSheet(),
+                SpielrundeSheetKonstanten.ERGEBNIS_LAYOUT); // sonst sperrt die offene Runde 1.2
         spielrundeSheetNaechste.run(); // 1.2. Spielrunde
 
         meldeListeNeuerSpieltag.naechsteSpieltag();

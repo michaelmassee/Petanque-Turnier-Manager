@@ -20,6 +20,7 @@ import com.sun.star.sheet.XSpreadsheet;
  */
 
 import de.petanqueturniermanager.BaseCalcUITest;
+import de.petanqueturniermanager.basesheet.spielrunde.ErgebnisseEintragen;
 import de.petanqueturniermanager.basesheet.spielrunde.SpielrundeSpielbahn;
 import de.petanqueturniermanager.exception.GenerateException;
 import de.petanqueturniermanager.helper.DocumentPropertiesHelper;
@@ -53,11 +54,22 @@ public class SpielrundeUITest extends BaseCalcUITest {
 
 	}
 
+	/**
+	 * Lost die nächste Runde aus und trägt anschließend alle Ergebnisse ein – offene Ergebnisse würden die
+	 * folgende Runde sperren.
+	 */
+	private void rundeAuslosenUndErgebnisseEintragen(SpielrundeSheet_Naechste spielrundeSheetNaechste)
+			throws GenerateException {
+		spielrundeSheetNaechste.run(); // no thread
+		ErgebnisseEintragen.inAlleOffenenPaarungen(wkingSpreadsheet, spielrundeSheetNaechste.getXSpreadSheet(),
+				SpielrundeSheetKonstanten.ERGEBNIS_LAYOUT);
+	}
+
 	@Test
 	public void testSpielrundenOk() throws IOException, GenerateException {
 		SpielrundeSheet_Naechste spielrundeSheetNaechste = new SpielrundeSheet_Naechste(wkingSpreadsheet);
 		for (int runde = 1; runde < 5; runde++) { // 4 runden
-			spielrundeSheetNaechste.run(); // no thread
+			rundeAuslosenUndErgebnisseEintragen(spielrundeSheetNaechste);
 			validateAnzSpielrundeInMeldeliste(runde, docPropHelper);
 			Position letztePositionRechtsUnten = spielrundeSheetNaechste.letztePositionRechtsUnten(); // I6
 			assertThat(letztePositionRechtsUnten.getAddress()).isEqualTo("I6");
@@ -188,7 +200,7 @@ public class SpielrundeUITest extends BaseCalcUITest {
 			}
 		};
 		for (int runde = 1; runde < 4; runde++) { // 3 runden
-			spielrundeSheetNaechste.run(); // no thread
+			rundeAuslosenUndErgebnisseEintragen(spielrundeSheetNaechste);
 			validateAnzSpielrundeInMeldeliste(runde, docPropHelper);
 		}
 
@@ -268,7 +280,7 @@ public class SpielrundeUITest extends BaseCalcUITest {
 		SpielrundeSheet_Naechste spielrundeSheetNaechste = new SpielrundeSheet_Naechste(wkingSpreadsheet);
 		Position headerpos = Position.from(0, 0);
 
-		spielrundeSheetNaechste.run(); // no thread
+		rundeAuslosenUndErgebnisseEintragen(spielrundeSheetNaechste);
 		// default ist nur lfd nr A3:A6
 		RangePosition rangeNrSpalte = RangePosition.from(SpielrundeSheet_Naechste.NUMMER_SPALTE_RUNDESPIELPLAN,
 				SpielrundeSheet_Naechste.ERSTE_DATEN_ZEILE, SpielrundeSheet_Naechste.NUMMER_SPALTE_RUNDESPIELPLAN,
@@ -290,7 +302,7 @@ public class SpielrundeUITest extends BaseCalcUITest {
 				.isEqualTo(SpielrundeSpielbahn.X);
 
 		spielrundeSheetNaechste.getKonfigurationSheet().setSpielrundeSpielbahn(SpielrundeSpielbahn.L); // leere spalte
-		spielrundeSheetNaechste.run(); // no thread
+		rundeAuslosenUndErgebnisseEintragen(spielrundeSheetNaechste);
 		XSpreadsheet spielrunde2 = sheetHlp.findByName("1.2. Spielrunde");
 		assertThat(spielrunde2).isNotNull();
 		headerStr = sheetHlp.getTextFromCell(spielrunde2, headerpos);
@@ -299,7 +311,7 @@ public class SpielrundeUITest extends BaseCalcUITest {
 		//**************************************************************************************************		
 
 		spielrundeSheetNaechste.getKonfigurationSheet().setSpielrundeSpielbahn(SpielrundeSpielbahn.N); // Durchnummerieren
-		spielrundeSheetNaechste.run(); // no thread
+		rundeAuslosenUndErgebnisseEintragen(spielrundeSheetNaechste);
 		XSpreadsheet spielrunde3 = sheetHlp.findByName("1.3. Spielrunde");
 		assertThat(spielrunde3).isNotNull();
 		nrData = rngHlpr.getDataFromRange();
@@ -332,7 +344,7 @@ public class SpielrundeUITest extends BaseCalcUITest {
 	@Test
 	public void kioskModus_naechsteSpielrundeUnterSchutz() throws Exception {
 		SpielrundeSheet_Naechste spielrundeSheetNaechste = new SpielrundeSheet_Naechste(wkingSpreadsheet);
-		spielrundeSheetNaechste.run(); // 1.1. Spielrunde
+		rundeAuslosenUndErgebnisseEintragen(spielrundeSheetNaechste); // 1.1. Spielrunde
 		assertThat(sheetHlp.findByName("1.1. Spielrunde")).isNotNull();
 
 		mitKioskModus(TurnierSystem.SUPERMELEE, () -> spielrundeSheetNaechste.run());

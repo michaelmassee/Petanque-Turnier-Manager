@@ -19,6 +19,7 @@ import com.sun.star.sheet.XSpreadsheet;
 
 import de.petanqueturniermanager.BaseCalcUITest;
 import de.petanqueturniermanager.basesheet.meldeliste.SpielrundeGespielt;
+import de.petanqueturniermanager.basesheet.spielrunde.ErgebnisseEintragen;
 import de.petanqueturniermanager.exception.GenerateException;
 import de.petanqueturniermanager.helper.cellvalue.NumberCellValue;
 import de.petanqueturniermanager.helper.position.Position;
@@ -67,6 +68,7 @@ public class SpielrundeEinleseHistoryUITest extends BaseCalcUITest {
 	@Test
 	public void einlesen_einSpieltag_rekonstruiertMitspielerUndGegner() throws GenerateException {
 		spielrundeSheetNaechste.run(); // 1.1
+		ergebnisseDerAktuellenRundeEintragen(); // sonst sperrt die offene Runde 1.2
 		spielrundeSheetNaechste.run(); // 1.2
 
 		Map<Integer, Set<Integer>> erwarteteMitspieler = new HashMap<>();
@@ -93,6 +95,7 @@ public class SpielrundeEinleseHistoryUITest extends BaseCalcUITest {
 	@Test
 	public void einlesen_zweiSpieltage_rekonstruiertHistorieKomplett() throws GenerateException {
 		spielrundeSheetNaechste.run(); // 1.1
+		ergebnisseDerAktuellenRundeEintragen(); // sonst sperrt die offene Runde 1.2
 		spielrundeSheetNaechste.run(); // 1.2
 		meldeListeNeuerSpieltag.naechsteSpieltag();
 		testMeldeListeErstellen.addMitAlleDieSpielenAktuelleSpieltag(SpielTagNr.from(2));
@@ -147,6 +150,11 @@ public class SpielrundeEinleseHistoryUITest extends BaseCalcUITest {
 					.as("Mitspieler %d des Aussteigers hat Triplette gespielt, keine Ausnahme", mitspielerNr)
 					.isZero();
 		}
+	}
+
+	private void ergebnisseDerAktuellenRundeEintragen() throws GenerateException {
+		ErgebnisseEintragen.inAlleOffenenPaarungen(wkingSpreadsheet, spielrundeSheetNaechste.getXSpreadSheet(),
+				SpielrundeSheetKonstanten.ERGEBNIS_LAYOUT);
 	}
 
 	private SpielerMeldungen frischeAktiveMeldungen() throws GenerateException {
