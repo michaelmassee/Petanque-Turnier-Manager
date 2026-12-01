@@ -109,8 +109,16 @@ abstract class BasePtmOnlineZusammenspielTest extends BaseCalcUITest {
         PtmOnlineLiveBeobachter.init(wkingSpreadsheet.getxContext());
     }
 
+    /**
+     * Läuft vor {@link de.petanqueturniermanager.BaseCalcUITest#afterTest()} (JUnit führt {@code @AfterEach} der
+     * Unterklasse zuerst aus). Erst die Hintergrundläufe abwarten, dann schließt die Basisklasse das Dokument: Der
+     * Live-Beobachter erfasst nach einem Versand (z.&nbsp;B. einer Ablehnung) noch im eigenen SheetRunner, während
+     * die Wartebedingung des Tests schon erfüllt ist. Schloss der Test das Dokument mittendrin, griff der Runner beim
+     * Wiederherstellen des Blattschutzes auf ein entsorgtes Blatt zu (ERROR-Log, Test rot).
+     */
     @AfterEach
-    void zugangZuruecksetzen() {
+    void zugangZuruecksetzen() throws Exception {
+        warteBisKeineVerarbeitungLaeuft();
         LibreOfficePtmOnlineSpeicher.setZugangsdatenForTest(null);
         MessageBox.setDialogeUeberspringen(false);
         if (turnierId != null) {
