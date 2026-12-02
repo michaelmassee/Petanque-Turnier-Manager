@@ -173,5 +173,20 @@
         <prop oor:name="BaseUrl">
             <value/>
         </prop>
+        <prop oor:name="KontoSchluessel">
+            <value/>
+        </prop>
+        <prop oor:name="KontoBezeichnung">
+            <value/>
+        </prop>
+        <prop oor:name="KontoName">
+            <value/>
+        </prop>
+        <prop oor:name="KontoEmail">
+            <value/>
+        </prop>
+        <prop oor:name="KontoBestaetigtAm">
+            <value/>
+        </prop>
     </node>
 </oor:component-data>

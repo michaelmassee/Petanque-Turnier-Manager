@@ -3,21 +3,27 @@
  */
 package de.petanqueturniermanager.comp;
 
+import java.time.Clock;
 import java.util.Arrays;
 
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 
 import com.sun.star.awt.ActionEvent;
+import com.sun.star.awt.ItemEvent;
 import com.sun.star.awt.XActionListener;
 import com.sun.star.awt.XButton;
 import com.sun.star.awt.XCheckBox;
 import com.sun.star.awt.XContainerWindowEventHandler;
 import com.sun.star.awt.XControl;
 import com.sun.star.awt.XControlContainer;
+import com.sun.star.awt.XItemListener;
+import com.sun.star.awt.TextEvent;
 import com.sun.star.awt.XTextComponent;
+import com.sun.star.awt.XTextListener;
 import com.sun.star.awt.XWindow;
 import com.sun.star.beans.XPropertySet;
+import com.sun.star.lang.DisposedException;
 import com.sun.star.lang.EventObject;
 import com.sun.star.lang.WrappedTargetException;
 import com.sun.star.lang.XServiceInfo;
@@ -33,14 +39,17 @@ import de.petanqueturniermanager.helper.LoMainThread;
 import de.petanqueturniermanager.helper.i18n.I18n;
 import de.petanqueturniermanager.helper.msgbox.MessageBox;
 import de.petanqueturniermanager.helper.msgbox.MessageBoxTypeEnum;
-import de.petanqueturniermanager.onlinesync.PtmOnlineApiClient;
-import de.petanqueturniermanager.onlinesync.PtmOnlineException;
+import de.petanqueturniermanager.onlinesync.PtmOnlineKontoAnzeige;
+import de.petanqueturniermanager.onlinesync.PtmOnlineKontoErgebnis;
+import de.petanqueturniermanager.onlinesync.PtmOnlineKontoNachweis;
+import de.petanqueturniermanager.onlinesync.PtmOnlineKontoPruefung;
 
 /**
  * Event-Handler fuer die "PTM Online"-Seite unter Extras -&gt; Optionen.
  * <p>
  * Verwaltet API-Key und Basis-URL der PTM-Online-Anbindung (siehe {@link LibreOfficePtmOnlineSpeicher}) sowie
- * "Verbindung testen" und "Verbindung trennen".
+ * "Verbindung testen" und "Verbindung trennen". Zeigt, mit welchem Konto und welchem Schlüssel der Rechner verbunden
+ * ist; die Angaben werden zwischengespeichert, sofort angezeigt und beim Öffnen der Seite im Hintergrund aktualisiert.
  */
 public final class PtmOnlineOptionsEventHandler extends WeakBase implements XServiceInfo, XContainerWindowEventHandler {
 
@@ -64,11 +73,21 @@ public final class PtmOnlineOptionsEventHandler extends WeakBase implements XSer
 	private static final String CTL_TRENNEN = "PtmOnlineTrennen";
 	private static final String CTL_STATUS = "PtmOnlineStatus";
 	private static final String CTL_AKTIV = "PtmOnlineVerbindungAktiv";
+	private static final String CTL_KONTO_LABEL = "PtmOnlineKontoLabel";
+	private static final String CTL_KONTO_WERT = "PtmOnlineKontoWert";
+	private static final String CTL_SCHLUESSEL_LABEL = "PtmOnlineSchluesselLabel";
+	private static final String CTL_SCHLUESSEL_WERT = "PtmOnlineSchluesselWert";
 
 	private final XComponentContext context;
 
-	/** Container, an dessen Buttons bereits Listener haengen (verhindert Doppelregistrierung). */
+	/** Container, an dessen Controls bereits Listener haengen (verhindert Doppelregistrierung). */
 	private XControlContainer listenerContainer;
+
+	/**
+	 * Von PTM-Online bestätigte Angaben zu einem eingetippten, noch nicht mit OK gespeicherten Schlüssel. Nur auf dem
+	 * LO-Main-Thread gelesen und geschrieben.
+	 */
+	private PtmOnlineKontoNachweis ausstehenderNachweis;
 
 	public PtmOnlineOptionsEventHandler(XComponentContext context) {
 		this.context = context;
@@ -103,27 +122,35 @@ public final class PtmOnlineOptionsEventHandler extends WeakBase implements XSer
 		setLabel(container, CTL_AKTIV, I18n.get("ptmonline.optionen.verbindung_aktiv"));
 		setLabel(container, CTL_API_KEY_LABEL, I18n.get("ptmonline.optionen.label.apikey"));
 		setLabel(container, CTL_BASE_URL_LABEL, I18n.get("ptmonline.optionen.label.baseurl"));
+		setLabel(container, CTL_KONTO_LABEL, I18n.get("ptmonline.optionen.label.konto"));
+		setLabel(container, CTL_SCHLUESSEL_LABEL, I18n.get("ptmonline.optionen.label.schluessel"));
 		setLabel(container, CTL_VERBINDUNG_TESTEN, I18n.get("ptmonline.optionen.btn.testen"));
 		setLabel(container, CTL_TRENNEN, I18n.get("ptmonline.optionen.btn.trennen"));
 
-		var zugangsdaten = new LibreOfficePtmOnlineSpeicher(context).laden();
+		var zugangsdaten = speicher().laden();
+		ausstehenderNachweis = null;
 		XCheckBox aktiv = control(container, CTL_AKTIV, XCheckBox.class);
 		if (aktiv != null) aktiv.setState((short) (zugangsdaten.verbindungAktiv() ? 1 : 0));
 		setText(container, CTL_API_KEY_FELD, zugangsdaten.apiKey());
 		setText(container, CTL_BASE_URL_FELD, zugangsdaten.baseUrl());
-		aktualisiereStatus(container, zugangsdaten.isConfigured()
-				? I18n.get("ptmonline.optionen.status.verbunden")
-				: I18n.get("ptmonline.optionen.status.getrennt"));
-
+		zeigeStandOhneAbfrage(container);
 		registriereListener(container);
+
+		if (zugangsdaten.isConfigured()) {
+			starteKontoAbfrage(container, new KontoAbfrage(zugangsdaten.apiKey(), zugangsdaten.baseUrl(), true, false));
+		}
 	}
 
+	/** OK: Zugangsdaten speichern; für den gespeicherten Schlüssel bestätigte Kontoangaben gleich mit. */
 	private void speichereAusOberflaeche(XWindow window) {
 		XControlContainer container = container(window);
 		String apiKey = getText(container, CTL_API_KEY_FELD);
-		String baseUrl = getText(container, CTL_BASE_URL_FELD);
-		XCheckBox aktiv = control(container, CTL_AKTIV, XCheckBox.class);
-		new LibreOfficePtmOnlineSpeicher(context).speichern(apiKey, baseUrl, aktiv == null || aktiv.getState() == 1);
+		var speicher = speicher();
+		speicher.speichern(apiKey, getText(container, CTL_BASE_URL_FELD), istAktiv(container));
+		if (ausstehenderNachweis != null && ausstehenderNachweis.gehoertZu(apiKey)) {
+			speicher.speichereKontoNachweis(ausstehenderNachweis);
+		}
+		ausstehenderNachweis = null;
 	}
 
 	private void registriereListener(XControlContainer container) {
@@ -132,6 +159,7 @@ public final class PtmOnlineOptionsEventHandler extends WeakBase implements XSer
 		}
 		registriereActionListener(container, CTL_VERBINDUNG_TESTEN, () -> verbindungTesten(container));
 		registriereActionListener(container, CTL_TRENNEN, () -> verbindungTrennen(container));
+		registriereAenderungsListener(container, () -> zeigeStandOhneAbfrage(container));
 		listenerContainer = container;
 	}
 
@@ -153,77 +181,176 @@ public final class PtmOnlineOptionsEventHandler extends WeakBase implements XSer
 		});
 	}
 
-	/** Ergebnis von „Verbindung testen“: kurze Statuszeile auf der Seite und ausführliche Meldung im Fenster. */
-	private record TestErgebnis(boolean erfolgreich, String status, String meldung) {
+	/** Eingetippter Schlüssel oder Haken „Verbindung aktiv“ geändert: Anzeige passend zum neuen Stand. */
+	private static void registriereAenderungsListener(XControlContainer container, Runnable aktion) {
+		XTextComponent apiKeyFeld = control(container, CTL_API_KEY_FELD, XTextComponent.class);
+		if (apiKeyFeld != null) {
+			apiKeyFeld.addTextListener(new XTextListener() {
+				@Override
+				public void textChanged(TextEvent event) {
+					aktion.run();
+				}
+
+				@Override
+				public void disposing(EventObject event) {
+					// nichts zu tun
+				}
+			});
+		}
+		XCheckBox aktiv = control(container, CTL_AKTIV, XCheckBox.class);
+		if (aktiv != null) {
+			aktiv.addItemListener(new XItemListener() {
+				@Override
+				public void itemStateChanged(ItemEvent event) {
+					aktion.run();
+				}
+
+				@Override
+				public void disposing(EventObject event) {
+					// nichts zu tun
+				}
+			});
+		}
 	}
 
-	/**
-	 * Testet die eingetragenen Zugangsdaten, auch wenn „Verbindung aktiv“ nicht angehakt ist (dann mit Hinweis). Das
-	 * Ergebnis erscheint in der Statuszeile und zusätzlich als Meldungsfenster, damit es nicht übersehen wird.
-	 * <p>
-	 * Netzwerk-I/O darf den LO-Main-Thread nicht blockieren, daher off-thread; das Ergebnis wird per
-	 * {@link LoMainThread#post} zurueck auf den Main-Thread marshalliert, bevor UI-Controls angefasst werden.
-	 */
+	/** Prüft die eingetragenen Zugangsdaten, auch wenn „Verbindung aktiv“ nicht angehakt ist (dann mit Hinweis). */
 	private void verbindungTesten(XControlContainer container) {
 		String apiKey = getText(container, CTL_API_KEY_FELD);
 		if (apiKey.isBlank()) {
-			zeigeTestErgebnis(container, new TestErgebnis(false, I18n.get("ptmonline.optionen.status.getrennt"),
-					I18n.get("ptmonline.optionen.test.kein_apikey")));
+			zeigeStandOhneAbfrage(container);
+			zeigeMeldung(MessageBoxTypeEnum.ERROR_OK, I18n.get("ptmonline.optionen.test.kein_apikey"));
 			return;
 		}
-		XCheckBox aktivKaestchen = control(container, CTL_AKTIV, XCheckBox.class);
-		boolean aktiv = aktivKaestchen == null || aktivKaestchen.getState() == 1;
-		String baseUrl = getText(container, CTL_BASE_URL_FELD);
-		aktualisiereStatus(container, I18n.get("ptmonline.optionen.test.laeuft"));
+		starteKontoAbfrage(container,
+				new KontoAbfrage(apiKey, getText(container, CTL_BASE_URL_FELD), istAktiv(container), true));
+	}
+
+	/**
+	 * Eine Kontoabfrage.
+	 *
+	 * @param aktiv      Haken „Verbindung aktiv“ beim Start
+	 * @param mitMeldung Ergebnis zusätzlich als Meldungsfenster (Knopf „Verbindung testen“), nicht beim Öffnen der Seite
+	 */
+	private record KontoAbfrage(String apiKey, String baseUrl, boolean aktiv, boolean mitMeldung) {
+	}
+
+	/**
+	 * Fragt das Konto zum Schlüssel ab. Netzwerk-I/O darf den LO-Main-Thread nicht blockieren, daher off-thread; das
+	 * Ergebnis wird per {@link LoMainThread#post} zurück auf den Main-Thread marshalliert, bevor UI-Controls angefasst
+	 * werden.
+	 */
+	private void starteKontoAbfrage(XControlContainer container, KontoAbfrage abfrage) {
+		zeige(container, standOhneAbfrage(container).mitStatus(I18n.get("ptmonline.optionen.test.laeuft")));
 		Thread worker = new Thread(() -> {
-			TestErgebnis ergebnis = pruefeVerbindungAbgesichert(apiKey, baseUrl, aktiv);
-			LoMainThread.post(context, () -> zeigeTestErgebnis(container, ergebnis));
-		}, "PTM-Online-Verbindungstest");
+			PtmOnlineKontoErgebnis ergebnis = PtmOnlineKontoPruefung.pruefe(abfrage.apiKey(), abfrage.baseUrl(),
+					Clock.systemUTC());
+			LoMainThread.post(context, () -> verarbeiteErgebnis(container, abfrage, ergebnis));
+		}, "PTM-Online-Kontoabfrage");
 		worker.start();
 	}
 
-	/** Liefert immer ein Ergebnis: Ein unerwarteter Fehler ließe die Statuszeile sonst auf „wird geprüft“ stehen. */
-	private static TestErgebnis pruefeVerbindungAbgesichert(String apiKey, String baseUrl, boolean aktiv) {
+	private void verarbeiteErgebnis(XControlContainer container, KontoAbfrage abfrage, PtmOnlineKontoErgebnis ergebnis) {
 		try {
-			return pruefeVerbindung(apiKey, baseUrl, aktiv);
-		} catch (RuntimeException e) {
-			logger.error("PTM-Online-Verbindungstest: unerwarteter Fehler", e);
-			String fehler = I18n.get("ptmonline.optionen.test.unerwartet", e.getMessage());
-			return new TestErgebnis(false, fehler, fehler);
+			PtmOnlineKontoNachweis bisher = nachweisFuer(abfrage.apiKey());
+			uebernimm(abfrage.apiKey(), ergebnis);
+			if (abfrage.apiKey().equals(getText(container, CTL_API_KEY_FELD))) {
+				zeige(container, PtmOnlineKontoAnzeige.nachAbfrage(ergebnis, bisher));
+			}
+		} catch (DisposedException e) {
+			logger.debug("Optionsseite PTM Online wurde vor dem Ende der Kontoabfrage geschlossen", e);
+		}
+		if (abfrage.mitMeldung()) {
+			zeigeMeldung(ergebnis, abfrage.aktiv());
 		}
 	}
 
-	private static TestErgebnis pruefeVerbindung(String apiKey, String baseUrl, boolean aktiv) {
-		try {
-			new PtmOnlineApiClient(apiKey, baseUrl).pruefeVerbindung();
+	/**
+	 * Merkt sich das Ergebnis. Für den gespeicherten Schlüssel sofort im Speicher; für einen nur eingetippten Schlüssel
+	 * bis OK, damit Kontoangaben nie an einem anderen Schlüssel hängen.
+	 */
+	private void uebernimm(String apiKey, PtmOnlineKontoErgebnis ergebnis) {
+		var speicher = speicher();
+		boolean gespeicherterSchluessel = apiKey.equals(speicher.laden().apiKey());
+		switch (ergebnis) {
+		case PtmOnlineKontoErgebnis.Bestaetigt bestaetigt -> {
+			if (gespeicherterSchluessel) {
+				speicher.speichereKontoNachweis(bestaetigt.nachweis());
+			} else {
+				ausstehenderNachweis = bestaetigt.nachweis();
+			}
+		}
+		case PtmOnlineKontoErgebnis.SchluesselUngueltig ungueltig -> {
+			if (gespeicherterSchluessel) {
+				speicher.speichereKontoNachweis(null);
+			}
+			if (ausstehenderNachweis != null && ausstehenderNachweis.gehoertZu(apiKey)) {
+				ausstehenderNachweis = null;
+			}
+		}
+		case PtmOnlineKontoErgebnis.NichtErreichbar nichtErreichbar -> {
+			// Bisherige Angaben bleiben gültig, bis PTM-Online etwas anderes sagt.
+		}
+		}
+	}
+
+	private void zeigeMeldung(PtmOnlineKontoErgebnis ergebnis, boolean aktiv) {
+		switch (ergebnis) {
+		case PtmOnlineKontoErgebnis.Bestaetigt bestaetigt -> {
 			String meldung = I18n.get("ptmonline.optionen.test.erfolg.meldung");
 			if (!aktiv) {
 				meldung += "\n\n" + I18n.get("ptmonline.optionen.test.nicht_aktiv");
 			}
-			return new TestErgebnis(true, I18n.get("ptmonline.optionen.test.erfolg"), meldung);
-		} catch (PtmOnlineException e) {
-			logger.warn("PTM-Online-Verbindungstest fehlgeschlagen: {}", e.getMessage(), e);
-			String fehler = I18n.get("ptmonline.optionen.test.fehler", e.getMessage());
-			return new TestErgebnis(false, fehler, fehler);
+			zeigeMeldung(MessageBoxTypeEnum.INFO_OK, meldung);
+		}
+		case PtmOnlineKontoErgebnis.SchluesselUngueltig ungueltig -> zeigeMeldung(MessageBoxTypeEnum.ERROR_OK,
+				I18n.get("ptmonline.optionen.test.ungueltig.meldung"));
+		case PtmOnlineKontoErgebnis.NichtErreichbar nichtErreichbar -> zeigeMeldung(MessageBoxTypeEnum.ERROR_OK,
+				I18n.get("ptmonline.optionen.test.fehler", nichtErreichbar.meldung()));
 		}
 	}
 
-	private void zeigeTestErgebnis(XControlContainer container, TestErgebnis ergebnis) {
-		aktualisiereStatus(container, ergebnis.status());
-		MessageBox.from(context, ergebnis.erfolgreich() ? MessageBoxTypeEnum.INFO_OK : MessageBoxTypeEnum.ERROR_OK)
-				.caption(I18n.get("ptmonline.optionen.btn.testen")).message(ergebnis.meldung()).show();
+	private void zeigeMeldung(MessageBoxTypeEnum typ, String meldung) {
+		MessageBox.from(context, typ).caption(I18n.get("ptmonline.optionen.btn.testen")).message(meldung).show();
 	}
 
 	private void verbindungTrennen(XControlContainer container) {
 		setText(container, CTL_API_KEY_FELD, "");
 		setText(container, CTL_BASE_URL_FELD, "");
-		XCheckBox aktiv = control(container, CTL_AKTIV, XCheckBox.class);
-		new LibreOfficePtmOnlineSpeicher(context).speichern("", "", aktiv == null || aktiv.getState() == 1);
-		aktualisiereStatus(container, I18n.get("ptmonline.optionen.status.getrennt"));
+		ausstehenderNachweis = null;
+		speicher().speichern("", "", istAktiv(container));
+		zeigeStandOhneAbfrage(container);
 	}
 
-	private void aktualisiereStatus(XControlContainer container, String text) {
-		setLabel(container, CTL_STATUS, text);
+	private void zeigeStandOhneAbfrage(XControlContainer container) {
+		zeige(container, standOhneAbfrage(container));
+	}
+
+	private PtmOnlineKontoAnzeige standOhneAbfrage(XControlContainer container) {
+		String apiKey = getText(container, CTL_API_KEY_FELD);
+		return PtmOnlineKontoAnzeige.gespeicherterStand(apiKey, istAktiv(container), nachweisFuer(apiKey));
+	}
+
+	/** Bestätigte Angaben zum Schlüssel: noch nicht gespeicherte zuerst, sonst die gespeicherten; sonst {@code null}. */
+	private PtmOnlineKontoNachweis nachweisFuer(String apiKey) {
+		if (ausstehenderNachweis != null && ausstehenderNachweis.gehoertZu(apiKey)) {
+			return ausstehenderNachweis;
+		}
+		return speicher().ladeKontoNachweis().filter(nachweis -> nachweis.gehoertZu(apiKey)).orElse(null);
+	}
+
+	private static void zeige(XControlContainer container, PtmOnlineKontoAnzeige anzeige) {
+		setLabel(container, CTL_KONTO_WERT, anzeige.konto());
+		setLabel(container, CTL_SCHLUESSEL_WERT, anzeige.schluessel());
+		setLabel(container, CTL_STATUS, anzeige.status());
+	}
+
+	private static boolean istAktiv(XControlContainer container) {
+		XCheckBox aktiv = control(container, CTL_AKTIV, XCheckBox.class);
+		return aktiv == null || aktiv.getState() == 1;
+	}
+
+	private LibreOfficePtmOnlineSpeicher speicher() {
+		return new LibreOfficePtmOnlineSpeicher(context);
 	}
 
 	// ---- UNO-Control-Hilfsmethoden ----

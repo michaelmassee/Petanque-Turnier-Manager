@@ -3,6 +3,10 @@
  */
 package de.petanqueturniermanager.comp;
 
+import java.time.Instant;
+import java.time.format.DateTimeParseException;
+import java.util.Optional;
+
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 
@@ -16,9 +20,12 @@ import com.sun.star.uno.UnoRuntime;
 import com.sun.star.uno.XComponentContext;
 import com.sun.star.util.XChangesBatch;
 
+import de.petanqueturniermanager.onlinesync.PtmOnlineKonto;
+import de.petanqueturniermanager.onlinesync.PtmOnlineKontoNachweis;
+
 /**
- * Speichert die PTM-Online-Zugangsdaten (API-Key, Basis-URL) im LibreOffice-Konfigurationssystem.
- * Muster: {@link LibreOfficeKiOptionenSpeicher}.
+ * Speichert die PTM-Online-Zugangsdaten (API-Key, Basis-URL) und die zuletzt bestätigten Kontoangaben im
+ * LibreOffice-Konfigurationssystem. Muster: {@link LibreOfficeKiOptionenSpeicher}.
  */
 public final class LibreOfficePtmOnlineSpeicher {
 
@@ -29,6 +36,11 @@ public final class LibreOfficePtmOnlineSpeicher {
 	private static final String PROP_BASE_URL = "BaseUrl";
 	private static final String PROP_VERBINDUNG_AKTIV = "VerbindungAktiv";
 	private static final String DEFAULT_BASE_URL = "https://ptmonline.org";
+	private static final String PROP_KONTO_SCHLUESSEL = "KontoSchluessel";
+	private static final String PROP_KONTO_BEZEICHNUNG = "KontoBezeichnung";
+	private static final String PROP_KONTO_NAME = "KontoName";
+	private static final String PROP_KONTO_EMAIL = "KontoEmail";
+	private static final String PROP_KONTO_BESTAETIGT_AM = "KontoBestaetigtAm";
 
 	public record Zugangsdaten(String apiKey, String baseUrl, boolean verbindungAktiv) {
 		public Zugangsdaten(String apiKey, String baseUrl) {
@@ -82,13 +94,18 @@ public final class LibreOfficePtmOnlineSpeicher {
 		speichern(apiKey, baseUrl, true);
 	}
 
+	/** Bestätigte Kontoangaben eines anderen Schlüssels werden dabei verworfen. */
 	public void speichern(String apiKey, String baseUrl, boolean verbindungAktiv) {
 		XPropertySet props = null;
 		try {
 			props = konfiguration(true);
-			props.setPropertyValue(PROP_API_KEY, apiKey == null ? "" : apiKey);
+			String neuerSchluessel = apiKey == null ? "" : apiKey;
+			props.setPropertyValue(PROP_API_KEY, neuerSchluessel);
 			props.setPropertyValue(PROP_BASE_URL, baseUrl == null ? "" : baseUrl);
 			props.setPropertyValue(PROP_VERBINDUNG_AKTIV, verbindungAktiv);
+			if (!stringWert(props, PROP_KONTO_SCHLUESSEL).equals(PtmOnlineKontoNachweis.fingerabdruck(neuerSchluessel))) {
+				schreibeKontoNachweis(props, null);
+			}
 			commit(props);
 		} catch (Exception e) {
 			throw new IllegalStateException("PTM-Online-Zugangsdaten konnten nicht gespeichert werden", e);
@@ -97,6 +114,63 @@ public final class LibreOfficePtmOnlineSpeicher {
 		}
 		PtmOnlineAktivierung.aktualisieren(context, new Zugangsdaten(apiKey == null ? "" : apiKey,
 				baseUrl == null || baseUrl.isBlank() ? DEFAULT_BASE_URL : baseUrl, verbindungAktiv));
+	}
+
+	/** Zuletzt von PTM-Online bestätigte Kontoangaben; leer, wenn nie bestätigt oder ungültig geworden. */
+	public Optional<PtmOnlineKontoNachweis> ladeKontoNachweis() {
+		if (testZugangsdaten != null) {
+			return Optional.empty();
+		}
+		XPropertySet props = null;
+		try {
+			props = konfiguration(false);
+			String fingerabdruck = stringWert(props, PROP_KONTO_SCHLUESSEL);
+			if (fingerabdruck.isEmpty()) {
+				return Optional.empty();
+			}
+			var konto = new PtmOnlineKonto(stringWert(props, PROP_KONTO_BEZEICHNUNG), stringWert(props, PROP_KONTO_NAME),
+					stringWert(props, PROP_KONTO_EMAIL));
+			return Optional.of(new PtmOnlineKontoNachweis(konto,
+					Instant.parse(stringWert(props, PROP_KONTO_BESTAETIGT_AM)), fingerabdruck));
+		} catch (DateTimeParseException e) {
+			logger.warn("Gespeicherter PTM-Online-Kontonachweis ist unlesbar und wird ignoriert", e);
+			return Optional.empty();
+		} catch (Exception e) {
+			throw new IllegalStateException("PTM-Online-Kontoangaben konnten nicht gelesen werden", e);
+		} finally {
+			dispose(props);
+		}
+	}
+
+	/**
+	 * Speichert die bestätigten Kontoangaben, unabhängig von den Zugangsdaten.
+	 *
+	 * @param nachweis {@code null} löscht die gespeicherten Angaben
+	 */
+	public void speichereKontoNachweis(PtmOnlineKontoNachweis nachweis) {
+		if (testZugangsdaten != null) {
+			return;
+		}
+		XPropertySet props = null;
+		try {
+			props = konfiguration(true);
+			schreibeKontoNachweis(props, nachweis);
+			commit(props);
+		} catch (Exception e) {
+			throw new IllegalStateException("PTM-Online-Kontoangaben konnten nicht gespeichert werden", e);
+		} finally {
+			dispose(props);
+		}
+	}
+
+	private static void schreibeKontoNachweis(XPropertySet props, PtmOnlineKontoNachweis nachweis)
+			throws com.sun.star.uno.Exception {
+		boolean vorhanden = nachweis != null;
+		props.setPropertyValue(PROP_KONTO_SCHLUESSEL, vorhanden ? nachweis.schluesselFingerabdruck() : "");
+		props.setPropertyValue(PROP_KONTO_BEZEICHNUNG, vorhanden ? nachweis.konto().schluesselBezeichnung() : "");
+		props.setPropertyValue(PROP_KONTO_NAME, vorhanden ? nachweis.konto().name() : "");
+		props.setPropertyValue(PROP_KONTO_EMAIL, vorhanden ? nachweis.konto().email() : "");
+		props.setPropertyValue(PROP_KONTO_BESTAETIGT_AM, vorhanden ? nachweis.bestaetigtAm().toString() : "");
 	}
 
 	private XPropertySet konfiguration(boolean schreiben) throws com.sun.star.uno.Exception {

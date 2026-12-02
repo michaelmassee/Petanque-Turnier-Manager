@@ -4,7 +4,6 @@
 package de.petanqueturniermanager.onlinesync;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.io.IOException;
@@ -17,6 +16,8 @@ import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpServer;
@@ -24,6 +25,8 @@ import com.sun.net.httpserver.HttpServer;
 import de.petanqueturniermanager.helper.i18n.I18n;
 
 class PtmOnlineApiClientTest {
+
+	private static final String WHOAMI = "/api/sync/whoami";
 
 	private HttpServer server;
 	private String baseUrl;
@@ -48,57 +51,80 @@ class PtmOnlineApiClientTest {
 	}
 
 	@Test
-	void pruefeVerbindungErfolgreichBeiHttp200() {
-		registriereHandler("/api/sync/tournaments", "GET", 200, "[]");
+	void holeKontoLiefertSchluesselbezeichnungNameUndEmail() throws PtmOnlineException {
+		registriereHandler(WHOAMI, "GET", 200, """
+				{"keyLabel":"Laptop Turnierleitung","user":{"name":"Anna Adler","email":"anna@example.test"}}""");
 
-		assertThatCode(() -> neuerClient().pruefeVerbindung()).doesNotThrowAnyException();
+		assertThat(neuerClient().holeKonto())
+				.isEqualTo(new PtmOnlineKonto("Laptop Turnierleitung", "Anna Adler", "anna@example.test"));
+	}
+
+	@ParameterizedTest
+	@ValueSource(ints = { 401, 403 })
+	void holeKontoMeldetAbgelehntenSchluesselGesondert(int status) {
+		registriereHandler(WHOAMI, "GET", status, "{\"error\":\"Invalid or inactive API key\"}");
+
+		assertThatThrownBy(() -> neuerClient().holeKonto())
+				.isInstanceOf(PtmOnlineSchluesselUngueltigException.class)
+				.hasMessage(I18n.get("ptmonline.api.fehler.schluessel_ungueltig"));
 	}
 
 	@Test
-	void pruefeVerbindungWirftBeiHttpFehlerstatus() {
-		registriereHandler("/api/sync/tournaments", "GET", 401, "{\"error\":\"unauthorized\"}");
+	void holeKontoWirftBeiServerfehlerNichtAlsAbgelehntenSchluessel() {
+		registriereHandler(WHOAMI, "GET", 500, "kaputt");
 
-		assertThatThrownBy(() -> neuerClient().pruefeVerbindung())
+		assertThatThrownBy(() -> neuerClient().holeKonto())
 				.isInstanceOf(PtmOnlineException.class)
-				.hasMessageContaining("401");
+				.isNotInstanceOf(PtmOnlineSchluesselUngueltigException.class)
+				.hasMessageContaining("500");
+	}
+
+	@ParameterizedTest
+	@ValueSource(strings = { "[]", "{}", "null", "kein json" })
+	void holeKontoWirftBeiUnerwarteterAntwort(String antwort) {
+		registriereHandler(WHOAMI, "GET", 200, antwort);
+
+		assertThatThrownBy(() -> neuerClient().holeKonto())
+				.isInstanceOf(PtmOnlineException.class)
+				.hasMessage(I18n.get("ptmonline.api.fehler.antwort_ungueltig"));
 	}
 
 	@Test
-	void pruefeVerbindungWirftBeiFehlendemApiKey() {
+	void holeKontoWirftBeiFehlendemApiKey() {
 		var client = new PtmOnlineApiClient("", baseUrl);
 
-		assertThatThrownBy(client::pruefeVerbindung)
+		assertThatThrownBy(client::holeKonto)
 				.isInstanceOf(PtmOnlineException.class)
 				.hasMessageContaining("API-Key");
 	}
 
 	@Test
-	void pruefeVerbindungWirftBeiFehlenderBasisUrl() {
+	void holeKontoWirftBeiFehlenderBasisUrl() {
 		var client = new PtmOnlineApiClient("ptm_testkey", "");
 
-		assertThatThrownBy(client::pruefeVerbindung)
+		assertThatThrownBy(client::holeKonto)
 				.isInstanceOf(PtmOnlineException.class)
 				.hasMessageContaining("Basis-URL");
 	}
 
 	/** Ohne Protokoll warf {@code HttpRequest.newBuilder} eine ungeprüfte Exception; der Test blieb ohne Ergebnis. */
 	@Test
-	void pruefeVerbindungWirftBeiUngueltigerBasisUrl() {
+	void holeKontoWirftBeiUngueltigerBasisUrl() {
 		for (String ungueltig : new String[] { "ptmonline.org", "ftp://ptmonline.org", "https://", "http://exa mple" }) {
 			var client = new PtmOnlineApiClient("ptm_testkey", ungueltig);
 
-			assertThatThrownBy(client::pruefeVerbindung).as(ungueltig)
+			assertThatThrownBy(client::holeKonto).as(ungueltig)
 					.isInstanceOf(PtmOnlineException.class)
 					.hasMessage(I18n.get("ptmonline.api.fehler.ungueltige_basis_url", ungueltig));
 		}
 	}
 
 	@Test
-	void pruefeVerbindungWirftBeiNetzwerkfehler() {
+	void holeKontoWirftBeiNetzwerkfehler() {
 		server.stop(0);
 		server = null;
 
-		assertThatThrownBy(() -> neuerClient().pruefeVerbindung())
+		assertThatThrownBy(() -> neuerClient().holeKonto())
 				.isInstanceOf(PtmOnlineException.class)
 				.hasMessageContaining("Netzwerkfehler");
 	}
@@ -106,12 +132,12 @@ class PtmOnlineApiClientTest {
 	@Test
 	void sendetAuthorizationHeaderMitApiKey() throws PtmOnlineException {
 		AtomicReference<String> gesendeterHeader = new AtomicReference<>();
-		server.createContext("/api/sync/tournaments", exchange -> {
+		server.createContext(WHOAMI, exchange -> {
 			gesendeterHeader.set(exchange.getRequestHeaders().getFirst("Authorization"));
-			antwortSenden(exchange, 200, "[]");
+			antwortSenden(exchange, 200, "{\"keyLabel\":\"\",\"user\":{\"name\":\"\",\"email\":\"a@b.test\"}}");
 		});
 
-		neuerClient().pruefeVerbindung();
+		neuerClient().holeKonto();
 
 		assertThat(gesendeterHeader.get()).isEqualTo("Bearer ptm_testkey");
 	}

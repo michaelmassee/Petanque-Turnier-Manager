@@ -260,6 +260,26 @@
                 <info><desc>Base URL of the PTM Online instance.</desc></info>
                 <value/>
             </prop>
+            <prop oor:name="KontoSchluessel" oor:type="xs:string">
+                <info><desc>SHA-256 fingerprint of the API key the confirmed account data belongs to.</desc></info>
+                <value/>
+            </prop>
+            <prop oor:name="KontoBezeichnung" oor:type="xs:string">
+                <info><desc>Label of the API key, as last confirmed by PTM Online.</desc></info>
+                <value/>
+            </prop>
+            <prop oor:name="KontoName" oor:type="xs:string">
+                <info><desc>Account name, as last confirmed by PTM Online.</desc></info>
+                <value/>
+            </prop>
+            <prop oor:name="KontoEmail" oor:type="xs:string">
+                <info><desc>Account e-mail address, as last confirmed by PTM Online.</desc></info>
+                <value/>
+            </prop>
+            <prop oor:name="KontoBestaetigtAm" oor:type="xs:string">
+                <info><desc>ISO-8601 instant of the last confirmation by PTM Online.</desc></info>
+                <value/>
+            </prop>
         </group>
     </component>
 </oor:component-schema>

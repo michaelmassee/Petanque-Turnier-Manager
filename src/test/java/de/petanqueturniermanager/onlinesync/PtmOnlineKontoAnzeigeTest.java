@@ -1,0 +1,124 @@
+/*
+ * Erstellung 2026 / Michael Massee
+ */
+package de.petanqueturniermanager.onlinesync;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import java.time.Instant;
+import java.util.Locale;
+
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+
+import de.petanqueturniermanager.helper.i18n.I18n;
+
+class PtmOnlineKontoAnzeigeTest {
+
+	private static final String SCHLUESSEL = "ptm_schluessel";
+	private static final PtmOnlineKonto KONTO = new PtmOnlineKonto("Laptop Turnierleitung", "Anna Adler",
+			"anna@example.test");
+	private static final PtmOnlineKontoNachweis NACHWEIS = PtmOnlineKontoNachweis.von(SCHLUESSEL, KONTO,
+			Instant.parse("2026-12-01T18:30:00Z"));
+
+	@BeforeEach
+	void setup() {
+		I18n.initFuerTest(Locale.GERMAN);
+	}
+
+	@Test
+	void ohneSchluesselGetrennt() {
+		var anzeige = PtmOnlineKontoAnzeige.gespeicherterStand(" ", true, NACHWEIS);
+
+		assertThat(anzeige).isEqualTo(ohneKonto(I18n.get("ptmonline.optionen.status.getrennt")));
+	}
+
+	@Test
+	void ausgefuellterSchluesselOhneBestaetigungGiltAlsNichtGeprueft() {
+		var anzeige = PtmOnlineKontoAnzeige.gespeicherterStand(SCHLUESSEL, true, null);
+
+		assertThat(anzeige).isEqualTo(ohneKonto(I18n.get("ptmonline.optionen.status.nicht_geprueft")));
+	}
+
+	@Test
+	void bestaetigteAngabenEinesAnderenSchluesselsWerdenNichtAngezeigt() {
+		var anzeige = PtmOnlineKontoAnzeige.gespeicherterStand("ptm_neuer_schluessel", true, NACHWEIS);
+
+		assertThat(anzeige).isEqualTo(ohneKonto(I18n.get("ptmonline.optionen.status.nicht_geprueft")));
+	}
+
+	@Test
+	void gespeicherteAngabenZumSchluesselMitBestaetigungszeitpunkt() {
+		var anzeige = PtmOnlineKontoAnzeige.gespeicherterStand(SCHLUESSEL, true, NACHWEIS);
+
+		assertThat(anzeige).isEqualTo(mitKonto(I18n.get("ptmonline.optionen.status.bestaetigt", zeitpunkt())));
+		assertThat(anzeige.konto()).isEqualTo("Anna Adler (anna@example.test)");
+		assertThat(anzeige.schluessel()).isEqualTo("„Laptop Turnierleitung“");
+	}
+
+	@Test
+	void ohneHakenVerbindungAktivNichtAktivMitGespeichertenAngaben() {
+		var anzeige = PtmOnlineKontoAnzeige.gespeicherterStand(SCHLUESSEL, false, NACHWEIS);
+
+		assertThat(anzeige).isEqualTo(mitKonto(I18n.get("ptmonline.optionen.status.nicht_aktiv", zeitpunkt())));
+	}
+
+	@Test
+	void bestaetigteAbfrageZeigtNeueAngaben() {
+		var anzeige = PtmOnlineKontoAnzeige.nachAbfrage(new PtmOnlineKontoErgebnis.Bestaetigt(NACHWEIS), null);
+
+		assertThat(anzeige).isEqualTo(mitKonto(I18n.get("ptmonline.optionen.status.bestaetigt", zeitpunkt())));
+	}
+
+	@Test
+	void abgelehnterSchluesselVerwirftBisherigeAngaben() {
+		var anzeige = PtmOnlineKontoAnzeige.nachAbfrage(new PtmOnlineKontoErgebnis.SchluesselUngueltig("abgelehnt"),
+				NACHWEIS);
+
+		assertThat(anzeige).isEqualTo(ohneKonto(I18n.get("ptmonline.optionen.status.ungueltig")));
+	}
+
+	@Test
+	void nichtErreichbarBehaeltBisherigeAngabenMitDatum() {
+		var anzeige = PtmOnlineKontoAnzeige.nachAbfrage(new PtmOnlineKontoErgebnis.NichtErreichbar("Timeout"),
+				NACHWEIS);
+
+		assertThat(anzeige).isEqualTo(mitKonto(I18n.get("ptmonline.optionen.status.nicht_erreichbar", zeitpunkt())));
+	}
+
+	@Test
+	void nichtErreichbarOhneBisherigeAngabenZeigtFehler() {
+		var anzeige = PtmOnlineKontoAnzeige.nachAbfrage(new PtmOnlineKontoErgebnis.NichtErreichbar("Timeout"), null);
+
+		assertThat(anzeige).isEqualTo(ohneKonto(I18n.get("ptmonline.optionen.test.fehler", "Timeout")));
+	}
+
+	@Test
+	void ohneNamenNurEmailOhneBezeichnungKeineSchluesselzeile() {
+		var nachweis = PtmOnlineKontoNachweis.von(SCHLUESSEL, new PtmOnlineKonto(null, " ", "anna@example.test"),
+				Instant.EPOCH);
+
+		var anzeige = PtmOnlineKontoAnzeige.gespeicherterStand(SCHLUESSEL, true, nachweis);
+
+		assertThat(anzeige.konto()).isEqualTo("anna@example.test");
+		assertThat(anzeige.schluessel()).isEmpty();
+	}
+
+	@Test
+	void fingerabdruckIgnoriertUmgebendeLeerzeichen() {
+		assertThat(NACHWEIS.gehoertZu("  " + SCHLUESSEL + " ")).isTrue();
+		assertThat(NACHWEIS.schluesselFingerabdruck()).doesNotContain(SCHLUESSEL).hasSize(64);
+	}
+
+	private static String zeitpunkt() {
+		return PtmOnlineKontoAnzeige.zeitpunkt(NACHWEIS);
+	}
+
+	private static PtmOnlineKontoAnzeige mitKonto(String status) {
+		return new PtmOnlineKontoAnzeige("Anna Adler (anna@example.test)", "„Laptop Turnierleitung“", status);
+	}
+
+	private static PtmOnlineKontoAnzeige ohneKonto(String status) {
+		return new PtmOnlineKontoAnzeige("", "", status);
+	}
+}
