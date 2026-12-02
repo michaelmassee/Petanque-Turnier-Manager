@@ -52,6 +52,7 @@ import de.petanqueturniermanager.ptmonline.status.Bedeutung;
 import de.petanqueturniermanager.ptmonline.status.Kanal;
 import de.petanqueturniermanager.ptmonline.status.PtmOnlineAktivitaeten;
 import de.petanqueturniermanager.spielerdb.MeldelisteZiel;
+import de.petanqueturniermanager.spielerdb.MeldelisteZielFactory;
 import de.petanqueturniermanager.spielerdb.MeldelisteSpielerDaten;
 import de.petanqueturniermanager.spielerdb.MeleeAnmeldungZiel;
 
@@ -60,8 +61,9 @@ import de.petanqueturniermanager.spielerdb.MeleeAnmeldungZiel;
  * verbundenen PTM-Online-Turnier ab (Prinzip "Turnierdokument ist Master"). Wird synchron aus dem
  * jeweiligen {@code *SpielrundeSheetNaechste}-{@code SheetRunner} heraus aufgerufen.
  * <p>
- * Synchron läuft nur der lokale Teil: Nr-Formeln, lokale UUIDs, vor der ersten Runde der Vorabcheck mit kurzem
- * Zeitlimit, und das Speichern der Schreibaufträge ({@link PtmOnlineAuftraege}). Die erste Runde verwirft
+ * Synchron läuft nur der lokale Teil: Nr-Formeln, lokale UUIDs, vor der ersten Runde die Übernahme online geänderter
+ * Anmeldungen (Pflichtabruf, E-40) und der Vorabcheck mit kurzem Zeitlimit, und das Speichern der Schreibaufträge
+ * ({@link PtmOnlineAuftraege}). Die erste Runde verwirft
  * ungesendete Aufträge der Anmeldephase und setzt {@code running} als nächsten Auftrag (KP-05); danach folgt der
  * vollständige Teilnahme-Stand. Beides entsteht erst, wenn der Aufrufer die erstellte Runde bestätigt
  * ({@link PtmOnlineTurnierstart}). Ebenso nimmt eine Folgerunde ein online zurückgesetztes oder abgeschlossenes
@@ -116,7 +118,7 @@ public final class PtmOnlineSpielrundeSync {
         if (verbindung.isEmpty()) {
             return PtmOnlineTurnierstart.keiner();
         }
-        return abgleichen(ws, verbindung.get(), rundenstart, alleTeamNummern, aktiveTeamNummern,
+        return abgleichen(ws, ts, verbindung.get(), rundenstart, alleTeamNummern, aktiveTeamNummern,
                 ausgestiegeneTeamNummern);
     }
 
@@ -139,7 +141,7 @@ public final class PtmOnlineSpielrundeSync {
         Set<Integer> aktive = nummern(aktiveMeldungen);
         Set<Integer> ausgestiegene = ausgestiegeneTeamNummern(verbindung.get().meldeliste());
         ausgestiegene.removeAll(aktive);
-        return abgleichen(ws, verbindung.get(), rundenstart, nummern(alleMeldungen), aktive, ausgestiegene);
+        return abgleichen(ws, ts, verbindung.get(), rundenstart, nummern(alleMeldungen), aktive, ausgestiegene);
     }
 
     private static Set<Integer> ausgestiegeneTeamNummern(MeldelisteZiel ziel) {
@@ -151,12 +153,12 @@ public final class PtmOnlineSpielrundeSync {
      * mit Start (erste Runde oder Wiederaufnahme) erst mit seiner Bestätigung – ein Start ohne erstellte Runde beendet
      * sonst online die Anmeldung.
      */
-    private static PtmOnlineTurnierstart abgleichen(WorkingSpreadsheet ws, PtmOnlineVerbindung verbindung,
-            Rundenstart rundenstart, Set<Integer> alleTeamNummern, Set<Integer> aktiveTeamNummern,
-            Set<Integer> ausgestiegeneTeamNummern) throws GenerateException {
+    private static PtmOnlineTurnierstart abgleichen(WorkingSpreadsheet ws, TurnierSystem ts,
+            PtmOnlineVerbindung verbindung, Rundenstart rundenstart, Set<Integer> alleTeamNummern,
+            Set<Integer> aktiveTeamNummern, Set<Integer> ausgestiegeneTeamNummern) throws GenerateException {
         boolean pausiert = !istSyncAktiv(verbindung.mapping());
         Turnierbeginn beginn = switch (rundenstart) {
-            case ERSTE_RUNDE -> turnierbeginn(ws, verbindung, pausiert);
+            case ERSTE_RUNDE -> turnierbeginn(ws, ts, verbindung, pausiert);
             case FOLGERUNDE -> wiederaufnahme(verbindung.mapping(), pausiert);
             case KEINER -> null;
         };
@@ -190,17 +192,96 @@ public final class PtmOnlineSpielrundeSync {
     }
 
     /**
-     * Erste Runde: bei pausiertem Sync Rückfrage, ob {@code running} trotzdem gesendet wird. Sonst zuerst die noch nicht
-     * online angelegten lokalen Meldungen anlegen, danach der Vorabcheck.
+     * Erste Runde: bei pausiertem Sync Rückfrage, ob {@code running} trotzdem gesendet wird. Sonst zuerst die online
+     * geänderten Anmeldungen übernehmen (Pflichtabruf), dann die noch nicht online angelegten lokalen Meldungen anlegen,
+     * danach der Vorabcheck.
      */
-    private static Turnierbeginn turnierbeginn(WorkingSpreadsheet ws, PtmOnlineVerbindung verbindung,
-            boolean pausiert) throws GenerateException {
+    private static Turnierbeginn turnierbeginn(WorkingSpreadsheet ws, TurnierSystem ts,
+            PtmOnlineVerbindung verbindung, boolean pausiert) throws GenerateException {
         XComponentContext ctx = ws.getxContext();
         if (pausiert) {
             return new Turnierbeginn(nurStartSendenTrotzPause(ctx), false, false, true);
         }
+        uebernimmOnlineAenderungen(ws, ts, verbindung);
         legeLokaleMeldungenOnlineAn(ws, verbindung);
         return new Turnierbeginn(true, vorabcheckBestaetigt(ctx, verbindung), false, false);
+    }
+
+    /**
+     * Pflichtabruf vor der ersten Runde (E-40): Mit dem Start sperrt PTM-Online die Meldeliste, Änderungen der
+     * Turnierleitung von dort müssen also vorher im Dokument stehen. Übernommen wird wie beim manuellen Abgleich.
+     * <ul>
+     * <li>PTM-Online nicht erreichbar: kein Abgleich; die Rückfrage des Vorabchecks klärt, ob ohne ihn gestartet wird.</li>
+     * <li>Online-Änderungen ließen sich nicht übernehmen (Konfliktliste): keine Runde.</li>
+     * <li>Neue, entfernte oder wieder bestätigte Meldungen: keine Runde – neue Meldungen sind noch nicht eingecheckt,
+     * und die Turnierleitung soll die geänderte Meldeliste vor der Auslosung sehen. Der nächste Start läuft dann
+     * durch.</li>
+     * </ul>
+     */
+    private static void uebernimmOnlineAenderungen(WorkingSpreadsheet ws, TurnierSystem ts,
+            PtmOnlineVerbindung verbindung) throws GenerateException {
+        if (!istErreichbar(verbindung)) {
+            return;
+        }
+        ProcessBox.from().info(I18n.get("ptmonline.processbox.online_aenderungen_uebernehmen"));
+        RegistrationImportTask.AbgleichErgebnis ergebnis;
+        try {
+            ergebnis = RegistrationImportTask.fuehreAbgleichDurch(verbindung.config(), verbindung.mapping(),
+                    PtmOnlineAuftraege.bestand(ws, verbindung.mapping(), verbindung.spieltagNr()),
+                    verbindung.tournamentId(), verbindung.ziel(),
+                    () -> MeldelisteZielFactory.aktualisiereZielSynchron(ws, ts, verbindung.ziel()),
+                    new RundenstartFortschritt(), (sammlung, bestand) -> List.of(), (stand, bestand) -> false);
+        } catch (InterruptedException e) {
+            logger.debug("PTM-Online: Übernahme der Online-Änderungen vor dem Turnierstart abgebrochen", e);
+            throw SheetRunner.verarbeitungAbgebrochen();
+        } catch (IOException e) {
+            logger.warn("PTM-Online: Online-Änderungen vor dem Turnierstart nicht übernommen", e);
+            return;
+        }
+        pruefeUebernahme(ergebnis);
+    }
+
+    /** Kurzer Vorabtest, damit der Pflichtabruf ohne Netz nicht die vollen Zeitlimits des Abgleichs abwartet. */
+    private static boolean istErreichbar(PtmOnlineVerbindung verbindung) throws GenerateException {
+        try {
+            TournamentSyncClient.mitKurzemTimeout(verbindung.config().baseUrl(), verbindung.config().apiKey(),
+                    RegistrationImportTask.TIMEOUT_VOR_TURNIERSTART).fetchSyncStand(verbindung.tournamentId());
+            return true;
+        } catch (InterruptedException e) {
+            logger.debug("PTM-Online: Erreichbarkeitsprüfung vor dem Turnierstart abgebrochen", e);
+            throw SheetRunner.verarbeitungAbgebrochen();
+        } catch (IOException e) {
+            logger.info("PTM-Online: vor dem Turnierstart nicht erreichbar, Pflichtabruf entfällt", e);
+            return false;
+        }
+    }
+
+    /** Hält die erste Runde an, solange Online-Änderungen offen sind oder sich die Teilnehmer geändert haben. */
+    static void pruefeUebernahme(RegistrationImportTask.AbgleichErgebnis ergebnis) throws GenerateException {
+        String hinweise = String.join("\n\n", ergebnis.hinweise());
+        if (ergebnis.onlineAenderungenOffen()) {
+            throw new GenerateException(I18n.get("ptmonline.rundenstart.online_aenderungen_offen", hinweise), true);
+        }
+        if (ergebnis.teilnehmerGeaendert()) {
+            throw new GenerateException(I18n.get("ptmonline.rundenstart.meldeliste_aktualisiert", hinweise), true);
+        }
+        if (ergebnis.meldelisteGeaendert()) {
+            ProcessBox.from().info(I18n.get("ptmonline.processbox.online_aenderungen_uebernommen"));
+        }
+    }
+
+    /** Statuszeilen des Pflichtabrufs in der ProcessBox des Rundenstarts, Abbruch über dessen Stop-Knopf. */
+    private static final class RundenstartFortschritt implements AbgleichFortschritt {
+
+        @Override
+        public void status(String text) {
+            ProcessBox.from().info(text);
+        }
+
+        @Override
+        public void pruefeAbbruch() throws GenerateException {
+            SheetRunner.testDoCancelTask();
+        }
     }
 
     /**
@@ -489,7 +570,8 @@ public final class PtmOnlineSpielrundeSync {
      * fehlen, und den offenen Ausschlussgründen (Konto doppelt angemeldet, online storniert trotz Check-in,
      * unvollständige Teams, Mêlée-Spieler ohne Team). Die lokalen Gründe kennt das Dokument auch ohne Netz. Ist
      * PTM-Online nicht erreichbar, nennt die Rückfrage den letzten erfolgreichen Abgleich; die Bestätigung wird im
-     * Sync-Zustand protokolliert (P-25). Übernommen wird hier nichts – dafür ist der manuelle Abgleich da.
+     * Sync-Zustand protokolliert (P-25). Übernommen hat bereits der Pflichtabruf ({@link #uebernimmOnlineAenderungen});
+ * war PTM-Online dafür nicht erreichbar, klärt diese Rückfrage, ob ohne ihn gestartet wird.
      * <p>
      * Ohne Befund und bei online bereits geschlossener Anmeldung entfällt die Rückfrage: Der Start schließt dann nichts
      * mehr, worauf hinzuweisen wäre (E-23).

@@ -353,8 +353,9 @@ public final class PtmOnlineLiveBeobachter implements IGlobalEventListener {
         }
         XSpreadsheetDocument xDoc = Lo.qi(XSpreadsheetDocument.class, Lo.qi(XModel.class, source));
         if (xDoc != null && new DocumentPropertiesHelper(xDoc).getTurnierSystemAusDocument() != TurnierSystem.KEIN) {
-            // Gespeicherte, noch offene Aufträge nach dem Laden senden (P-55).
-            registriere(xDoc).ifPresent(Beobachtung::anstossen);
+            // Gespeicherte, noch offene Aufträge nach dem Laden senden (P-55) und online geänderte Anmeldungen
+            // übernehmen, die eingegangen sind, während das Dokument geschlossen war (E-40).
+            registriere(xDoc).ifPresent(Beobachtung::nachDemLaden);
         }
     }
 
@@ -421,6 +422,8 @@ public final class PtmOnlineLiveBeobachter implements IGlobalEventListener {
         private volatile @Nullable String letzteTurnierId;
         /** Geplanter Abruf der Ergebnismeldungen; nur unter der Sperre des Beobachters verändert. */
         private @Nullable ScheduledFuture<?> naechsterMeldungsAbruf;
+        /** Geplante Übernahme online geänderter Anmeldungen (E-40); nur unter der Sperre des Beobachters verändert. */
+        private @Nullable ScheduledFuture<?> naechsteAnmeldungsUebernahme;
         /** Sofort-Signal, solange das Dokument verbunden ist und der Versand nicht angehalten wurde. */
         private final AtomicReference<@Nullable PtmOnlineAenderungsKanal> aenderungsKanal = new AtomicReference<>();
         /** Nur vom Thread „PTM-Online-Live“ verändert. */
@@ -495,6 +498,71 @@ public final class PtmOnlineLiveBeobachter implements IGlobalEventListener {
         void anstossen() {
             offen.set(true);
             planeEin(ANSTOSS_MS);
+        }
+
+        void nachDemLaden() {
+            anstossen();
+            planeAnmeldungsUebernahme(ANSTOSS_MS);
+        }
+
+        /** Sofort-Signal: PTM-Online hat sich geändert (Ergebnismeldung, Anmeldung …). */
+        private void onlineGeaendert() {
+            planeMeldungsAbruf(SIGNAL_BUENDELUNG_MS);
+            planeAnmeldungsUebernahme(SIGNAL_BUENDELUNG_MS);
+        }
+
+        /** Plant die Übernahme der Anmeldungen; eine früher geplante bleibt, eine spätere wird vorgezogen. */
+        private void planeAnmeldungsUebernahme(long verzoegerungMs) {
+            synchronized (PtmOnlineLiveBeobachter.this) {
+                if (beendet || geschlossen || !PtmOnlineAktivierung.istAktiv()) {
+                    return;
+                }
+                ScheduledFuture<?> geplant = naechsteAnmeldungsUebernahme;
+                if (geplant != null && !geplant.isDone()) {
+                    if (geplant.getDelay(TimeUnit.MILLISECONDS) <= verzoegerungMs) {
+                        return;
+                    }
+                    geplant.cancel(false);
+                }
+                naechsteAnmeldungsUebernahme = ausfuehrung.schedule(this::uebernehmeAnmeldungen, verzoegerungMs,
+                        TimeUnit.MILLISECONDS);
+            }
+        }
+
+        /**
+         * Übernimmt online geänderte Anmeldungen vor dem Turnierstart (E-40, Thread „PTM-Online-Live“). Belegt gerade
+         * ein anderer Lauf das Dokument, wird verschoben; ist PTM-Online nicht erreichbar, später erneut versucht.
+         */
+        private void uebernehmeAnmeldungen() {
+            if (beendet || geschlossen || angehalten.get() || !PtmOnlineAktivierung.istAktiv()) {
+                return;
+            }
+            if (SheetRunner.isRunning() || NativeDialogSperre.istOffen()) {
+                planeAnmeldungsUebernahme(VERZOEGERUNG_MS);
+                return;
+            }
+            try {
+                TurnierSystem ts = new DocumentPropertiesHelper(xDoc).getTurnierSystemAusDocument();
+                PtmOnlineAnmeldungsUebernahme uebernahme = new PtmOnlineAnmeldungsUebernahme(
+                        new WorkingSpreadsheet(xContext, xDoc), ts);
+                uebernahme.ohneRueckgaengig();
+                fuehreAus(uebernahme, "PTM-Online: Online-Änderungen der Anmeldungen nicht übernommen");
+                if (uebernahme.isAbrufGescheitert()) {
+                    planeAnmeldungsUebernahme(ERGEBNISMELDUNGEN_ABRUF_MS);
+                }
+            } catch (DisposedException e) {
+                logger.debug("PTM-Online Live: Dokument {} geschlossen", oid, e);
+            } catch (LaufVerschoben e) {
+                logger.debug("{}", e.getMessage(), e);
+                planeAnmeldungsUebernahme(VERZOEGERUNG_MS);
+            } catch (GenerateException | RuntimeException e) {
+                logger.warn("PTM-Online: Übernahme der Anmeldungen fehlgeschlagen, neuer Versuch in {} ms",
+                        ERGEBNISMELDUNGEN_ABRUF_MS, e);
+                planeAnmeldungsUebernahme(ERGEBNISMELDUNGEN_ABRUF_MS);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                logger.debug("PTM-Online: Übernahme der Anmeldungen unterbrochen", e);
+            }
         }
 
         void bindungErneuert() {
@@ -849,8 +917,7 @@ public final class PtmOnlineLiveBeobachter implements IGlobalEventListener {
                 return;
             }
             var neu = new PtmOnlineAenderungsKanal(tournamentId, ausfuehrung,
-                    listener -> client.oeffneAenderungsSignal(tournamentId, listener),
-                    () -> planeMeldungsAbruf(SIGNAL_BUENDELUNG_MS));
+                    listener -> client.oeffneAenderungsSignal(tournamentId, listener), this::onlineGeaendert);
             if (aenderungsKanal.compareAndSet(bisher, neu)) {
                 if (bisher != null) {
                     bisher.stoppen();

@@ -65,9 +65,10 @@ import de.petanqueturniermanager.spielerdb.SpielerMitVerein;
  * Bei aktiver Mêlée-Anmeldung ist das Ziel stattdessen das Mêlée-Anmeldung-Sheet
  * ({@link MeldelisteZielFactory#fuerPtmOnline}): Online-Mêlée-Turniere nehmen nur Einzelspieler an.
  * <p>
- * Übernommen wird nur beim manuellen Abgleich ({@link PtmOnlineAbgleichSheetRunner}: ProcessBox, Abbruch).
- * Der Rundenstart ({@link PtmOnlineSpielrundeSync}) importiert nicht, sondern fragt vor dem Turnierstart
- * nach, wenn online noch Meldungen fehlen ({@link #pruefeVorTurnierstart}).
+ * Übernommen wird beim manuellen Abgleich ({@link PtmOnlineAbgleichSheetRunner}: ProcessBox, Abbruch), vor dem
+ * Turnierstart zusätzlich automatisch im Hintergrund ({@link PtmOnlineAbgleichSheetRunner#automatisch}) und vor der
+ * ersten Runde als Pflichtabruf ({@link PtmOnlineSpielrundeSync}, E-40). Danach fragt der Rundenstart nach, wenn
+ * online noch Meldungen fehlen ({@link #pruefeVorTurnierstart}).
  */
 public final class RegistrationImportTask {
 
@@ -181,6 +182,28 @@ public final class RegistrationImportTask {
                 List<String> nichtAngelegt, int ueberKapazitaet) {
             this(importErgebnis, onlineAngelegt, onlineAbgelehnt, nichtAngelegt, ueberKapazitaet, OnlineBefunde.KEINE,
                     List.of(), false);
+        }
+
+        /**
+         * Online-Änderungen, die der Abgleich nicht übernehmen konnte (E-40): nicht übernommene Anmeldungen und
+         * Besetzungen, die sich lokal nicht schreiben ließen. Vor der ersten Runde blockieren sie den Start.
+         */
+        public boolean onlineAenderungenOffen() {
+            return !importErgebnis.vollstaendig() || !online.namensKonflikte().isEmpty();
+        }
+
+        /**
+         * Der Abgleich hat geändert, wer am Turnier teilnehmen kann: neue Zeilen in der Meldeliste, online stornierte
+         * oder wieder bestätigte Meldungen. Neue Zeilen sind noch nicht eingecheckt.
+         */
+        public boolean teilnehmerGeaendert() {
+            return importErgebnis.importiert() > 0 || !online.entfernt().isEmpty() || !online.ausgeschlossen().isEmpty()
+                    || !online.wiederBestaetigt().isEmpty();
+        }
+
+        /** Der Abgleich hat die Meldeliste geändert, auch nur Namen. */
+        public boolean meldelisteGeaendert() {
+            return teilnehmerGeaendert() || !online.onlineUebernommen().isEmpty();
         }
 
         public List<String> hinweise() {

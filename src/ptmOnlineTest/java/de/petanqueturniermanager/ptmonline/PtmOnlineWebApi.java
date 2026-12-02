@@ -174,6 +174,13 @@ final class PtmOnlineWebApi {
         senden(mitApiKey("PUT", "/api/registrations/" + anmeldungId, anmeldung), 200);
     }
 
+    /** Korrigiert den Vornamen der ersten Person im Bearbeiten-Dialog der Verwaltung. */
+    void vornameSetzen(String turnierId, String anmeldungId, String vorname) throws IOException, InterruptedException {
+        JsonObject anmeldung = anmeldung(turnierId, anmeldungId).orElseThrow();
+        anmeldung.addProperty("firstName", vorname);
+        senden(mitApiKey("PUT", "/api/registrations/" + anmeldungId, anmeldung), 200);
+    }
+
     /** Statusänderung im Bearbeiten-Dialog, die abgelehnt werden darf; liefert den HTTP-Status. */
     int statusSetzenVersuchen(String turnierId, String anmeldungId, String status)
             throws IOException, InterruptedException {

@@ -20,6 +20,7 @@ import de.petanqueturniermanager.comp.LibreOfficePtmOnlineSpeicher;
 import de.petanqueturniermanager.comp.WorkingSpreadsheet;
 import de.petanqueturniermanager.exception.GenerateException;
 import de.petanqueturniermanager.helper.i18n.I18n;
+import de.petanqueturniermanager.helper.i18n.SheetNamen;
 import de.petanqueturniermanager.helper.msgbox.MessageBox;
 import de.petanqueturniermanager.helper.msgbox.MessageBoxResult;
 import de.petanqueturniermanager.helper.msgbox.MessageBoxTypeEnum;
@@ -27,33 +28,64 @@ import de.petanqueturniermanager.ptmonline.RegistrationImportTask.AbgleichErgebn
 import de.petanqueturniermanager.ptmonline.auftrag.AuftragsBestand;
 import de.petanqueturniermanager.ptmonline.dto.ErgebnismeldungenDto;
 import de.petanqueturniermanager.ptmonline.status.Bedeutung;
+import de.petanqueturniermanager.ptmonline.status.Kanal;
 import de.petanqueturniermanager.ptmonline.status.PtmOnlineAktivitaeten;
 import de.petanqueturniermanager.spielerdb.MeldelisteZiel;
 import de.petanqueturniermanager.spielerdb.MeldelisteZielFactory;
 import de.petanqueturniermanager.spielerdb.MeleeAnmeldungZiel;
 
 /**
- * Manueller Abgleich der Meldungen mit PTM-Online als normaler {@link SheetRunner}: Statuszeilen in
- * der ProcessBox, Abbruch über den Stop-Knopf, eigener Blattschutz-Scope. Die Meldeliste wird nach
- * dem Import synchron im selben Runner aktualisiert, da parallel kein zweiter Runner starten kann.
+ * Abgleich der Meldungen mit PTM-Online. Die Meldeliste wird nach dem Import synchron im selben Runner aktualisiert, da
+ * parallel kein zweiter Runner starten kann.
+ * <ul>
+ * <li>Manuell (Menü): normaler {@link SheetRunner} mit Statuszeilen in der ProcessBox, Abbruch über den Stop-Knopf,
+ * eigenem Blattschutz-Scope, Zusammenfassung und Rückfragen.</li>
+ * <li>Automatisch vor dem Turnierstart (E-40, {@link #automatisch}): läuft still im Lauf des Hintergrunds
+ * ({@link PtmOnlineAnmeldungsUebernahme}) – ohne ProcessBox, Dialoge und Rückfragen. Hinweise stehen in Sidebar und
+ * Protokoll, Konflikte wie beim manuellen Abgleich in der Konfliktliste.</li>
+ * </ul>
  */
 public final class PtmOnlineAbgleichSheetRunner extends SheetRunner implements PtmOnlineLiveAusloeser {
 
+    /** Wer den Abgleich ausgelöst hat. */
+    private enum Anlass {
+        MANUELL, AUTOMATISCH
+    }
+
+    private final Anlass anlass;
     private final @Nullable Integer spieltagNr;
     private final LibreOfficePtmOnlineSpeicher.Zugangsdaten config;
     private final PtmOnlineRegistrationMapping mapping;
     private final String tournamentId;
     private final MeldelisteZiel ziel;
+    private volatile boolean abrufGescheitert;
 
     public PtmOnlineAbgleichSheetRunner(WorkingSpreadsheet ws, TurnierSystem turnierSystem,
             @Nullable Integer spieltagNr, LibreOfficePtmOnlineSpeicher.Zugangsdaten config,
             PtmOnlineRegistrationMapping mapping, String tournamentId, MeldelisteZiel ziel) {
+        this(Anlass.MANUELL, ws, turnierSystem, spieltagNr, config, mapping, tournamentId, ziel);
+    }
+
+    private PtmOnlineAbgleichSheetRunner(Anlass anlass, WorkingSpreadsheet ws, TurnierSystem turnierSystem,
+            @Nullable Integer spieltagNr, LibreOfficePtmOnlineSpeicher.Zugangsdaten config,
+            PtmOnlineRegistrationMapping mapping, String tournamentId, MeldelisteZiel ziel) {
         super(ws, turnierSystem, "PTM-Online");
+        this.anlass = anlass;
         this.spieltagNr = spieltagNr;
         this.config = config;
         this.mapping = mapping;
         this.tournamentId = tournamentId;
         this.ziel = ziel;
+    }
+
+    /**
+     * Stiller Abgleich vor dem Turnierstart (E-40); läuft nur über {@link #fuehreInLaufendemRunnerAus()} im Lauf des
+     * Hintergrunds.
+     */
+    static PtmOnlineAbgleichSheetRunner automatisch(WorkingSpreadsheet ws, PtmOnlineVerbindung verbindung,
+            TurnierSystem turnierSystem) {
+        return new PtmOnlineAbgleichSheetRunner(Anlass.AUTOMATISCH, ws, turnierSystem, verbindung.spieltagNr(),
+                verbindung.config(), verbindung.mapping(), verbindung.tournamentId(), verbindung.ziel());
     }
 
     @Override
@@ -63,6 +95,10 @@ public final class PtmOnlineAbgleichSheetRunner extends SheetRunner implements P
 
     @Override
     protected void doRun() throws GenerateException {
+        if (anlass == Anlass.AUTOMATISCH) {
+            gleicheAutomatischAb();
+            return;
+        }
         processBox().info(I18n.get("ptmonline.fortschritt.abgleich_start"));
         // Manueller Abgleich überträgt Live-Stand und Spieleinstellungen komplett neu, auch wenn sie unverändert
         // scheinen.
@@ -105,6 +141,57 @@ public final class PtmOnlineAbgleichSheetRunner extends SheetRunner implements P
             uebernehmeDokumentstand();
             return gleicheAb();
         }
+    }
+
+    /**
+     * Stiller Abgleich: Ohne Netz oder bei einem Fork bleibt alles, wie es ist – der Hintergrund versucht es erneut bzw.
+     * hält den Versand an, die Sidebar zeigt den Zustand. Dialoge gibt es hier nie.
+     */
+    private void gleicheAutomatischAb() throws GenerateException {
+        if (ziel instanceof MeleeAnmeldungZiel) {
+            zielAktualisieren();
+        }
+        String oid = PtmOnlineAktivitaeten.oid(getWorkingSpreadsheet().getWorkingSpreadsheetDocument());
+        PtmOnlineAktivitaeten.begonnen(oid, I18n.get("sidebar.ptmonline.aktivitaet.abgleich"));
+        try {
+            AbgleichErgebnis ergebnis = RegistrationImportTask.fuehreAbgleichDurch(config, mapping, bestand(),
+                    tournamentId, ziel, this::zielAktualisieren, new ProtokollFortschritt(), this::ergebnismeldungen,
+                    this::checkinAbgleichen);
+            PtmOnlineAktivitaeten.erreicht(oid, Kanal.ABRUF);
+            meldeAutomatischesErgebnis(oid, ergebnis);
+        } catch (PtmOnlineDokumentGeforktException e) {
+            getLogger().warn("PTM-Online: automatischer Abgleich angehalten, PTM-Online kennt neuere Aufträge", e);
+            PtmOnlineAktivitaeten.angehalten(oid, I18n.get("sidebar.ptmonline.halt.dokument_geforkt"));
+        } catch (InterruptedException e) {
+            getLogger().debug("PTM-Online: automatischer Abgleich unterbrochen", e);
+            throw verarbeitungAbgebrochen();
+        } catch (IOException e) {
+            getLogger().info("PTM-Online: Online-Änderungen der Anmeldungen nicht abrufbar, neuer Versuch später", e);
+            abrufGescheitert = true;
+            PtmOnlineAktivitaeten.gestoert(oid, Kanal.ABRUF, PtmOnlineFehlerText.fuer(e), null, 0);
+        } finally {
+            PtmOnlineAktivitaeten.beendet(oid);
+        }
+    }
+
+    /**
+     * Sidebar statt Dialog: offene Fälle mit Verweis auf die Konfliktliste, sonst ob die Meldeliste geändert wurde.
+     * Alle Hinweise stehen im Protokoll.
+     */
+    private void meldeAutomatischesErgebnis(String oid, AbgleichErgebnis ergebnis) {
+        ergebnis.hinweise().forEach(hinweis -> getLogger().info("PTM-Online: automatischer Abgleich – {}", hinweis));
+        if (!ergebnis.offeneFaelle().isEmpty()) {
+            PtmOnlineAktivitaeten.erledigt(oid, I18n.get("ptmonline.hinweis.konfliktliste",
+                    ergebnis.offeneFaelle().size(), SheetNamen.ptmOnlineKonflikte()), Bedeutung.NENNENSWERT);
+        } else if (ergebnis.meldelisteGeaendert()) {
+            PtmOnlineAktivitaeten.erledigt(oid, I18n.get("sidebar.ptmonline.online_aenderungen_uebernommen"),
+                    Bedeutung.NENNENSWERT);
+        }
+    }
+
+    /** Ob der letzte automatische Abgleich PTM-Online nicht erreicht hat; der Hintergrund versucht es dann erneut. */
+    boolean isAbrufGescheitert() {
+        return abrufGescheitert;
     }
 
     private AbgleichErgebnis gleicheAb() throws GenerateException {
@@ -249,6 +336,22 @@ public final class PtmOnlineAbgleichSheetRunner extends SheetRunner implements P
                 .caption(I18n.get("ptmonline.menu.toplevel"))
                 .message(String.join("\n\n", absaetze))
                 .show();
+    }
+
+    /** Stiller Abgleich: Statuszeilen nur ins Protokoll; abgebrochen wird über die Unterbrechung des Threads. */
+    private final class ProtokollFortschritt implements AbgleichFortschritt {
+
+        @Override
+        public void status(String text) {
+            getLogger().debug("PTM-Online: {}", text);
+        }
+
+        @Override
+        public void pruefeAbbruch() throws GenerateException {
+            if (Thread.interrupted()) {
+                throw verarbeitungAbgebrochen();
+            }
+        }
     }
 
     /** Statuszeilen in die ProcessBox, Abbruchpunkte über den SheetRunner-Stop-Knopf. */
