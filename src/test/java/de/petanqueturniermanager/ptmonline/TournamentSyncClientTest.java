@@ -405,6 +405,28 @@ public class TournamentSyncClientTest {
 	}
 
 	@Test
+	public void holeKurzlinkLiestDenKurzlinkAusDemDisplayLink() throws Exception {
+		HttpClient httpClient = httpClientMitAntwort(
+				"{\"displayToken\":\"abc123\",\"shortUrl\":\"https://ptmonline.org/k/x7k2mq\"}");
+		TournamentSyncClient client = new TournamentSyncClient(httpClient, "https://ptm-online.example.com", "ptm_secret");
+
+		assertThat(client.holeKurzlink("t 1")).contains("https://ptmonline.org/k/x7k2mq");
+
+		HttpRequest anfrage = gesendeteAnfrage(httpClient);
+		assertThat(anfrage.method()).isEqualTo("POST");
+		assertThat(anfrage.uri().toString())
+				.isEqualTo("https://ptm-online.example.com/api/sync/tournaments/t+1/display-link");
+	}
+
+	@Test
+	public void holeKurzlinkOhneKurzlinkInDerAntwortIstLeer() throws Exception {
+		TournamentSyncClient client = new TournamentSyncClient(httpClientMitAntwort("{\"displayToken\":\"abc123\"}"),
+				"https://ptm-online.example.com", "ptm_secret");
+
+		assertThat(client.holeKurzlink("t1")).isEmpty();
+	}
+
+	@Test
 	public void holeLiveLinkFragtDenBestehendenLinkDerMeldungAb() throws Exception {
 		HttpClient httpClient = httpClientMitAntwort("{\"url\":\"https://ptm.example/live/t/abc\"}");
 		TournamentSyncClient client = new TournamentSyncClient(httpClient, "https://ptm-online.example.com", "ptm_secret");

@@ -437,6 +437,7 @@ public class ProtocolHandler extends WeakBase implements XDispatchProvider, XDis
 	public static final String CMD_PTMONLINE_IM_BROWSER_OEFFNEN      = "ptmonline_im_browser_oeffnen";
 	public static final String CMD_PTMONLINE_TURNIERSEITE_OEFFNEN    = "ptmonline_turnierseite_oeffnen";
 	public static final String CMD_PTMONLINE_LIVE_QR_OEFFNEN         = "ptmonline_live_qr_oeffnen";
+	public static final String CMD_PTMONLINE_KURZLINK_ANZEIGEN       = "ptmonline_kurzlink_anzeigen";
 	public static final String CMD_PTMONLINE_TURNIER_ABSCHLIESSEN    = "ptmonline_turnier_abschliessen";
 	// Konfiguration
 	public static final String CMD_KONFIGURATION_TURNIER = "konfiguration_turnier";
@@ -1595,6 +1596,8 @@ public class ProtocolHandler extends WeakBase implements XDispatchProvider, XDis
 					.turnierseiteOeffnen(erzeugeWorkingSpreadsheetFuerDispatch());
 			case CMD_PTMONLINE_LIVE_QR_OEFFNEN         -> de.petanqueturniermanager.ptmonline.ui.PtmOnlineDispatcher
 					.liveQrCodeOeffnen(erzeugeWorkingSpreadsheetFuerDispatch());
+			case CMD_PTMONLINE_KURZLINK_ANZEIGEN       -> de.petanqueturniermanager.ptmonline.ui.PtmOnlineDispatcher
+					.kurzlinkAnzeigen(erzeugeWorkingSpreadsheetFuerDispatch());
 			default -> { return false; }
 		}
 		return true;
@@ -2568,6 +2571,7 @@ public class ProtocolHandler extends WeakBase implements XDispatchProvider, XDis
 				 CMD_PTMONLINE_IM_BROWSER_OEFFNEN,
 				 CMD_PTMONLINE_TURNIERSEITE_OEFFNEN,
 				 CMD_PTMONLINE_LIVE_QR_OEFFNEN,
+				 CMD_PTMONLINE_KURZLINK_ANZEIGEN,
 				 CMD_PTMONLINE_TURNIER_ABSCHLIESSEN          -> istPtmOnlineVerbunden(ws, ts);
 			case CMD_TIMER_STARTEN_DIALOG                   -> timerInaktivOderBeendet();
 			case CMD_TIMER_PAUSE_FORTSETZEN,

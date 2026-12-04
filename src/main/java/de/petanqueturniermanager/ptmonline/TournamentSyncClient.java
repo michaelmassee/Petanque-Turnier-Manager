@@ -213,6 +213,20 @@ public class TournamentSyncClient extends PtmOnlineHttpClient implements Auftrag
     }
 
     /**
+     * Holt den Kurzlink zur Live-Turnierseite ({@code …/k/<code>}, legt ihn beim ersten Abruf an), zum Abtippen auf
+     * einem Bildschirm vor Ort, etwa mit der Fernbedienung eines Fernsehers. Er führt zur selben Seite wie der lange
+     * Link mit Anzeige-Schlüssel. Leer, wenn PTM-Online noch keine Kurzlinks kennt.
+     */
+    public Optional<String> holeKurzlink(String tournamentId) throws IOException, InterruptedException {
+        JsonObject payload = leseAntwort(post(turnierPfad(tournamentId) + "/display-link", "{}"));
+        JsonElement kurzlink = payload.get("shortUrl");
+        if (kurzlink == null || !kurzlink.isJsonPrimitive() || kurzlink.getAsString().isBlank()) {
+            return Optional.empty();
+        }
+        return Optional.of(kurzlink.getAsString());
+    }
+
+    /**
      * Persönlicher Live-Link einer Meldung für ihren QR-Code (Turnierleitung im Turnierdokument). Ohne
      * {@code erneuern} der bestehende Link; mit {@code erneuern} ersetzt PTM-Online einen nicht wiederherstellbaren
      * und macht den alten ungültig.

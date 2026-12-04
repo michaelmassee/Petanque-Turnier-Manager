@@ -48,6 +48,7 @@ public final class PtmOnlineMenuController extends WeakBase
         List.of(new MenuEintrag(ProtocolHandler.CMD_PTMONLINE_ERGEBNISMELDUNGEN_ABHOLEN, "ergebnisse")),
         List.of(new MenuEintrag(ProtocolHandler.CMD_PTMONLINE_IM_BROWSER_OEFFNEN, "browser"),
             new MenuEintrag(ProtocolHandler.CMD_PTMONLINE_TURNIERSEITE_OEFFNEN, "turnierseite"),
+            new MenuEintrag(ProtocolHandler.CMD_PTMONLINE_KURZLINK_ANZEIGEN, "kurzlink"),
             new MenuEintrag(ProtocolHandler.CMD_PTMONLINE_LIVE_QR_OEFFNEN, "liveqr")),
         List.of(new MenuEintrag(ProtocolHandler.CMD_PTMONLINE_SYNC_PAUSIEREN, "pausieren"),
             new MenuEintrag(ProtocolHandler.CMD_PTMONLINE_SYNC_FORTSETZEN, "fortsetzen")),

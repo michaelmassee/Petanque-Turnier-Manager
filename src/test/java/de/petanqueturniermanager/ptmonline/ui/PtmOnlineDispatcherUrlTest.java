@@ -11,7 +11,7 @@ import org.junit.jupiter.api.Test;
 
 /**
  * Adressen, die „Im Browser öffnen“, „Live-Turnierseite öffnen“ und „QR-Code Live-Ansicht öffnen“ im
- * Standardbrowser aufrufen.
+ * Standardbrowser aufrufen, und der angezeigte Kurzlink.
  */
 public class PtmOnlineDispatcherUrlTest {
 
@@ -33,6 +33,12 @@ public class PtmOnlineDispatcherUrlTest {
     public void qrSeiteHaengtAnDenPersoenlichenLiveLink() {
         assertThat("https://ptm.example/live/t/abc" + PtmOnlineDispatcher.LIVE_QR_SEITE)
                 .isEqualTo("https://ptm.example/live/t/abc/qr");
+    }
+
+    @Test
+    public void kurzlinkWirdOhneSchemaAngezeigt() {
+        assertThat(PtmOnlineDispatcher.ohneSchema("https://ptmonline.org/k/x7k2mq")).isEqualTo("ptmonline.org/k/x7k2mq");
+        assertThat(PtmOnlineDispatcher.ohneSchema("http://localhost:8787/k/x7k2mq")).isEqualTo("localhost:8787/k/x7k2mq");
     }
 
     @Test

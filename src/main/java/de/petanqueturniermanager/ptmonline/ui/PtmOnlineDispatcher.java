@@ -412,6 +412,45 @@ public final class PtmOnlineDispatcher {
     }
 
     /**
+     * Zeigt den Kurzlink zur Live-Turnierseite des verbundenen Online-Turniers ({@code ptmonline.org/k/<code>}) zum
+     * Abtippen auf einem Bildschirm vor Ort, etwa mit der Fernbedienung eines Fernsehers. Erneuert wird er nur auf
+     * PTM-Online („Neuen Anzeige-Link erzeugen“), weil das auch den langen Link ungültig macht.
+     */
+    public static void kurzlinkAnzeigen(WorkingSpreadsheet ws) {
+        mitVerbindung(ws, (verbindung, config) -> {
+            XComponentContext ctx = ws.getxContext();
+            imHintergrund("PTM-Online-Kurzlink", ctx, () -> zeigeKurzlink(ctx, config, verbindung.tournamentId()));
+        });
+    }
+
+    /** Hintergrund-Thread: holt den Kurzlink; die Meldung erscheint auf dem Main-Thread. */
+    private static void zeigeKurzlink(XComponentContext ctx, LibreOfficePtmOnlineSpeicher.Zugangsdaten config,
+            String tournamentId) {
+        Optional<String> kurzlink;
+        try {
+            kurzlink = TournamentSyncClient
+                    .mitKurzemTimeout(config.baseUrl(), config.apiKey(), TIMEOUT_ANZEIGE_SCHLUESSEL)
+                    .holeKurzlink(tournamentId);
+        } catch (IOException e) {
+            logger.error("PTM-Online: Kurzlink für Turnier {} nicht abgerufen", tournamentId, e);
+            LoMainThread.post(ctx, () -> zeigeNetzwerkFehler(ctx, e));
+            return;
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            logger.debug("PTM-Online: Abruf des Kurzlinks unterbrochen", e);
+            return;
+        }
+        String meldung = kurzlink.map(url -> I18n.get("ptmonline.kurzlink.text", ohneSchema(url)))
+                .orElseGet(() -> I18n.get("ptmonline.kurzlink.nicht_verfuegbar"));
+        LoMainThread.post(ctx, () -> zeigeHinweis(ctx, meldung));
+    }
+
+    /** Ein Browser ergänzt {@code https://} selbst; ohne Schema ist der Link kürzer abzutippen. */
+    static String ohneSchema(String url) {
+        return url.replaceFirst("^https?://", "");
+    }
+
+    /**
      * Öffnet im Standardbrowser den QR-Code zum persönlichen Live-Link der Meldung, in deren Zeile der Cursor in der
      * Meldeliste (bei Supermelee in der Mêlée-Anmeldung) steht – zum Vorzeigen, etwa für Teams ohne E-Mail-Adresse.
      * Gibt es ihn nicht (Meldung nicht verbunden oder nicht bestätigt, Live-Ansicht aus), erscheint ein Hinweis.
