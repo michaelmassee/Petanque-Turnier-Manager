@@ -1,0 +1,114 @@
+package de.petanqueturniermanager.algorithmen.common;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+import java.util.stream.IntStream;
+
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.Test;
+
+import de.petanqueturniermanager.helper.random.RandomSource;
+
+class BahnVerteilerTest {
+
+	@AfterEach
+	void zufallZuruecksetzen() {
+		RandomSource.reset();
+	}
+
+	@Test
+	void ohneVorrat_fortlaufendAbEins() {
+		var vergabe = BahnVerteiler.aufsteigend(BahnVorrat.OHNE, 4);
+
+		assertThat(vergabe.bahnen()).containsExactly(1, 2, 3, 4);
+		assertThat(vergabe.hatUeberlauf()).isFalse();
+	}
+
+	@Test
+	void issueBeispiel_sechsPartienAufZehnBahnen() {
+		var vergabe = BahnVerteiler.aufsteigend(BahnVorrat.von(10, ""), 6);
+
+		assertThat(vergabe.bahnen()).containsExactly(1, 3, 5, 6, 8, 10);
+	}
+
+	@Test
+	void spreizung_umgehtGesperrteBahnen() {
+		var vergabe = BahnVerteiler.aufsteigend(BahnVorrat.von(10, "3, 8"), 6);
+
+		assertThat(vergabe.bahnen()).hasSize(6).doesNotContain(3, 8).isSorted().doesNotHaveDuplicates();
+		assertThat(vergabe.bahnen()).first().isEqualTo(1);
+		assertThat(vergabe.bahnen()).last().isEqualTo(10);
+	}
+
+	@Test
+	void spreizung_einePartie_belegtErsteFreieBahn() {
+		assertThat(BahnVerteiler.aufsteigend(BahnVorrat.von(10, "1-2"), 1).bahnen()).containsExactly(3);
+	}
+
+	@Test
+	void genauSovielePartienWieFreieBahnen_alleFreienBelegt() {
+		var vergabe = BahnVerteiler.aufsteigend(BahnVorrat.von(6, "2"), 5);
+
+		assertThat(vergabe.bahnen()).containsExactly(1, 3, 4, 5, 6);
+		assertThat(vergabe.hatUeberlauf()).isFalse();
+	}
+
+	@Test
+	void ueberlauf_nummeriertHinterDerHoechstenBahnWeiter() {
+		var vergabe = BahnVerteiler.aufsteigend(BahnVorrat.von(5, "2"), 6);
+
+		assertThat(vergabe.bahnen()).containsExactly(1, 3, 4, 5, 6, 7);
+		assertThat(vergabe.anzahlUeberlauf()).isEqualTo(2);
+	}
+
+	@Test
+	void alleBahnenGesperrt_nurUeberlauf() {
+		var vergabe = BahnVerteiler.aufsteigend(BahnVorrat.von(2, "1-2"), 2);
+
+		assertThat(vergabe.bahnen()).containsExactly(3, 4);
+		assertThat(vergabe.anzahlUeberlauf()).isEqualTo(2);
+	}
+
+	@Test
+	void keinePartien_keineBahnen() {
+		assertThat(BahnVerteiler.aufsteigend(BahnVorrat.von(10, ""), 0).bahnen()).isEmpty();
+	}
+
+	@Test
+	void zufaellig_nutztDieselbenBahnenWieAufsteigend() {
+		RandomSource.setSeed(42L);
+		var vorrat = BahnVorrat.von(15, "4, 11");
+
+		var zufaellig = BahnVerteiler.zufaellig(vorrat, 7);
+
+		assertThat(zufaellig.bahnen()).containsExactlyInAnyOrderElementsOf(
+				BahnVerteiler.aufsteigend(vorrat, 7).bahnen());
+	}
+
+	@Test
+	void zufaellig_ohneVorrat_gleicheZufallsfolgeWieBisherigeVergabe() {
+		RandomSource.setSeed(42L);
+		var vergabe = BahnVerteiler.zufaellig(BahnVorrat.OHNE, 9);
+
+		RandomSource.setSeed(42L);
+		List<Integer> bisher = IntStream.rangeClosed(1, 9).boxed().collect(ArrayList::new, List::add, List::addAll);
+		Collections.shuffle(bisher, RandomSource.asJavaRandom());
+
+		assertThat(vergabe.bahnen()).containsExactlyElementsOf(bisher);
+	}
+
+	@Test
+	void spreizung_istBeiVielenKombinationenEindeutigUndInnerhalbDesVorrats() {
+		for (int anzahlBahnen = 1; anzahlBahnen <= 20; anzahlBahnen++) {
+			var vorrat = BahnVorrat.von(anzahlBahnen, "2, 7-8");
+			for (int partien = 0; partien < vorrat.anzahlFreieBahnen(); partien++) {
+				var bahnen = BahnVerteiler.aufsteigend(vorrat, partien).bahnen();
+				assertThat(bahnen).hasSize(partien).doesNotHaveDuplicates().isSorted()
+						.allMatch(bahn -> vorrat.freieBahnen().contains(bahn));
+			}
+		}
+	}
+}
