@@ -137,7 +137,7 @@ public final class PtmOnlineOptionsEventHandler extends WeakBase implements XSer
 		registriereListener(container);
 
 		if (zugangsdaten.isConfigured()) {
-			starteKontoAbfrage(container, new KontoAbfrage(zugangsdaten.apiKey(), zugangsdaten.baseUrl(), true, false));
+			starteKontoAbfrage(container, new KontoAbfrage(zugangsdaten.apiKey(), zugangsdaten.baseUrl(), false));
 		}
 	}
 
@@ -222,16 +222,16 @@ public final class PtmOnlineOptionsEventHandler extends WeakBase implements XSer
 			return;
 		}
 		starteKontoAbfrage(container,
-				new KontoAbfrage(apiKey, getText(container, CTL_BASE_URL_FELD), istAktiv(container), true));
+				new KontoAbfrage(apiKey, getText(container, CTL_BASE_URL_FELD), true));
 	}
 
 	/**
-	 * Eine Kontoabfrage.
+	 * Eine Kontoabfrage. Der Haken „Verbindung aktiv“ gehört bewusst nicht dazu: Er kann während der Abfrage
+	 * umgeschaltet werden, Anzeige und Meldung richten sich nach dem Stand beim Eintreffen der Antwort.
 	 *
-	 * @param aktiv      Haken „Verbindung aktiv“ beim Start
 	 * @param mitMeldung Ergebnis zusätzlich als Meldungsfenster (Knopf „Verbindung testen“), nicht beim Öffnen der Seite
 	 */
-	private record KontoAbfrage(String apiKey, String baseUrl, boolean aktiv, boolean mitMeldung) {
+	private record KontoAbfrage(String apiKey, String baseUrl, boolean mitMeldung) {
 	}
 
 	/**
@@ -250,17 +250,29 @@ public final class PtmOnlineOptionsEventHandler extends WeakBase implements XSer
 	}
 
 	private void verarbeiteErgebnis(XControlContainer container, KontoAbfrage abfrage, PtmOnlineKontoErgebnis ergebnis) {
+		PtmOnlineKontoNachweis bisher = nachweisFuer(abfrage.apiKey());
+		uebernimm(abfrage.apiKey(), ergebnis);
+		boolean aktiv = zeigeErgebnisAufSeite(container, abfrage, ergebnis, bisher);
+		if (abfrage.mitMeldung()) {
+			zeigeMeldung(ergebnis, aktiv);
+		}
+	}
+
+	/**
+	 * @return Haken „Verbindung aktiv“ jetzt; ist die Seite inzwischen geschlossen, der gespeicherte Stand (nach OK
+	 *         der übernommene, nach Abbrechen der bisherige)
+	 */
+	private boolean zeigeErgebnisAufSeite(XControlContainer container, KontoAbfrage abfrage,
+			PtmOnlineKontoErgebnis ergebnis, PtmOnlineKontoNachweis bisher) {
 		try {
-			PtmOnlineKontoNachweis bisher = nachweisFuer(abfrage.apiKey());
-			uebernimm(abfrage.apiKey(), ergebnis);
+			boolean aktiv = istAktiv(container);
 			if (abfrage.apiKey().equals(getText(container, CTL_API_KEY_FELD))) {
-				zeige(container, PtmOnlineKontoAnzeige.nachAbfrage(ergebnis, istAktiv(container), bisher));
+				zeige(container, PtmOnlineKontoAnzeige.nachAbfrage(ergebnis, aktiv, bisher));
 			}
+			return aktiv;
 		} catch (DisposedException e) {
 			logger.debug("Optionsseite PTM Online wurde vor dem Ende der Kontoabfrage geschlossen", e);
-		}
-		if (abfrage.mitMeldung()) {
-			zeigeMeldung(ergebnis, abfrage.aktiv());
+			return speicher().laden().verbindungAktiv();
 		}
 	}
 
