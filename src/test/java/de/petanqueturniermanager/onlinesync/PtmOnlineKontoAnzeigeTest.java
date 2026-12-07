@@ -65,14 +65,22 @@ class PtmOnlineKontoAnzeigeTest {
 
 	@Test
 	void bestaetigteAbfrageZeigtNeueAngaben() {
-		var anzeige = PtmOnlineKontoAnzeige.nachAbfrage(new PtmOnlineKontoErgebnis.Bestaetigt(NACHWEIS), null);
+		var anzeige = PtmOnlineKontoAnzeige.nachAbfrage(new PtmOnlineKontoErgebnis.Bestaetigt(NACHWEIS), true, null);
 
 		assertThat(anzeige).isEqualTo(mitKonto(I18n.get("ptmonline.optionen.status.bestaetigt", zeitpunkt())));
 	}
 
+	/** Haken während der laufenden Abfrage abgewählt: die verspätete Antwort darf nicht „verbunden“ melden. */
+	@Test
+	void bestaetigteAbfrageOhneHakenVerbindungAktivZeigtNichtAktiv() {
+		var anzeige = PtmOnlineKontoAnzeige.nachAbfrage(new PtmOnlineKontoErgebnis.Bestaetigt(NACHWEIS), false, null);
+
+		assertThat(anzeige).isEqualTo(mitKonto(I18n.get("ptmonline.optionen.status.nicht_aktiv", zeitpunkt())));
+	}
+
 	@Test
 	void abgelehnterSchluesselVerwirftBisherigeAngaben() {
-		var anzeige = PtmOnlineKontoAnzeige.nachAbfrage(new PtmOnlineKontoErgebnis.SchluesselUngueltig("abgelehnt"),
+		var anzeige = PtmOnlineKontoAnzeige.nachAbfrage(new PtmOnlineKontoErgebnis.SchluesselUngueltig("abgelehnt"), true,
 				NACHWEIS);
 
 		assertThat(anzeige).isEqualTo(ohneKonto(I18n.get("ptmonline.optionen.status.ungueltig")));
@@ -80,7 +88,7 @@ class PtmOnlineKontoAnzeigeTest {
 
 	@Test
 	void nichtErreichbarBehaeltBisherigeAngabenMitDatum() {
-		var anzeige = PtmOnlineKontoAnzeige.nachAbfrage(new PtmOnlineKontoErgebnis.NichtErreichbar("Timeout"),
+		var anzeige = PtmOnlineKontoAnzeige.nachAbfrage(new PtmOnlineKontoErgebnis.NichtErreichbar("Timeout"), true,
 				NACHWEIS);
 
 		assertThat(anzeige).isEqualTo(mitKonto(I18n.get("ptmonline.optionen.status.nicht_erreichbar", zeitpunkt())));
@@ -88,7 +96,7 @@ class PtmOnlineKontoAnzeigeTest {
 
 	@Test
 	void nichtErreichbarOhneBisherigeAngabenZeigtFehler() {
-		var anzeige = PtmOnlineKontoAnzeige.nachAbfrage(new PtmOnlineKontoErgebnis.NichtErreichbar("Timeout"), null);
+		var anzeige = PtmOnlineKontoAnzeige.nachAbfrage(new PtmOnlineKontoErgebnis.NichtErreichbar("Timeout"), true, null);
 
 		assertThat(anzeige).isEqualTo(ohneKonto(I18n.get("ptmonline.optionen.test.fehler", "Timeout")));
 	}

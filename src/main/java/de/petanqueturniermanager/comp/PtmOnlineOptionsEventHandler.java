@@ -254,7 +254,7 @@ public final class PtmOnlineOptionsEventHandler extends WeakBase implements XSer
 			PtmOnlineKontoNachweis bisher = nachweisFuer(abfrage.apiKey());
 			uebernimm(abfrage.apiKey(), ergebnis);
 			if (abfrage.apiKey().equals(getText(container, CTL_API_KEY_FELD))) {
-				zeige(container, PtmOnlineKontoAnzeige.nachAbfrage(ergebnis, bisher));
+				zeige(container, PtmOnlineKontoAnzeige.nachAbfrage(ergebnis, istAktiv(container), bisher));
 			}
 		} catch (DisposedException e) {
 			logger.debug("Optionsseite PTM Online wurde vor dem Ende der Kontoabfrage geschlossen", e);

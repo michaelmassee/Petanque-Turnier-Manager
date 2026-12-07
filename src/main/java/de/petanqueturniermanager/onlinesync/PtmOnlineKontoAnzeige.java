@@ -35,19 +35,21 @@ public record PtmOnlineKontoAnzeige(String konto, String schluessel, String stat
 		if (nachweis == null || !nachweis.gehoertZu(apiKey)) {
 			return ohneKonto(I18n.get("ptmonline.optionen.status.nicht_geprueft"));
 		}
-		String schluessel = verbindungAktiv ? "ptmonline.optionen.status.bestaetigt" : "ptmonline.optionen.status.nicht_aktiv";
-		return mitKonto(nachweis, I18n.get(schluessel, zeitpunkt(nachweis)));
+		return bestaetigt(nachweis, verbindungAktiv);
 	}
 
 	/**
 	 * Stand nach einer Abfrage.
 	 *
-	 * @param bisher bisher bestätigte Angaben zum selben Schlüssel oder {@code null}; bleiben bei Netzfehlern sichtbar
+	 * @param verbindungAktiv Haken „Verbindung aktiv“ beim Eintreffen der Antwort – nicht beim Start der Abfrage, denn
+	 *                        er kann inzwischen umgeschaltet worden sein
+	 * @param bisher          bisher bestätigte Angaben zum selben Schlüssel oder {@code null}; bleiben bei Netzfehlern
+	 *                        sichtbar
 	 */
-	public static PtmOnlineKontoAnzeige nachAbfrage(PtmOnlineKontoErgebnis ergebnis, PtmOnlineKontoNachweis bisher) {
+	public static PtmOnlineKontoAnzeige nachAbfrage(PtmOnlineKontoErgebnis ergebnis, boolean verbindungAktiv,
+			PtmOnlineKontoNachweis bisher) {
 		return switch (ergebnis) {
-		case PtmOnlineKontoErgebnis.Bestaetigt bestaetigt -> mitKonto(bestaetigt.nachweis(),
-				I18n.get("ptmonline.optionen.status.bestaetigt", zeitpunkt(bestaetigt.nachweis())));
+		case PtmOnlineKontoErgebnis.Bestaetigt bestaetigt -> bestaetigt(bestaetigt.nachweis(), verbindungAktiv);
 		case PtmOnlineKontoErgebnis.SchluesselUngueltig ungueltig -> ohneKonto(
 				I18n.get("ptmonline.optionen.status.ungueltig"));
 		case PtmOnlineKontoErgebnis.NichtErreichbar nichtErreichbar -> bisher == null
@@ -59,6 +61,13 @@ public record PtmOnlineKontoAnzeige(String konto, String schluessel, String stat
 	/** Während einer laufenden Abfrage. */
 	public PtmOnlineKontoAnzeige mitStatus(String neuerStatus) {
 		return new PtmOnlineKontoAnzeige(konto, schluessel, neuerStatus);
+	}
+
+	/** Bestätigte Angaben; „verbunden“ nur mit Haken „Verbindung aktiv“, sonst bleibt PTM-Online ausgeschaltet. */
+	private static PtmOnlineKontoAnzeige bestaetigt(PtmOnlineKontoNachweis nachweis, boolean verbindungAktiv) {
+		String status = verbindungAktiv ? "ptmonline.optionen.status.bestaetigt"
+				: "ptmonline.optionen.status.nicht_aktiv";
+		return mitKonto(nachweis, I18n.get(status, zeitpunkt(nachweis)));
 	}
 
 	private static PtmOnlineKontoAnzeige mitKonto(PtmOnlineKontoNachweis nachweis, String status) {
