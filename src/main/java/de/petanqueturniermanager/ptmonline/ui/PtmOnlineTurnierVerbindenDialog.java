@@ -84,16 +84,16 @@ final class PtmOnlineTurnierVerbindenDialog extends AbstractUnoDialog {
 	 */
 	static Optional<OnlineTournamentDto> zeigen(XComponentContext ctx, XWindowPeer parentPeer,
 			List<OnlineVerbindbarkeit.Bewertung> bewertungen, String eigeneTurnierId) throws GenerateException {
-		logger.info("PtmOnlineTurnierVerbindenDialog.zeigen(): poste auf Main-Thread (Thread={}, {} Turniere)",
+		logger.debug("PtmOnlineTurnierVerbindenDialog.zeigen(): poste auf Main-Thread (Thread={}, {} Turniere)",
 				Thread.currentThread().getName(), bewertungen.size());
 		var future = new CompletableFuture<Optional<OnlineTournamentDto>>();
 		LoMainThread.post(ctx, () -> {
-			logger.info("PtmOnlineTurnierVerbindenDialog: Main-Thread-Callback laeuft (Thread={})",
+			logger.debug("PtmOnlineTurnierVerbindenDialog: Main-Thread-Callback laeuft (Thread={})",
 					Thread.currentThread().getName());
 			try {
 				var dialog = new PtmOnlineTurnierVerbindenDialog(ctx, parentPeer, bewertungen, eigeneTurnierId);
 				dialog.erstelleUndAusfuehren();
-				logger.info("PtmOnlineTurnierVerbindenDialog: erstelleUndAusfuehren() zurueck, ausgewaehlt={}",
+				logger.debug("PtmOnlineTurnierVerbindenDialog: erstelleUndAusfuehren() zurueck, ausgewaehlt={}",
 						dialog.ausgewaehlt != null);
 				future.complete(Optional.ofNullable(dialog.ausgewaehlt));
 			} catch (Exception e) {
