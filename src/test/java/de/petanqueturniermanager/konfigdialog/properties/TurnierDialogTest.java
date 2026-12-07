@@ -9,6 +9,7 @@ import org.junit.jupiter.api.Test;
 
 import de.petanqueturniermanager.konfigdialog.ConfigProperty;
 import de.petanqueturniermanager.konfigdialog.ConfigPropertyType;
+import de.petanqueturniermanager.konfigdialog.Dialoggruppe;
 
 class TurnierDialogTest {
 
@@ -18,7 +19,6 @@ class TurnierDialogTest {
 				property("Freispiel Punkte -"),
 				property("Rangliste Team Anzeige"),
 				property("Spielziel"),
-				property("Spielrunde Spielbahn"),
 				property("Checkin-Liste Sortierung"),
 				property("Editierbare Felder hervorheben"),
 				property("Melee Anmeldung Modus"),
@@ -36,11 +36,17 @@ class TurnierDialogTest {
 				"Checkin-Liste Sortierung",
 				"Spielziel",
 				"Spielrunde",
-				"Spielrunde Spielbahn",
 				"Rangliste Team Anzeige",
 				"Freispiel Punkte +",
 				"Freispiel Punkte -",
 				"Unbekannte Systemoption");
+	}
+
+	@Test
+	void bahnPropertiesStehenNichtImTurnierDialog() {
+		assertThat(TurnierDialog.gehoertInTurnierDialog(property("Spielziel"))).isTrue();
+		assertThat(TurnierDialog.gehoertInTurnierDialog(property("Spielrunde Spielbahn").inDialog(Dialoggruppe.BAHNEN)))
+				.isFalse();
 	}
 
 	private static ConfigProperty<String> property(String key) {

@@ -47,6 +47,11 @@ public class BahnenDialog extends BasePropertiesDialog {
 
 	@Override
 	protected Comparator<ConfigProperty<?>> getKonfigFieldComparator() {
+		return bahnenReihenfolge();
+	}
+
+	/** Spalten-/Modus-Einstellungen zuerst (in Registrierungsreihenfolge), danach Anzahl und gesperrte Bahnen. */
+	static Comparator<ConfigProperty<?>> bahnenReihenfolge() {
 		return Comparator.comparingInt(property -> VORRAT_REIHENFOLGE.indexOf(property.getKey()));
 	}
 

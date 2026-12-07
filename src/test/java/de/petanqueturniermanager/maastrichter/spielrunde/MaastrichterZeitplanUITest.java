@@ -101,9 +101,9 @@ public class MaastrichterZeitplanUITest extends BaseCalcUITest {
 					.as("Zeile %d ist weder Start noch Ende eines Durchgangs", i).isNullOrEmpty();
 		}
 
-		// Bahn-Nr beginnt in jedem Durchgang neu bei 1
+		// Jeder Durchgang belegt die Bahnen neu; der letzte (2 Partien auf 3 Bahnen) wird gespreizt
 		RangeData bahnNrn = ladeBahnNummern(vorrunde1, ANZ_TEAMS / 2);
-		int[] erwarteteBahnNr = { 1, 2, 3, 1, 2, 3, 1, 2 };
+		int[] erwarteteBahnNr = { 1, 2, 3, 1, 2, 3, 1, 3 };
 		for (int i = 0; i < erwarteteBahnNr.length; i++) {
 			assertThat(bahnNrn.get(i).get(0).getIntVal(-1))
 					.as("Bahn-Nr Zeile %d", i).isEqualTo(erwarteteBahnNr[i]);

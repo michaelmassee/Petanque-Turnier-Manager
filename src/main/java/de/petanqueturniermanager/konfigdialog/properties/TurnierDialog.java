@@ -35,7 +35,6 @@ public class TurnierDialog extends BasePropertiesDialog {
 			Map.entry("Checkin-Liste Sortierung", 22),
 			Map.entry("Teilnehmerliste Sortierung", 23),
 			Map.entry("Spielrunde", 30),
-			Map.entry("Spielrunde Spielbahn", 31),
 			Map.entry("Spielplan Team Anzeige", 32),
 			Map.entry("Schweizer Ranking Modus", 40),
 			Map.entry("Rangliste Team Anzeige", 41),
@@ -49,9 +48,12 @@ public class TurnierDialog extends BasePropertiesDialog {
 
 	@Override
 	protected Predicate<ConfigProperty<?>> getKonfigFieldFilter() {
-		// alles ohne eigenen Dialog, außer Farben und internen Zustandsfeldern
-		return konfigprop -> konfigprop.istInDialog(Dialoggruppe.TURNIER)
-				&& konfigprop.getType() != ConfigPropertyType.COLOR
+		return TurnierDialog::gehoertInTurnierDialog;
+	}
+
+	/** Alles ohne eigenen Dialog, außer Farben und internen Zustandsfeldern. */
+	static boolean gehoertInTurnierDialog(ConfigProperty<?> konfigprop) {
+		return konfigprop.istInDialog(Dialoggruppe.TURNIER) && konfigprop.getType() != ConfigPropertyType.COLOR
 				&& !konfigprop.isIntern();
 	}
 
