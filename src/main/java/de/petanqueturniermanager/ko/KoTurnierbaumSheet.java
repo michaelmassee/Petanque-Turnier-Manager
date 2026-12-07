@@ -5,7 +5,6 @@ package de.petanqueturniermanager.ko;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Random;
 import java.util.TreeMap;
 import java.util.TreeSet;
 import java.util.stream.Collectors;
@@ -48,6 +47,9 @@ import de.petanqueturniermanager.helper.position.RangePosition;
 import de.petanqueturniermanager.basesheet.spielrunde.SpielrundeFooterHelper;
 import de.petanqueturniermanager.helper.print.PrintArea;
 import de.petanqueturniermanager.helper.random.RandomSource;
+import de.petanqueturniermanager.algorithmen.common.BahnVerteiler;
+import de.petanqueturniermanager.algorithmen.common.BahnVerteiler.BahnVergabe;
+import de.petanqueturniermanager.algorithmen.common.BahnVorrat;
 
 import de.petanqueturniermanager.helper.sheet.ConditionalFormatHelper;
 import de.petanqueturniermanager.helper.sheet.DatengueltigkeitHelper;
@@ -142,6 +144,7 @@ public class KoTurnierbaumSheet extends SheetRunner implements ISheet, PtmOnline
 
 	// Konfigurations-State für die aktuelle Turnierbaum-Erstellung
 	private volatile SpielrundeSpielbahn spielbahn = SpielrundeSpielbahn.X;
+	private BahnVorrat bahnVorrat = BahnVorrat.OHNE;
 	private volatile TeamAnzeige teamAnzeige = TeamAnzeige.NR;
 	private volatile boolean spielUmPlatz3 = false;
 	private volatile boolean bahnNurRunde1 = true;
@@ -511,6 +514,7 @@ public class KoTurnierbaumSheet extends SheetRunner implements ISheet, PtmOnline
 		}
 
 		this.spielbahn = konfig.getSpielbaumSpielbahn();
+		this.bahnVorrat = konfig.getBahnVorrat();
 		List<GruppenBahnNummern> bahnNummern = berechneGruppenUebergreifendeBahnNummern(gruppenDaten);
 
 		for (int g = 0; g < aktiveAuftraege.size(); g++) {
@@ -920,6 +924,7 @@ public class KoTurnierbaumSheet extends SheetRunner implements ISheet, PtmOnline
 		this.gruppenZeileOffset = (gruppenLabel != null) ? 1 : 0;
 
 		this.spielbahn = konfig.getSpielbaumSpielbahn();
+		this.bahnVorrat = konfig.getBahnVorrat();
 		this.teamAnzeige = konfig.getSpielbaumTeamAnzeige();
 		this.spielUmPlatz3 = konfig.isSpielbaumSpielUmPlatz3();
 		this.bahnNurRunde1 = konfig.isSpielbaumBahnNurRunde1();
@@ -1230,30 +1235,26 @@ public class KoTurnierbaumSheet extends SheetRunner implements ISheet, PtmOnline
 	 * <ul>
 	 * <li>X: alle 0 (wird nicht aufgerufen)</li>
 	 * <li>L: alle 0 (leere Zellen, Benutzer füllt manuell)</li>
-	 * <li>N: [1, 2, ..., anzMatches]</li>
-	 * <li>R: [1..anzMatches] zufällig gemischt</li>
+	 * <li>N: Bahnen aus dem Bahnvorrat aufsteigend, siehe {@link BahnVerteiler}</li>
+	 * <li>R: dieselben Bahnen zufällig gemischt</li>
 	 * </ul>
+	 * Reicht der Vorrat nicht, erscheint ein Hinweis in der ProcessBox; die überzähligen Matches bekommen Nummern
+	 * hinter der höchsten Bahn.
 	 */
 	private int[] berechneBahnNummern(int anzMatches) {
-		int[] bahnen = new int[anzMatches];
-		if (spielbahn == SpielrundeSpielbahn.N) {
-			for (int i = 0; i < anzMatches; i++) {
-				bahnen[i] = i + 1;
-			}
-		} else if (spielbahn == SpielrundeSpielbahn.R) {
-			for (int i = 0; i < anzMatches; i++) {
-				bahnen[i] = i + 1;
-			}
-			Random rng = RandomSource.asJavaRandom();
-			for (int i = anzMatches - 1; i > 0; i--) {
-				int j = rng.nextInt(i + 1);
-				int tmp = bahnen[i];
-				bahnen[i] = bahnen[j];
-				bahnen[j] = tmp;
-			}
+		BahnVergabe vergabe = switch (spielbahn) {
+			case N -> BahnVerteiler.aufsteigend(bahnVorrat, anzMatches);
+			case R -> BahnVerteiler.zufaellig(bahnVorrat, anzMatches);
+			case X, L -> null;
+		};
+		if (vergabe == null) {
+			return new int[anzMatches];
 		}
-		// L und X → bahnen bleibt alle 0
-		return bahnen;
+		if (vergabe.hatUeberlauf()) {
+			logger.warn("Zu wenige freie Bahnen: {} Matches ohne Bahn aus dem Vorrat", vergabe.anzahlUeberlauf());
+			sheet().processBoxinfo("processbox.bahnen.ueberlauf", vergabe.anzahlUeberlauf());
+		}
+		return vergabe.bahnen().stream().mapToInt(Integer::intValue).toArray();
 	}
 
 	private int[] bahnNummernFuerRunde(int runde, int anzMatches) {

@@ -17,6 +17,7 @@ import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 
 import com.sun.star.beans.IllegalTypeException;
+import com.sun.star.beans.NotRemoveableException;
 import com.sun.star.beans.Property;
 import com.sun.star.beans.PropertyExistException;
 import com.sun.star.beans.PropertyVetoException;
@@ -233,6 +234,23 @@ public class DocumentPropertiesHelper {
 	 */
 	public void setBooleanPropertyOhneEvent(String propName, Boolean newVal) {
 		setStringPropertyOhneEvent(propName, StringTools.booleanToString(newVal));
+	}
+
+	/**
+	 * Entfernt eine Property aus dem Dokument, ohne TurnierEvent. Eine in dieser Sitzung angelegte Property ist in LO
+	 * erst nach dem Neuladen entfernbar; sie bleibt dann mit leerem Wert stehen.
+	 */
+	public void entferneProperty(String propName) {
+		checkNotNull(propName);
+		try {
+			getXPropertyContainer().removeProperty(propName);
+			currentPropListe.remove(propName);
+		} catch (UnknownPropertyException e) {
+			currentPropListe.remove(propName);
+		} catch (NotRemoveableException e) {
+			logger.warn("Property '{}' nicht entfernbar, Wert wird geleert", propName, e);
+			setStringPropertyOhneEvent(propName, "");
+		}
 	}
 
 	/**

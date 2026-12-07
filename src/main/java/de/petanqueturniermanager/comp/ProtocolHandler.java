@@ -110,6 +110,7 @@ import de.petanqueturniermanager.konfigdialog.properties.KopfFusszeilenDialog;
 import de.petanqueturniermanager.konfigdialog.properties.PtmOnlineKonfigDialog;
 import de.petanqueturniermanager.konfigdialog.properties.SpielrundeFooterDialog;
 import de.petanqueturniermanager.konfigdialog.properties.ZeitplanDialog;
+import de.petanqueturniermanager.konfigdialog.properties.BahnenDialog;
 import de.petanqueturniermanager.konfigdialog.properties.TurnierDialog;
 import de.petanqueturniermanager.konfigdialog.properties.TurnierStartseiteDialog;
 import de.petanqueturniermanager.ki.KiNeuesTurnierDialog;
@@ -455,6 +456,7 @@ public class ProtocolHandler extends WeakBase implements XDispatchProvider, XDis
 	public static final String CMD_KONFIGURATION_KOPFFUSSZEILEN = "konfiguration_kopffusszeilen";
 	public static final String CMD_KONFIGURATION_SPIELRUNDE_FOOTER = "konfiguration_spielrunde_footer";
 	public static final String CMD_KONFIGURATION_ZEITPLAN = "konfiguration_zeitplan";
+	public static final String CMD_KONFIGURATION_BAHNEN = "konfiguration_bahnen";
 	public static final String CMD_KONFIGURATION_FARBEN = "konfiguration_farben";
 	public static final String CMD_KONFIGURATION_TURNIER_STARTSEITE = "konfiguration_turnier_startseite";
 	public static final String CMD_KONFIGURATION_UPDATE_ERSTELLT_MIT_VERSION = "konfiguration_update_erstellt_mit_version";
@@ -1407,6 +1409,7 @@ public class ProtocolHandler extends WeakBase implements XDispatchProvider, XDis
 			case CMD_KONFIGURATION_KOPFFUSSZEILEN:
 			case CMD_KONFIGURATION_SPIELRUNDE_FOOTER:
 			case CMD_KONFIGURATION_ZEITPLAN:
+			case CMD_KONFIGURATION_BAHNEN:
 			case CMD_KONFIGURATION_FARBEN:
 			case CMD_KONFIGURATION_UPDATE_ERSTELLT_MIT_VERSION:
 			case CMD_EXPORT_UPLOAD_KONFIGURATION:
@@ -1966,6 +1969,9 @@ public class ProtocolHandler extends WeakBase implements XDispatchProvider, XDis
 			case CMD_KONFIGURATION_ZEITPLAN:
 				new ZeitplanDialog(ws).createDialog();
 				break;
+			case CMD_KONFIGURATION_BAHNEN:
+				new BahnenDialog(ws).createDialog();
+				break;
 			case CMD_KONFIGURATION_FARBEN:
 				new FarbenDialog(ws).createDialog();
 				break;
@@ -2485,6 +2491,7 @@ public class ProtocolHandler extends WeakBase implements XDispatchProvider, XDis
 				 CMD_KONFIGURATION_UPDATE_ERSTELLT_MIT_VERSION,
 				 CMD_EXPORT_UPLOAD_KONFIGURATION               -> ts != TurnierSystem.KEIN;
 			case CMD_KONFIGURATION_ZEITPLAN                 -> ts == TurnierSystem.SCHWEIZER || ts == TurnierSystem.MAASTRICHTER;
+			case CMD_KONFIGURATION_BAHNEN                   -> BahnenDialog.istVerfuegbar(ts);
 			case CMD_KONFIGURATION_PTMONLINE                -> ts != TurnierSystem.KEIN && ts != TurnierSystem.LIGA;
 			case CMD_WEBSERVER_STARTEN                      -> !WebServerManager.get().isLaeuft();
 			case CMD_WEBSERVER_STOPPEN                      -> WebServerManager.get().istOwnerDocument(document);

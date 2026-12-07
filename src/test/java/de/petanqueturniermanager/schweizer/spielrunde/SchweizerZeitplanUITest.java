@@ -126,7 +126,7 @@ public class SchweizerZeitplanUITest extends BaseCalcUITest {
 		konfig.setSpielplanTeamAnzeige(TeamAnzeige.NR);
 		konfig.setSpielrundeSpielbahn(SpielrundeSpielbahn.N);
 		konfig.setZeitplanAktiv(true);
-		konfig.setZeitplanAnzahlBahnen(BAHNEN);
+		konfig.setAnzahlBahnen(BAHNEN);
 		konfig.setZeitplanZeitlimitMinuten(15);
 		konfig.setZeitplanDurchgangPauseMinuten(5);
 		konfig.setZeitplanTurnierStartzeit("09:00");
@@ -296,7 +296,7 @@ public class SchweizerZeitplanUITest extends BaseCalcUITest {
 		konfig.setSpielplanTeamAnzeige(TeamAnzeige.NR);
 		konfig.setSpielrundeSpielbahn(SpielrundeSpielbahn.N);
 		konfig.setZeitplanAktiv(true);
-		konfig.setZeitplanAnzahlBahnen(4);
+		konfig.setAnzahlBahnen(4);
 		konfig.setZeitplanTurnierStartzeit("09:00");
 		assertThat(konfig.isDurchgangGleichmaessigAufgeteilt()).as("Default muss gleichmaessige Aufteilung sein").isTrue();
 		spielrundeNaechste.doRun();
@@ -331,7 +331,7 @@ public class SchweizerZeitplanUITest extends BaseCalcUITest {
 		konfig.setSpielrundeSpielbahn(SpielrundeSpielbahn.N);
 		konfig.setZeitplanAktiv(true);
 		konfig.setDurchgangGleichmaessigAufteilen(false); // erzwingt Chunk-Aufteilung, siehe Bloecke unten
-		konfig.setZeitplanAnzahlBahnen(4); // 7 Paarungen / 4 Bahnen -> Bloecke [4, 3]
+		konfig.setAnzahlBahnen(4); // 7 Paarungen / 4 Bahnen -> Bloecke [4, 3]
 		spielrundeNaechste.doRun();
 
 		// Neu auslosen mit anderer Bahnen-Anzahl -> andere Block-Grenzen als beim ersten Lauf.
@@ -339,7 +339,7 @@ public class SchweizerZeitplanUITest extends BaseCalcUITest {
 		// AKTUELLE Runde in-place ueberschreibt — spielrundeNaechste.doRun() wuerde hier nur die
 		// naechste Runde anlegen (blockiert zudem durch die "Ergebnisse fehlen"-Sperre, da Runde 1
 		// noch keine Ergebnisse hat) und waere damit ein No-Op.
-		konfig.setZeitplanAnzahlBahnen(3); // 7 Paarungen / 3 Bahnen -> Bloecke [3, 3, 1]
+		konfig.setAnzahlBahnen(3); // 7 Paarungen / 3 Bahnen -> Bloecke [3, 3, 1]
 		SchweizerSpielrundeSheetUpdate spielrundeUpdate = new SchweizerSpielrundeSheetUpdate(wkingSpreadsheet);
 		spielrundeUpdate.setForceOk(true);
 		spielrundeUpdate.doRun();
@@ -378,7 +378,7 @@ public class SchweizerZeitplanUITest extends BaseCalcUITest {
 		konfig.setSpielplanTeamAnzeige(TeamAnzeige.NR);
 		konfig.setSpielrundeSpielbahn(SpielrundeSpielbahn.N);
 		konfig.setZeitplanAktiv(true);
-		konfig.setZeitplanAnzahlBahnen(BAHNEN);
+		konfig.setAnzahlBahnen(BAHNEN);
 		konfig.setZeitplanTurnierStartzeit("09:00");
 		konfig.setDurchgangGleichmaessigAufteilen(false); // erzwingt Chunk-Aufteilung [3, 3, 1] mit einzeiligem letzten Block
 		spielrundeNaechste.doRun();
@@ -387,7 +387,7 @@ public class SchweizerZeitplanUITest extends BaseCalcUITest {
 		assertThat(runde1).isNotNull();
 
 		// Bugfix-Regression: Zeitlimit/Pause wurden hier NIE explizit gesetzt (nur setZeitplanAktiv
-		// und setZeitplanAnzahlBahnen) — readIntProperty() muss deren Konfig-Default trotzdem in die
+		// und setAnzahlBahnen) — readIntProperty() muss deren Konfig-Default trotzdem in die
 		// UserDefinedProperties des Dokuments persistieren, sonst liefert das live referenzierte
 		// PTM.ALG.INTPROPERTY(...) in den Formeln 0 statt 15/5/10 (sichtbarer Bug: Endzeit == Startzeit).
 		String sentinel = "SENTINEL_NICHT_PERSISTIERT";
@@ -422,7 +422,7 @@ public class SchweizerZeitplanUITest extends BaseCalcUITest {
 		testDaten = new SchweizerTurnierTestDaten(wkingSpreadsheet, ANZ_TEAMS, TeamAnzeige.NR);
 		var konfig = testDaten.naechsteSpielrunde.getKonfigurationSheet();
 		konfig.setZeitplanAktiv(true);
-		konfig.setZeitplanAnzahlBahnen(BAHNEN);
+		konfig.setAnzahlBahnen(BAHNEN);
 
 		// generate() füllt selbst alle Paarungen mit Zufallsergebnissen (auch über mehrere
 		// Durchgänge hinweg) und baut danach die Rangliste auf.
@@ -462,7 +462,7 @@ public class SchweizerZeitplanUITest extends BaseCalcUITest {
 		testDaten = new SchweizerTurnierTestDaten(wkingSpreadsheet, anzTeamsUngerade, TeamAnzeige.NAME);
 		var konfig = testDaten.naechsteSpielrunde.getKonfigurationSheet();
 		konfig.setZeitplanAktiv(true);
-		konfig.setZeitplanAnzahlBahnen(BAHNEN);
+		konfig.setAnzahlBahnen(BAHNEN);
 
 		testDaten.generate(1, false);
 		testDaten.naechsteSpielrunde.getxCalculatable().calculateAll();
@@ -517,7 +517,7 @@ public class SchweizerZeitplanUITest extends BaseCalcUITest {
 		var konfig = spielrundeNaechste.getKonfigurationSheet();
 		konfig.setSpielplanTeamAnzeige(TeamAnzeige.NR);
 		konfig.setZeitplanAktiv(true);
-		konfig.setZeitplanAnzahlBahnen(BAHNEN);
+		konfig.setAnzahlBahnen(BAHNEN);
 		konfig.setZeitplanTurnierStartzeit("09:00");
 		konfig.setZeitplanRundenPauseMinuten(10);
 

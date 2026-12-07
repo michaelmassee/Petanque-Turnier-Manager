@@ -23,6 +23,7 @@ import de.petanqueturniermanager.helper.cellstyle.MeldungenHintergrundFarbeUnGer
 import de.petanqueturniermanager.basesheet.meldeliste.MeleeAnmeldungModus;
 import de.petanqueturniermanager.basesheet.meldeliste.TeilnehmerListeSortModus;
 import de.petanqueturniermanager.helper.sheet.EditierbaresZelleFormatHelper;
+import de.petanqueturniermanager.algorithmen.common.BahnSperrliste;
 import de.petanqueturniermanager.konfigdialog.AuswahlConfigProperty;
 import de.petanqueturniermanager.konfigdialog.ConfigProperty;
 import de.petanqueturniermanager.konfigdialog.ConfigPropertyType;
@@ -298,6 +299,49 @@ public abstract class BasePropertiesSpalte implements IPropertiesSpalte {
 				.setDescription("config.desc.ptmonline.sync.blatt")
 				.setShortDescription("config.label.ptmonline.sync.blatt")
 				.inDialog(Dialoggruppe.PTM_ONLINE));
+	}
+
+	/**
+	 * Fügt den Bahnvorrat hinzu: {@link IBahnVorratKonfiguration#KONFIG_PROP_ANZAHL_BAHNEN} (Default 0 = kein Vorrat)
+	 * und {@link IBahnVorratKonfiguration#KONFIG_PROP_GESPERRTE_BAHNEN}. Beide erscheinen im Bahnen-Dialog. Aufzurufen
+	 * von jedem System, dessen Bahnvergabe den Vorrat nutzt; die Klasse implementiert dann
+	 * {@link IBahnVorratKonfiguration}.
+	 *
+	 * @param KONFIG_PROPERTIES Property-Liste des jeweiligen Systems
+	 */
+	protected static void addBahnVorratProps(List<ConfigProperty<?>> KONFIG_PROPERTIES) {
+		KONFIG_PROPERTIES.add(ConfigProperty.<Integer>from(ConfigPropertyType.INTEGER,
+				IBahnVorratKonfiguration.KONFIG_PROP_ANZAHL_BAHNEN)
+				.setDefaultVal(0)
+				.setDescription("config.desc.bahnen.anzahl")
+				.setShortDescription("config.label.bahnen.anzahl")
+				.inDialog(Dialoggruppe.BAHNEN));
+		KONFIG_PROPERTIES.add(ConfigProperty.<String>from(ConfigPropertyType.STRING,
+				IBahnVorratKonfiguration.KONFIG_PROP_GESPERRTE_BAHNEN)
+				.setDefaultVal("")
+				.setDescription("config.desc.bahnen.gesperrt")
+				.setShortDescription("config.label.bahnen.gesperrt")
+				.kompaktesTextfeld()
+				.validierung(BahnSperrliste::istGueltig)
+				.inDialog(Dialoggruppe.BAHNEN));
+	}
+
+	/** @return Anzahl vorhandener Bahnen, 0 = kein Bahnvorrat; negative Werte zählen als 0 */
+	public int getAnzahlBahnen() {
+		return Math.max(0, readIntProperty(IBahnVorratKonfiguration.KONFIG_PROP_ANZAHL_BAHNEN));
+	}
+
+	public void setAnzahlBahnen(int anzahl) {
+		writeIntProperty(IBahnVorratKonfiguration.KONFIG_PROP_ANZAHL_BAHNEN, anzahl);
+	}
+
+	/** @return gesperrte Bahnen in Bereichssyntax */
+	public String getGesperrteBahnen() {
+		return readStringProperty(IBahnVorratKonfiguration.KONFIG_PROP_GESPERRTE_BAHNEN);
+	}
+
+	public void setGesperrteBahnen(String sperrliste) {
+		setStringProperty(IBahnVorratKonfiguration.KONFIG_PROP_GESPERRTE_BAHNEN, sperrliste);
 	}
 
 	private static ConfigProperty<Boolean> ptmOnlineSchalter(String name, String descKey, String labelKey) {

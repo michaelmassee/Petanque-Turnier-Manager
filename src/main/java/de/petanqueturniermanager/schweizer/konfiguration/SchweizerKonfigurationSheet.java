@@ -231,13 +231,21 @@ public class SchweizerKonfigurationSheet extends BaseKonfigurationSheet
 	}
 
 	@Override
-	public int getZeitplanAnzahlBahnen() {
-		return propertiesSpalte.getZeitplanAnzahlBahnen();
+	public int getAnzahlBahnen() {
+		return propertiesSpalte.getAnzahlBahnen();
+	}
+
+	public void setAnzahlBahnen(int anzahl) {
+		propertiesSpalte.setAnzahlBahnen(anzahl);
 	}
 
 	@Override
-	public void setZeitplanAnzahlBahnen(int bahnen) {
-		propertiesSpalte.setZeitplanAnzahlBahnen(bahnen);
+	public String getGesperrteBahnen() {
+		return propertiesSpalte.getGesperrteBahnen();
+	}
+
+	public void setGesperrteBahnen(String sperrliste) {
+		propertiesSpalte.setGesperrteBahnen(sperrliste);
 	}
 
 	@Override

@@ -14,10 +14,9 @@ import de.petanqueturniermanager.basesheet.spielrunde.SpielrundeSpielbahn;
  * {@code propertiesSpalte}) dasselbe Interface erfüllen können. Zentralisiert zumindest die
  * Property-Schlüssel-Konstanten als Single Source of Truth über beide Turniersysteme hinweg.
  */
-public interface IZeitplanPropertiesSpalte {
+public interface IZeitplanPropertiesSpalte extends IBahnVorratKonfiguration {
 
 	String KONFIG_PROP_ZEITPLAN_AKTIV = "Zeitplan aktiv";
-	String KONFIG_PROP_ZEITPLAN_ANZAHL_BAHNEN = "Zeitplan Anzahl Bahnen";
 	String KONFIG_PROP_ZEITPLAN_ZEITLIMIT_MINUTEN = "Durchgang Zeitlimit (Minuten)";
 	String KONFIG_PROP_ZEITPLAN_DURCHGANG_PAUSE_MINUTEN = "Durchgang Pause (Minuten)";
 	String KONFIG_PROP_ZEITPLAN_RUNDEN_PAUSE_MINUTEN = "Runden Pause (Minuten)";
@@ -28,11 +27,7 @@ public interface IZeitplanPropertiesSpalte {
 
 	void setZeitplanAktiv(boolean aktiv);
 
-	int getZeitplanAnzahlBahnen();
-
-	void setZeitplanAnzahlBahnen(int bahnen);
-
-	/** {@code isZeitplanAktiv() && getZeitplanAnzahlBahnen() > 0} — steuert die Durchgang-Aufteilung innerhalb einer Runde. */
+	/** {@code isZeitplanAktiv() && getAnzahlBahnen() > 0} — steuert die Durchgang-Aufteilung innerhalb einer Runde. */
 	boolean isDurchgangAufteilungWirksam();
 
 	/**

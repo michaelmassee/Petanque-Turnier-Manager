@@ -15,6 +15,7 @@ import de.petanqueturniermanager.helper.ISheet;
 import de.petanqueturniermanager.konfigdialog.AuswahlConfigProperty;
 import de.petanqueturniermanager.konfigdialog.ConfigProperty;
 import de.petanqueturniermanager.konfigdialog.ConfigPropertyType;
+import de.petanqueturniermanager.konfigdialog.Dialoggruppe;
 import de.petanqueturniermanager.konfigdialog.HeaderFooterConfigProperty;
 
 /**
@@ -106,23 +107,15 @@ public class KoPropertiesSpalte extends TeamAnzeigePropertiesSpalte {
 
 		addKoBracketTeamAnzeigeProperty(KONFIG_PROPERTIES);
 
-		KONFIG_PROPERTIES.add(((AuswahlConfigProperty) AuswahlConfigProperty.from(KONFIG_PROP_SPIELBAUM_SPIELBAHN)
-				.setDefaultVal(SpielrundeSpielbahn.X.name())
-				.setDescription("config.desc.ko.spielbaum.spielbahn"))
-				.addAuswahl(SpielrundeSpielbahn.X.name(), "Keine Spalte")
-				.addAuswahl(SpielrundeSpielbahn.L.name(), "Leere Spalte")
-				.addAuswahl(SpielrundeSpielbahn.N.name(), "Durchnummerieren (1-n)")
-				.addAuswahl(SpielrundeSpielbahn.R.name(), "Zufällig vergeben"));
+		addSpielbaumSpielbahnProperty(KONFIG_PROPERTIES);
+		addBahnVorratProps(KONFIG_PROPERTIES);
 
 		KONFIG_PROPERTIES.add(((AuswahlConfigProperty) AuswahlConfigProperty.from(KONFIG_PROP_SPIELBAUM_PLATZ3)
 				.setDefaultVal("N")
 				.setDescription("config.desc.ko.spielbaum.platz3"))
 				.addAuswahl("J", "Ja").addAuswahl("N", "Nein"));
 
-		KONFIG_PROPERTIES.add(ConfigProperty.<Boolean>from(ConfigPropertyType.BOOLEAN,
-				KONFIG_PROP_SPIELBAUM_BAHN_NUR_RUNDE_1)
-				.setDefaultVal(Boolean.TRUE)
-				.setDescription("config.desc.ko.spielbaum.bahn.nur.runde1"));
+		KONFIG_PROPERTIES.add(bahnNurRunde1Property());
 
 		KONFIG_PROPERTIES.add(ConfigProperty.from(ConfigPropertyType.COLOR, KONFIG_PROP_TAB_COLOR_KO_TURNIERBAUM)
 				.setDefaultVal(SheetTabFarben.KO_TURNIERBAUM)
@@ -165,26 +158,36 @@ public class KoPropertiesSpalte extends TeamAnzeigePropertiesSpalte {
 	public static void addKoBracketProperties(List<ConfigProperty<?>> props) {
 		addKoBracketTeamAnzeigeProperty(props);
 
-		props.add(((AuswahlConfigProperty) AuswahlConfigProperty.from(KONFIG_PROP_SPIELBAUM_SPIELBAHN)
-				.setDefaultVal(SpielrundeSpielbahn.X.name())
-				.setDescription("config.desc.ko.spielbaum.spielbahn"))
-				.addAuswahl(SpielrundeSpielbahn.X.name(), "Keine Spalte")
-				.addAuswahl(SpielrundeSpielbahn.L.name(), "Leere Spalte")
-				.addAuswahl(SpielrundeSpielbahn.N.name(), "Durchnummerieren (1-n)")
-				.addAuswahl(SpielrundeSpielbahn.R.name(), "Zufällig vergeben"));
+		addSpielbaumSpielbahnProperty(props);
 
 		props.add(((AuswahlConfigProperty) AuswahlConfigProperty.from(KONFIG_PROP_SPIELBAUM_PLATZ3)
 				.setDefaultVal("N")
 				.setDescription("config.desc.ko.spielbaum.platz3"))
 				.addAuswahl("J", "Ja").addAuswahl("N", "Nein"));
 
-		props.add(ConfigProperty.<Boolean>from(ConfigPropertyType.BOOLEAN,
-				KONFIG_PROP_SPIELBAUM_BAHN_NUR_RUNDE_1)
-				.setDefaultVal(Boolean.TRUE)
-				.setDescription("config.desc.ko.spielbaum.bahn.nur.runde1"));
+		props.add(bahnNurRunde1Property());
 
 		props.add(buildGruppenGroesseProperty());
 		props.add(buildMinLetzteGruppeGroesseProperty());
+	}
+
+	/** Fügt die Bahnspalte des K.-o.-Baums hinzu; sie erscheint im Bahnen-Dialog. */
+	public static void addSpielbaumSpielbahnProperty(List<ConfigProperty<?>> props) {
+		props.add(((AuswahlConfigProperty) AuswahlConfigProperty.from(KONFIG_PROP_SPIELBAUM_SPIELBAHN)
+				.setDefaultVal(SpielrundeSpielbahn.X.name())
+				.setDescription("config.desc.ko.spielbaum.spielbahn"))
+				.addAuswahl(SpielrundeSpielbahn.X.name(), "Keine Spalte")
+				.addAuswahl(SpielrundeSpielbahn.L.name(), "Leere Spalte")
+				.addAuswahl(SpielrundeSpielbahn.N.name(), "Durchnummerieren (1-n)")
+				.addAuswahl(SpielrundeSpielbahn.R.name(), "Zufällig vergeben")
+				.inDialog(Dialoggruppe.BAHNEN));
+	}
+
+	private static ConfigProperty<Boolean> bahnNurRunde1Property() {
+		return ConfigProperty.<Boolean>from(ConfigPropertyType.BOOLEAN, KONFIG_PROP_SPIELBAUM_BAHN_NUR_RUNDE_1)
+				.setDefaultVal(Boolean.TRUE)
+				.setDescription("config.desc.ko.spielbaum.bahn.nur.runde1")
+				.inDialog(Dialoggruppe.BAHNEN);
 	}
 
 	/** Fügt ausschließlich die gemeinsame Team-Anzeige für K.-o.-Bäume hinzu. */

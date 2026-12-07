@@ -40,7 +40,7 @@ public final class DokumentKompatibilitaet {
 	 * Alle Migrationsschritte. Ein Dokument durchläuft jeden Schritt, dessen {@link DokumentMigration#abVersion()}
 	 * neuer ist als seine Version – mehrere nacheinander, aufsteigend nach Version.
 	 */
-	static final List<DokumentMigration> SCHRITTE = List.of(new TeamUuidUmstellung());
+	static final List<DokumentMigration> SCHRITTE = List.of(new TeamUuidUmstellung(), new AnzahlBahnenUmbenennung());
 
 	/** Ergebnis der Prüfung. */
 	public enum Status {

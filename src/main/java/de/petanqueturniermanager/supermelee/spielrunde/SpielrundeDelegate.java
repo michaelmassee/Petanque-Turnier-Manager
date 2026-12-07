@@ -11,6 +11,7 @@ import static de.petanqueturniermanager.helper.cellvalue.properties.ICommonPrope
 
 import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 import java.util.stream.IntStream;
 
 import org.apache.logging.log4j.LogManager;
@@ -32,6 +33,7 @@ import de.petanqueturniermanager.basesheet.meldeliste.Formation;
 import de.petanqueturniermanager.basesheet.meldeliste.TeamSchluessel;
 import de.petanqueturniermanager.basesheet.meldeliste.MeldelisteUuidIndex;
 import de.petanqueturniermanager.basesheet.meldeliste.MeldungenSpalte;
+import de.petanqueturniermanager.basesheet.spielrunde.BahnBelegung;
 import de.petanqueturniermanager.basesheet.spielrunde.SpielrundeFooterHelper;
 import de.petanqueturniermanager.basesheet.spielrunde.SpielrundeHelper;
 import de.petanqueturniermanager.basesheet.spielrunde.SpielrundeSpielbahn;
@@ -568,7 +570,8 @@ class SpielrundeDelegate implements SpielrundeSheetKonstanten {
 		SpielrundeSpielbahn spielrundeSpielbahn = konfigurationSheet.getSpielrundeSpielbahn();
 
 		spielrundeHelper.datenErsteSpalte(spielrundeSpielbahn, ERSTE_DATEN_ZEILE, letzteZeile,
-				NUMMER_SPALTE_RUNDESPIELPLAN, ERSTE_HEADER_ZEILE, ZWEITE_HEADER_ZEILE, headerColor);
+				NUMMER_SPALTE_RUNDESPIELPLAN, ERSTE_HEADER_ZEILE, headerColor,
+				BahnBelegung.ganzeRunde(konfigurationSheet.getBahnVorrat(), Set.of()));
 	}
 
 	private void spielerNummerEinfuegen(MeleeSpielRunde spielRunde) throws GenerateException {

@@ -92,7 +92,8 @@ public class SchweizerPropertiesSpalte extends TeamAnzeigePropertiesSpalte imple
 				.addAuswahl(SpielrundeSpielbahn.X.name(), "Keine Spalte")
 				.addAuswahl(SpielrundeSpielbahn.L.name(), "Leere Spalte")
 				.addAuswahl(SpielrundeSpielbahn.N.name(), "Durchnummerieren (1-n)")
-				.addAuswahl(SpielrundeSpielbahn.R.name(), "Zufällig vergeben"));
+				.addAuswahl(SpielrundeSpielbahn.R.name(), "Zufällig vergeben")
+				.inDialog(Dialoggruppe.BAHNEN));
 
 		// Formation/Teamname/Vereinsname sind nach Meldeliste-Erstellung nicht mehr änderbar
 		// (nur noch über den Turnier-Parameter-Dialog beim Anlegen) - daher intern(), nicht im Options-Dialog.
@@ -161,21 +162,26 @@ public class SchweizerPropertiesSpalte extends TeamAnzeigePropertiesSpalte imple
 				.setDefaultVal(DEFAULT_FREISPIEL_PUNKTE_MINUS).setDescription("config.desc.freispiel.punkte.minus")
 				.setShortDescription("config.label.freispiel.punkte.minus"));
 
-		KONFIG_PROPERTIES.add(ConfigProperty.<Boolean>from(ConfigPropertyType.BOOLEAN, KONFIG_PROP_ZEITPLAN_AKTIV).inDialog(Dialoggruppe.ZEITPLAN)
-				.setDefaultVal(false).setDescription("config.desc.zeitplan.aktiv"));
-		KONFIG_PROPERTIES.add(ConfigProperty.<Integer>from(ConfigPropertyType.INTEGER, KONFIG_PROP_ZEITPLAN_ANZAHL_BAHNEN).inDialog(Dialoggruppe.ZEITPLAN)
-				.setDefaultVal(0).setDescription("config.desc.zeitplan.anzahl.bahnen"));
-		KONFIG_PROPERTIES.add(ConfigProperty.<Integer>from(ConfigPropertyType.INTEGER, KONFIG_PROP_ZEITPLAN_ZEITLIMIT_MINUTEN).inDialog(Dialoggruppe.ZEITPLAN)
-				.setDefaultVal(15).setDescription("config.desc.zeitplan.zeitlimit"));
-		KONFIG_PROPERTIES.add(ConfigProperty.<Integer>from(ConfigPropertyType.INTEGER, KONFIG_PROP_ZEITPLAN_DURCHGANG_PAUSE_MINUTEN).inDialog(Dialoggruppe.ZEITPLAN)
-				.setDefaultVal(5).setDescription("config.desc.zeitplan.durchgang.pause"));
-		KONFIG_PROPERTIES.add(ConfigProperty.<Integer>from(ConfigPropertyType.INTEGER, KONFIG_PROP_ZEITPLAN_RUNDEN_PAUSE_MINUTEN).inDialog(Dialoggruppe.ZEITPLAN)
-				.setDefaultVal(10).setDescription("config.desc.zeitplan.runden.pause"));
-		KONFIG_PROPERTIES.add(ConfigProperty.<String>from(ConfigPropertyType.STRING, KONFIG_PROP_ZEITPLAN_TURNIER_STARTZEIT).inDialog(Dialoggruppe.ZEITPLAN)
+		KONFIG_PROPERTIES.add(ConfigProperty.<Boolean>from(ConfigPropertyType.BOOLEAN, KONFIG_PROP_ZEITPLAN_AKTIV)
+				.setDefaultVal(false).setDescription("config.desc.zeitplan.aktiv")
+				.inDialog(Dialoggruppe.ZEITPLAN));
+		addBahnVorratProps(KONFIG_PROPERTIES);
+		KONFIG_PROPERTIES.add(ConfigProperty.<Integer>from(ConfigPropertyType.INTEGER, KONFIG_PROP_ZEITPLAN_ZEITLIMIT_MINUTEN)
+				.setDefaultVal(15).setDescription("config.desc.zeitplan.zeitlimit")
+				.inDialog(Dialoggruppe.ZEITPLAN));
+		KONFIG_PROPERTIES.add(ConfigProperty.<Integer>from(ConfigPropertyType.INTEGER, KONFIG_PROP_ZEITPLAN_DURCHGANG_PAUSE_MINUTEN)
+				.setDefaultVal(5).setDescription("config.desc.zeitplan.durchgang.pause")
+				.inDialog(Dialoggruppe.ZEITPLAN));
+		KONFIG_PROPERTIES.add(ConfigProperty.<Integer>from(ConfigPropertyType.INTEGER, KONFIG_PROP_ZEITPLAN_RUNDEN_PAUSE_MINUTEN)
+				.setDefaultVal(10).setDescription("config.desc.zeitplan.runden.pause")
+				.inDialog(Dialoggruppe.ZEITPLAN));
+		KONFIG_PROPERTIES.add(ConfigProperty.<String>from(ConfigPropertyType.STRING, KONFIG_PROP_ZEITPLAN_TURNIER_STARTZEIT)
 				.setDefaultVal("09:00").setDescription("config.desc.zeitplan.turnier.startzeit").kompaktesTextfeld()
-				.validierung(StringTools::isValidUhrzeitHhMm));
-		KONFIG_PROPERTIES.add(ConfigProperty.<Boolean>from(ConfigPropertyType.BOOLEAN, KONFIG_PROP_ZEITPLAN_DURCHGAENGE_GLEICHMAESSIG).inDialog(Dialoggruppe.ZEITPLAN)
-				.setDefaultVal(true).setDescription("config.desc.zeitplan.durchgaenge.gleichmaessig"));
+				.validierung(StringTools::isValidUhrzeitHhMm)
+				.inDialog(Dialoggruppe.ZEITPLAN));
+		KONFIG_PROPERTIES.add(ConfigProperty.<Boolean>from(ConfigPropertyType.BOOLEAN, KONFIG_PROP_ZEITPLAN_DURCHGAENGE_GLEICHMAESSIG)
+				.setDefaultVal(true).setDescription("config.desc.zeitplan.durchgaenge.gleichmaessig")
+				.inDialog(Dialoggruppe.ZEITPLAN));
 
 		ADDUploadProp(KONFIG_PROPERTIES);
 		ADDSpielrundenExportProp(KONFIG_PROPERTIES);
@@ -387,18 +393,8 @@ public class SchweizerPropertiesSpalte extends TeamAnzeigePropertiesSpalte imple
 	}
 
 	@Override
-	public int getZeitplanAnzahlBahnen() {
-		return readIntProperty(KONFIG_PROP_ZEITPLAN_ANZAHL_BAHNEN);
-	}
-
-	@Override
-	public void setZeitplanAnzahlBahnen(int bahnen) {
-		writeIntProperty(KONFIG_PROP_ZEITPLAN_ANZAHL_BAHNEN, bahnen);
-	}
-
-	@Override
 	public boolean isDurchgangAufteilungWirksam() {
-		return isZeitplanAktiv() && getZeitplanAnzahlBahnen() > 0;
+		return isZeitplanAktiv() && getAnzahlBahnen() > 0;
 	}
 
 	@Override

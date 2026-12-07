@@ -5,6 +5,7 @@ package de.petanqueturniermanager.ko.konfiguration;
 
 import de.petanqueturniermanager.basesheet.meldeliste.TeamAnzeige;
 import de.petanqueturniermanager.basesheet.SheetTabFarben;
+import de.petanqueturniermanager.basesheet.konfiguration.IBahnVorratKonfiguration;
 import de.petanqueturniermanager.basesheet.meldeliste.Formation;
 import de.petanqueturniermanager.basesheet.spielrunde.SpielrundeSpielbahn;
 
@@ -13,7 +14,7 @@ import de.petanqueturniermanager.basesheet.spielrunde.SpielrundeSpielbahn;
  * Wird von KoKonfigurationSheet und MaastrichterKonfigurationSheet implementiert,
  * damit KoTurnierbaumSheet keine direkte Abhängigkeit auf einen konkreten Sheet-Typ hat.
  */
-public interface IKoBracketKonfiguration {
+public interface IKoBracketKonfiguration extends IBahnVorratKonfiguration {
 	int getGruppenGroesse();
 	default int getMinLetzteGruppeGroesse() { return KoPropertiesSpalte.DEFAULT_MIN_LETZTE_GRUPPE_GROESSE; }
 	TeamAnzeige getSpielbaumTeamAnzeige();

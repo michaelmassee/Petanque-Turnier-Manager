@@ -4,8 +4,8 @@ Optionales Feature zur zeitlichen Planung von Turnierrunden. Wenn eine Runde meh
 als Bahnen zur Verfügung stehen, teilt PTM die Runde automatisch in mehrere zeitlich versetzte
 **Durchgänge** (auch „Heats" genannt) auf: Durchgang 1 spielt zuerst auf allen Bahnen, danach
 Durchgang 2 auf denselben (wiederverwendeten) Bahnen usw. Für jeden Durchgang wird Start- und
-Endzeit berechnet, Runden hängen sich per Formel an das Ende der Vorrunde, und Bahnen werden pro
-Durchgang neu nummeriert.
+Endzeit berechnet, Runden hängen sich per Formel an das Ende der Vorrunde, und jeder Durchgang
+belegt die Bahnen neu aus dem Bahnvorrat (siehe [`BAHNVERGABE.md`](BAHNVERGABE.md)).
 
 Anwendbare Systeme: **Schweizer System**, **Maastrichter** (übernimmt die Schweizer-Logik 1:1),
 **Formule X**. Siehe [Warum nur diese drei Systeme](#9-warum-nur-diese-drei-systeme).
@@ -17,21 +17,21 @@ Anwendbare Systeme: **Schweizer System**, **Maastrichter** (übernimmt die Schwe
 Ohne das Feature schreibt PTM alle Paarungen einer Runde untereinander, ohne Zeitbezug — die
 Turnierleitung organisiert die Bahnenbelegung manuell. Mit aktiviertem Zeitplan-Feature entsteht
 zusätzlich eine dritte Spalte mit Uhrzeiten, die angibt, wann welcher Durchgang beginnt und endet,
-plus optische Trennlinien zwischen den Durchgängen und (optional) eine pro Durchgang neu
-beginnende Bahn-Nummerierung.
+plus optische Trennlinien zwischen den Durchgängen und eine Bahnbelegung je Durchgang.
 
 Das Feature ist rein additiv: Ist es deaktiviert (Default), verhalten sich alle drei Systeme exakt
 wie vorher — keine Zeit-Spalte, keine Aufteilung, keine Änderung an Paarungslogik oder Wertung.
 
 ---
 
-## 2. Konfiguration — die sechs Optionen im Detail
+## 2. Konfiguration — die Optionen im Detail
 
-Alle Optionen werden über den **Zeitplan-Dialog** (`ZeitplanDialog`, Filterung nach
-`ZeitplanConfigProperty`) im jeweiligen Konfigurationssheet des Turniersystems gesetzt. Die
-Property-Key-Konstanten sind in `IZeitplanPropertiesSpalte` als Single Source of Truth
+Die Zeitplan-Optionen werden über den **Zeitplan-Dialog** (`ZeitplanDialog`, Filterung nach
+`Dialoggruppe.ZEITPLAN`) gesetzt. Die **Anzahl Bahnen** gehört seit 5.40.46 zum Bahnvorrat und steht
+im **Bahnen-Dialog** (`BahnenDialog`, `Dialoggruppe.BAHNEN`), zusammen mit den gesperrten Bahnen.
+Die Property-Key-Konstanten sind in `IZeitplanPropertiesSpalte` bzw. `IBahnVorratKonfiguration`
 zentralisiert; jedes System (`SchweizerPropertiesSpalte`, `FormuleXPropertiesSpalte`) registriert
-dieselben sechs Properties mit identischen Defaults.
+dieselben Properties mit identischen Defaults.
 
 ### 2.1 Zeitplan aktiv
 
@@ -42,14 +42,14 @@ dieselben sechs Properties mit identischen Defaults.
 | **Bedeutung** | Hauptschalter des Features. `false` → keine Zeit-Spalte, keine Aufteilung, unverändertes Verhalten. |
 | **Auswirkung bei Änderung** | Wird beim nächsten Rundenaufbau (`Neu auslosen` / `Nächste Runde`) wirksam — bereits erzeugte Runden werden nicht rückwirkend verändert. |
 
-### 2.2 Anzahl Bahnen
+### 2.2 Anzahl Bahnen (Bahnvorrat)
 
 | | |
 |---|---|
-| **Property-Key** | `Zeitplan Anzahl Bahnen` (`KONFIG_PROP_ZEITPLAN_ANZAHL_BAHNEN`) |
+| **Property-Key** | `Anzahl Bahnen` (`IBahnVorratKonfiguration.KONFIG_PROP_ANZAHL_BAHNEN`), bis 5.40.45 `Zeitplan Anzahl Bahnen` (Migration `AnzahlBahnenUmbenennung`) |
 | **Typ / Default** | Integer / `0` |
-| **Bedeutung** | Wie viele Paarungen gleichzeitig (auf physisch verschiedenen Bahnen) gespielt werden können. Bestimmt die Blockgröße der Durchgang-Aufteilung. |
-| **Zusammenspiel** | `isDurchgangAufteilungWirksam()` = `isZeitplanAktiv() && getZeitplanAnzahlBahnen() > 0`. Bei `0` bleibt die Zeit-Spalte zwar sichtbar (Rundenstartzeit wird weiter berechnet), aber es findet **keine** Durchgang-Aufteilung statt — die ganze Runde gilt als ein einziger Durchgang. |
+| **Bedeutung** | Wie viele Bahnen das Gelände hat. Die Blockgröße der Durchgang-Aufteilung ist die Anzahl **freier** Bahnen (Anzahl minus `Gesperrte Bahnen`). Wirkt auch ohne Zeitplan auf die Bahnvergabe, siehe [`BAHNVERGABE.md`](BAHNVERGABE.md). |
+| **Zusammenspiel** | `isDurchgangAufteilungWirksam()` = `isZeitplanAktiv() && getAnzahlBahnen() > 0`. Bei `0` bleibt die Zeit-Spalte zwar sichtbar (Rundenstartzeit wird weiter berechnet), aber es findet **keine** Durchgang-Aufteilung statt — die ganze Runde gilt als ein einziger Durchgang. |
 | **Beispiel** | 8 Paarungen, `Anzahl Bahnen = 3` → 3 Durchgänge (siehe [Abschnitt 3](#3-was-ist-ein-durchgang--der-aufteilungsalgorithmus)). |
 
 ### 2.3 Durchgang Zeitlimit (Minuten)
@@ -112,11 +112,11 @@ DurchgangAufteilungRechner.berechne(8, 3) → [3, 3, 2]
 |---|---|---|
 | 1 | 1–3 | 1, 2, 3 |
 | 2 | 4–6 | 1, 2, 3 (wiederverwendet) |
-| 3 | 7–8 | 1, 2 |
+| 3 | 7–8 | 1, 3 (über das Gelände gespreizt) |
 
 Sind alle Paarungen in einem Durchgang unterzubringen (`bloecke.size() <= 1`, z. B. 3 Paarungen
 bei 3 Bahnen), findet **keine** Aufteilung statt — weder Zeit-Verkettung zwischen Durchgängen noch
-Trennlinien noch Bahn-Neu-Nummerierung.
+Trennlinien noch Bahnbelegung je Durchgang.
 
 ### Freilos
 
@@ -193,21 +193,19 @@ einer manuellen Umbenennung des Vorrunden-Sheets gültig statt `#REF!` zu liefer
 
 ---
 
-## 5. Bahn-Nummerierung pro Durchgang
+## 5. Bahnbelegung pro Durchgang
 
-Standardmäßig nummeriert PTM die Bahn-Nr-Spalte fortlaufend über die ganze Runde (1..8 im
-Beispiel). Bei aktiver Durchgang-Aufteilung ergibt das aber keinen Sinn, da physische Bahnen
-zwischen den Durchgängen wiederverwendet werden — `bahnNummerierungProDurchgang()` beginnt die
-Nummerierung stattdessen pro Block neu bei 1:
+Physische Bahnen werden zwischen den Durchgängen wiederverwendet: Jeder Durchgang belegt die
+Bahnen neu aus dem Bahnvorrat (`BahnSpaltenRechner`, siehe [`BAHNVERGABE.md`](BAHNVERGABE.md)).
+Ein voller Durchgang nutzt alle freien Bahnen, ein unvollständiger letzter Durchgang wird über das
+Gelände gespreizt. Beispiel mit 3 Bahnen:
 
 | Paarung | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 |
 |---|---|---|---|---|---|---|---|---|
-| **Standard** (Bahn-Nr) | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 |
-| **Pro Durchgang** (Bahn-Nr) | 1 | 2 | 3 | 1 | 2 | 3 | 1 | 2 |
+| **Modus N** (Bahn-Nr) | 1 | 2 | 3 | 1 | 2 | 3 | 1 | 3 |
 
-Das gilt nur in den nummerierten `SpielrundeSpielbahn`-Modi **X** und **N**; in den Modi **L**
-(händisch) und **R** (zufällig) bleibt die Bahn-Nr-Spalte unverändert — die Durchgang-Aufteilung
-ändert nichts an deren Semantik.
+Im Modus **R** werden dieselben Bahnen innerhalb jedes Durchgangs zufällig verteilt, im Modus **X**
+(laufende Nummer) beginnt die Nummer je Durchgang bei 1. Der Modus **L** (händisch) bleibt leer.
 
 ### Duplikat-Prüfung pro Block
 
@@ -284,11 +282,11 @@ gab sie im Blattschutz nicht frei, obwohl das Feature vollständig „geerbt" wa
 
 | Klasse | Paket | Zweck |
 |---|---|---|
-| `IZeitplanSpielrundeSheet` | `basesheet/spielrunde/` | Default-Methoden-Sammlung: `rundenStartzeitFeld()`, `durchgangInfoSpaltenSchreiben()`, `zeitZelleSchreiben()`, `durchgangTrennlinienSetzen()`, `bahnNummerierungProDurchgangFallsAktiv()`, `bahnNrDuplikatPruefungProDurchgang()` — die eigentliche Zeitplan-Logik, einmalig implementiert. |
+| `IZeitplanSpielrundeSheet` | `basesheet/spielrunde/` | Default-Methoden-Sammlung: `rundenStartzeitFeld()`, `durchgangInfoSpaltenSchreiben()`, `zeitZelleSchreiben()`, `durchgangTrennlinienSetzen()`, `bahnBelegung()`, `bahnNrDuplikatPruefungFallsDurchgaenge()` — die eigentliche Zeitplan-Logik, einmalig implementiert. |
 | `IZeitplanPropertiesSpalte` | `basesheet/konfiguration/` | Vertragsschnittstelle: die 6 `KONFIG_PROP_ZEITPLAN_*`-Konstanten als Single Source of Truth, Getter/Setter für alle sechs Optionen, plus `isDurchgangAufteilungWirksam()`. |
 | `DurchgangAufteilungRechner` | `algorithmen/common/` | Reine Berechnungsklasse: Paarungsanzahl + Bahnenanzahl → Liste der Durchgang-Blockgrößen. |
-| `ZeitplanConfigProperty` | `konfigdialog/` | Marker-Klasse zur Filterung der Zeitplan-Properties im Dialog. |
-| `ZeitplanDialog` | `konfigdialog/properties/` | `BasePropertiesDialog`, zeigt nur Properties vom Typ `ZeitplanConfigProperty`. |
+| `Dialoggruppe` | `konfigdialog/` | Enum zur Zuordnung einer `ConfigProperty` zu ihrem Dialog (`ConfigProperty.inDialog(...)`). |
+| `ZeitplanDialog` | `konfigdialog/properties/` | `BasePropertiesDialog`, zeigt nur Properties der `Dialoggruppe.ZEITPLAN`. |
 | `StringTools.isValidUhrzeitHhMm()` | `helper/` | Strikte 24h-`HH:MM`-Validierung für die Turnier-Startzeit. |
 
 ### Turniersystem-Implementierungen
@@ -326,6 +324,7 @@ aufteilen" (z. B. Poule-Gruppenspiele, die bereits eigenständig geplant werden)
 
 ## Siehe auch
 
+- [`BAHNVERGABE.md`](BAHNVERGABE.md) — Bahnvorrat, gesperrte Bahnen und Bahnvergabe aller Systeme
 - [`03_Schweizer.md`](03_Schweizer.md) — Schweizer System (Ur-Implementierer des Features)
 - [`04_Maastrichter.md`](04_Maastrichter.md) — Maastrichter (erbt die Zeitplan-Logik vollständig)
 - [`08_Formule_X.md`](08_Formule_X.md) — Formule X (Portierung des Features)

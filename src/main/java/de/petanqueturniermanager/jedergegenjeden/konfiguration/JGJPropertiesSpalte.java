@@ -50,6 +50,8 @@ public class JGJPropertiesSpalte extends TeamAnzeigePropertiesSpalte implements 
 		addPtmOnlineSyncBlattProp(KONFIG_PROPERTIES);
 		addTeilnehmerListeSortProp(KONFIG_PROPERTIES);
 		addMeleeAnmeldungProp(KONFIG_PROPERTIES);
+		KoPropertiesSpalte.addSpielbaumSpielbahnProperty(KONFIG_PROPERTIES);
+		addBahnVorratProps(KONFIG_PROPERTIES);
 	}
 
 	static {

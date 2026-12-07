@@ -43,6 +43,7 @@ import de.petanqueturniermanager.basesheet.meldeliste.TeamAnzeige;
 import de.petanqueturniermanager.basesheet.meldeliste.MeldelisteUuidIndex;
 import de.petanqueturniermanager.basesheet.meldeliste.TeamAnzeigeHelper;
 import de.petanqueturniermanager.basesheet.meldeliste.TurnierSystem;
+import de.petanqueturniermanager.basesheet.spielrunde.BahnBelegung;
 import de.petanqueturniermanager.basesheet.spielrunde.ErgebnisBlattLayout;
 import de.petanqueturniermanager.basesheet.spielrunde.IZeitplanSpielrundeSheet;
 import de.petanqueturniermanager.basesheet.spielrunde.SpielrundeFooterHelper;
@@ -498,9 +499,10 @@ public abstract class SchweizerAbstractSpielrundeSheet extends SheetRunner imple
 		Integer letzteZeile = letztePos.getZeile();
 		SpielrundeSpielbahn spielrundeSpielbahn = getKonfigurationSheet().getSpielrundeSpielbahn();
 
+		BahnBelegung belegung = bahnBelegung(paarungen);
 		spielrundeHelper.datenErsteSpalte(spielrundeSpielbahn, ERSTE_DATEN_ZEILE, letzteZeile, BAHN_NR_SPALTE,
-				ERSTE_HEADER_ZEILE, ZWEITE_HEADER_ZEILE, headerColor,
-				SpielrundeHelper.freilosIndizes(paarungen));
+				ERSTE_HEADER_ZEILE, headerColor, belegung);
+		bahnNrDuplikatPruefungFallsDurchgaenge(belegung);
 	}
 
 	private void header() throws GenerateException {
@@ -797,8 +799,6 @@ public abstract class SchweizerAbstractSpielrundeSheet extends SheetRunner imple
 
 		teamPaarungenEinfuegen(paarungen);
 		datenErsteSpalte(paarungen); // BahnNr
-		// ueberschreibt BahnNr pro Durchgang neu ab 1
-		bahnNummerierungProDurchgangFallsAktiv(paarungen);
 		datenformatieren();
 		fehlerSpalteFormatieren();
 		header();

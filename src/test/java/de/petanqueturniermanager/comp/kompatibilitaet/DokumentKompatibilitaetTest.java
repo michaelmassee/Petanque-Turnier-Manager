@@ -101,6 +101,24 @@ class DokumentKompatibilitaetTest {
 	}
 
 	@Test
+	void anzahlBahnenUmbenennungIstMigrierbarUndFolgtAufDieUuidGrenze() {
+		assertThat(DokumentKompatibilitaet.SCHRITTE).last().satisfies(schritt -> {
+			assertThat(schritt).isInstanceOf(AnzahlBahnenUmbenennung.class);
+			assertThat(schritt.abVersion()).isEqualTo("5.40.46");
+			assertThat(schritt.istMigrierbar()).isTrue();
+		});
+	}
+
+	@Test
+	void anzahlBahnenUmbenennungUebernimmtDenAltenWertNurWennDerNeueNichtGesetztIst() {
+		assertThat(AnzahlBahnenUmbenennung.zuUebernehmenderWert(" 8 ", "")).contains("8");
+		assertThat(AnzahlBahnenUmbenennung.zuUebernehmenderWert("8", "0"))
+				.as("Default 0 durch einen Lesezugriff vor der Migration").contains("8");
+		assertThat(AnzahlBahnenUmbenennung.zuUebernehmenderWert("8", "12")).as("bewusst gesetzt").isEmpty();
+		assertThat(AnzahlBahnenUmbenennung.zuUebernehmenderWert("", "")).as("nichts zu übernehmen").isEmpty();
+	}
+
+	@Test
 	void hinweisNurBeiZuAltOderNeuerAlsPlugin() {
 		assertThat(DokumentKompatibilitaetsHinweis
 				.hinweisText(bewerte(Optional.of("5.39.0"), List.of(NICHT_MIGRIERBAR), false))).isPresent();

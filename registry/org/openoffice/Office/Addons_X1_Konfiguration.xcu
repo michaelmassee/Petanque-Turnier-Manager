@@ -179,6 +179,22 @@
 									<value>_self</value>
 								</prop>
 							</node>
+							<!-- ****************************************************************** -->
+							<node oor:name="X1X9" oor:op="replace">
+								<prop oor:name="Title">
+									<value xml:lang="de">Bahnen</value>
+									<value xml:lang="en">Courts</value>
+									<value xml:lang="es">Pistas</value>
+									<value xml:lang="fr">Terrains</value>
+									<value xml:lang="nl">Banen</value>
+								</prop>
+								<prop oor:name="URL">
+									<value>ptm:konfiguration_bahnen</value>
+								</prop>
+								<prop oor:name="Target" oor:type="xs:string">
+									<value>_self</value>
+								</prop>
+							</node>
 
 
 						</node>

@@ -18,6 +18,7 @@ import de.petanqueturniermanager.helper.cellstyle.SpielrundeHintergrundFarbeUnGe
 import de.petanqueturniermanager.konfigdialog.AuswahlConfigProperty;
 import de.petanqueturniermanager.konfigdialog.ConfigProperty;
 import de.petanqueturniermanager.konfigdialog.ConfigPropertyType;
+import de.petanqueturniermanager.konfigdialog.Dialoggruppe;
 import de.petanqueturniermanager.konfigdialog.HeaderFooterConfigProperty;
 import de.petanqueturniermanager.ptmonline.PtmOnlineFormationsSperre;
 import de.petanqueturniermanager.supermelee.SpielRundeNr;
@@ -131,7 +132,9 @@ public class SuperMeleePropertiesSpalte extends BasePropertiesSpalte implements 
 				.addAuswahl(SpielrundeSpielbahn.X.name(), "Keine Spalte")
 				.addAuswahl(SpielrundeSpielbahn.L.name(), "Leere Spalte")
 				.addAuswahl(SpielrundeSpielbahn.N.name(), "Durchnummerieren (1-n)")
-				.addAuswahl(SpielrundeSpielbahn.R.name(), "Zufällig vergeben"));
+				.addAuswahl(SpielrundeSpielbahn.R.name(), "Zufällig vergeben")
+				.inDialog(Dialoggruppe.BAHNEN));
+		addBahnVorratProps(KONFIG_PROPERTIES);
 
 		// Bei einem verbundenen Online-Turnier mit Anmeldungen bleibt der Modus (= Online-Formation) fest.
 		KONFIG_PROPERTIES.add(((AuswahlConfigProperty) AuswahlConfigProperty.from(KONFIG_PROP_SUPERMELEE_MODE)

@@ -106,6 +106,24 @@ public class KoKonfigurationSheet extends BaseKonfigurationSheet
 		propertiesSpalte.setSpielbaumTeamAnzeige(anzeige);
 	}
 
+	@Override
+	public int getAnzahlBahnen() {
+		return propertiesSpalte.getAnzahlBahnen();
+	}
+
+	public void setAnzahlBahnen(int anzahl) {
+		propertiesSpalte.setAnzahlBahnen(anzahl);
+	}
+
+	@Override
+	public String getGesperrteBahnen() {
+		return propertiesSpalte.getGesperrteBahnen();
+	}
+
+	public void setGesperrteBahnen(String sperrliste) {
+		propertiesSpalte.setGesperrteBahnen(sperrliste);
+	}
+
 	public SpielrundeSpielbahn getSpielbaumSpielbahn() {
 		return propertiesSpalte.getSpielbaumSpielbahn();
 	}

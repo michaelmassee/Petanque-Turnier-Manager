@@ -75,7 +75,7 @@ public class MaastrichterZeitplanUITest extends BaseCalcUITest {
 		konfig.setSpielplanTeamAnzeige(TeamAnzeige.NR);
 		konfig.setSpielrundeSpielbahn(SpielrundeSpielbahn.N);
 		konfig.setZeitplanAktiv(true);
-		konfig.setZeitplanAnzahlBahnen(BAHNEN);
+		konfig.setAnzahlBahnen(BAHNEN);
 		konfig.setZeitplanZeitlimitMinuten(15);
 		konfig.setZeitplanDurchgangPauseMinuten(5);
 		konfig.setZeitplanTurnierStartzeit("09:00");
@@ -125,7 +125,7 @@ public class MaastrichterZeitplanUITest extends BaseCalcUITest {
 		MaastrichterSpielrundeSheetNaechste vorrundeNaechste = new MaastrichterSpielrundeSheetNaechste(wkingSpreadsheet);
 		var konfig = vorrundeNaechste.getKonfigurationSheet();
 		konfig.setZeitplanAktiv(true);
-		konfig.setZeitplanAnzahlBahnen(BAHNEN);
+		konfig.setAnzahlBahnen(BAHNEN);
 		vorrundeNaechste.doRun();
 
 		String vorrunde1Name = SheetNamen.maastrichterVorrunde(1);

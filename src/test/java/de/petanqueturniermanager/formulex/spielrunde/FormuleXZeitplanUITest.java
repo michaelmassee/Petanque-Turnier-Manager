@@ -107,7 +107,7 @@ public class FormuleXZeitplanUITest extends BaseCalcUITest {
 		var konfig = spielrundeNaechste.getKonfigurationSheet();
 		konfig.setSpielrundeSpielbahn(SpielrundeSpielbahn.N);
 		konfig.setZeitplanAktiv(true);
-		konfig.setZeitplanAnzahlBahnen(BAHNEN);
+		konfig.setAnzahlBahnen(BAHNEN);
 		konfig.setZeitplanZeitlimitMinuten(15);
 		konfig.setZeitplanDurchgangPauseMinuten(5);
 		konfig.setZeitplanTurnierStartzeit("09:00");
@@ -185,7 +185,7 @@ public class FormuleXZeitplanUITest extends BaseCalcUITest {
 		var konfig = spielrundeNaechste.getKonfigurationSheet();
 		konfig.setSpielrundeSpielbahn(SpielrundeSpielbahn.N);
 		konfig.setZeitplanAktiv(true);
-		konfig.setZeitplanAnzahlBahnen(4);
+		konfig.setAnzahlBahnen(4);
 		konfig.setZeitplanTurnierStartzeit("09:00");
 		assertThat(konfig.isDurchgangGleichmaessigAufgeteilt()).as("Default muss gleichmaessige Aufteilung sein").isTrue();
 		spielrundeNaechste.doRun();
@@ -215,7 +215,7 @@ public class FormuleXZeitplanUITest extends BaseCalcUITest {
 		var konfig = spielrundeNaechste.getKonfigurationSheet();
 		konfig.setSpielrundeSpielbahn(SpielrundeSpielbahn.N);
 		konfig.setZeitplanAktiv(true);
-		konfig.setZeitplanAnzahlBahnen(BAHNEN);
+		konfig.setAnzahlBahnen(BAHNEN);
 		konfig.setZeitplanTurnierStartzeit("09:00");
 		konfig.setDurchgangGleichmaessigAufteilen(false); // erzwingt Chunk-Aufteilung [3, 3, 1] mit einzeiligem letzten Block
 		spielrundeNaechste.doRun();
@@ -245,7 +245,7 @@ public class FormuleXZeitplanUITest extends BaseCalcUITest {
 		var konfig = spielrundeNaechste.getKonfigurationSheet();
 		konfig.setSpielrundeSpielbahn(SpielrundeSpielbahn.N);
 		konfig.setZeitplanAktiv(true);
-		konfig.setZeitplanAnzahlBahnen(BAHNEN);
+		konfig.setAnzahlBahnen(BAHNEN);
 		spielrundeNaechste.doRun();
 
 		XSpreadsheet runde1 = spielrundeNaechste.getXSpreadSheet();

@@ -15,6 +15,7 @@ import de.petanqueturniermanager.basesheet.meldeliste.TeamAnzeige;
 import de.petanqueturniermanager.konfigdialog.AuswahlConfigProperty;
 import de.petanqueturniermanager.konfigdialog.ConfigProperty;
 import de.petanqueturniermanager.konfigdialog.ConfigPropertyType;
+import de.petanqueturniermanager.konfigdialog.Dialoggruppe;
 import de.petanqueturniermanager.konfigdialog.HeaderFooterConfigProperty;
 
 /**
@@ -98,7 +99,8 @@ public class PoulePropertiesSpalte extends TeamAnzeigePropertiesSpalte implement
 
         KONFIG_PROPERTIES.add(((AuswahlConfigProperty) AuswahlConfigProperty.from(KONFIG_PROP_SPIELPLAN_MIT_BAHN)
                 .setDefaultVal("N").setDescription("config.desc.poule.spielplan.mit.bahnspalte"))
-                .addAuswahl("J", "Ja").addAuswahl("N", "Nein"));
+                .addAuswahl("J", "Ja").addAuswahl("N", "Nein")
+                .inDialog(Dialoggruppe.BAHNEN));
 
         KONFIG_PROPERTIES.add(ConfigProperty.from(ConfigPropertyType.COLOR, KONFIG_PROP_TAB_COLOR_POULE_VORRUNDE)
                 .setDefaultVal(SheetTabFarben.POULE_VORRUNDE)

@@ -6,7 +6,6 @@ package de.petanqueturniermanager.basesheet.spielrunde;
 import static de.petanqueturniermanager.helper.cellvalue.properties.ICommonProperties.TABLE_BORDER2;
 
 import java.util.List;
-import java.util.Set;
 
 import com.sun.star.container.XNamed;
 import com.sun.star.sheet.ConditionOperator;
@@ -33,14 +32,13 @@ import de.petanqueturniermanager.helper.sheet.EditierbaresZelleFormatHelper;
 import de.petanqueturniermanager.helper.sheet.RangeHelper;
 import de.petanqueturniermanager.helper.sheet.SheetMetadataHelper;
 import de.petanqueturniermanager.helper.sheet.rangedata.RangeData;
-import de.petanqueturniermanager.helper.sheet.rangedata.RowData;
 import de.petanqueturniermanager.model.TeamPaarung;
 import de.petanqueturniermanager.supermelee.SpielRundeNr;
 
 /**
  * Gemeinsame Implementierung der Rundenzeitplanung (Turnier-Startzeit-Feld, optionale
- * Durchgang-Aufteilung: Start-/Endzeiten pro Durchgang, optische Trennlinien, pro-Durchgang
- * neu beginnende Bahn-Nummerierung samt Duplikat-Prüfung) für Spielrunde-Sheets, die dieses
+ * Durchgang-Aufteilung: Start-/Endzeiten pro Durchgang, optische Trennlinien, Bahnbelegung je
+ * Durchgang samt Duplikat-Prüfung) für Spielrunde-Sheets, die dieses
  * Feature unterstützen.
  * <p>
  * Aktuell implementiert von {@code SchweizerAbstractSpielrundeSheet} (und darüber transitiv von
@@ -290,78 +288,48 @@ public interface IZeitplanSpielrundeSheet extends ISheet {
 	}
 
 	/**
-	 * Muss NACH dem Schreiben der Standard-Bahn-Nr-Spalte (fortlaufend 1..Anzahl Paarungen)
-	 * aufgerufen werden, da {@link #bahnNummerierungProDurchgang} diese gezielt ueberschreibt.
-	 * Freilos-Paarungen erhalten keine Bahn-Nummer.
+	 * Bahnbelegung der Runde für {@link SpielrundeHelper#datenErsteSpalte}: Bahnvorrat aus der Konfiguration,
+	 * Durchgänge (nur bei wirksamer Durchgang-Aufteilung) und Freilose. Jeder Durchgang belegt die Bahnen neu aus dem
+	 * Vorrat.
+	 *
+	 * @throws GenerateException wenn die Liste gesperrter Bahnen nicht lesbar ist
 	 */
-	default void bahnNummerierungProDurchgangFallsAktiv(List<TeamPaarung> paarungen) throws GenerateException {
-		List<Integer> bloecke = durchgangBloecke(paarungen);
-		if (bloecke.size() <= 1) {
-			return;
-		}
-		bahnNummerierungProDurchgang(bloecke, SpielrundeHelper.freilosIndizes(paarungen));
+	default BahnBelegung bahnBelegung(List<TeamPaarung> paarungen) throws GenerateException {
+		return new BahnBelegung(getKonfigurationSheet().getBahnVorrat(), durchgangBloecke(paarungen),
+				SpielrundeHelper.freilosIndizes(paarungen));
 	}
 
 	/**
-	 * Durchgang-Bloecke der Runde in Sheet-Zeilen (Index 0 = Durchgang 1). Freilos-Paarungen belegen
-	 * keine Bahn und zaehlen daher nicht zur Auslastung eines Durchgangs, siehe
-	 * {@link DurchgangAufteilungRechner#berechneZeilen}. Leer, wenn die Durchgang-Aufteilung nicht
+	 * Muss NACH {@link SpielrundeHelper#datenErsteSpalte} aufgerufen werden: Bei mehreren Durchgängen wiederholen sich
+	 * die Bahnen je Durchgang, die Duplikatprüfung gilt dann nur innerhalb eines Durchgangs. Eine von Hand gefüllte
+	 * Bahnspalte ({@link SpielrundeSpielbahn#L}) behält die Prüfung über die ganze Spalte.
+	 */
+	default void bahnNrDuplikatPruefungFallsDurchgaenge(BahnBelegung belegung) throws GenerateException {
+		if (belegung.hatMehrereDurchgaenge()
+				&& getKonfigurationSheet().getSpielrundeSpielbahn() != SpielrundeSpielbahn.L) {
+			bahnNrDuplikatPruefungProDurchgang(belegung.durchgaenge());
+		}
+	}
+
+	/**
+	 * Durchgang-Bloecke der Runde in Sheet-Zeilen (Index 0 = Durchgang 1). Ein Durchgang fasst so viele Partien, wie
+	 * freie Bahnen vorhanden sind. Freilos-Paarungen belegen keine Bahn und zaehlen daher nicht zur Auslastung eines
+	 * Durchgangs, siehe {@link DurchgangAufteilungRechner#berechneZeilen}. Leer, wenn die Durchgang-Aufteilung nicht
 	 * wirksam ist oder keine Paarungen vorhanden sind.
 	 */
-	private List<Integer> durchgangBloecke(List<TeamPaarung> paarungen) {
+	private List<Integer> durchgangBloecke(List<TeamPaarung> paarungen) throws GenerateException {
 		if (!getKonfigurationSheet().isDurchgangAufteilungWirksam() || paarungen.isEmpty()) {
 			return List.of();
 		}
+		int partienJeDurchgang = Math.max(1, getKonfigurationSheet().getBahnVorrat().anzahlFreieBahnen());
 		return DurchgangAufteilungRechner.berechneZeilen(paarungen.size(), SpielrundeHelper.freilosIndizes(paarungen),
-				getKonfigurationSheet().getZeitplanAnzahlBahnen(),
-				getKonfigurationSheet().isDurchgangGleichmaessigAufgeteilt());
-	}
-
-	/**
-	 * Bei aktiver Durchgang-Aufteilung beginnt die Bahn-Nummer in {@link #getBahnNrSpalte()} pro
-	 * Durchgang-Block neu bei 1 (physische Bahnen werden zwischen Durchgaengen wiederverwendet).
-	 * Ueberschreibt gezielt nur die Datenzeilen, die zuvor im Standard-Modus (fortlaufend
-	 * 1..Anzahl Paarungen) geschrieben wurden. Nur fuer die "nummerierten"
-	 * {@link SpielrundeSpielbahn}-Modi X/N sinnvoll — L (haendisch) und R (zufaellig) bleiben
-	 * unveraendert, diese Property ist unabhaengig von {@link SpielrundeSpielbahn} und veraendert
-	 * dessen bestehende Semantik nicht. Freilos-Paarungen belegen keine Bahn: ihre Zeile bleibt leer
-	 * und die Nummern im Durchgang laufen lueckenlos weiter.
-	 */
-	default void bahnNummerierungProDurchgang(List<Integer> bloecke, Set<Integer> freilosIndizes)
-			throws GenerateException {
-		SpielrundeSpielbahn modus = getKonfigurationSheet().getSpielrundeSpielbahn();
-		if (modus != SpielrundeSpielbahn.X && modus != SpielrundeSpielbahn.N) {
-			return;
-		}
-		RangeData rangeData = bahnNummernProDurchgang(bloecke, freilosIndizes);
-		Position startPos = Position.from(getBahnNrSpalte(), getErsteDatenZeile());
-		RangeHelper.from(this, rangeData.getRangePosition(startPos)).setDataInRange(rangeData);
-
-		bahnNrDuplikatPruefungProDurchgang(bloecke);
-	}
-
-	/** Bahn-Nummern je Durchgang-Block ab 1; Freilos-Zeilen bleiben leer und verbrauchen keine Nummer. */
-	static RangeData bahnNummernProDurchgang(List<Integer> bloecke, Set<Integer> freilosIndizes) {
-		RangeData rangeData = new RangeData();
-		int index = 0;
-		for (int groesse : bloecke) {
-			int bahnNr = 1;
-			for (int n = 0; n < groesse; n++, index++) {
-				RowData row = rangeData.addNewRow();
-				if (freilosIndizes.contains(index)) {
-					row.newEmpty();
-				} else {
-					row.newInt(bahnNr++);
-				}
-			}
-		}
-		return rangeData;
+				partienJeDurchgang, getKonfigurationSheet().isDurchgangGleichmaessigAufgeteilt());
 	}
 
 	/**
 	 * Die Standard-Bahn-Nr-Duplikatpruefung markiert doppelte Bahn-Nummern per bedingter
 	 * Formatierung rot — die COUNTIF-Formel prueft dabei ueber die GESAMTE Spalte. Da die
-	 * Bahn-Nummern bei aktiver Durchgang-Aufteilung pro Durchgang bewusst neu ab 1 beginnen
+	 * Bahn-Nummern bei aktiver Durchgang-Aufteilung pro Durchgang wiederkehren
 	 * (z.B. 1,2,3,1,2,3,1,2), wuerde diese Pruefung faelschlich jede Zeile als „doppelt" rot
 	 * einfaerben. Ersetzt die Pruefung durch eine pro Durchgang-Block skalierte Variante, die
 	 * Duplikate nur innerhalb desselben Durchgangs erkennt.

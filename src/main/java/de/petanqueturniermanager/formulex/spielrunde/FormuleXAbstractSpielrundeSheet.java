@@ -41,6 +41,7 @@ import de.petanqueturniermanager.basesheet.meldeliste.MeldeListeHelper;
 import de.petanqueturniermanager.basesheet.meldeliste.MeldelisteUuidIndex;
 import de.petanqueturniermanager.basesheet.meldeliste.TurnierSystem;
 import de.petanqueturniermanager.basesheet.meldeliste.WertungsTeilnehmer;
+import de.petanqueturniermanager.basesheet.spielrunde.BahnBelegung;
 import de.petanqueturniermanager.basesheet.spielrunde.ErgebnisBlattLayout;
 import de.petanqueturniermanager.basesheet.spielrunde.IZeitplanSpielrundeSheet;
 import de.petanqueturniermanager.basesheet.spielrunde.SpielrundeFooterHelper;
@@ -473,7 +474,6 @@ public abstract class FormuleXAbstractSpielrundeSheet extends SheetRunner implem
 
         teamPaarungenEinfuegen(paarungen);
         datenErsteSpalte(paarungen);
-        bahnNummerierungProDurchgangFallsAktiv(paarungen);
         datenformatieren();
         fehlerSpalteFormatieren();
         header();
@@ -541,9 +541,10 @@ public abstract class FormuleXAbstractSpielrundeSheet extends SheetRunner implem
         Integer headerColor = getKonfigurationSheet().getSpielRundeHeaderFarbe();
         Integer letzteZeile = letztePositionRechtsUnten().getZeile();
         SpielrundeSpielbahn spielrundeSpielbahn = getKonfigurationSheet().getSpielrundeSpielbahn();
+        BahnBelegung belegung = bahnBelegung(paarungen);
         spielrundeHelper.datenErsteSpalte(spielrundeSpielbahn, ERSTE_DATEN_ZEILE, letzteZeile, BAHN_NR_SPALTE,
-                ERSTE_HEADER_ZEILE, ZWEITE_HEADER_ZEILE, headerColor,
-                SpielrundeHelper.freilosIndizes(paarungen));
+                ERSTE_HEADER_ZEILE, headerColor, belegung);
+        bahnNrDuplikatPruefungFallsDurchgaenge(belegung);
     }
 
     private void datenformatieren() throws GenerateException {

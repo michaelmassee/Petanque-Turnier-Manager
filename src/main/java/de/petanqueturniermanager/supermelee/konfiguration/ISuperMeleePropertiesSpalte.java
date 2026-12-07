@@ -4,6 +4,7 @@
 
 package de.petanqueturniermanager.supermelee.konfiguration;
 
+import de.petanqueturniermanager.basesheet.konfiguration.IBahnVorratKonfiguration;
 import de.petanqueturniermanager.basesheet.konfiguration.IPropertiesSpalte;
 import de.petanqueturniermanager.basesheet.spielrunde.SpielrundeSpielbahn;
 import de.petanqueturniermanager.helper.cellstyle.SpielrundeHintergrundFarbeGeradeStyle;
@@ -11,7 +12,7 @@ import de.petanqueturniermanager.helper.cellstyle.SpielrundeHintergrundFarbeUnGe
 import de.petanqueturniermanager.supermelee.SpielRundeNr;
 import de.petanqueturniermanager.supermelee.SpielTagNr;
 
-public interface ISuperMeleePropertiesSpalte extends IPropertiesSpalte {
+public interface ISuperMeleePropertiesSpalte extends IPropertiesSpalte, IBahnVorratKonfiguration {
 
 	SpielTagNr getAktiveSpieltag();
 

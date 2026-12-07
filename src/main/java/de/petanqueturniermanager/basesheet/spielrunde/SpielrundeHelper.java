@@ -3,13 +3,14 @@ package de.petanqueturniermanager.basesheet.spielrunde;
 import static com.google.common.base.Preconditions.checkNotNull;
 
 import java.util.ArrayList;
-import java.util.Collections;
 import java.util.HashSet;
-import java.util.Iterator;
 import java.util.List;
 import java.util.Set;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
+
+import org.apache.logging.log4j.LogManager;
+import org.apache.logging.log4j.Logger;
 
 import com.sun.star.sheet.ConditionOperator;
 import com.sun.star.sheet.XSpreadsheet;
@@ -17,7 +18,7 @@ import com.sun.star.sheet.XSpreadsheetDocument;
 import com.sun.star.table.CellHoriJustify;
 import com.sun.star.table.CellVertJustify2;
 
-import de.petanqueturniermanager.helper.random.RandomSource;
+import de.petanqueturniermanager.basesheet.spielrunde.BahnSpaltenRechner.BahnSpalte;
 import de.petanqueturniermanager.exception.GenerateException;
 import de.petanqueturniermanager.helper.ISheet;
 import de.petanqueturniermanager.helper.i18n.I18n;
@@ -45,6 +46,8 @@ import de.petanqueturniermanager.model.TeamPaarung;
  */
 
 public class SpielrundeHelper {
+
+	private static final Logger LOGGER = LogManager.getLogger(SpielrundeHelper.class);
 
 	private static final int DEFAULT_HEADER_CHAR_HEIGHT = 14;
 	private static final int DEFAULT_NR_CHAR_HEIGHT = 16;
@@ -83,36 +86,20 @@ public class SpielrundeHelper {
 	}
 
 	/**
-	 * enweder einfach ein laufende nummer, oder jenachdem was in der konfig steht die Spielbahnnummer<br>
-	 * property getSpielrundeSpielbahn<br>
-	 * X = nur ein laufende paarungen nummer<br>
-	 * L = Spielbahn -> leere Spalte<br>
-	 * N = Spielbahn -> durchnumeriert<br>
-	 * R = Spielbahn -> random<br>
+	 * Schreibt die erste Spalte einer Spielrunde: je nach {@link SpielrundeSpielbahn} die laufende Paarungsnummer
+	 * ({@code X}), eine leere Bahnspalte zum Ausfüllen ({@code L}) oder die vergebenen Bahnen ({@code N} aufsteigend,
+	 * {@code R} zufällig) aus dem Bahnvorrat, siehe {@link BahnSpaltenRechner}. Reicht der Vorrat nicht, erscheint ein
+	 * Hinweis in der ProcessBox; die Runde wird trotzdem erzeugt.
 	 *
+	 * @param belegung Bahnvorrat, Durchgänge und Freilos-Zeilen (Freilose belegen keine Bahn)
 	 * @throws GenerateException
 	 */
 	public void datenErsteSpalte(SpielrundeSpielbahn spielrundeSpielbahnFlagAusKonfig, int erstZeile, int letzteZeile,
-			int nrSpalte, int headerZeile, int headerZeile2, Integer headerColor) throws GenerateException {
-		datenErsteSpalte(spielrundeSpielbahnFlagAusKonfig, erstZeile, letzteZeile, nrSpalte, headerZeile, headerZeile2,
-				headerColor, Set.of());
-	}
-
-	/**
-	 * Wie {@link #datenErsteSpalte(SpielrundeSpielbahn, int, int, int, int, int, Integer)}, zusätzlich bleiben die
-	 * Zeilen der Freilos-Paarungen ohne Bahn-/Paarungsnummer. Ein Freilos belegt keine Bahn, die Nummern der übrigen
-	 * Paarungen laufen lückenlos weiter.
-	 *
-	 * @param freilosIndizes 0-basierte Indizes (relativ zu {@code erstZeile}) der Freilos-Paarungen
-	 */
-	public void datenErsteSpalte(SpielrundeSpielbahn spielrundeSpielbahnFlagAusKonfig, int erstZeile, int letzteZeile,
-			int nrSpalte, int headerZeile, int headerZeile2, Integer headerColor, Set<Integer> freilosIndizes)
-			throws GenerateException {
+			int nrSpalte, int headerZeile, Integer headerColor, BahnBelegung belegung) throws GenerateException {
 
 		sheet.processBoxinfo("processbox.erste.spalte.daten.einfuegen");
 
 		Position posHeaderZelle1 = Position.from(nrSpalte, headerZeile);
-		//Position posHeaderZelle2 = Position.from(nrSpalte, headerZeile2);
 		Position posErsteDatenZelle = Position.from(nrSpalte, erstZeile);
 		Position posLetztDatenZelle = Position.from(nrSpalte, letzteZeile);
 		RangePosition rangeErsteSpalte = RangePosition.from(posErsteDatenZelle, posLetztDatenZelle);
@@ -122,6 +109,7 @@ public class SpielrundeHelper {
 		// spalte paarungen Nr oder Spielbahn-Nummer
 		// -------------------------
 		int anzPaarungen = letzteZeile - erstZeile + 1;
+		BahnSpalte bahnSpalte = BahnSpaltenRechner.berechne(spielrundeSpielbahnFlagAusKonfig, anzPaarungen, belegung);
 		ColumnProperties columnProperties = ColumnProperties.from().setVertJustify(CellVertJustify2.CENTER)
 				.setHoriJustify(CellHoriJustify.CENTER);
 		if (spielrundeSpielbahnFlagAusKonfig == SpielrundeSpielbahn.X) {
@@ -146,7 +134,8 @@ public class SpielrundeHelper {
 						.setComment(I18n.get("comment.spielbahn"));
 				sheet.getSheetHelper().setStringValueInCell(headerValue);
 			}
-			columnProperties.setWidth(nrSpaltenBreite(anzPaarungen, nrCharHeight, MIN_BREITE_BAHN));
+			columnProperties.setWidth(nrSpaltenBreite(Math.max(anzPaarungen, bahnSpalte.groessteNummer()), nrCharHeight,
+					MIN_BREITE_BAHN));
 			sheet.getSheetHelper().setColumnProperties(sheet, nrSpalte, columnProperties);
 		}
 
@@ -155,12 +144,12 @@ public class SpielrundeHelper {
 				CellProperties.from().setCharHeight(nrCharHeight).setBorder(BorderFactory.from().allThin().toBorder()));
 
 		// Daten
-		RangeData bahnNummern = switch (spielrundeSpielbahnFlagAusKonfig) {
-			case L -> leereBahnNummern(anzPaarungen);
-			case R -> zufaelligeBahnNummern(anzPaarungen, freilosIndizes);
-			case X, N -> fortlaufendeBahnNummern(anzPaarungen, freilosIndizes);
-		};
+		RangeData bahnNummern = bahnSpalte.daten();
 		RangeHelper.from(sheet, bahnNummern.getRangePosition(posErsteDatenZelle)).setDataInRange(bahnNummern);
+		if (bahnSpalte.anzahlUeberlauf() > 0) {
+			LOGGER.warn("Zu wenige freie Bahnen: {} Partien ohne Bahn aus dem Vorrat", bahnSpalte.anzahlUeberlauf());
+			sheet.processBoxinfo("processbox.bahnen.ueberlauf", bahnSpalte.anzahlUeberlauf());
+		}
 
 		// Formatiere Daten Spalte
 		// erste Spalte, mit prüfung auf doppelte nummer
@@ -186,13 +175,13 @@ public class SpielrundeHelper {
 	}
 
 	/**
-	 * Breite der Nummernspalte, damit auch die größte Nummer ({@code anzPaarungen}) in der Schriftgröße der Nummern
-	 * ganz sichtbar ist (sonst zeigt Calc ab zweistelligen Nummern „###“).
+	 * Breite der Nummernspalte, damit auch die größte Nummer in der Schriftgröße der Nummern ganz sichtbar ist (sonst
+	 * zeigt Calc ab zweistelligen Nummern „###“).
 	 *
 	 * @return Breite in 1/100 mm, mindestens {@code mindestBreite}
 	 */
-	static int nrSpaltenBreite(int anzPaarungen, int nrCharHeight, int mindestBreite) {
-		int ziffern = String.valueOf(Math.max(1, anzPaarungen)).length();
+	static int nrSpaltenBreite(int groessteNummer, int nrCharHeight, int mindestBreite) {
+		int ziffern = String.valueOf(Math.max(1, groessteNummer)).length();
 		int breite = (int) Math.round(ziffern * nrCharHeight * ZIFFERN_BREITE_JE_PUNKT) + RAND_NR_SPALTE;
 		return Math.max(mindestBreite, breite);
 	}
@@ -274,48 +263,6 @@ public class SpielrundeHelper {
 			bereiche.add(RangePosition.from(ergASpalte, blockStart, ergBSpalte, letzteZeile));
 		}
 		return bereiche;
-	}
-
-	/** Bahnnummern 1..n in Paarungsreihenfolge; Freilos-Zeilen bleiben leer und verbrauchen keine Nummer. */
-	static RangeData fortlaufendeBahnNummern(int anzPaarungen, Set<Integer> freilosIndizes) {
-		RangeData rangeData = new RangeData();
-		int bahnNr = 1;
-		for (int i = 0; i < anzPaarungen; i++) {
-			RowData row = rangeData.addNewRow();
-			if (freilosIndizes.contains(i)) {
-				row.newEmpty();
-			} else {
-				row.newInt(bahnNr++);
-			}
-		}
-		return rangeData;
-	}
-
-	/** Bahnnummern 1..n zufällig verteilt; Freilos-Zeilen bleiben leer und verbrauchen keine Nummer. */
-	static RangeData zufaelligeBahnNummern(int anzPaarungen, Set<Integer> freilosIndizes) {
-		long anzBahnen = IntStream.range(0, anzPaarungen).filter(i -> !freilosIndizes.contains(i)).count();
-		List<Integer> bahnNummern = IntStream.rangeClosed(1, (int) anzBahnen).boxed()
-				.collect(Collectors.toCollection(ArrayList::new));
-		Collections.shuffle(bahnNummern, RandomSource.asJavaRandom());
-		Iterator<Integer> gemischt = bahnNummern.iterator();
-		RangeData rangeData = new RangeData();
-		for (int i = 0; i < anzPaarungen; i++) {
-			RowData row = rangeData.addNewRow();
-			if (freilosIndizes.contains(i)) {
-				row.newEmpty();
-			} else {
-				row.newInt(gemischt.next());
-			}
-		}
-		return rangeData;
-	}
-
-	private static RangeData leereBahnNummern(int anzPaarungen) {
-		RangeData rangeData = new RangeData();
-		for (int i = 0; i < anzPaarungen; i++) {
-			rangeData.addNewRow().newEmpty();
-		}
-		return rangeData;
 	}
 
 	public void formatiereGeradeUngradeSpielpaarungen(ISheet iSheet, int startSpalte, int startZeile, int endSpalte,
