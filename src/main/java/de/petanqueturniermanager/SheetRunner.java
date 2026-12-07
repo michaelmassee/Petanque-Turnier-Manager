@@ -198,7 +198,7 @@ public abstract class SheetRunner extends Thread {
 				super.start();
 			}
 			case HINTERGRUNDLAUF_AKTIV -> {
-				logger.info("Warte auf Hintergrundlauf {} vor {}", koordinator.getRunnerName(),
+				logger.debug("Warte auf Hintergrundlauf {} vor {}", koordinator.getRunnerName(),
 						getClass().getSimpleName());
 				wartetAufHintergrundlauf = true;
 				super.start();
