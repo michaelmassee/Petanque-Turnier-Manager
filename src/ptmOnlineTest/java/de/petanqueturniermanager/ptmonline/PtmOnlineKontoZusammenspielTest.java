@@ -12,6 +12,7 @@ import org.junit.jupiter.api.Test;
 import de.petanqueturniermanager.onlinesync.PtmOnlineKonto;
 import de.petanqueturniermanager.onlinesync.PtmOnlineKontoErgebnis;
 import de.petanqueturniermanager.onlinesync.PtmOnlineKontoPruefung;
+import de.petanqueturniermanager.onlinesync.PtmOnlineZugang;
 
 /**
  * Kontoabfrage der Optionsseite „PTM Online“ gegen den lokal gestarteten Worker: Der Rechner erfährt, mit welchem
@@ -28,7 +29,8 @@ class PtmOnlineKontoZusammenspielTest extends BasePtmOnlineZusammenspielTest {
                 bestaetigt -> {
                     assertThat(bestaetigt.nachweis().konto())
                             .isEqualTo(new PtmOnlineKonto("PTM E2E", "E2E Leitung", "e2e-leitung@example.test"));
-                    assertThat(bestaetigt.nachweis().gehoertZu(server.apiKey())).isTrue();
+                    assertThat(bestaetigt.nachweis()
+                            .gehoertZu(new PtmOnlineZugang(server.apiKey(), server.baseUrl()))).isTrue();
                 });
     }
 

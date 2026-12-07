@@ -25,14 +25,15 @@ public record PtmOnlineKontoAnzeige(String konto, String schluessel, String stat
 	/**
 	 * Stand ohne neue Abfrage, aus den zuletzt bestätigten Angaben.
 	 *
-	 * @param nachweis zuletzt bestätigte Angaben oder {@code null}; passen sie nicht zum Schlüssel, gelten sie nicht
+	 * @param nachweis zuletzt bestätigte Angaben oder {@code null}; passen sie nicht zum Zugang (Schlüssel und
+	 *                 Server), gelten sie nicht
 	 */
-	public static PtmOnlineKontoAnzeige gespeicherterStand(String apiKey, boolean verbindungAktiv,
+	public static PtmOnlineKontoAnzeige gespeicherterStand(PtmOnlineZugang zugang, boolean verbindungAktiv,
 			PtmOnlineKontoNachweis nachweis) {
-		if (apiKey.isBlank()) {
+		if (zugang.ohneSchluessel()) {
 			return ohneKonto(I18n.get("ptmonline.optionen.status.getrennt"));
 		}
-		if (nachweis == null || !nachweis.gehoertZu(apiKey)) {
+		if (nachweis == null || !nachweis.gehoertZu(zugang)) {
 			return ohneKonto(I18n.get("ptmonline.optionen.status.nicht_geprueft"));
 		}
 		return bestaetigt(nachweis, verbindungAktiv);

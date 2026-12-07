@@ -43,6 +43,7 @@ import de.petanqueturniermanager.onlinesync.PtmOnlineKontoAnzeige;
 import de.petanqueturniermanager.onlinesync.PtmOnlineKontoErgebnis;
 import de.petanqueturniermanager.onlinesync.PtmOnlineKontoNachweis;
 import de.petanqueturniermanager.onlinesync.PtmOnlineKontoPruefung;
+import de.petanqueturniermanager.onlinesync.PtmOnlineZugang;
 
 /**
  * Event-Handler fuer die "PTM Online"-Seite unter Extras -&gt; Optionen.
@@ -137,17 +138,18 @@ public final class PtmOnlineOptionsEventHandler extends WeakBase implements XSer
 		registriereListener(container);
 
 		if (zugangsdaten.isConfigured()) {
-			starteKontoAbfrage(container, new KontoAbfrage(zugangsdaten.apiKey(), zugangsdaten.baseUrl(), false));
+			starteKontoAbfrage(container,
+					new KontoAbfrage(new PtmOnlineZugang(zugangsdaten.apiKey(), zugangsdaten.baseUrl()), false));
 		}
 	}
 
-	/** OK: Zugangsdaten speichern; für den gespeicherten Schlüssel bestätigte Kontoangaben gleich mit. */
+	/** OK: Zugangsdaten speichern; für den gespeicherten Zugang bestätigte Kontoangaben gleich mit. */
 	private void speichereAusOberflaeche(XWindow window) {
 		XControlContainer container = container(window);
-		String apiKey = getText(container, CTL_API_KEY_FELD);
+		PtmOnlineZugang zugang = zugangAusOberflaeche(container);
 		var speicher = speicher();
-		speicher.speichern(apiKey, getText(container, CTL_BASE_URL_FELD), istAktiv(container));
-		if (ausstehenderNachweis != null && ausstehenderNachweis.gehoertZu(apiKey)) {
+		speicher.speichern(zugang.apiKey(), zugang.baseUrl(), istAktiv(container));
+		if (ausstehenderNachweis != null && ausstehenderNachweis.gehoertZu(zugang)) {
 			speicher.speichereKontoNachweis(ausstehenderNachweis);
 		}
 		ausstehenderNachweis = null;
@@ -181,22 +183,10 @@ public final class PtmOnlineOptionsEventHandler extends WeakBase implements XSer
 		});
 	}
 
-	/** Eingetippter Schlüssel oder Haken „Verbindung aktiv“ geändert: Anzeige passend zum neuen Stand. */
+	/** Eingetippter Schlüssel, Server oder Haken „Verbindung aktiv“ geändert: Anzeige passend zum neuen Stand. */
 	private static void registriereAenderungsListener(XControlContainer container, Runnable aktion) {
-		XTextComponent apiKeyFeld = control(container, CTL_API_KEY_FELD, XTextComponent.class);
-		if (apiKeyFeld != null) {
-			apiKeyFeld.addTextListener(new XTextListener() {
-				@Override
-				public void textChanged(TextEvent event) {
-					aktion.run();
-				}
-
-				@Override
-				public void disposing(EventObject event) {
-					// nichts zu tun
-				}
-			});
-		}
+		registriereTextListener(container, CTL_API_KEY_FELD, aktion);
+		registriereTextListener(container, CTL_BASE_URL_FELD, aktion);
 		XCheckBox aktiv = control(container, CTL_AKTIV, XCheckBox.class);
 		if (aktiv != null) {
 			aktiv.addItemListener(new XItemListener() {
@@ -213,25 +203,43 @@ public final class PtmOnlineOptionsEventHandler extends WeakBase implements XSer
 		}
 	}
 
+	private static void registriereTextListener(XControlContainer container, String name, Runnable aktion) {
+		XTextComponent feld = control(container, name, XTextComponent.class);
+		if (feld == null) {
+			return;
+		}
+		feld.addTextListener(new XTextListener() {
+			@Override
+			public void textChanged(TextEvent event) {
+				aktion.run();
+			}
+
+			@Override
+			public void disposing(EventObject event) {
+				// nichts zu tun
+			}
+		});
+	}
+
 	/** Prüft die eingetragenen Zugangsdaten, auch wenn „Verbindung aktiv“ nicht angehakt ist (dann mit Hinweis). */
 	private void verbindungTesten(XControlContainer container) {
-		String apiKey = getText(container, CTL_API_KEY_FELD);
-		if (apiKey.isBlank()) {
+		PtmOnlineZugang zugang = zugangAusOberflaeche(container);
+		if (zugang.ohneSchluessel()) {
 			zeigeStandOhneAbfrage(container);
 			zeigeMeldung(MessageBoxTypeEnum.ERROR_OK, I18n.get("ptmonline.optionen.test.kein_apikey"));
 			return;
 		}
-		starteKontoAbfrage(container,
-				new KontoAbfrage(apiKey, getText(container, CTL_BASE_URL_FELD), true));
+		starteKontoAbfrage(container, new KontoAbfrage(zugang, true));
 	}
 
 	/**
 	 * Eine Kontoabfrage. Der Haken „Verbindung aktiv“ gehört bewusst nicht dazu: Er kann während der Abfrage
 	 * umgeschaltet werden, Anzeige und Meldung richten sich nach dem Stand beim Eintreffen der Antwort.
 	 *
+	 * @param zugang     abgefragter Schlüssel und Server; die Antwort gilt nur für genau diesen Zugang
 	 * @param mitMeldung Ergebnis zusätzlich als Meldungsfenster (Knopf „Verbindung testen“), nicht beim Öffnen der Seite
 	 */
-	private record KontoAbfrage(String apiKey, String baseUrl, boolean mitMeldung) {
+	private record KontoAbfrage(PtmOnlineZugang zugang, boolean mitMeldung) {
 	}
 
 	/**
@@ -242,7 +250,8 @@ public final class PtmOnlineOptionsEventHandler extends WeakBase implements XSer
 	private void starteKontoAbfrage(XControlContainer container, KontoAbfrage abfrage) {
 		zeige(container, standOhneAbfrage(container).mitStatus(I18n.get("ptmonline.optionen.test.laeuft")));
 		Thread worker = new Thread(() -> {
-			PtmOnlineKontoErgebnis ergebnis = PtmOnlineKontoPruefung.pruefe(abfrage.apiKey(), abfrage.baseUrl(),
+			PtmOnlineKontoErgebnis ergebnis = PtmOnlineKontoPruefung.pruefe(abfrage.zugang().apiKey(),
+					abfrage.zugang().baseUrl(),
 					Clock.systemUTC());
 			LoMainThread.post(context, () -> verarbeiteErgebnis(container, abfrage, ergebnis));
 		}, "PTM-Online-Kontoabfrage");
@@ -250,8 +259,8 @@ public final class PtmOnlineOptionsEventHandler extends WeakBase implements XSer
 	}
 
 	private void verarbeiteErgebnis(XControlContainer container, KontoAbfrage abfrage, PtmOnlineKontoErgebnis ergebnis) {
-		PtmOnlineKontoNachweis bisher = nachweisFuer(abfrage.apiKey());
-		uebernimm(abfrage.apiKey(), ergebnis);
+		PtmOnlineKontoNachweis bisher = nachweisFuer(abfrage.zugang());
+		uebernimm(abfrage.zugang(), ergebnis);
 		boolean aktiv = zeigeErgebnisAufSeite(container, abfrage, ergebnis, bisher);
 		if (abfrage.mitMeldung()) {
 			zeigeMeldung(ergebnis, aktiv);
@@ -266,7 +275,8 @@ public final class PtmOnlineOptionsEventHandler extends WeakBase implements XSer
 			PtmOnlineKontoErgebnis ergebnis, PtmOnlineKontoNachweis bisher) {
 		try {
 			boolean aktiv = istAktiv(container);
-			if (abfrage.apiKey().equals(getText(container, CTL_API_KEY_FELD))) {
+			// Schlüssel oder Server inzwischen geändert: die Antwort betrifft einen anderen Zugang als den angezeigten.
+			if (abfrage.zugang().equals(zugangAusOberflaeche(container))) {
 				zeige(container, PtmOnlineKontoAnzeige.nachAbfrage(ergebnis, aktiv, bisher));
 			}
 			return aktiv;
@@ -277,25 +287,27 @@ public final class PtmOnlineOptionsEventHandler extends WeakBase implements XSer
 	}
 
 	/**
-	 * Merkt sich das Ergebnis. Für den gespeicherten Schlüssel sofort im Speicher; für einen nur eingetippten Schlüssel
-	 * bis OK, damit Kontoangaben nie an einem anderen Schlüssel hängen.
+	 * Merkt sich das Ergebnis. Für den gespeicherten Zugang sofort im Speicher; für einen nur eingetippten Zugang bis
+	 * OK, damit Kontoangaben nie an einem anderen Schlüssel oder Server hängen.
 	 */
-	private void uebernimm(String apiKey, PtmOnlineKontoErgebnis ergebnis) {
+	private void uebernimm(PtmOnlineZugang zugang, PtmOnlineKontoErgebnis ergebnis) {
 		var speicher = speicher();
-		boolean gespeicherterSchluessel = apiKey.equals(speicher.laden().apiKey());
+		var gespeichert = speicher.laden();
+		boolean gespeicherterZugang = zugang
+				.equals(new PtmOnlineZugang(gespeichert.apiKey(), gespeichert.baseUrl()));
 		switch (ergebnis) {
 		case PtmOnlineKontoErgebnis.Bestaetigt bestaetigt -> {
-			if (gespeicherterSchluessel) {
+			if (gespeicherterZugang) {
 				speicher.speichereKontoNachweis(bestaetigt.nachweis());
 			} else {
 				ausstehenderNachweis = bestaetigt.nachweis();
 			}
 		}
 		case PtmOnlineKontoErgebnis.SchluesselUngueltig ungueltig -> {
-			if (gespeicherterSchluessel) {
+			if (gespeicherterZugang) {
 				speicher.speichereKontoNachweis(null);
 			}
-			if (ausstehenderNachweis != null && ausstehenderNachweis.gehoertZu(apiKey)) {
+			if (ausstehenderNachweis != null && ausstehenderNachweis.gehoertZu(zugang)) {
 				ausstehenderNachweis = null;
 			}
 		}
@@ -338,16 +350,20 @@ public final class PtmOnlineOptionsEventHandler extends WeakBase implements XSer
 	}
 
 	private PtmOnlineKontoAnzeige standOhneAbfrage(XControlContainer container) {
-		String apiKey = getText(container, CTL_API_KEY_FELD);
-		return PtmOnlineKontoAnzeige.gespeicherterStand(apiKey, istAktiv(container), nachweisFuer(apiKey));
+		PtmOnlineZugang zugang = zugangAusOberflaeche(container);
+		return PtmOnlineKontoAnzeige.gespeicherterStand(zugang, istAktiv(container), nachweisFuer(zugang));
 	}
 
-	/** Bestätigte Angaben zum Schlüssel: noch nicht gespeicherte zuerst, sonst die gespeicherten; sonst {@code null}. */
-	private PtmOnlineKontoNachweis nachweisFuer(String apiKey) {
-		if (ausstehenderNachweis != null && ausstehenderNachweis.gehoertZu(apiKey)) {
+	private static PtmOnlineZugang zugangAusOberflaeche(XControlContainer container) {
+		return new PtmOnlineZugang(getText(container, CTL_API_KEY_FELD), getText(container, CTL_BASE_URL_FELD));
+	}
+
+	/** Bestätigte Angaben zum Zugang: noch nicht gespeicherte zuerst, sonst die gespeicherten; sonst {@code null}. */
+	private PtmOnlineKontoNachweis nachweisFuer(PtmOnlineZugang zugang) {
+		if (ausstehenderNachweis != null && ausstehenderNachweis.gehoertZu(zugang)) {
 			return ausstehenderNachweis;
 		}
-		return speicher().ladeKontoNachweis().filter(nachweis -> nachweis.gehoertZu(apiKey)).orElse(null);
+		return speicher().ladeKontoNachweis().filter(nachweis -> nachweis.gehoertZu(zugang)).orElse(null);
 	}
 
 	private static void zeige(XControlContainer container, PtmOnlineKontoAnzeige anzeige) {

@@ -22,7 +22,8 @@ public final class PtmOnlineKontoPruefung {
 	public static PtmOnlineKontoErgebnis pruefe(String apiKey, String baseUrl, Clock uhr) {
 		try {
 			PtmOnlineKonto konto = new PtmOnlineApiClient(apiKey, baseUrl).holeKonto();
-			return new PtmOnlineKontoErgebnis.Bestaetigt(PtmOnlineKontoNachweis.von(apiKey, konto, uhr.instant()));
+			return new PtmOnlineKontoErgebnis.Bestaetigt(PtmOnlineKontoNachweis.von(new PtmOnlineZugang(apiKey, baseUrl), konto,
+					uhr.instant()));
 		} catch (PtmOnlineSchluesselUngueltigException e) {
 			logger.warn("PTM-Online lehnt den API-Schlüssel ab: {}", e.getMessage(), e);
 			return new PtmOnlineKontoErgebnis.SchluesselUngueltig(e.getMessage());

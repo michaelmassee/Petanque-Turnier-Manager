@@ -16,9 +16,11 @@ import de.petanqueturniermanager.helper.i18n.I18n;
 class PtmOnlineKontoAnzeigeTest {
 
 	private static final String SCHLUESSEL = "ptm_schluessel";
+	private static final String SERVER = "https://ptm.example.test";
+	private static final PtmOnlineZugang ZUGANG = new PtmOnlineZugang(SCHLUESSEL, SERVER);
 	private static final PtmOnlineKonto KONTO = new PtmOnlineKonto("Laptop Turnierleitung", "Anna Adler",
 			"anna@example.test");
-	private static final PtmOnlineKontoNachweis NACHWEIS = PtmOnlineKontoNachweis.von(SCHLUESSEL, KONTO,
+	private static final PtmOnlineKontoNachweis NACHWEIS = PtmOnlineKontoNachweis.von(ZUGANG, KONTO,
 			Instant.parse("2026-12-01T18:30:00Z"));
 
 	@BeforeEach
@@ -28,28 +30,29 @@ class PtmOnlineKontoAnzeigeTest {
 
 	@Test
 	void ohneSchluesselGetrennt() {
-		var anzeige = PtmOnlineKontoAnzeige.gespeicherterStand(" ", true, NACHWEIS);
+		var anzeige = PtmOnlineKontoAnzeige.gespeicherterStand(new PtmOnlineZugang(" ", SERVER), true, NACHWEIS);
 
 		assertThat(anzeige).isEqualTo(ohneKonto(I18n.get("ptmonline.optionen.status.getrennt")));
 	}
 
 	@Test
 	void ausgefuellterSchluesselOhneBestaetigungGiltAlsNichtGeprueft() {
-		var anzeige = PtmOnlineKontoAnzeige.gespeicherterStand(SCHLUESSEL, true, null);
+		var anzeige = PtmOnlineKontoAnzeige.gespeicherterStand(ZUGANG, true, null);
 
 		assertThat(anzeige).isEqualTo(ohneKonto(I18n.get("ptmonline.optionen.status.nicht_geprueft")));
 	}
 
 	@Test
 	void bestaetigteAngabenEinesAnderenSchluesselsWerdenNichtAngezeigt() {
-		var anzeige = PtmOnlineKontoAnzeige.gespeicherterStand("ptm_neuer_schluessel", true, NACHWEIS);
+		var anzeige = PtmOnlineKontoAnzeige.gespeicherterStand(new PtmOnlineZugang("ptm_neuer_schluessel", SERVER), true,
+				NACHWEIS);
 
 		assertThat(anzeige).isEqualTo(ohneKonto(I18n.get("ptmonline.optionen.status.nicht_geprueft")));
 	}
 
 	@Test
 	void gespeicherteAngabenZumSchluesselMitBestaetigungszeitpunkt() {
-		var anzeige = PtmOnlineKontoAnzeige.gespeicherterStand(SCHLUESSEL, true, NACHWEIS);
+		var anzeige = PtmOnlineKontoAnzeige.gespeicherterStand(ZUGANG, true, NACHWEIS);
 
 		assertThat(anzeige).isEqualTo(mitKonto(I18n.get("ptmonline.optionen.status.bestaetigt", zeitpunkt())));
 		assertThat(anzeige.konto()).isEqualTo("Anna Adler (anna@example.test)");
@@ -58,7 +61,7 @@ class PtmOnlineKontoAnzeigeTest {
 
 	@Test
 	void ohneHakenVerbindungAktivNichtAktivMitGespeichertenAngaben() {
-		var anzeige = PtmOnlineKontoAnzeige.gespeicherterStand(SCHLUESSEL, false, NACHWEIS);
+		var anzeige = PtmOnlineKontoAnzeige.gespeicherterStand(ZUGANG, false, NACHWEIS);
 
 		assertThat(anzeige).isEqualTo(mitKonto(I18n.get("ptmonline.optionen.status.nicht_aktiv", zeitpunkt())));
 	}
@@ -103,19 +106,27 @@ class PtmOnlineKontoAnzeigeTest {
 
 	@Test
 	void ohneNamenNurEmailOhneBezeichnungKeineSchluesselzeile() {
-		var nachweis = PtmOnlineKontoNachweis.von(SCHLUESSEL, new PtmOnlineKonto(null, " ", "anna@example.test"),
+		var nachweis = PtmOnlineKontoNachweis.von(ZUGANG, new PtmOnlineKonto(null, " ", "anna@example.test"),
 				Instant.EPOCH);
 
-		var anzeige = PtmOnlineKontoAnzeige.gespeicherterStand(SCHLUESSEL, true, nachweis);
+		var anzeige = PtmOnlineKontoAnzeige.gespeicherterStand(ZUGANG, true, nachweis);
 
 		assertThat(anzeige.konto()).isEqualTo("anna@example.test");
 		assertThat(anzeige.schluessel()).isEmpty();
 	}
 
 	@Test
-	void fingerabdruckIgnoriertUmgebendeLeerzeichen() {
-		assertThat(NACHWEIS.gehoertZu("  " + SCHLUESSEL + " ")).isTrue();
-		assertThat(NACHWEIS.schluesselFingerabdruck()).doesNotContain(SCHLUESSEL).hasSize(64);
+	void bestaetigteAngabenEinesAnderenServersWerdenNichtAngezeigt() {
+		var anzeige = PtmOnlineKontoAnzeige.gespeicherterStand(
+				new PtmOnlineZugang(SCHLUESSEL, "https://anderer.example.test"), true, NACHWEIS);
+
+		assertThat(anzeige).isEqualTo(ohneKonto(I18n.get("ptmonline.optionen.status.nicht_geprueft")));
+	}
+
+	@Test
+	void fingerabdruckIgnoriertUmgebendeLeerzeichenUndAbschliessendenSchraegstrich() {
+		assertThat(NACHWEIS.gehoertZu(new PtmOnlineZugang("  " + SCHLUESSEL + " ", " " + SERVER + "/ "))).isTrue();
+		assertThat(NACHWEIS.zugangFingerabdruck()).doesNotContain(SCHLUESSEL).hasSize(64);
 	}
 
 	private static String zeitpunkt() {

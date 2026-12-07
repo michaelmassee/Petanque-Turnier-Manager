@@ -22,6 +22,7 @@ import com.sun.star.util.XChangesBatch;
 
 import de.petanqueturniermanager.onlinesync.PtmOnlineKonto;
 import de.petanqueturniermanager.onlinesync.PtmOnlineKontoNachweis;
+import de.petanqueturniermanager.onlinesync.PtmOnlineZugang;
 
 /**
  * Speichert die PTM-Online-Zugangsdaten (API-Key, Basis-URL) und die zuletzt bestätigten Kontoangaben im
@@ -82,7 +83,7 @@ public final class LibreOfficePtmOnlineSpeicher {
 				// Ältere Konfigurationen ohne diese Option bleiben standardmäßig aktiv.
 				logger.debug("Property {} fehlt, Verbindung bleibt aktiv", PROP_VERBINDUNG_AKTIV, e);
 			}
-			return new Zugangsdaten(stringWert(props, PROP_API_KEY), baseUrl.isBlank() ? DEFAULT_BASE_URL : baseUrl, aktiv);
+			return new Zugangsdaten(stringWert(props, PROP_API_KEY), wirksameBaseUrl(baseUrl), aktiv);
 		} catch (Exception e) {
 			throw new IllegalStateException("PTM-Online-Zugangsdaten konnten nicht gelesen werden", e);
 		} finally {
@@ -94,7 +95,7 @@ public final class LibreOfficePtmOnlineSpeicher {
 		speichern(apiKey, baseUrl, true);
 	}
 
-	/** Bestätigte Kontoangaben eines anderen Schlüssels werden dabei verworfen. */
+	/** Bestätigte Kontoangaben eines anderen Zugangs (Schlüssel oder Server) werden dabei verworfen. */
 	public void speichern(String apiKey, String baseUrl, boolean verbindungAktiv) {
 		XPropertySet props = null;
 		try {
@@ -103,7 +104,8 @@ public final class LibreOfficePtmOnlineSpeicher {
 			props.setPropertyValue(PROP_API_KEY, neuerSchluessel);
 			props.setPropertyValue(PROP_BASE_URL, baseUrl == null ? "" : baseUrl);
 			props.setPropertyValue(PROP_VERBINDUNG_AKTIV, verbindungAktiv);
-			if (!stringWert(props, PROP_KONTO_SCHLUESSEL).equals(PtmOnlineKontoNachweis.fingerabdruck(neuerSchluessel))) {
+			String neuerZugang = new PtmOnlineZugang(neuerSchluessel, wirksameBaseUrl(baseUrl)).fingerabdruck();
+			if (!stringWert(props, PROP_KONTO_SCHLUESSEL).equals(neuerZugang)) {
 				schreibeKontoNachweis(props, null);
 			}
 			commit(props);
@@ -112,8 +114,13 @@ public final class LibreOfficePtmOnlineSpeicher {
 		} finally {
 			dispose(props);
 		}
-		PtmOnlineAktivierung.aktualisieren(context, new Zugangsdaten(apiKey == null ? "" : apiKey,
-				baseUrl == null || baseUrl.isBlank() ? DEFAULT_BASE_URL : baseUrl, verbindungAktiv));
+		PtmOnlineAktivierung.aktualisieren(context,
+				new Zugangsdaten(apiKey == null ? "" : apiKey, wirksameBaseUrl(baseUrl), verbindungAktiv));
+	}
+
+	/** Ohne eingetragene Basis-URL gilt der Standard-Server – wie beim Laden. */
+	private static String wirksameBaseUrl(String baseUrl) {
+		return baseUrl == null || baseUrl.isBlank() ? DEFAULT_BASE_URL : baseUrl;
 	}
 
 	/** Zuletzt von PTM-Online bestätigte Kontoangaben; leer, wenn nie bestätigt oder ungültig geworden. */
@@ -166,7 +173,7 @@ public final class LibreOfficePtmOnlineSpeicher {
 	private static void schreibeKontoNachweis(XPropertySet props, PtmOnlineKontoNachweis nachweis)
 			throws com.sun.star.uno.Exception {
 		boolean vorhanden = nachweis != null;
-		props.setPropertyValue(PROP_KONTO_SCHLUESSEL, vorhanden ? nachweis.schluesselFingerabdruck() : "");
+		props.setPropertyValue(PROP_KONTO_SCHLUESSEL, vorhanden ? nachweis.zugangFingerabdruck() : "");
 		props.setPropertyValue(PROP_KONTO_BEZEICHNUNG, vorhanden ? nachweis.konto().schluesselBezeichnung() : "");
 		props.setPropertyValue(PROP_KONTO_NAME, vorhanden ? nachweis.konto().name() : "");
 		props.setPropertyValue(PROP_KONTO_EMAIL, vorhanden ? nachweis.konto().email() : "");
