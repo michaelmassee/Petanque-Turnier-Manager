@@ -99,6 +99,11 @@ class PtmOnlineSupermeleeZusammenspielTest extends BasePtmOnlineZusammenspielTes
         assertThat(spieltagNr).isEqualTo(2);
         assertThat(online.turnier(spieltag1).get("documentManaged").getAsBoolean())
                 .as("neuer Spieltag trennt Spieltag 1 online").isFalse();
+        assertThat(online.turnier(spieltag1).get("status").getAsString())
+                .as("neuer Spieltag schließt Spieltag 1 online ab").isEqualTo("finished");
+        String anmeldungSpieltag1 = online.anmeldungen(spieltag1).getFirst().get("id").getAsString();
+        assertThat(online.vornameSetzenVersuchen(spieltag1, anmeldungSpieltag1, "Nachher"))
+                .as("abgeschlossener Spieltag ist online nicht mehr bearbeitbar").isEqualTo(409);
         assertThat(new PtmOnlineRegistrationMapping(wkingSpreadsheet, system, 1).getTournamentId())
                 .as("Sync-Blatt von Spieltag 1 archiviert").isEmpty();
 
