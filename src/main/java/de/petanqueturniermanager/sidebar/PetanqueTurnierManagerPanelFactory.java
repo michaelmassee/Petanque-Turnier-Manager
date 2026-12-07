@@ -58,7 +58,7 @@ public class PetanqueTurnierManagerPanelFactory implements XUIElementFactory, XS
 	private final XComponentContext xContext;
 
 	public PetanqueTurnierManagerPanelFactory(final XComponentContext xContext) {
-		logger.info("PetanqueTurnierManagerPanelFactory konstruiert");
+		logger.debug("PetanqueTurnierManagerPanelFactory konstruiert");
 		this.xContext = xContext;
 		PetanqueTurnierMngrSingleton.init(xContext);
 	}
@@ -66,7 +66,7 @@ public class PetanqueTurnierManagerPanelFactory implements XUIElementFactory, XS
 	@Override
 	public XUIElement createUIElement(final String sResourceURL, final PropertyValue[] aArgumentList)
 			throws NoSuchElementException, IllegalArgumentException {
-		logger.info("createUIElement: {}", sResourceURL);
+		logger.debug("createUIElement: {}", sResourceURL);
 
 		if (!sResourceURL.startsWith(URL_PREFIX)) {
 			throw new NoSuchElementException(sResourceURL, this);
