@@ -47,12 +47,13 @@ import de.petanqueturniermanager.sidebar.BaseSidebarContent;
 import de.petanqueturniermanager.sidebar.GuiFactory;
 import de.petanqueturniermanager.sidebar.layout.AusblendbaresControlLayout;
 import de.petanqueturniermanager.sidebar.layout.ControlLayout;
+import de.petanqueturniermanager.sidebar.layout.TextKuerzendesLayout;
 
 /**
  * Inhalt des Panels „PTM-Online“: Verbindung, letzte Übertragung und Status des Online-Turniers, dazu was gerade im
  * Hintergrund läuft, der letzte nennenswerte Vorgang sowie Störungen und ein angehaltener Versand
  * ({@link PtmOnlineAktivitaeten}). Bei Log-Level {@code debug} zusätzlich die letzten Protokolleinträge. Zeilen ohne
- * Inhalt sind ausgeblendet.
+ * Inhalt sind ausgeblendet; zu lange Zeilen werden mit „…“ gekürzt, der volle Text steht im Tooltip.
  * <p>
  * Maßgeblich ist das Dokument dieser Sidebar (bei Supermelee der aktive Spieltag), nie der UI-Fokus – bei mehreren
  * offenen Turnieren zeigt jede Sidebar ihr eigenes Dokument.
@@ -75,7 +76,8 @@ public class PtmOnlineSidebarContent extends BaseSidebarContent {
     /** Bündelt Statusänderungen zu einer Aktualisierung auf dem Main-Thread. */
     private final AtomicBoolean aktualisierungGeplant = new AtomicBoolean();
 
-    private record AusblendbareZeile(XFixedText label, AusblendbaresControlLayout layout) {
+    /** Zeile mit gekürztem Text (voller Text im Tooltip), die sich ausblenden lässt. */
+    private record AusblendbareZeile(TextKuerzendesLayout text, AusblendbaresControlLayout sichtbarkeit) {
     }
 
     /**
@@ -132,11 +134,12 @@ public class PtmOnlineSidebarContent extends BaseSidebarContent {
         getLayout().addLayout(new ControlLayout(verbindungCtrl), 1);
         List<AusblendbareZeile> neu = new ArrayList<>();
         for (Optional<String> text : zeilen.ausblendbare()) {
-            XControl ctrl = neuesLabel(text.orElse(""));
+            XControl ctrl = neuesLabel("");
             if (ctrl != null) {
-                var zeile = new AusblendbareZeile(Lo.qi(XFixedText.class, ctrl),
-                        new AusblendbaresControlLayout(ctrl, text.isPresent()));
-                getLayout().addLayout(zeile.layout(), 1);
+                var sichtbarkeit = new AusblendbaresControlLayout(ctrl, text.isPresent());
+                var zeile = new AusblendbareZeile(new TextKuerzendesLayout(ctrl, sichtbarkeit), sichtbarkeit);
+                zeile.text().setText(text.orElse(""));
+                getLayout().addLayout(zeile.text(), 1);
                 neu.add(zeile);
             }
         }
@@ -209,8 +212,8 @@ public class PtmOnlineSidebarContent extends BaseSidebarContent {
 
     /** Setzt den Text einer ausblendbaren Zeile; liefert, ob sich ihre Sichtbarkeit geändert hat. */
     private static boolean zeileAktualisieren(AusblendbareZeile zeile, Optional<String> text) {
-        zeile.label().setText(text.orElse(""));
-        return zeile.layout().setSichtbar(text.isPresent());
+        zeile.text().setText(text.orElse(""));
+        return zeile.sichtbarkeit().setSichtbar(text.isPresent());
     }
 
     /** Anzeige für das Dokument dieser Sidebar. */
