@@ -28,8 +28,8 @@ Poule kennt nur `Spielplan Bahnspalte` (J/N) und nutzt keinen Vorrat.
 
 | Property | Typ / Default | Bedeutung |
 |---|---|---|
-| `Anzahl Bahnen` | Integer / `0` | Bahnen des Geländes (1..N). `0` = kein Vorrat, Bahnen lückenlos ab 1 wie bisher. |
-| `Gesperrte Bahnen` | Text / leer | Bahnen, die nie belegt werden, z. B. `4, 11, 20-22`. Trenner: Komma, Semikolon oder Leerraum. Nummern über N werden ignoriert. |
+| `Anzahl Bahnen` | Integer / `0` | Bahnen des Geländes (1..N). `0` = kein Vorrat, Bahnen fortlaufend ab 1 (gesperrte Bahnen werden übersprungen). |
+| `Gesperrte Bahnen` | Text / leer | Bahnen, die nie belegt werden, z. B. `4, 11, 20-22`. Trenner: Komma, Semikolon oder Leerraum. Mit Vorrat werden Nummern über N ignoriert; ohne Vorrat gilt die Liste ebenfalls. |
 
 Definiert in `IBahnVorratKonfiguration`, registriert über `BasePropertiesSpalte.addBahnVorratProps`
 in Schweizer (und darüber Maastrichter), Formule X, Supermêlée, KO und JGJ.

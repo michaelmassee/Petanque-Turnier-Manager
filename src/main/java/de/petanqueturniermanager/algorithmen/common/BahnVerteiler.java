@@ -16,7 +16,8 @@ import de.petanqueturniermanager.helper.random.RandomSource;
 /**
  * Verteilt die Partien einer Runde (bzw. eines Durchgangs) auf die Bahnen eines {@link BahnVorrat}.
  * <ul>
- * <li><b>Kein Vorrat</b> ({@code anzahlBahnen == 0}): Bahnen {@code 1..n} wie bisher.</li>
+ * <li><b>Kein Vorrat</b> ({@code anzahlBahnen == 0}): Bahnen fortlaufend ab 1, gesperrte Bahnen werden
+ * übersprungen. Ohne Sperrliste also {@code 1..n} wie bisher.</li>
  * <li><b>Weniger Partien als freie Bahnen</b>: Die Partien werden gleichmäßig über das ganze Gelände
  * {@code 1..anzahlBahnen} gespreizt. Jede ideale Position wird auf die nächstgelegene freie, noch unbelegte Bahn
  * verschoben (bei Gleichstand die kleinere), damit zwischen den Spielen wirklich Platz bleibt. Beispiel: 6 Partien
@@ -59,7 +60,7 @@ public final class BahnVerteiler {
 	public static BahnVergabe aufsteigend(BahnVorrat vorrat, int anzPartien) {
 		checkArgument(anzPartien >= 0, "anzPartien darf nicht negativ sein");
 		if (!vorrat.istAktiv()) {
-			return new BahnVergabe(fortlaufend(1, anzPartien), 0);
+			return new BahnVergabe(fortlaufendOhneGesperrte(vorrat, anzPartien), 0);
 		}
 		List<Integer> freie = vorrat.freieBahnen();
 		if (anzPartien >= freie.size()) {
@@ -115,6 +116,12 @@ public final class BahnVerteiler {
 			return darunter;
 		}
 		return ideal - darunter <= darueber - ideal ? darunter : darueber;
+	}
+
+	/** Ohne Vorrat: ab Bahn 1 aufwärts, jede gesperrte Bahn wird übersprungen. */
+	private static List<Integer> fortlaufendOhneGesperrte(BahnVorrat vorrat, int anzahl) {
+		return IntStream.iterate(1, bahn -> bahn + 1).filter(bahn -> !vorrat.gesperrteBahnen().contains(bahn))
+				.limit(anzahl).boxed().toList();
 	}
 
 	private static List<Integer> fortlaufend(int start, int anzahl) {

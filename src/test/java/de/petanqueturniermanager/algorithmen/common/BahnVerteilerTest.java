@@ -28,6 +28,22 @@ class BahnVerteilerTest {
 	}
 
 	@Test
+	void ohneVorrat_ueberspringtGesperrteBahnen() {
+		var vergabe = BahnVerteiler.aufsteigend(BahnVorrat.von(0, "1,3"), 8);
+
+		assertThat(vergabe.bahnen()).containsExactly(2, 4, 5, 6, 7, 8, 9, 10);
+		assertThat(vergabe.hatUeberlauf()).isFalse();
+	}
+
+	@Test
+	void zufaellig_ohneVorrat_belegtKeineGesperrteBahn() {
+		RandomSource.setSeed(42L);
+		var vergabe = BahnVerteiler.zufaellig(BahnVorrat.von(0, "1,3"), 8);
+
+		assertThat(vergabe.bahnen()).containsExactlyInAnyOrder(2, 4, 5, 6, 7, 8, 9, 10);
+	}
+
+	@Test
 	void issueBeispiel_sechsPartienAufZehnBahnen() {
 		var vergabe = BahnVerteiler.aufsteigend(BahnVorrat.von(10, ""), 6);
 

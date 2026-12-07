@@ -14,16 +14,16 @@ import java.util.stream.IntStream;
 /**
  * Die auf dem Gelände vorhandenen Bahnen: {@code 1..anzahlBahnen} ohne die gesperrten Bahnen.
  * <p>
- * {@code anzahlBahnen == 0} bedeutet „kein Bahnvorrat konfiguriert“: Die Bahnen werden dann wie bisher
- * lückenlos ab 1 vergeben (siehe {@link BahnVerteiler}). Gesperrte Bahnen oberhalb von {@code anzahlBahnen}
- * spielen keine Rolle.
+ * {@code anzahlBahnen == 0} bedeutet „kein Bahnvorrat konfiguriert“: Die Bahnen werden dann fortlaufend ab 1
+ * vergeben, gesperrte Bahnen werden dabei übersprungen (siehe {@link BahnVerteiler}). Mit Vorrat spielen gesperrte
+ * Bahnen oberhalb von {@code anzahlBahnen} keine Rolle.
  *
  * @param anzahlBahnen    Anzahl vorhandener Bahnen, 0 = kein Vorrat
  * @param gesperrteBahnen Bahnen, die nie belegt werden
  */
 public record BahnVorrat(int anzahlBahnen, SortedSet<Integer> gesperrteBahnen) {
 
-	/** Kein Bahnvorrat konfiguriert: Vergabe lückenlos ab 1. */
+	/** Kein Bahnvorrat und keine gesperrten Bahnen: Vergabe lückenlos ab 1. */
 	public static final BahnVorrat OHNE = new BahnVorrat(0, Collections.emptySortedSet());
 
 	public BahnVorrat {
