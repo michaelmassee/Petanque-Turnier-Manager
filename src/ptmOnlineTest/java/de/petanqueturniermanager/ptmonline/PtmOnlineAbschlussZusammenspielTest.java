@@ -31,11 +31,12 @@ class PtmOnlineAbschlussZusammenspielTest extends BasePtmOnlineZusammenspielTest
     private static final String EREIGNIS_ENDRANGLISTE = "tournament_ranking_published";
 
     @Test
-    void privatesTurnierAktiviertDenFreigabelinkUndBenachrichtigtDieTeilnehmer() throws Exception {
+    void privatesTurnierBenachrichtigtDieTeilnehmerUeberDenFreigabelink() throws Exception {
         rundeMitErgebnissenEinrichten();
         online.sichtbarkeitSetzen(turnierId, "private");
         TournamentSyncClient client = new TournamentSyncClient(server.baseUrl(), server.apiKey());
-        assertThat(client.holeFreigabe(turnierId).fehlt()).as("privat, Freigabelink fehlt").isTrue();
+        assertThat(client.holeFreigabe(turnierId)).as("privat, Freigabelink sofort aktiv (E-44)")
+                .isEqualTo(new TournamentSyncClient.Freigabe(true, true));
 
         PtmOnlineAbschlussRunner runner = new PtmOnlineAbschlussRunner(wkingSpreadsheet, system, spieltagNr);
         starteUndWarte(runner);
@@ -43,7 +44,7 @@ class PtmOnlineAbschlussZusammenspielTest extends BasePtmOnlineZusammenspielTest
         assertThat(runner.isLetzterLaufFehlgeschlagen()).as("Abschluss ohne Fehler").isFalse();
         assertThat(online.turnier(turnierId).get("status").getAsString()).as("online abgeschlossen")
                 .isEqualTo("finished");
-        assertThat(client.holeFreigabe(turnierId)).as("Freigabelink aktiviert")
+        assertThat(client.holeFreigabe(turnierId)).as("Freigabelink bleibt aktiv")
                 .isEqualTo(new TournamentSyncClient.Freigabe(true, true));
         assertThat(online.postfach(SPIELERKONTO)).as("Teilnehmer über die Endrangliste benachrichtigt")
                 .anySatisfy(nachricht -> assertThat(istEndranglisteDiesesTurniers(nachricht)).isTrue());
