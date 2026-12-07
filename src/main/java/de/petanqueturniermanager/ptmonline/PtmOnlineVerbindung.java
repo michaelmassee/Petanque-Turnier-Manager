@@ -5,6 +5,7 @@ package de.petanqueturniermanager.ptmonline;
 
 import java.time.Duration;
 import java.util.Optional;
+import java.util.function.Supplier;
 
 import org.jspecify.annotations.Nullable;
 
@@ -43,13 +44,25 @@ record PtmOnlineVerbindung(LibreOfficePtmOnlineSpeicher.Zugangsdaten config, Mel
      */
     static Optional<PtmOnlineVerbindung> ermitteln(WorkingSpreadsheet ws, TurnierSystem ts) throws GenerateException {
         if (!de.petanqueturniermanager.comp.PtmOnlineAktivierung.istAktiv()) return Optional.empty();
-        Integer spieltagNr = SpieltagKontext.aktiverSpieltagOderNull(ws, ts);
+        return fuerSpieltag(ws, ts, SpieltagKontext.aktiverSpieltagOderNull(ws, ts),
+                () -> new LibreOfficePtmOnlineSpeicher(ws.getxContext()).laden());
+    }
+
+    /**
+     * Wie {@link #ermitteln(WorkingSpreadsheet, TurnierSystem)}, aber für einen bestimmten (nicht unbedingt aktiven)
+     * Spieltag und mit vorgegebenen Zugangsdaten.
+     *
+     * @param zugangsdaten werden erst gelesen, wenn eine Bindung besteht
+     */
+    static Optional<PtmOnlineVerbindung> fuerSpieltag(WorkingSpreadsheet ws, TurnierSystem ts,
+            @Nullable Integer spieltagNr, Supplier<LibreOfficePtmOnlineSpeicher.Zugangsdaten> zugangsdaten)
+            throws GenerateException {
         PtmOnlineRegistrationMapping mapping = new PtmOnlineRegistrationMapping(ws, ts, spieltagNr);
         Optional<String> tournamentId = mapping.getTournamentId();
         if (tournamentId.isEmpty()) {
             return Optional.empty();
         }
-        var config = new LibreOfficePtmOnlineSpeicher(ws.getxContext()).laden();
+        LibreOfficePtmOnlineSpeicher.Zugangsdaten config = zugangsdaten.get();
         if (!config.isConfigured()) {
             return Optional.empty();
         }

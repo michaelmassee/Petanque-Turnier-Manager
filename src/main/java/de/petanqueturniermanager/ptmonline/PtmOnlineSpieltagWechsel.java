@@ -20,6 +20,9 @@ import de.petanqueturniermanager.exception.GenerateException;
 import de.petanqueturniermanager.helper.i18n.I18n;
 import de.petanqueturniermanager.helper.msgbox.MessageBox;
 import de.petanqueturniermanager.helper.msgbox.MessageBoxTypeEnum;
+import de.petanqueturniermanager.helper.sheetsync.NachziehModus;
+import de.petanqueturniermanager.helper.sheetsync.SheetSyncNachzieher;
+import de.petanqueturniermanager.ptmonline.auftrag.AuftragsBestand;
 import de.petanqueturniermanager.spielerdb.MeldelisteZiel;
 import de.petanqueturniermanager.spielerdb.MeldelisteZielFactory;
 
@@ -29,7 +32,11 @@ import de.petanqueturniermanager.spielerdb.MeldelisteZielFactory;
  * Spieltag muss mit einem neuen Online-Turnier verbunden werden. Scheitert Abschluss oder Trennen online (z.&nbsp;B. kein
  * Netz), wird trotzdem lokal archiviert und gewarnt – PTM-Online blockiert den Turnierbetrieb nie.
  * <p>
- * Läuft synchron im SheetRunner des neuen Spieltags.
+ * Zweistufig, beides synchron im SheetRunner des neuen Spieltags: {@link #erfasseEndstaende} erfasst den vollständigen
+ * Endstand, solange der bisherige Spieltag noch aktiv ist (seine Rangliste lässt sich nur dann nachziehen);
+ * {@link #trenneVorherigeSpieltage} sendet ihn nach dem Wechsel, schließt ab und trennt. Ohne die Erfassung stünde
+ * online der Stand der letzten Hintergrundübertragung – ein Wechsel direkt nach dem letzten Ergebnis schlösse dann mit
+ * veraltetem Endstand ab.
  */
 public final class PtmOnlineSpieltagWechsel {
 
@@ -44,16 +51,87 @@ public final class PtmOnlineSpieltagWechsel {
     }
 
     /**
-     * Schließt alle noch verbundenen Spieltage vor {@code neuerSpieltag} online ab, trennt sie und weist auf das
-     * Neu-Verbinden hin.
+     * Ergebnis der Endstand-Erfassung.
+     *
+     * @param fehler je Spieltag, dessen Endstand nicht erfasst werden konnte, der Grund; er wird dann nicht
+     *               abgeschlossen, sonst stünde online ein veralteter Endstand
      */
-    public static void trenneVorherigeSpieltage(WorkingSpreadsheet ws, int neuerSpieltag) throws GenerateException {
+    public record Endstaende(Map<Integer, String> fehler) {
+
+        static final Endstaende KEINE = new Endstaende(Map.of());
+
+        public Endstaende {
+            fehler = Map.copyOf(fehler);
+        }
+    }
+
+    /**
+     * Erfasst den vollständigen Endstand aller noch verbundenen Spieltage vor {@code neuerSpieltag}. Muss vor dem
+     * Wechsel laufen, solange der bisherige Spieltag noch aktiv ist.
+     */
+    public static Endstaende erfasseEndstaende(WorkingSpreadsheet ws, int neuerSpieltag) throws GenerateException {
+        if (!de.petanqueturniermanager.comp.PtmOnlineAktivierung.istAktiv()) {
+            return Endstaende.KEINE;
+        }
+        return erfasseEndstaende(ws, neuerSpieltag, new LibreOfficePtmOnlineSpeicher(ws.getxContext()).laden());
+    }
+
+    static Endstaende erfasseEndstaende(WorkingSpreadsheet ws, int neuerSpieltag,
+            LibreOfficePtmOnlineSpeicher.Zugangsdaten config) throws GenerateException {
+        Map<Integer, PtmOnlineVerbindung> verbindungen = new LinkedHashMap<>();
+        for (int spieltag = 1; spieltag < neuerSpieltag; spieltag++) {
+            Optional<PtmOnlineVerbindung> verbindung = PtmOnlineVerbindung.fuerSpieltag(ws, TurnierSystem.SUPERMELEE,
+                    spieltag, () -> config);
+            if (verbindung.isPresent()) {
+                verbindungen.put(spieltag, verbindung.get());
+            }
+        }
+        if (verbindungen.isEmpty()) {
+            return Endstaende.KEINE;
+        }
+        Map<Integer, String> fehler = new LinkedHashMap<>();
+        try {
+            SheetSyncNachzieher.get().zieheNach(ws, NachziehModus.NUR_VORHANDENE);
+        } catch (GenerateException e) {
+            logger.warn("PTM-Online: Rangliste vor dem Spieltagwechsel nicht nachgezogen", e);
+            verbindungen.keySet().forEach(spieltag -> fehler.put(spieltag, e.getMessage()));
+            return new Endstaende(fehler);
+        }
+        verbindungen.forEach((spieltag, verbindung) -> erfasseEndstand(ws, spieltag, verbindung)
+                .ifPresent(grund -> fehler.put(spieltag, grund)));
+        return new Endstaende(fehler);
+    }
+
+    /** @return Grund, wenn der Endstand nicht erfasst werden konnte */
+    private static Optional<String> erfasseEndstand(WorkingSpreadsheet ws, int spieltag,
+            PtmOnlineVerbindung verbindung) {
+        try {
+            AuftragsBestand bestand = PtmOnlineAuftraege.bestand(ws, verbindung.mapping(), spieltag);
+            PtmOnlineEndstandErfassung.erfasse(ws, TurnierSystem.SUPERMELEE, verbindung, bestand,
+                    verbindung.gebundenerClient());
+            return Optional.empty();
+        } catch (GenerateException e) {
+            logger.warn("PTM-Online: Endstand von Spieltag {} nicht erfasst", spieltag, e);
+            return Optional.of(e.getMessage());
+        } catch (InterruptedException e) {
+            logger.warn("PTM-Online: Erfassen des Endstands von Spieltag {} abgebrochen", spieltag, e);
+            return Optional.of(I18n.get("msg.text.verarbeitung.abgebrochen"));
+        }
+    }
+
+    /**
+     * Sendet die erfassten Endstände, schließt alle noch verbundenen Spieltage vor {@code neuerSpieltag} online ab,
+     * trennt sie und weist auf das Neu-Verbinden hin.
+     */
+    public static void trenneVorherigeSpieltage(WorkingSpreadsheet ws, int neuerSpieltag, Endstaende endstaende)
+            throws GenerateException {
         if (!de.petanqueturniermanager.comp.PtmOnlineAktivierung.istAktiv()) return;
-        trenneVorherigeSpieltage(ws, neuerSpieltag, new LibreOfficePtmOnlineSpeicher(ws.getxContext()).laden());
+        trenneVorherigeSpieltage(ws, neuerSpieltag, new LibreOfficePtmOnlineSpeicher(ws.getxContext()).laden(),
+                endstaende);
     }
 
     static void trenneVorherigeSpieltage(WorkingSpreadsheet ws, int neuerSpieltag,
-            LibreOfficePtmOnlineSpeicher.Zugangsdaten config) throws GenerateException {
+            LibreOfficePtmOnlineSpeicher.Zugangsdaten config, Endstaende endstaende) throws GenerateException {
         List<Integer> getrennt = new ArrayList<>();
         List<Integer> abgeschlossen = new ArrayList<>();
         List<String> warnungen = new ArrayList<>();
@@ -63,7 +141,9 @@ public final class PtmOnlineSpieltagWechsel {
             if (mapping.getTournamentId().isEmpty()) {
                 continue;
             }
-            Abschluss abschluss = onlineAbschliessen(ws, config, mapping, spieltag);
+            String erfassungsFehler = endstaende.fehler().get(spieltag);
+            Abschluss abschluss = erfassungsFehler == null ? onlineAbschliessen(ws, config, mapping, spieltag)
+                    : abschlussFehlgeschlagen(spieltag, erfassungsFehler);
             if (abschluss.erfolgt()) {
                 abgeschlossen.add(spieltag);
             }

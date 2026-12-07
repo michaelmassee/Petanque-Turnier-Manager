@@ -172,6 +172,9 @@ public class MeldeListeSheet_NeuerSpieltag extends SheetRunner implements IMelde
 
 	public void naechsteSpieltag() throws GenerateException {
 		int anzSpieltage = countAnzSpieltageInMeldeliste();
+		// Solange der bisherige Spieltag noch aktiv ist: nur jetzt steht seine Rangliste vollständig nachgezogen bereit.
+		PtmOnlineSpieltagWechsel.Endstaende endstaende = PtmOnlineSpieltagWechsel
+				.erfasseEndstaende(getWorkingSpreadsheet(), anzSpieltage + 1);
 		getKonfigurationSheet().setAktiveSpieltag(SpielTagNr.from(anzSpieltage + 1));
 		setSpielTag(getKonfigurationSheet().getAktiveSpieltag());
 		getKonfigurationSheet().setAktiveSpielRunde(SpielRundeNr.from(1));
@@ -185,7 +188,7 @@ public class MeldeListeSheet_NeuerSpieltag extends SheetRunner implements IMelde
 		delegate.upDateSheet();
 		getxCalculatable().calculateAll();
 		// Jeder Spieltag ist online ein eigenes Turnier: die bisherigen Verbindungen enden hier.
-		PtmOnlineSpieltagWechsel.trenneVorherigeSpieltage(getWorkingSpreadsheet(), anzSpieltage + 1);
+		PtmOnlineSpieltagWechsel.trenneVorherigeSpieltage(getWorkingSpreadsheet(), anzSpieltage + 1, endstaende);
 	}
 
 	@Override

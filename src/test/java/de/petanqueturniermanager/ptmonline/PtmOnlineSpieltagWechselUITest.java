@@ -53,7 +53,7 @@ class PtmOnlineSpieltagWechselUITest extends BaseCalcUITest {
 
     @Test
     void neuerSpieltagTrenntBisherigenOnlineUndArchiviertSeinBlatt() throws Exception {
-        PtmOnlineSpieltagWechsel.trenneVorherigeSpieltage(wkingSpreadsheet, 2, server.zugangsdaten());
+        spieltagWechseln(server.zugangsdaten());
 
         assertThat(server.anzahlGetrennt()).as("online getrennt").isEqualTo(1);
         pruefeArchiviert();
@@ -63,7 +63,7 @@ class PtmOnlineSpieltagWechselUITest extends BaseCalcUITest {
     void laufenderSpieltagWirdVorDemTrennenStillAbgeschlossen() throws Exception {
         server.turnierStatusSetzen("running");
 
-        PtmOnlineSpieltagWechsel.trenneVorherigeSpieltage(wkingSpreadsheet, 2, server.zugangsdaten());
+        spieltagWechseln(server.zugangsdaten());
 
         assertThat(server.turnierAufrufe()).as("Abschluss vor dem Trennen, sonst lehnt PTM-Online ihn ab")
                 .containsExactly("finish", "disconnect");
@@ -78,7 +78,7 @@ class PtmOnlineSpieltagWechselUITest extends BaseCalcUITest {
     void nichtGestarteterSpieltagWirdNurGetrennt() throws Exception {
         server.turnierStatusSetzen("registration");
 
-        PtmOnlineSpieltagWechsel.trenneVorherigeSpieltage(wkingSpreadsheet, 2, server.zugangsdaten());
+        spieltagWechseln(server.zugangsdaten());
 
         assertThat(server.turnierAufrufe()).containsExactly("disconnect");
         pruefeArchiviert();
@@ -88,7 +88,7 @@ class PtmOnlineSpieltagWechselUITest extends BaseCalcUITest {
     void bereitsAbgeschlossenerSpieltagWirdNichtErneutAbgeschlossen() throws Exception {
         server.turnierStatusSetzen("finished");
 
-        PtmOnlineSpieltagWechsel.trenneVorherigeSpieltage(wkingSpreadsheet, 2, server.zugangsdaten());
+        spieltagWechseln(server.zugangsdaten());
 
         assertThat(server.turnierAufrufe()).containsExactly("disconnect");
         pruefeArchiviert();
@@ -99,7 +99,7 @@ class PtmOnlineSpieltagWechselUITest extends BaseCalcUITest {
         LibreOfficePtmOnlineSpeicher.Zugangsdaten nichtErreichbar = server.zugangsdaten();
         server.close();
 
-        PtmOnlineSpieltagWechsel.trenneVorherigeSpieltage(wkingSpreadsheet, 2, nichtErreichbar);
+        spieltagWechseln(nichtErreichbar);
 
         pruefeArchiviert();
     }
@@ -115,7 +115,7 @@ class PtmOnlineSpieltagWechselUITest extends BaseCalcUITest {
 
     @Test
     void erneutesVerbindenHebtDasArchivAuf() throws Exception {
-        PtmOnlineSpieltagWechsel.trenneVorherigeSpieltage(wkingSpreadsheet, 2, server.zugangsdaten());
+        spieltagWechseln(server.zugangsdaten());
         OnlineTournamentDto turnier = new OnlineTournamentDto();
         turnier.id = TURNIER_ID;
         turnier.name = "Spieltag 1 online";
@@ -124,6 +124,13 @@ class PtmOnlineSpieltagWechselUITest extends BaseCalcUITest {
 
         assertThat(spieltag1.getTournamentId()).contains(TURNIER_ID);
         assertThat(PtmOnlineSyncSpeicher.leseStatus(wkingSpreadsheet, 1).verbunden()).isTrue();
+    }
+
+    /** Wie beim neuen Spieltag: Endstand erfassen, dann abschließen und trennen. */
+    private void spieltagWechseln(LibreOfficePtmOnlineSpeicher.Zugangsdaten zugangsdaten) throws Exception {
+        PtmOnlineSpieltagWechsel.Endstaende endstaende = PtmOnlineSpieltagWechsel.erfasseEndstaende(wkingSpreadsheet,
+                2, zugangsdaten);
+        PtmOnlineSpieltagWechsel.trenneVorherigeSpieltage(wkingSpreadsheet, 2, zugangsdaten, endstaende);
     }
 
     private void pruefeArchiviert() throws Exception {

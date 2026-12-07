@@ -96,6 +96,26 @@ class PtmOnlineLiveSyncSupermeleeUITest extends BaseCalcUITest {
         assertThat(ranglisteOnline()).isEqualTo(ranglisteImBlatt());
     }
 
+    /**
+     * Regression: Ein Spieltagwechsel direkt nach dem letzten Ergebnis – bevor die Hintergrundübertragung lief – darf
+     * nicht mit veraltetem Online-Endstand abschließen. Runden und Rangliste müssen vor dem Abschluss online stehen.
+     */
+    @Test
+    void spieltagwechselUebertraegtVorDemAbschlussDenVollstaendigenEndstand() throws Exception {
+        alleSpielerVerbinden();
+        server.turnierStatusSetzen("running");
+
+        PtmOnlineSpieltagWechsel.Endstaende endstaende = PtmOnlineSpieltagWechsel.erfasseEndstaende(wkingSpreadsheet,
+                spieltag + 1, server.zugangsdaten());
+        PtmOnlineSpieltagWechsel.trenneVorherigeSpieltage(wkingSpreadsheet, spieltag + 1, server.zugangsdaten(),
+                endstaende);
+
+        assertThat(endstaende.fehler()).isEmpty();
+        assertThat(server.runden()).as("alle Runden vor dem Abschluss übertragen").isNotEmpty();
+        assertThat(ranglisteOnline()).as("Endrangliste vor dem Abschluss übertragen").isEqualTo(ranglisteImBlatt());
+        assertThat(server.turnierAufrufe()).containsExactly("finish", "disconnect");
+    }
+
     /** Verbindet den Spieltag und ordnet jedem Spieler die Online-Id {@code online-<Spieler-Nr>} zu. */
     private PtmOnlineVerbindung alleSpielerVerbinden() throws Exception {
         PtmOnlineRegistrationMapping mapping = new PtmOnlineRegistrationMapping(wkingSpreadsheet,

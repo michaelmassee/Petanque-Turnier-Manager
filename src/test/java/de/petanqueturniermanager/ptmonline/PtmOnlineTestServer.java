@@ -53,6 +53,7 @@ final class PtmOnlineTestServer implements AutoCloseable {
     private final List<JsonObject> anmeldungGeschlossen = new CopyOnWriteArrayList<>();
     private final List<JsonObject> abschluesse = new CopyOnWriteArrayList<>();
     private final List<String> turnierAufrufe = new CopyOnWriteArrayList<>();
+    private final List<JsonObject> spieleinstellungen = new CopyOnWriteArrayList<>();
     private volatile String turnierStatus;
     private volatile JsonArray rangliste;
     private volatile boolean turnierGeloescht;
@@ -68,6 +69,7 @@ final class PtmOnlineTestServer implements AutoCloseable {
         server.createContext("/api/sync/tournaments/" + turnierId + "/finish", this::abschliessen);
         server.createContext("/api/sync/tournaments/" + turnierId + "/rounds/", this::runde);
         server.createContext("/api/sync/tournaments/" + turnierId + "/ranking", this::ranglisteAnnehmen);
+        server.createContext("/api/sync/tournaments/" + turnierId + "/settings", this::spieleinstellungenAnnehmen);
         server.createContext("/api/sync/tournaments/" + turnierId + "/decisions", this::entscheidungenAnnehmen);
         server.createContext("/api/sync/tournaments/" + turnierId + "/registration-closed", this::anmeldungSchliessen);
         server.createContext("/api/sync/tournaments/" + turnierId + "/registration-links", this::verknuepfungenAnnehmen);
@@ -103,6 +105,11 @@ final class PtmOnlineTestServer implements AutoCloseable {
      */
     void turnierStatusSetzen(String status) {
         turnierStatus = status;
+    }
+
+    /** Request-Bodies der gesendeten Spieleinstellungen, in Eingangsreihenfolge. */
+    List<JsonObject> spieleinstellungen() {
+        return List.copyOf(spieleinstellungen);
     }
 
     /** Request-Bodies aller Abschlüsse ({@code /finish}), in Eingangsreihenfolge. */
@@ -263,6 +270,11 @@ final class PtmOnlineTestServer implements AutoCloseable {
         JsonObject antwort = new JsonObject();
         antwort.addProperty("entryCount", rangliste.size());
         antworte(exchange, antwort.toString());
+    }
+
+    private void spieleinstellungenAnnehmen(HttpExchange exchange) throws IOException {
+        spieleinstellungen.add(leseBody(exchange).getAsJsonObject());
+        antworte(exchange, "{\"ok\":true}");
     }
 
     private void anmeldungSchliessen(HttpExchange exchange) throws IOException {

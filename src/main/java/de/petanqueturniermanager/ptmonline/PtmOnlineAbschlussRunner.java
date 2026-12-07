@@ -7,7 +7,6 @@ import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
-import java.util.OptionalInt;
 
 import org.jspecify.annotations.Nullable;
 
@@ -29,9 +28,6 @@ import de.petanqueturniermanager.ptmonline.auftrag.AuftragsArt;
 import de.petanqueturniermanager.ptmonline.auftrag.AuftragsBestand;
 import de.petanqueturniermanager.ptmonline.auftrag.versand.SyncAntwort;
 import de.petanqueturniermanager.ptmonline.auftrag.versand.VersandErgebnis;
-import de.petanqueturniermanager.ptmonline.dto.SyncStandDto;
-import de.petanqueturniermanager.ptmonline.live.LiveStandQuelle;
-import de.petanqueturniermanager.ptmonline.live.LiveStandQuellen;
 
 /**
  * „Turnier online abschließen“: Nach Rückfrage überträgt das Dokument Spielrunden, Rangliste und Spieleinstellungen
@@ -158,9 +154,8 @@ public final class PtmOnlineAbschlussRunner extends SheetRunner implements PtmOn
     }
 
     /**
-     * Abgeleitete Blätter (Rangliste) nachziehen und Runden, Rangliste und Spieleinstellungen komplett neu erfassen,
-     * damit online der Endstand des Dokuments steht. Der Online-Zustand nennt die online vorhandenen Runden, damit
-     * dort überzählige gelöscht werden; ohne Netz geht es ohne ihn weiter (der Versand scheitert dann ohnehin).
+     * Abgeleitete Blätter (Rangliste) nachziehen und den Endstand komplett neu erfassen, damit online der Endstand des
+     * Dokuments steht.
      */
     private void erfasseVollstaendigenStand(PtmOnlineVerbindung verbindung, AuftragsBestand bestand,
             TournamentSyncClient client) throws GenerateException, InterruptedException {
@@ -169,27 +164,7 @@ public final class PtmOnlineAbschlussRunner extends SheetRunner implements PtmOn
             // Der Runner läuft bereits im Blattschutz-Scope des SheetRunners.
         });
         processBox().info(I18n.get("ptmonline.fortschritt.abschluss.erfassen"));
-        String tournamentId = verbindung.tournamentId();
-        PtmOnlineLiveSync.vergessen(bestand, tournamentId);
-        PtmOnlineSpieleinstellungen.vergessen(bestand, tournamentId);
-        PtmOnlineSpieleinstellungen.erfasse(bestand, tournamentId,
-                PtmOnlineSpieleinstellungen.lese(getWorkingSpreadsheet(), getTurnierSystem()));
-        Optional<LiveStandQuelle> quelle = LiveStandQuellen.fuer(getWorkingSpreadsheet(), getTurnierSystem(),
-                spieltagNr);
-        if (quelle.isPresent()) {
-            PtmOnlineLiveSync.erfasse(bestand, tournamentId, PtmOnlineLiveSync.lese(verbindung, quelle.get()),
-                    rundenOnline(client, tournamentId));
-        }
-    }
-
-    private OptionalInt rundenOnline(TournamentSyncClient client, String tournamentId) throws InterruptedException {
-        try {
-            SyncStandDto stand = client.fetchSyncStand(tournamentId);
-            return OptionalInt.of(stand.hoechsteRundeOnline());
-        } catch (IOException e) {
-            getLogger().info("PTM-Online: Online-Zustand vor dem Abschluss nicht abrufbar", e);
-            return OptionalInt.empty();
-        }
+        PtmOnlineEndstandErfassung.erfasse(getWorkingSpreadsheet(), getTurnierSystem(), verbindung, bestand, client);
     }
 
     /**
