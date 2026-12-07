@@ -4,6 +4,7 @@
 
 package de.petanqueturniermanager.konfigdialog;
 
+import static com.google.common.base.Preconditions.checkArgument;
 import static com.google.common.base.Preconditions.checkNotNull;
 
 import java.util.function.Consumer;
@@ -14,6 +15,9 @@ import de.petanqueturniermanager.helper.i18n.I18n;
 
 public class ConfigProperty<V> {
 
+	/** Standardbreite des kompakten Textfeldes in Pixel (reicht für HH:MM). */
+	public static final int STANDARD_KOMPAKTE_TEXTFELD_BREITE = 50;
+
 	private final ConfigPropertyType type;
 	private final String key;
 	private V defaultVal;
@@ -23,7 +27,7 @@ public class ConfigProperty<V> {
 	private boolean tabFarbe;    // Tab-Farben-Dialog
 	private boolean intern;      // interner Zustand – nicht in Dialogen anzeigen
 	private Dialoggruppe dialoggruppe; // Dialog, in dem die Property angezeigt wird
-	private boolean kompaktesTextfeld; // STRING: schmales Textfeld ohne Textarea-Edit-Button (z.B. Uhrzeit)
+	private int kompaktesTextfeldBreite; // STRING: > 0 = einzeiliges Textfeld ohne Textarea-Edit-Button mit dieser Breite
 	private Predicate<String> validator; // STRING: optionale Format-Validierung (z.B. HH:MM)
 	private Predicate<WorkingSpreadsheet> aktivWenn; // optionale Bedingung für die Bedienbarkeit im Dialog
 	private Consumer<WorkingSpreadsheet> nachSpeichernAktion;
@@ -129,15 +133,32 @@ public class ConfigProperty<V> {
 
 	/**
 	 * Markiert eine {@link ConfigPropertyType#STRING}-Property für die Darstellung als schmales
-	 * einzeiliges Textfeld ohne Textarea-Edit-Button (statt der Standard-Darstellung mit Button).
+	 * einzeiliges Textfeld ohne Textarea-Edit-Button (statt der Standard-Darstellung mit Button),
+	 * passend für kurze Werte wie eine Uhrzeit.
 	 */
 	public ConfigProperty<V> kompaktesTextfeld() {
-		this.kompaktesTextfeld = true;
+		return kompaktesTextfeld(STANDARD_KOMPAKTE_TEXTFELD_BREITE);
+	}
+
+	/**
+	 * Wie {@link #kompaktesTextfeld()}, aber mit eigener Feldbreite – für einzeilige Werte, die
+	 * mehr Platz brauchen als eine Uhrzeit (z.&nbsp;B. eine Liste gesperrter Bahnen).
+	 *
+	 * @param breite Feldbreite in Pixel, muss größer 0 sein
+	 */
+	public ConfigProperty<V> kompaktesTextfeld(int breite) {
+		checkArgument(breite > 0, "Feldbreite muss größer 0 sein: %s", breite);
+		this.kompaktesTextfeldBreite = breite;
 		return this;
 	}
 
 	public final boolean isKompaktesTextfeld() {
-		return kompaktesTextfeld;
+		return kompaktesTextfeldBreite > 0;
+	}
+
+	/** @return Feldbreite des kompakten Textfeldes in Pixel, 0 = kein kompaktes Textfeld */
+	public final int getKompaktesTextfeldBreite() {
+		return kompaktesTextfeldBreite;
 	}
 
 	/**

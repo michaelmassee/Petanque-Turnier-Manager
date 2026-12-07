@@ -23,7 +23,7 @@ import de.petanqueturniermanager.sidebar.layout.Layout;
 
 /**
  * Kompaktes einzeiliges Textfeld ohne Textarea-Edit-Button — für kurze Werte wie eine Uhrzeit
- * (HH:MM). Siehe {@link StringConfigElement} für die Variante mit Textarea-Editor.
+ * (HH:MM); die Feldbreite kommt aus {@link ConfigProperty#getKompaktesTextfeldBreite()}. Siehe {@link StringConfigElement} für die Variante mit Textarea-Editor.
  * <p>
  * Optionale Format-Validierung über {@link ConfigProperty#getValidator()}: ein ungültiger Wert
  * wird beim Tippen NIE persistiert — verhindert, dass kaputte Werte in live referenzierte
@@ -49,7 +49,8 @@ public class SimpleTextConfigElement implements ConfigElement, XTextListener {
 			WorkingSpreadsheet workingSpreadsheet) {
 		this.configProperty = checkNotNull(configProperty);
 		this.workingSpreadsheet = checkNotNull(workingSpreadsheet);
-		labelPlusTextBox = LabelPlusTextBox.from(guiFactoryCreateParam).labelText(configProperty.getLabelText()).helpText(configProperty.getHelpText())
+		labelPlusTextBox = LabelPlusTextBox.from(guiFactoryCreateParam).labelText(configProperty.getLabelText())
+				.helpText(configProperty.getHelpText()).feldBreite(configProperty.getKompaktesTextfeldBreite())
 				.addXTextListener(this).fieldText(getPropertyValue());
 		// Ausgangs-Hintergrundfarbe sichern, BEVOR jemals rot eingefaerbt wird (Wert ist beim
 		// frisch erzeugten Control noch unveraendert) — theme-sicher statt eine feste Farbe zu raten.

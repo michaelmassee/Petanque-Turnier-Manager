@@ -301,6 +301,9 @@ public abstract class BasePropertiesSpalte implements IPropertiesSpalte {
 				.inDialog(Dialoggruppe.PTM_ONLINE));
 	}
 
+	/** Feldbreite in Pixel für die Sperrliste, Platz für z.&nbsp;B. „4, 11, 20-22, 30-35“. */
+	private static final int BREITE_FELD_GESPERRTE_BAHNEN = 180;
+
 	/**
 	 * Fügt den Bahnvorrat hinzu: {@link IBahnVorratKonfiguration#KONFIG_PROP_ANZAHL_BAHNEN} (Default 0 = kein Vorrat)
 	 * und {@link IBahnVorratKonfiguration#KONFIG_PROP_GESPERRTE_BAHNEN}. Beide erscheinen im Bahnen-Dialog. Aufzurufen
@@ -321,7 +324,7 @@ public abstract class BasePropertiesSpalte implements IPropertiesSpalte {
 				.setDefaultVal("")
 				.setDescription("config.desc.bahnen.gesperrt")
 				.setShortDescription("config.label.bahnen.gesperrt")
-				.kompaktesTextfeld()
+				.kompaktesTextfeld(BREITE_FELD_GESPERRTE_BAHNEN)
 				.validierung(BahnSperrliste::istGueltig)
 				.inDialog(Dialoggruppe.BAHNEN));
 	}

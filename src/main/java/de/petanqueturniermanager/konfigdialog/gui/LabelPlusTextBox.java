@@ -17,21 +17,22 @@ import com.sun.star.style.VerticalAlignment;
 
 import de.petanqueturniermanager.helper.Lo;
 import de.petanqueturniermanager.helper.StringTools;
+import de.petanqueturniermanager.konfigdialog.ConfigProperty;
 import de.petanqueturniermanager.sidebar.GuiFactory;
 import de.petanqueturniermanager.sidebar.GuiFactoryCreateParam;
+import de.petanqueturniermanager.sidebar.layout.ControlLayout;
 
 /**
- * Label mit schmalem, einzeiligem Textfeld (ohne Textarea-Edit-Button) — für kurze Werte wie
- * eine Uhrzeit (HH:MM).
+ * Label mit einzeiligem Textfeld fester Breite (ohne Textarea-Edit-Button) — für kurze Werte wie
+ * eine Uhrzeit (HH:MM). Die Breite lässt sich über {@link #feldBreite(int)} anpassen.
  *
  * @author Michael Massee
  */
 public class LabelPlusTextBox extends BaseField<LabelPlusTextBox> implements XTextListener {
 
-	private static final int FELD_BREITE = 50;
-
 	private XFixedText label;
 	private XTextComponent field;
+	private ControlLayout feldLayout;
 	private XMultiPropertySet labelProperties;
 
 	private LabelPlusTextBox(GuiFactoryCreateParam guiFactoryCreateParam) {
@@ -58,7 +59,18 @@ public class LabelPlusTextBox extends BaseField<LabelPlusTextBox> implements XTe
 		XControl textfieldControl = GuiFactory.createTextfield(getGuiFactoryCreateParam(), "", null, BASE_RECTANGLE, props);
 		field = Lo.qi(XTextComponent.class, textfieldControl);
 		setProperties(Lo.qi(XMultiPropertySet.class, textfieldControl.getModel()));
-		getLayout().addFixedWidthControl(textfieldControl, FELD_BREITE);
+		feldLayout = new ControlLayout(textfieldControl, ConfigProperty.STANDARD_KOMPAKTE_TEXTFELD_BREITE);
+		getLayout().addLayout(feldLayout, 0);
+	}
+
+	/**
+	 * @param breite feste Breite des Textfeldes in Pixel
+	 */
+	public LabelPlusTextBox feldBreite(int breite) {
+		if (feldLayout != null) {
+			feldLayout.setFixWidth(breite);
+		}
+		return this;
 	}
 
 	@Override
@@ -108,6 +120,7 @@ public class LabelPlusTextBox extends BaseField<LabelPlusTextBox> implements XTe
 		super.disposing();
 		label = null;
 		field = null;
+		feldLayout = null;
 		labelProperties = null;
 	}
 

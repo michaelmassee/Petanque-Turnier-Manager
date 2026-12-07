@@ -57,4 +57,13 @@ public class ControlLayout implements Layout {
 		return fixWidth;
 	}
 
+	/**
+	 * Setzt die feste Breite neu; wirkt beim nächsten {@link #layout(Rectangle)}.
+	 *
+	 * @param fixWidth feste Breite in Pixel, 0 = Breite vom umgebenden Layout
+	 */
+	public final void setFixWidth(int fixWidth) {
+		this.fixWidth = fixWidth;
+	}
+
 }
