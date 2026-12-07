@@ -26,6 +26,7 @@ import de.petanqueturniermanager.helper.sheet.EditierbaresZelleFormatHelper;
 import de.petanqueturniermanager.konfigdialog.AuswahlConfigProperty;
 import de.petanqueturniermanager.konfigdialog.ConfigProperty;
 import de.petanqueturniermanager.konfigdialog.ConfigPropertyType;
+import de.petanqueturniermanager.konfigdialog.Dialoggruppe;
 import de.petanqueturniermanager.konfigdialog.HeaderFooterConfigProperty;
 import de.petanqueturniermanager.konfigdialog.SpielrundeFooterConfigProperty;
 import de.petanqueturniermanager.konfigdialog.SheetAuswahlConfigProperty;
@@ -264,7 +265,8 @@ public abstract class BasePropertiesSpalte implements IPropertiesSpalte {
 		KONFIG_PROPERTIES.add(ConfigProperty.<Boolean>from(ConfigPropertyType.BOOLEAN, KONFIG_PROP_PTMONLINE_ERGEBNISSE_PRUEFEN)
 				.setDefaultVal(false)
 				.setDescription("config.desc.ptmonline.ergebnisse.pruefen")
-				.setShortDescription("config.label.ptmonline.ergebnisse.pruefen"));
+				.setShortDescription("config.label.ptmonline.ergebnisse.pruefen")
+				.inDialog(Dialoggruppe.PTM_ONLINE));
 	}
 
 	/**
@@ -294,14 +296,16 @@ public abstract class BasePropertiesSpalte implements IPropertiesSpalte {
 		KONFIG_PROPERTIES.add(ConfigProperty.<Boolean>from(ConfigPropertyType.BOOLEAN, KONFIG_PROP_PTMONLINE_SYNC_BLATT)
 				.setDefaultVal(false)
 				.setDescription("config.desc.ptmonline.sync.blatt")
-				.setShortDescription("config.label.ptmonline.sync.blatt"));
+				.setShortDescription("config.label.ptmonline.sync.blatt")
+				.inDialog(Dialoggruppe.PTM_ONLINE));
 	}
 
 	private static ConfigProperty<Boolean> ptmOnlineSchalter(String name, String descKey, String labelKey) {
 		return ConfigProperty.<Boolean>from(ConfigPropertyType.BOOLEAN, name)
 				.setDefaultVal(true)
 				.setDescription(descKey)
-				.setShortDescription(labelKey);
+				.setShortDescription(labelKey)
+				.inDialog(Dialoggruppe.PTM_ONLINE);
 	}
 
 	/**
@@ -326,49 +330,49 @@ public abstract class BasePropertiesSpalte implements IPropertiesSpalte {
 
 	/**
 	 * Fügt die Export-Property „Meldeliste exportieren" hinzu, markiert mit
-	 * {@link de.petanqueturniermanager.konfigdialog.ConfigProperty#exportKonfig()}.
+	 * {@link Dialoggruppe#EXPORT_UPLOAD}.
 	 * Aufzurufen von jedem System mit FTP/SFTP-Export (Server-Auswahl selbst erfolgt zentral
 	 * über {@link de.petanqueturniermanager.comp.GlobalProperties#getFtpServerEintraege()}).
 	 */
 	protected static void ADDUploadProp(List<ConfigProperty<?>> KONFIG_PROPERTIES) {
 		KONFIG_PROPERTIES.add(ConfigProperty.<Boolean>from(ConfigPropertyType.BOOLEAN, KONFIG_PROP_MELDELISTE_EXPORTIEREN)
-				.setDefaultVal(false).setDescription("config.desc.meldeliste.exportieren").exportKonfig());
+				.setDefaultVal(false).setDescription("config.desc.meldeliste.exportieren").inDialog(Dialoggruppe.EXPORT_UPLOAD));
 	}
 
 	/**
 	 * Fügt die Export-Property „Spielrunden exportieren" hinzu, markiert mit
-	 * {@link de.petanqueturniermanager.konfigdialog.ConfigProperty#exportKonfig()}.
+	 * {@link Dialoggruppe#EXPORT_UPLOAD}.
 	 * Aufzurufen von jedem System, dessen Export standardmäßig keine Spielrunden-/Paarungs-Sheets
 	 * enthält (Schweizer, FormuleX, Poule, Supermelee).
 	 */
 	protected static void ADDSpielrundenExportProp(List<ConfigProperty<?>> KONFIG_PROPERTIES) {
 		KONFIG_PROPERTIES.add(ConfigProperty.<Boolean>from(ConfigPropertyType.BOOLEAN, KONFIG_PROP_SPIELRUNDEN_EXPORTIEREN)
-				.setDefaultVal(false).setDescription("config.desc.spielrunden.exportieren").exportKonfig());
+				.setDefaultVal(false).setDescription("config.desc.spielrunden.exportieren").inDialog(Dialoggruppe.EXPORT_UPLOAD));
 	}
 
 	/**
 	 * Fügt die Export-Property „Teilnehmerliste exportieren" hinzu, markiert mit
-	 * {@link de.petanqueturniermanager.konfigdialog.ConfigProperty#exportKonfig()}.
+	 * {@link Dialoggruppe#EXPORT_UPLOAD}.
 	 * Aufzurufen von jedem System mit eigenständigem Teilnehmerliste-Sheet
 	 * (Schweizer/Maastrichter, FormuleX, JGJ, Kaskade, Ko, Poule, Trip-Tête).
 	 */
 	protected static void ADDTeilnehmerlisteExportProp(List<ConfigProperty<?>> KONFIG_PROPERTIES) {
 		KONFIG_PROPERTIES.add(ConfigProperty.<Boolean>from(ConfigPropertyType.BOOLEAN, KONFIG_PROP_TEILNEHMERLISTE_EXPORTIEREN)
-				.setDefaultVal(false).setDescription("config.desc.teilnehmerliste.exportieren").exportKonfig());
+				.setDefaultVal(false).setDescription("config.desc.teilnehmerliste.exportieren").inDialog(Dialoggruppe.EXPORT_UPLOAD));
 	}
 
 	/**
 	 * Fügt die Export-Properties „Abschluss-Sheet exportieren" (Boolean) und
 	 * „Abschluss-Sheet Name" (Freitext) hinzu, beide markiert mit
-	 * {@link de.petanqueturniermanager.konfigdialog.ConfigProperty#exportKonfig()}. Damit kann ein
+	 * {@link Dialoggruppe#EXPORT_UPLOAD}. Damit kann ein
 	 * beliebiges, vom Nutzer frei gestaltetes Tabellenblatt (inkl. eingebetteter Bilder/Shapes) als
 	 * letzter Abschnitt in den Export übernommen werden. Aufzurufen von jedem System mit Export.
 	 */
 	protected static void ADDAbschlussSheetExportProp(List<ConfigProperty<?>> KONFIG_PROPERTIES) {
 		KONFIG_PROPERTIES.add(ConfigProperty.<Boolean>from(ConfigPropertyType.BOOLEAN, KONFIG_PROP_ABSCHLUSS_SHEET_EXPORTIEREN)
-				.setDefaultVal(false).setDescription("config.desc.abschluss.sheet.exportieren").exportKonfig());
+				.setDefaultVal(false).setDescription("config.desc.abschluss.sheet.exportieren").inDialog(Dialoggruppe.EXPORT_UPLOAD));
 		KONFIG_PROPERTIES.add(SheetAuswahlConfigProperty.from(KONFIG_PROP_ABSCHLUSS_SHEET_NAME)
-				.setDefaultVal("").setDescription("config.desc.abschluss.sheet.name").exportKonfig());
+				.setDefaultVal("").setDescription("config.desc.abschluss.sheet.name").inDialog(Dialoggruppe.EXPORT_UPLOAD));
 	}
 
 	protected BasePropertiesSpalte(ISheet sheet) {

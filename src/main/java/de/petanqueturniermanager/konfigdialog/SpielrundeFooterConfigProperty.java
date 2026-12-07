@@ -18,7 +18,8 @@ public class SpielrundeFooterConfigProperty extends ConfigProperty<String> {
 	}
 
 	public static SpielrundeFooterConfigProperty from(String key) {
-		return (SpielrundeFooterConfigProperty) new SpielrundeFooterConfigProperty(key).setDefaultVal("");
+		return (SpielrundeFooterConfigProperty) new SpielrundeFooterConfigProperty(key).setDefaultVal("")
+				.inDialog(Dialoggruppe.SPIELRUNDE_FOOTER);
 	}
 
 }

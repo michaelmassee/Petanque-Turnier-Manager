@@ -22,7 +22,7 @@ public class ConfigProperty<V> {
 	private Object[] descriptionArgs;
 	private boolean tabFarbe;    // Tab-Farben-Dialog
 	private boolean intern;      // interner Zustand – nicht in Dialogen anzeigen
-	private boolean exportKonfig; // Export/Upload-Konfigurationsdialog
+	private Dialoggruppe dialoggruppe; // Dialog, in dem die Property angezeigt wird
 	private boolean kompaktesTextfeld; // STRING: schmales Textfeld ohne Textarea-Edit-Button (z.B. Uhrzeit)
 	private Predicate<String> validator; // STRING: optionale Format-Validierung (z.B. HH:MM)
 	private Predicate<WorkingSpreadsheet> aktivWenn; // optionale Bedingung für die Bedienbarkeit im Dialog
@@ -33,7 +33,7 @@ public class ConfigProperty<V> {
 		this.key = checkNotNull(key);
 		tabFarbe = false;
 		intern = false;
-		exportKonfig = false;
+		dialoggruppe = Dialoggruppe.TURNIER;
 	}
 
 	@SuppressWarnings("unchecked")
@@ -113,13 +113,18 @@ public class ConfigProperty<V> {
 		return intern;
 	}
 
-	public ConfigProperty<V> exportKonfig() {
-		this.exportKonfig = true;
+	/** Ordnet die Property dem Konfigurationsdialog {@code gruppe} zu (Default {@link Dialoggruppe#TURNIER}). */
+	public ConfigProperty<V> inDialog(Dialoggruppe gruppe) {
+		this.dialoggruppe = checkNotNull(gruppe);
 		return this;
 	}
 
-	public final boolean isExportKonfig() {
-		return exportKonfig;
+	public final Dialoggruppe getDialoggruppe() {
+		return dialoggruppe;
+	}
+
+	public final boolean istInDialog(Dialoggruppe gruppe) {
+		return dialoggruppe == gruppe;
 	}
 
 	/**

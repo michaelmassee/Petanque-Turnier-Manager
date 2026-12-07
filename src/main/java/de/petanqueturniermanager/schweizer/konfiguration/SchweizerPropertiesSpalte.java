@@ -19,7 +19,7 @@ import de.petanqueturniermanager.konfigdialog.AuswahlConfigProperty;
 import de.petanqueturniermanager.konfigdialog.ConfigProperty;
 import de.petanqueturniermanager.konfigdialog.ConfigPropertyType;
 import de.petanqueturniermanager.konfigdialog.HeaderFooterConfigProperty;
-import de.petanqueturniermanager.konfigdialog.ZeitplanConfigProperty;
+import de.petanqueturniermanager.konfigdialog.Dialoggruppe;
 import de.petanqueturniermanager.supermelee.SpielRundeNr;
 
 /**
@@ -161,20 +161,20 @@ public class SchweizerPropertiesSpalte extends TeamAnzeigePropertiesSpalte imple
 				.setDefaultVal(DEFAULT_FREISPIEL_PUNKTE_MINUS).setDescription("config.desc.freispiel.punkte.minus")
 				.setShortDescription("config.label.freispiel.punkte.minus"));
 
-		KONFIG_PROPERTIES.add(ZeitplanConfigProperty.<Boolean>from(ConfigPropertyType.BOOLEAN, KONFIG_PROP_ZEITPLAN_AKTIV)
+		KONFIG_PROPERTIES.add(ConfigProperty.<Boolean>from(ConfigPropertyType.BOOLEAN, KONFIG_PROP_ZEITPLAN_AKTIV).inDialog(Dialoggruppe.ZEITPLAN)
 				.setDefaultVal(false).setDescription("config.desc.zeitplan.aktiv"));
-		KONFIG_PROPERTIES.add(ZeitplanConfigProperty.<Integer>from(ConfigPropertyType.INTEGER, KONFIG_PROP_ZEITPLAN_ANZAHL_BAHNEN)
+		KONFIG_PROPERTIES.add(ConfigProperty.<Integer>from(ConfigPropertyType.INTEGER, KONFIG_PROP_ZEITPLAN_ANZAHL_BAHNEN).inDialog(Dialoggruppe.ZEITPLAN)
 				.setDefaultVal(0).setDescription("config.desc.zeitplan.anzahl.bahnen"));
-		KONFIG_PROPERTIES.add(ZeitplanConfigProperty.<Integer>from(ConfigPropertyType.INTEGER, KONFIG_PROP_ZEITPLAN_ZEITLIMIT_MINUTEN)
+		KONFIG_PROPERTIES.add(ConfigProperty.<Integer>from(ConfigPropertyType.INTEGER, KONFIG_PROP_ZEITPLAN_ZEITLIMIT_MINUTEN).inDialog(Dialoggruppe.ZEITPLAN)
 				.setDefaultVal(15).setDescription("config.desc.zeitplan.zeitlimit"));
-		KONFIG_PROPERTIES.add(ZeitplanConfigProperty.<Integer>from(ConfigPropertyType.INTEGER, KONFIG_PROP_ZEITPLAN_DURCHGANG_PAUSE_MINUTEN)
+		KONFIG_PROPERTIES.add(ConfigProperty.<Integer>from(ConfigPropertyType.INTEGER, KONFIG_PROP_ZEITPLAN_DURCHGANG_PAUSE_MINUTEN).inDialog(Dialoggruppe.ZEITPLAN)
 				.setDefaultVal(5).setDescription("config.desc.zeitplan.durchgang.pause"));
-		KONFIG_PROPERTIES.add(ZeitplanConfigProperty.<Integer>from(ConfigPropertyType.INTEGER, KONFIG_PROP_ZEITPLAN_RUNDEN_PAUSE_MINUTEN)
+		KONFIG_PROPERTIES.add(ConfigProperty.<Integer>from(ConfigPropertyType.INTEGER, KONFIG_PROP_ZEITPLAN_RUNDEN_PAUSE_MINUTEN).inDialog(Dialoggruppe.ZEITPLAN)
 				.setDefaultVal(10).setDescription("config.desc.zeitplan.runden.pause"));
-		KONFIG_PROPERTIES.add(ZeitplanConfigProperty.<String>from(ConfigPropertyType.STRING, KONFIG_PROP_ZEITPLAN_TURNIER_STARTZEIT)
+		KONFIG_PROPERTIES.add(ConfigProperty.<String>from(ConfigPropertyType.STRING, KONFIG_PROP_ZEITPLAN_TURNIER_STARTZEIT).inDialog(Dialoggruppe.ZEITPLAN)
 				.setDefaultVal("09:00").setDescription("config.desc.zeitplan.turnier.startzeit").kompaktesTextfeld()
 				.validierung(StringTools::isValidUhrzeitHhMm));
-		KONFIG_PROPERTIES.add(ZeitplanConfigProperty.<Boolean>from(ConfigPropertyType.BOOLEAN, KONFIG_PROP_ZEITPLAN_DURCHGAENGE_GLEICHMAESSIG)
+		KONFIG_PROPERTIES.add(ConfigProperty.<Boolean>from(ConfigPropertyType.BOOLEAN, KONFIG_PROP_ZEITPLAN_DURCHGAENGE_GLEICHMAESSIG).inDialog(Dialoggruppe.ZEITPLAN)
 				.setDefaultVal(true).setDescription("config.desc.zeitplan.durchgaenge.gleichmaessig"));
 
 		ADDUploadProp(KONFIG_PROPERTIES);

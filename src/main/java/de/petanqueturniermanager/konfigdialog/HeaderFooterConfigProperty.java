@@ -21,7 +21,7 @@ public class HeaderFooterConfigProperty extends ConfigProperty<String> {
 
 	public static HeaderFooterConfigProperty from(String key) {
 		return (HeaderFooterConfigProperty) new HeaderFooterConfigProperty(key)
-				.setDefaultVal("")
+				.setDefaultVal("").inDialog(Dialoggruppe.KOPF_FUSSZEILE)
 				.mitNachSpeichernAktion(SeitenstileDebouncer::aktualisiereSeitenstileDebounced);
 	}
 

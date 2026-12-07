@@ -17,9 +17,7 @@ import de.petanqueturniermanager.comp.WorkingSpreadsheet;
 import de.petanqueturniermanager.helper.i18n.I18n;
 import de.petanqueturniermanager.konfigdialog.ConfigProperty;
 import de.petanqueturniermanager.konfigdialog.ConfigPropertyType;
-import de.petanqueturniermanager.konfigdialog.HeaderFooterConfigProperty;
-import de.petanqueturniermanager.konfigdialog.SpielrundeFooterConfigProperty;
-import de.petanqueturniermanager.konfigdialog.ZeitplanConfigProperty;
+import de.petanqueturniermanager.konfigdialog.Dialoggruppe;
 
 /**
  * @author Michael Massee
@@ -51,14 +49,10 @@ public class TurnierDialog extends BasePropertiesDialog {
 
 	@Override
 	protected Predicate<ConfigProperty<?>> getKonfigFieldFilter() {
-		// alles außer Color, Kopf/Fußzeilen, Felder mit eigenem Dialog und internen Zustandsfeldern
-		return konfigprop -> konfigprop.getType() != ConfigPropertyType.COLOR
-				&& !(konfigprop instanceof HeaderFooterConfigProperty)
-				&& !(konfigprop instanceof SpielrundeFooterConfigProperty)
-				&& !(konfigprop instanceof ZeitplanConfigProperty)
-				&& !PtmOnlineKonfigDialog.istPtmOnlineEinstellung(konfigprop)
-				&& !konfigprop.isIntern()
-				&& !konfigprop.isExportKonfig();
+		// alles ohne eigenen Dialog, außer Farben und internen Zustandsfeldern
+		return konfigprop -> konfigprop.istInDialog(Dialoggruppe.TURNIER)
+				&& konfigprop.getType() != ConfigPropertyType.COLOR
+				&& !konfigprop.isIntern();
 	}
 
 	@Override

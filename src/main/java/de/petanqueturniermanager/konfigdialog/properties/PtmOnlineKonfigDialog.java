@@ -8,6 +8,7 @@ import de.petanqueturniermanager.basesheet.konfiguration.BasePropertiesSpalte;
 import de.petanqueturniermanager.comp.WorkingSpreadsheet;
 import de.petanqueturniermanager.helper.i18n.I18n;
 import de.petanqueturniermanager.konfigdialog.ConfigProperty;
+import de.petanqueturniermanager.konfigdialog.Dialoggruppe;
 
 /**
  * Einstellungen für die Live-Ansicht und die Ergebnismeldung im verbundenen Online-Turnier sowie für das Info-Blatt
@@ -25,13 +26,9 @@ public class PtmOnlineKonfigDialog extends BasePropertiesDialog {
 		super(currentSpreadsheet);
 	}
 
-	static boolean istPtmOnlineEinstellung(ConfigProperty<?> property) {
-		return EIGENSCHAFTEN.contains(property.getKey());
-	}
-
 	@Override
 	protected Predicate<ConfigProperty<?>> getKonfigFieldFilter() {
-		return PtmOnlineKonfigDialog::istPtmOnlineEinstellung;
+		return konfigprop -> konfigprop.istInDialog(Dialoggruppe.PTM_ONLINE);
 	}
 
 	@Override
