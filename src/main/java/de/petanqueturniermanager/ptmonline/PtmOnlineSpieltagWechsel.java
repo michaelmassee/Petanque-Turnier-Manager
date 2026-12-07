@@ -24,10 +24,10 @@ import de.petanqueturniermanager.spielerdb.MeldelisteZiel;
 import de.petanqueturniermanager.spielerdb.MeldelisteZielFactory;
 
 /**
- * Supermelee: jeder Spieltag ist online ein eigenes Turnier. Mit einem neuen Spieltag werden die Verbindungen der
- * bisherigen Spieltage online getrennt und ihre Verbindungen archiviert; der neue Spieltag muss mit
- * einem neuen Online-Turnier verbunden werden. Scheitert das Trennen online (z.&nbsp;B. kein Netz), wird trotzdem
- * lokal archiviert und gewarnt – PTM-Online blockiert den Turnierbetrieb nie.
+ * Supermelee: jeder Spieltag ist online ein eigenes Turnier. Mit einem neuen Spieltag werden die bisherigen Spieltage
+ * online abgeschlossen ({@link PtmOnlineSpieltagAbschluss}) und getrennt, ihre Verbindungen archiviert; der neue
+ * Spieltag muss mit einem neuen Online-Turnier verbunden werden. Scheitert Abschluss oder Trennen online (z.&nbsp;B. kein
+ * Netz), wird trotzdem lokal archiviert und gewarnt – PTM-Online blockiert den Turnierbetrieb nie.
  * <p>
  * Läuft synchron im SheetRunner des neuen Spieltags.
  */
@@ -37,7 +37,16 @@ public final class PtmOnlineSpieltagWechsel {
 
     private PtmOnlineSpieltagWechsel() {}
 
-    /** Trennt alle noch verbundenen Spieltage vor {@code neuerSpieltag} und weist auf das Neu-Verbinden hin. */
+    /** Was das Abschließen eines Spieltags ergeben hat. */
+    private record Abschluss(boolean erfolgt, Optional<String> warnung) {
+
+        private static final Abschluss NICHT_ERFOLGT = new Abschluss(false, Optional.empty());
+    }
+
+    /**
+     * Schließt alle noch verbundenen Spieltage vor {@code neuerSpieltag} online ab, trennt sie und weist auf das
+     * Neu-Verbinden hin.
+     */
     public static void trenneVorherigeSpieltage(WorkingSpreadsheet ws, int neuerSpieltag) throws GenerateException {
         if (!de.petanqueturniermanager.comp.PtmOnlineAktivierung.istAktiv()) return;
         trenneVorherigeSpieltage(ws, neuerSpieltag, new LibreOfficePtmOnlineSpeicher(ws.getxContext()).laden());
@@ -46,6 +55,7 @@ public final class PtmOnlineSpieltagWechsel {
     static void trenneVorherigeSpieltage(WorkingSpreadsheet ws, int neuerSpieltag,
             LibreOfficePtmOnlineSpeicher.Zugangsdaten config) throws GenerateException {
         List<Integer> getrennt = new ArrayList<>();
+        List<Integer> abgeschlossen = new ArrayList<>();
         List<String> warnungen = new ArrayList<>();
         for (int spieltag = 1; spieltag < neuerSpieltag; spieltag++) {
             PtmOnlineRegistrationMapping mapping = new PtmOnlineRegistrationMapping(ws, TurnierSystem.SUPERMELEE,
@@ -53,13 +63,18 @@ public final class PtmOnlineSpieltagWechsel {
             if (mapping.getTournamentId().isEmpty()) {
                 continue;
             }
+            Abschluss abschluss = onlineAbschliessen(ws, config, mapping, spieltag);
+            if (abschluss.erfolgt()) {
+                abgeschlossen.add(spieltag);
+            }
+            abschluss.warnung().ifPresent(warnungen::add);
             onlineTrennen(ws, config, mapping, spieltag).ifPresent(warnungen::add);
             mapping.archivieren();
             getrennt.add(spieltag);
         }
         if (!getrennt.isEmpty()) {
             entferneOnlineIds(ws);
-            zeigeHinweis(ws, getrennt, neuerSpieltag, warnungen);
+            zeigeHinweis(ws, getrennt, abgeschlossen, neuerSpieltag, warnungen);
         }
     }
 
@@ -80,6 +95,43 @@ public final class PtmOnlineSpieltagWechsel {
             logger.error("PTM-Online: Online-IDs der getrennten Spieltage nicht entfernt", e);
             throw new GenerateException(e.getMessage());
         }
+    }
+
+    /**
+     * Ohne Zugang oder vollständige Dokumentbindung wird nicht abgeschlossen; davor warnt bereits das Trennen.
+     */
+    private static Abschluss onlineAbschliessen(WorkingSpreadsheet ws,
+            LibreOfficePtmOnlineSpeicher.Zugangsdaten config, PtmOnlineRegistrationMapping mapping, int spieltag) {
+        if (!config.isConfigured()) {
+            return Abschluss.NICHT_ERFOLGT;
+        }
+        try {
+            Optional<String> documentId = mapping.getSyncDocumentId();
+            Optional<String> leaseToken = mapping.getLeaseToken();
+            if (documentId.isEmpty() || leaseToken.isEmpty()) {
+                return Abschluss.NICHT_ERFOLGT;
+            }
+            TournamentSyncClient client = new TournamentSyncClient(config.baseUrl(), config.apiKey(),
+                    documentId.get(), leaseToken.get());
+            PtmOnlineSpieltagAbschluss.Ergebnis ergebnis = PtmOnlineSpieltagAbschluss.abschliessen(ws, spieltag,
+                    mapping, client);
+            return new Abschluss(ergebnis == PtmOnlineSpieltagAbschluss.Ergebnis.ABGESCHLOSSEN, Optional.empty());
+        } catch (GenerateException e) {
+            logger.warn("PTM-Online: Spieltag {} online nicht abgeschlossen", spieltag, e);
+            return abschlussFehlgeschlagen(spieltag, e.getMessage());
+        } catch (IOException e) {
+            logger.warn("PTM-Online: Spieltag {} online nicht abgeschlossen", spieltag, e);
+            return abschlussFehlgeschlagen(spieltag, PtmOnlineFehlerText.fuer(e));
+        } catch (InterruptedException e) {
+            // Abbruch nur des Server-Aufrufs: der neue Spieltag steht bereits, getrennt und archiviert wird trotzdem.
+            logger.warn("PTM-Online: Abschluss von Spieltag {} abgebrochen", spieltag, e);
+            return abschlussFehlgeschlagen(spieltag, I18n.get("msg.text.verarbeitung.abgebrochen"));
+        }
+    }
+
+    private static Abschluss abschlussFehlgeschlagen(int spieltag, String grund) {
+        return new Abschluss(false,
+                Optional.of(I18n.get("ptmonline.spieltag.abschliessen.fehlgeschlagen", spieltag, grund)));
     }
 
     /** @return Warnung, wenn das Online-Turnier nicht getrennt werden konnte */
@@ -107,15 +159,21 @@ public final class PtmOnlineSpieltagWechsel {
         }
     }
 
-    private static void zeigeHinweis(WorkingSpreadsheet ws, List<Integer> getrennt, int neuerSpieltag,
-            List<String> warnungen) {
-        String spieltage = String.join(", ", getrennt.stream().map(String::valueOf).toList());
+    private static void zeigeHinweis(WorkingSpreadsheet ws, List<Integer> getrennt, List<Integer> abgeschlossen,
+            int neuerSpieltag, List<String> warnungen) {
         List<String> absaetze = new ArrayList<>();
-        absaetze.add(I18n.get("ptmonline.spieltag.getrennt", spieltage, neuerSpieltag));
+        absaetze.add(I18n.get("ptmonline.spieltag.getrennt", aufzaehlung(getrennt), neuerSpieltag));
+        if (!abgeschlossen.isEmpty()) {
+            absaetze.add(I18n.get("ptmonline.spieltag.abgeschlossen", aufzaehlung(abgeschlossen)));
+        }
         absaetze.addAll(warnungen);
         MessageBox.from(ws.getxContext(), warnungen.isEmpty() ? MessageBoxTypeEnum.INFO_OK : MessageBoxTypeEnum.WARN_OK)
                 .caption(I18n.get("ptmonline.menu.toplevel"))
                 .message(String.join("\n\n", absaetze))
                 .show();
+    }
+
+    private static String aufzaehlung(List<Integer> spieltage) {
+        return String.join(", ", spieltage.stream().map(String::valueOf).toList());
     }
 }

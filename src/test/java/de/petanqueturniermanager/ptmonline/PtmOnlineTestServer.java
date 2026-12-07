@@ -28,8 +28,8 @@ import de.petanqueturniermanager.comp.LibreOfficePtmOnlineSpeicher;
  * Lokaler Ersatz für den Anmeldungs-Endpunkt von PTM-Online in UITests: beantwortet jeden Aufruf von
  * {@code /api/sync/tournaments/<id>/registrations} mit einer festen Anmeldungsliste, zählt Online-Anlagen
  * (PUT) und kann Antworten zurückhalten, um einen Abbruch während eines Serveraufrufs zu testen.
- * Online-Anlagen, Status-Pushes ({@code /results}) und Trennungen ({@code /disconnect}) werden für Prüfungen
- * aufgezeichnet, ebenso die Live-Übertragung von Runden ({@code /rounds/<nr>}) und Rangliste
+ * Online-Anlagen, Status-Pushes ({@code /results}), Abschlüsse ({@code /finish}) und Trennungen
+ * ({@code /disconnect}) werden für Prüfungen aufgezeichnet, ebenso die Live-Übertragung von Runden ({@code /rounds/<nr>}) und Rangliste
  * ({@code /ranking}), das Protokoll der Entscheidungen ({@code /decisions}) und die Verknüpfungen importierter
  * Anmeldungen mit ihrer lokalen UUID ({@code /registration-links}).
  */
@@ -51,6 +51,9 @@ final class PtmOnlineTestServer implements AutoCloseable {
     private final List<JsonObject> verknuepfungen = new CopyOnWriteArrayList<>();
     private final List<JsonObject> angelegte = new CopyOnWriteArrayList<>();
     private final List<JsonObject> anmeldungGeschlossen = new CopyOnWriteArrayList<>();
+    private final List<JsonObject> abschluesse = new CopyOnWriteArrayList<>();
+    private final List<String> turnierAufrufe = new CopyOnWriteArrayList<>();
+    private volatile String turnierStatus;
     private volatile JsonArray rangliste;
     private volatile boolean turnierGeloescht;
     private final CountDownLatch abrufAngekommen = new CountDownLatch(1);
@@ -62,6 +65,7 @@ final class PtmOnlineTestServer implements AutoCloseable {
         server.createContext("/api/sync/tournaments/" + turnierId + "/registrations", this::beantworte);
         server.createContext("/api/sync/tournaments/" + turnierId + "/results", this::ergebnisseAnnehmen);
         server.createContext("/api/sync/tournaments/" + turnierId + "/disconnect", this::trennen);
+        server.createContext("/api/sync/tournaments/" + turnierId + "/finish", this::abschliessen);
         server.createContext("/api/sync/tournaments/" + turnierId + "/rounds/", this::runde);
         server.createContext("/api/sync/tournaments/" + turnierId + "/ranking", this::ranglisteAnnehmen);
         server.createContext("/api/sync/tournaments/" + turnierId + "/decisions", this::entscheidungenAnnehmen);
@@ -91,6 +95,24 @@ final class PtmOnlineTestServer implements AutoCloseable {
 
     int anzahlGetrennt() {
         return anzahlGetrennt.get();
+    }
+
+    /**
+     * Ab jetzt nennt der Anmeldungsabruf den Turnierzustand mit diesem Status ({@code registration}, {@code running},
+     * {@code finished}); ohne Aufruf fehlt der Zustand in der Antwort.
+     */
+    void turnierStatusSetzen(String status) {
+        turnierStatus = status;
+    }
+
+    /** Request-Bodies aller Abschlüsse ({@code /finish}), in Eingangsreihenfolge. */
+    List<JsonObject> abschluesse() {
+        return List.copyOf(abschluesse);
+    }
+
+    /** Abschlüsse und Trennungen als {@code finish}/{@code disconnect}, in Eingangsreihenfolge. */
+    List<String> turnierAufrufe() {
+        return List.copyOf(turnierAufrufe);
     }
 
     /** Alle per {@code /results} gepushten Einträge, in Eingangsreihenfolge. */
@@ -164,6 +186,11 @@ final class PtmOnlineTestServer implements AutoCloseable {
             JsonArray registrations = antwort.getAsJsonArray("registrations");
             angelegte.forEach(registrations::add);
         }
+        if (turnierStatus != null) {
+            JsonObject turnier = new JsonObject();
+            turnier.addProperty("status", turnierStatus);
+            antwort.add("tournament", turnier);
+        }
         return antwort.toString();
     }
 
@@ -196,7 +223,21 @@ final class PtmOnlineTestServer implements AutoCloseable {
             return;
         }
         anzahlGetrennt.incrementAndGet();
+        turnierAufrufe.add("disconnect");
         antworte(exchange, "{\"ok\":true}");
+    }
+
+    /** Wie PTM-Online: setzt den Status auf „abgeschlossen“, ohne Endrangliste und Benachrichtigung. */
+    private void abschliessen(HttpExchange exchange) throws IOException {
+        abschluesse.add(leseBody(exchange).getAsJsonObject());
+        turnierAufrufe.add("finish");
+        turnierStatus = "finished";
+        JsonObject antwort = new JsonObject();
+        antwort.addProperty("finished", true);
+        antwort.addProperty("rankingPublished", false);
+        antwort.addProperty("mailed", false);
+        antwort.addProperty("alreadyMailed", false);
+        antworte(exchange, antwort.toString());
     }
 
     /** PUT ersetzt die Runde, DELETE entfernt sie – wie PTM-Online. */

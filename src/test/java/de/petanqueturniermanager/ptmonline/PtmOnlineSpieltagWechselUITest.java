@@ -21,8 +21,8 @@ import de.petanqueturniermanager.ptmonline.dto.SyncBindingDto;
 import de.petanqueturniermanager.supermelee.meldeliste.TestSuperMeleeMeldeListeErstellen;
 
 /**
- * Supermelee: jeder Spieltag ist online ein eigenes Turnier. Ein neuer Spieltag trennt die Verbindung des
- * bisherigen Spieltags online und archiviert dessen Blatt „PTMOnline Sync“ – auch ohne Netz.
+ * Supermelee: jeder Spieltag ist online ein eigenes Turnier. Ein neuer Spieltag schließt den bisherigen Spieltag online
+ * still ab, sofern er läuft, trennt seine Verbindung online und archiviert sein Blatt „PTMOnline Sync“ – auch ohne Netz.
  */
 class PtmOnlineSpieltagWechselUITest extends BaseCalcUITest {
 
@@ -56,6 +56,41 @@ class PtmOnlineSpieltagWechselUITest extends BaseCalcUITest {
         PtmOnlineSpieltagWechsel.trenneVorherigeSpieltage(wkingSpreadsheet, 2, server.zugangsdaten());
 
         assertThat(server.anzahlGetrennt()).as("online getrennt").isEqualTo(1);
+        pruefeArchiviert();
+    }
+
+    @Test
+    void laufenderSpieltagWirdVorDemTrennenStillAbgeschlossen() throws Exception {
+        server.turnierStatusSetzen("running");
+
+        PtmOnlineSpieltagWechsel.trenneVorherigeSpieltage(wkingSpreadsheet, 2, server.zugangsdaten());
+
+        assertThat(server.turnierAufrufe()).as("Abschluss vor dem Trennen, sonst lehnt PTM-Online ihn ab")
+                .containsExactly("finish", "disconnect");
+        assertThat(server.abschluesse()).singleElement().satisfies(body -> {
+            assertThat(body.get("publishRanking").getAsBoolean()).as("keine Endrangliste").isFalse();
+            assertThat(body.get("notify").getAsBoolean()).as("keine Benachrichtigung").isFalse();
+        });
+        pruefeArchiviert();
+    }
+
+    @Test
+    void nichtGestarteterSpieltagWirdNurGetrennt() throws Exception {
+        server.turnierStatusSetzen("registration");
+
+        PtmOnlineSpieltagWechsel.trenneVorherigeSpieltage(wkingSpreadsheet, 2, server.zugangsdaten());
+
+        assertThat(server.turnierAufrufe()).containsExactly("disconnect");
+        pruefeArchiviert();
+    }
+
+    @Test
+    void bereitsAbgeschlossenerSpieltagWirdNichtErneutAbgeschlossen() throws Exception {
+        server.turnierStatusSetzen("finished");
+
+        PtmOnlineSpieltagWechsel.trenneVorherigeSpieltage(wkingSpreadsheet, 2, server.zugangsdaten());
+
+        assertThat(server.turnierAufrufe()).containsExactly("disconnect");
         pruefeArchiviert();
     }
 
