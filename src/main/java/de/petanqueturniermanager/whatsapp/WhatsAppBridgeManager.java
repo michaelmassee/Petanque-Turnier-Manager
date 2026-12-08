@@ -41,6 +41,11 @@ public final class WhatsAppBridgeManager {
 	private WhatsAppBridgeManager() {
 	}
 
+	/** @return lokaler Port der Bridge; liest nur eine Konstante (keine Sperre) */
+	static int port() {
+		return PORT;
+	}
+
 	public static WhatsAppBridgeClient client() {
 		return new WhatsAppBridgeClient(URI.create("http://127.0.0.1:" + PORT));
 	}
@@ -68,15 +73,17 @@ public final class WhatsAppBridgeManager {
 			beendeLaufendeBridge();
 		}
 		starten(node, bridgeDir.resolve(WhatsAppBridgeStempel.SKRIPT), stempel);
-		return warteBisErreichbar(client);
+		warteBisErreichbar(client);
+		WhatsAppStatusBeobachter.get().anstossen();
+		return client;
 	}
 
-	private static WhatsAppBridgeClient warteBisErreichbar(WhatsAppBridgeClient client) throws WhatsAppBridgeException {
+	private static void warteBisErreichbar(WhatsAppBridgeClient client) throws WhatsAppBridgeException {
 		Process gestarteterProzess = process;
 		long ende = System.nanoTime() + TimeUnit.SECONDS.toNanos(10);
 		while (System.nanoTime() < ende) {
 			if (istErreichbar(client)) {
-				return client;
+				return;
 			}
 			if (!gestarteterProzess.isAlive()) {
 				throw new WhatsAppBridgeException("WhatsApp-Bridge-Prozess wurde beendet (Exit-Code "
@@ -121,6 +128,7 @@ public final class WhatsAppBridgeManager {
 			}
 			schlafe(300, "Beenden der WhatsApp-Bridge wurde unterbrochen");
 		}
+		WhatsAppStatusBeobachter.get().anstossen();
 	}
 
 	private static String stempel(Path bridgeDir) throws WhatsAppBridgeException {

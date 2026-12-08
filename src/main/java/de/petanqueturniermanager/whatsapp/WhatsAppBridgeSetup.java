@@ -26,6 +26,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Consumer;
 import java.util.zip.ZipEntry;
 import java.util.stream.Stream;
@@ -80,7 +81,27 @@ public final class WhatsAppBridgeSetup {
 		}
 	}
 
+	/** Anzahl laufender Einrichtungen (verschachtelt möglich); &gt; 0 heißt „wird eingerichtet“. */
+	private static final AtomicInteger laufendeEinrichtungen = new AtomicInteger();
+
 	private WhatsAppBridgeSetup() {
+	}
+
+	/**
+	 * Ob gerade Node.js oder die Bridge installiert wird. Für die Statusanzeige der Sidebar; ohne Sperre lesbar.
+	 */
+	static boolean istEinrichtungAktiv() {
+		return laufendeEinrichtungen.get() > 0;
+	}
+
+	private static void einrichtungBeginnt() {
+		laufendeEinrichtungen.incrementAndGet();
+		WhatsAppStatusBeobachter.get().anstossen();
+	}
+
+	private static void einrichtungEndet() {
+		laufendeEinrichtungen.decrementAndGet();
+		WhatsAppStatusBeobachter.get().anstossen();
 	}
 
 	static Path nodePfadOderSetupNoetig() throws WhatsAppBridgeException {
@@ -106,8 +127,13 @@ public final class WhatsAppBridgeSetup {
 	}
 
 	public static void installieren(Consumer<Schritt> fortschritt) throws WhatsAppBridgeException {
-		Path node = installierePortableNode(fortschritt);
-		bridgeBereitstellen(node, fortschritt);
+		einrichtungBeginnt();
+		try {
+			Path node = installierePortableNode(fortschritt);
+			bridgeBereitstellen(node, fortschritt);
+		} finally {
+			einrichtungEndet();
+		}
 		fortschritt(fortschritt, Schritt.FERTIG);
 	}
 
@@ -170,6 +196,16 @@ public final class WhatsAppBridgeSetup {
 			return bridgeDir;
 		}
 		fortschritt(fortschritt, Files.isDirectory(bridgeDir) ? Schritt.BRIDGE_UPDATE : Schritt.BRIDGE_INSTALL);
+		einrichtungBeginnt();
+		try {
+			return installiereUndTausche(node, sourceDir, whatsAppDir, bridgeDir);
+		} finally {
+			einrichtungEndet();
+		}
+	}
+
+	private static Path installiereUndTausche(Path node, Path sourceDir, Path whatsAppDir, Path bridgeDir)
+			throws WhatsAppBridgeException {
 		Path nebenordner = whatsAppDir.resolve("bridge-neu");
 		try {
 			installiereImNebenordner(node, sourceDir, nebenordner);

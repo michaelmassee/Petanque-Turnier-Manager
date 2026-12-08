@@ -1487,6 +1487,14 @@ public class GlobalProperties {
 		}
 	}
 
+	/**
+	 * Ob WhatsApp-Chats konfiguriert sind. Liest nur die Map, ohne JSON zu parsen – auch aus Hintergrund-Threads
+	 * unbedenklich (z.B. Statusanzeige der Sidebar).
+	 */
+	public boolean hatWhatsAppChats() {
+		return !propMap.getOrDefault(WHATSAPP_CHAT_JSON_PROP, "").isBlank();
+	}
+
 	public List<WhatsAppChatEintrag> getWhatsAppChatEintraege() {
 		try {
 			var json = propMap.getOrDefault(WHATSAPP_CHAT_JSON_PROP, "").trim();

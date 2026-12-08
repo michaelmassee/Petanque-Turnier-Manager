@@ -4,6 +4,10 @@
 package de.petanqueturniermanager.sidebar.info;
 
 
+import java.util.List;
+import java.util.Optional;
+import java.util.function.Consumer;
+
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 
@@ -11,6 +15,7 @@ import com.sun.star.awt.Rectangle;
 import com.sun.star.awt.XControl;
 import com.sun.star.awt.XFixedText;
 import com.sun.star.awt.XWindow;
+import com.sun.star.lang.DisposedException;
 import com.sun.star.lang.EventObject;
 import com.sun.star.ui.XSidebar;
 
@@ -29,15 +34,20 @@ import de.petanqueturniermanager.helper.LoMainThread;
 import de.petanqueturniermanager.helper.i18n.I18n;
 import de.petanqueturniermanager.sidebar.BaseSidebarContent;
 import de.petanqueturniermanager.sidebar.GuiFactory;
+import de.petanqueturniermanager.sidebar.layout.AusblendbaresLayout;
 import de.petanqueturniermanager.sidebar.layout.ControlLayout;
 import de.petanqueturniermanager.sidebar.layout.HorizontalLayout;
+import de.petanqueturniermanager.sidebar.layout.TextKuerzendesLayout;
 import de.petanqueturniermanager.timer.TimerListener;
 import de.petanqueturniermanager.timer.TimerManager;
 import de.petanqueturniermanager.timer.TimerState;
+import de.petanqueturniermanager.whatsapp.WhatsAppStatusAnzeige;
+import de.petanqueturniermanager.whatsapp.WhatsAppStatusBeobachter;
 
 /**
- * Zeigt die installierte Plugin-Version, das aktuelle Turniersystem, den Turnier-Timer und den Webserver-Status.
- * Der Zustand der PTM-Online-Verbindung hat ein eigenes Panel ({@code PtmOnlineSidebarContent}).
+ * Zeigt die installierte Plugin-Version, das aktuelle Turniersystem, den Turnier-Timer, den Webserver-Status und – wenn
+ * WhatsApp-Chats konfiguriert sind – den Zustand der WhatsApp-Bridge. Der Zustand der PTM-Online-Verbindung hat ein
+ * eigenes Panel ({@code PtmOnlineSidebarContent}).
  *
  * @author Michael Massee
  */
@@ -52,6 +62,11 @@ public class InfoSidebarContent extends BaseSidebarContent implements TimerListe
     private volatile XControl timerIconControl;
     private volatile XControl webserverIconControl;
     private volatile XFixedText webserverStatusLabel;
+    private volatile WhatsAppZeile whatsAppZeile;
+    /** Zuletzt vom {@link WhatsAppStatusBeobachter} gemeldete Anzeige (aus dessen Thread geschrieben). */
+    private volatile Optional<WhatsAppStatusAnzeige> whatsAppAnzeige = Optional.empty();
+    /** Zuletzt tatsächlich angezeigte WhatsApp-Anzeige; nur auf dem Main-Thread benutzt. */
+    private Optional<WhatsAppStatusAnzeige> angezeigteWhatsAppAnzeige = Optional.empty();
     // Diese Listener feuern aus Hintergrund-Threads (SheetRunner-Worker, WebServerManager,
     // ReleaseUpdateService). Ihre Rümpfe rufen label.setText(...) auf – eine VCL-Operation,
     // die NUR auf dem LO-Main-Thread laufen darf (sonst Freeze/Deadlock auf der SolarMutex,
@@ -59,6 +74,11 @@ public class InfoSidebarContent extends BaseSidebarContent implements TimerListe
     private final Runnable runnerZustandListener = () -> aufMainThread(this::runnerZustandAktualisieren);
     private final Runnable webserverStatusListener = () -> aufMainThread(this::webserverStatusAktualisieren);
     private final Runnable versionUpdateCallback = () -> aufMainThread(this::versionLabelAktualisieren);
+    private final Consumer<Optional<WhatsAppStatusAnzeige>> whatsAppStatusListener = this::whatsAppStatusEmpfangen;
+
+    /** Symbol, gekürzter Text und Sichtbarkeit der WhatsApp-Zeile. */
+    private record WhatsAppZeile(XControl symbol, TextKuerzendesLayout text, AusblendbaresLayout sichtbarkeit) {
+    }
 
     public InfoSidebarContent(WorkingSpreadsheet workingSpreadsheet, XWindow parentWindow, XSidebar xSidebar) {
         super(workingSpreadsheet, parentWindow, xSidebar);
@@ -69,6 +89,7 @@ public class InfoSidebarContent extends BaseSidebarContent implements TimerListe
         } catch (IllegalStateException e) {
             logger.debug("ReleaseUpdateService nicht initialisiert – Sidebar-Version statisch");
         }
+        WhatsAppStatusBeobachter.get().anmelden(whatsAppStatusListener);
     }
 
     private static final int VERSION_UPDATE_TEXT_COLOR = 0xFF0000;
@@ -112,6 +133,7 @@ public class InfoSidebarContent extends BaseSidebarContent implements TimerListe
 
         timerZeileHinzufuegen();
         webserverZeileHinzufuegen();
+        whatsAppZeileHinzufuegen();
     }
 
     /**
@@ -124,9 +146,8 @@ public class InfoSidebarContent extends BaseSidebarContent implements TimerListe
             return;
         }
         var timerState = TimerManager.get().getAktuellerZustand();
-        var timerImageDir = ExtensionsHelper.from(getCurrentSpreadsheet().getxContext()).getImageUrlDir();
         XControl timerIconCtrl = GuiFactory.createBildControl(
-                getGuiFactoryCreateParam(), timerImageDir + timerIconDateiname(timerState),
+                getGuiFactoryCreateParam(), bildUrl(timerIconDateiname(timerState)),
                 new Rectangle(0, 0, 20, 20), null);
         timerIconControl = timerIconCtrl;
 
@@ -146,9 +167,8 @@ public class InfoSidebarContent extends BaseSidebarContent implements TimerListe
     }
 
     private void webserverZeileHinzufuegen() {
-        var wsImageDir = ExtensionsHelper.from(getCurrentSpreadsheet().getxContext()).getImageUrlDir();
         XControl wsIconCtrl = GuiFactory.createBildControl(
-                getGuiFactoryCreateParam(), wsImageDir + webserverIconDateiname(),
+                getGuiFactoryCreateParam(), bildUrl(webserverIconDateiname()),
                 new Rectangle(0, 0, 20, 20), null);
         webserverIconControl = wsIconCtrl;
 
@@ -163,6 +183,90 @@ public class InfoSidebarContent extends BaseSidebarContent implements TimerListe
             }
             wsZeile.addLayout(new ControlLayout(wsStatusCtrl), 1);
             getLayout().addLayout(wsZeile, 1);
+        }
+    }
+
+    /**
+     * Zeile mit dem Zustand der WhatsApp-Bridge. Ohne konfigurierte Chats ist sie ausgeblendet; der Inhalt kommt
+     * ausschließlich vom {@link WhatsAppStatusBeobachter}, das Panel fragt die Bridge nie selbst ab.
+     */
+    private void whatsAppZeileHinzufuegen() {
+        Optional<WhatsAppStatusAnzeige> anzeige = WhatsAppStatusBeobachter.get().aktuelleAnzeige();
+        String symbolPfad = anzeige.map(a -> a.symbol().pfad())
+                .orElse(WhatsAppStatusAnzeige.Symbol.INAKTIV.pfad());
+        XControl symbolCtrl = GuiFactory.createBildControl(getGuiFactoryCreateParam(), bildUrl(symbolPfad),
+                new Rectangle(0, 0, 20, 20), null);
+        XControl textCtrl = GuiFactory.createLabel(getGuiFactoryCreateParam(), "", new Rectangle(0, 0, 200, 20), null);
+        if (symbolCtrl == null || textCtrl == null) {
+            return;
+        }
+        var text = new TextKuerzendesLayout(textCtrl, new ControlLayout(textCtrl));
+        var zeile = new HorizontalLayout();
+        zeile.addLayout(new ControlLayout(symbolCtrl, 20), 0);
+        zeile.addLayout(text, 1);
+        var sichtbarkeit = new AusblendbaresLayout(zeile, List.of(symbolCtrl, textCtrl), anzeige.isPresent());
+        anzeige.ifPresent(a -> text.setText(a.text(), a.tooltip()));
+        getLayout().addLayout(sichtbarkeit, 1);
+        angezeigteWhatsAppAnzeige = anzeige;
+        whatsAppZeile = new WhatsAppZeile(symbolCtrl, text, sichtbarkeit);
+    }
+
+    /**
+     * Empfängt eine geänderte Anzeige vom {@link WhatsAppStatusBeobachter} – auf dessen Thread. Merkt sie nur vor und
+     * verschiebt die UI-Arbeit auf den Main-Thread.
+     */
+    void whatsAppStatusEmpfangen(Optional<WhatsAppStatusAnzeige> anzeige) {
+        whatsAppAnzeige = anzeige;
+        aufMainThread(this::whatsAppZeileAktualisieren);
+    }
+
+    /** @return vollständiger Text der WhatsApp-Zeile; leer, wenn sie ausgeblendet ist oder fehlt */
+    String whatsAppZeileText() {
+        var zeile = whatsAppZeile;
+        if (zeile == null || zeile.sichtbarkeit().getHeight() == 0) {
+            return "";
+        }
+        return zeile.text().getText();
+    }
+
+    /** Läuft auf dem Main-Thread; ändert Controls nur, wenn sich die Anzeige wirklich geändert hat. */
+    private void whatsAppZeileAktualisieren() {
+        var zeile = whatsAppZeile;
+        Optional<WhatsAppStatusAnzeige> anzeige = whatsAppAnzeige;
+        if (zeile == null || anzeige.equals(angezeigteWhatsAppAnzeige)) {
+            return;
+        }
+        angezeigteWhatsAppAnzeige = anzeige;
+        try {
+            anzeige.ifPresent(a -> {
+                zeile.text().setText(a.text(), a.tooltip());
+                setzeBild(zeile.symbol(), a.symbol().pfad());
+            });
+            if (zeile.sichtbarkeit().setSichtbar(anzeige.isPresent())) {
+                requestLayout();
+            }
+        } catch (DisposedException e) {
+            logger.debug("Sidebar bereits disposed beim WhatsApp-Status-Update – ignoriert", e);
+        } catch (RuntimeException e) {
+            logger.error("Fehler beim Aktualisieren der WhatsApp-Statuszeile", e);
+        }
+    }
+
+    private String bildUrl(String pfad) {
+        return ExtensionsHelper.from(getCurrentSpreadsheet().getxContext()).getImageUrlDir() + pfad;
+    }
+
+    private void setzeBild(XControl bild, String pfad) {
+        if (bild == null) {
+            return;
+        }
+        try {
+            var model = Lo.qi(XPropertySet.class, bild.getModel());
+            if (model != null) {
+                model.setPropertyValue("ImageURL", bildUrl(pfad));
+            }
+        } catch (Exception e) {
+            logger.error("Fehler beim Aktualisieren des Sidebar-Symbols {}", pfad, e);
         }
     }
 
@@ -181,19 +285,7 @@ public class InfoSidebarContent extends BaseSidebarContent implements TimerListe
                 logger.error("Fehler beim Aktualisieren des Timer-Labels", e);
             }
         }
-        var icon = timerIconControl;
-        if (icon != null) {
-            try {
-                var model = Lo.qi(XPropertySet.class, icon.getModel());
-                if (model != null) {
-                    var url = ExtensionsHelper.from(getCurrentSpreadsheet().getxContext())
-                            .getImageUrlDir() + timerIconDateiname(state);
-                    model.setPropertyValue("ImageURL", url);
-                }
-            } catch (Exception e) {
-                logger.error("Fehler beim Aktualisieren des Timer-Icons", e);
-            }
-        }
+        setzeBild(timerIconControl, timerIconDateiname(state));
     }
 
     @Override
@@ -218,6 +310,10 @@ public class InfoSidebarContent extends BaseSidebarContent implements TimerListe
 
     @Override
     protected void vorFensterDispose() {
+        controlsVergessen();
+    }
+
+    private void controlsVergessen() {
         timerLabel = null;
         timerIconControl = null;
         versionLabel = null;
@@ -225,17 +321,13 @@ public class InfoSidebarContent extends BaseSidebarContent implements TimerListe
         turnierSchrittLabel = null;
         webserverStatusLabel = null;
         webserverIconControl = null;
+        whatsAppZeile = null;
     }
 
     @Override
     protected void onDisposing(EventObject event) {
-        timerLabel = null;
-        timerIconControl = null;
-        versionLabel = null;
-        turnierSystemLabel = null;
-        turnierSchrittLabel = null;
-        webserverStatusLabel = null;
-        webserverIconControl = null;
+        controlsVergessen();
+        WhatsAppStatusBeobachter.get().abmelden(whatsAppStatusListener);
         if (TimerManager.istInitialisiert()) {
             try {
                 TimerManager.get().removeListener(this);
@@ -275,7 +367,7 @@ public class InfoSidebarContent extends BaseSidebarContent implements TimerListe
         }
         try {
             label.setText(turnierSchrittAnzeige());
-        } catch (com.sun.star.lang.DisposedException e) {
+        } catch (DisposedException e) {
             logger.debug("Dokument bereits disposed beim TurnierSchritt-Label-Update – ignoriert");
         } catch (Exception e) {
             logger.error("Fehler beim Aktualisieren des TurnierSchritt-Labels nach Runner-Stop", e);
@@ -398,18 +490,6 @@ public class InfoSidebarContent extends BaseSidebarContent implements TimerListe
                 logger.error("Fehler beim Aktualisieren des Webserver-Status-Labels", e);
             }
         }
-        var icon = webserverIconControl;
-        if (icon != null) {
-            try {
-                var model = Lo.qi(XPropertySet.class, icon.getModel());
-                if (model != null) {
-                    var url = ExtensionsHelper.from(getCurrentSpreadsheet().getxContext())
-                            .getImageUrlDir() + webserverIconDateiname();
-                    model.setPropertyValue("ImageURL", url);
-                }
-            } catch (Exception e) {
-                logger.error("Fehler beim Aktualisieren des Webserver-Icons", e);
-            }
-        }
+        setzeBild(webserverIconControl, webserverIconDateiname());
     }
 }

@@ -54,6 +54,7 @@ import de.petanqueturniermanager.whatsapp.WhatsAppBridgeManager;
 import de.petanqueturniermanager.whatsapp.WhatsAppBridgeSetup;
 import de.petanqueturniermanager.whatsapp.WhatsAppBridgeSetupRequiredException;
 import de.petanqueturniermanager.whatsapp.WhatsAppBridgeStatus;
+import de.petanqueturniermanager.whatsapp.WhatsAppStatusBeobachter;
 
 /**
  * Event-Handler fuer die WhatsApp-Chat-Seite unter Extras -&gt; Optionen.
@@ -138,6 +139,7 @@ public final class WhatsAppChatOptionsEventHandler extends WeakBase
 
 	private void persistiere() {
 		GlobalProperties.get().speichernWhatsAppChats(eintraege);
+		WhatsAppStatusBeobachter.get().anstossen();
 	}
 
 	private void registriereListener(XControlContainer container) {

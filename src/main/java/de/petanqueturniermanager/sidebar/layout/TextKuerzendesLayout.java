@@ -53,10 +53,22 @@ public class TextKuerzendesLayout implements Layout {
 		model = checkNotNull(Lo.qi(XPropertySet.class, control.getModel()));
 	}
 
+	/** @return der vollständige, ungekürzte Text */
+	public String getText() {
+		return volltext;
+	}
+
 	/** Setzt den vollständigen Text; angezeigt wird er gekürzt auf die zuletzt bekannte Breite. */
 	public void setText(String text) {
+		setText(text, text);
+	}
+
+	/**
+	 * Wie {@link #setText(String)}, aber mit eigenem Tooltip, z.B. einer ausführlicheren Erklärung.
+	 */
+	public void setText(String text, String tooltip) {
 		volltext = checkNotNull(text);
-		setzeTooltip(text);
+		setzeTooltip(checkNotNull(tooltip));
 		zeigeGekuerzt();
 	}
 

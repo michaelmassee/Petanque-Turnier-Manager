@@ -23,17 +23,26 @@ import de.petanqueturniermanager.helper.i18n.I18n;
 public class WhatsAppBridgeClient {
 
 	private static final Gson GSON = new Gson();
-	private static final Duration TIMEOUT = Duration.ofSeconds(15);
+	private static final Duration STANDARD_TIMEOUT = Duration.ofSeconds(15);
 
 	private final HttpClient httpClient;
 	private final URI baseUri;
 	private final boolean lokaleUri;
+	private final Duration antwortTimeout;
 
 	public WhatsAppBridgeClient(URI baseUri) {
 		this(HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5)).build(), baseUri);
 	}
 
 	WhatsAppBridgeClient(HttpClient httpClient, URI baseUri) {
+		this(httpClient, baseUri, STANDARD_TIMEOUT);
+	}
+
+	/**
+	 * @param antwortTimeout höchstens so lange wird auf eine Antwort gewartet
+	 */
+	WhatsAppBridgeClient(HttpClient httpClient, URI baseUri, Duration antwortTimeout) {
+		this.antwortTimeout = antwortTimeout;
 		this.httpClient = httpClient;
 		this.baseUri = baseUri == null ? URI.create("http://127.0.0.1:0") : baseUri;
 		this.lokaleUri = istLokaleUri(this.baseUri);
@@ -91,7 +100,7 @@ public class WhatsAppBridgeClient {
 	private JsonObject getJson(String path) throws WhatsAppBridgeException {
 		pruefeLokaleUri();
 		HttpRequest request = HttpRequest.newBuilder(baseUri.resolve(path))
-				.timeout(TIMEOUT)
+				.timeout(antwortTimeout)
 				.GET()
 				.build();
 		return send(request);
@@ -100,7 +109,7 @@ public class WhatsAppBridgeClient {
 	private void postJson(String path, JsonObject payload) throws WhatsAppBridgeException {
 		pruefeLokaleUri();
 		HttpRequest request = HttpRequest.newBuilder(baseUri.resolve(path))
-				.timeout(TIMEOUT)
+				.timeout(antwortTimeout)
 				.header("Content-Type", "application/json")
 				.POST(HttpRequest.BodyPublishers.ofString(GSON.toJson(payload)))
 				.build();
