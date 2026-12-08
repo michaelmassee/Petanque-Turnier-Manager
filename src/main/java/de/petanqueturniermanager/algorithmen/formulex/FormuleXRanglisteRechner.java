@@ -73,9 +73,14 @@ public class FormuleXRanglisteRechner {
     /**
      * Verbessert die Reihenfolge gleichrangiger Zweier-Gruppen per Direktvergleich.
      * Bei 3 oder mehr gleichrangigen Teams (möglicher Zyklus) bleibt die Teamnummer-Ordnung.
+     * Ohne gespielte Partien (z. B. Rangliste direkt nach dem Auslosen der 1. Runde) gibt es
+     * keinen Direktvergleich; {@link Direktvergleich} würde leere Paarungen als Fehler werten.
      */
     private void verbessereDurchDirektvergleich(List<FormuleXTeamErgebnis> sortiert,
             int[][] paarungen, int[][] siege, int[][] spielPunkte) {
+        if (paarungen.length == 0) {
+            return;
+        }
         int n = sortiert.size();
         int start = 0;
         while (start < n) {

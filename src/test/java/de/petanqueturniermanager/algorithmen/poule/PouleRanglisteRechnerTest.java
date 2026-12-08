@@ -14,6 +14,8 @@ import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
+import de.petanqueturniermanager.helper.log.ErrorLogMitschnitt;
+
 class PouleRanglisteRechnerTest {
 
     private PouleRanglisteRechner rechner;
@@ -247,6 +249,23 @@ class PouleRanglisteRechnerTest {
 
         assertThatThrownBy(() -> teamErgebnis.spielErgebnisse().add(gegen(3, 13, 5)))
                 .isInstanceOf(UnsupportedOperationException.class);
+    }
+
+    // -----------------------------------------------------------------------
+    // Noch keine Partie gespielt
+    // -----------------------------------------------------------------------
+
+    @Test
+    void testOhneGespieltePartien_keinFehlerLog() {
+        var team2 = ergebnis(2, 0, 0, 0, 0);
+        var team1 = ergebnis(1, 0, 0, 0, 0);
+
+        try (var mitschnitt = ErrorLogMitschnitt.starte()) {
+            var sortiert = rechner.sortiere(List.of(team2, team1));
+
+            assertThat(sortiert).extracting(PouleTeamErgebnis::teamNr).containsExactly(1, 2);
+            assertThat(mitschnitt.meldungen()).isEmpty();
+        }
     }
 
     // -----------------------------------------------------------------------
