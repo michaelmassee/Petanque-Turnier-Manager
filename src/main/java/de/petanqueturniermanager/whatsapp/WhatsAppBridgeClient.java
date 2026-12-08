@@ -41,7 +41,7 @@ public class WhatsAppBridgeClient {
 
 	public WhatsAppBridgeStatus status() throws WhatsAppBridgeException {
 		JsonObject json = getJson("/status");
-		return new WhatsAppBridgeStatus(string(json, "status"), string(json, "qr"));
+		return new WhatsAppBridgeStatus(string(json, "status"), string(json, "qr"), string(json, "stamp"));
 	}
 
 	public List<WhatsAppBridgeChat> chats() throws WhatsAppBridgeException {
@@ -59,6 +59,14 @@ public class WhatsAppBridgeClient {
 
 	public void logout() throws WhatsAppBridgeException {
 		postJson("/logout", new JsonObject());
+	}
+
+	/**
+	 * Fordert die Bridge auf, sich zu beenden. Bridges vor Version 5.40.51 kennen den Endpunkt nicht und melden
+	 * {@link WhatsAppBridgeEndpunktFehltException}.
+	 */
+	public void shutdown() throws WhatsAppBridgeException {
+		postJson("/shutdown", new JsonObject());
 	}
 
 	public void sendeBild(String chatId, String caption, byte[] pngBytes) throws WhatsAppBridgeException {
@@ -103,8 +111,8 @@ public class WhatsAppBridgeClient {
 		try {
 			HttpResponse<String> response = httpClient.send(request, HttpResponse.BodyHandlers.ofString());
 			if (response.statusCode() == 409) {
-				throw new WhatsAppBridgeException(
-						I18n.get("whatsapp.bridge.nicht.bereit", statusAusFehlerBody(response.body())));
+				throw new WhatsAppBridgeException(I18n.get("whatsapp.bridge.nicht.bereit",
+						WhatsAppBridgeStatus.beschreibe(statusAusFehlerBody(response.body()))));
 			}
 			if (response.statusCode() == 404) {
 				throw new WhatsAppBridgeEndpunktFehltException("WhatsApp-Bridge kennt " + request.uri().getPath()

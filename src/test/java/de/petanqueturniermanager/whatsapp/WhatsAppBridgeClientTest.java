@@ -81,6 +81,36 @@ class WhatsAppBridgeClientTest {
 				.isInstanceOf(WhatsAppBridgeEndpunktFehltException.class);
 	}
 
+	@Test
+	void liestStempelDerLaufendenBridge() throws Exception {
+		server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+		server.createContext("/status",
+				exchange -> antwort(exchange, "{\"status\":\"ready\",\"qr\":\"\",\"stamp\":\"abc\"}"));
+		server.start();
+
+		assertThat(bridgeClient().status().stempel()).isEqualTo("abc");
+	}
+
+	@Test
+	void alteBridgeOhneStempelLiefertLeerenStempel() throws Exception {
+		server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+		server.createContext("/status", exchange -> antwort(exchange, "{\"status\":\"ready\",\"qr\":\"\"}"));
+		server.start();
+
+		assertThat(bridgeClient().status().stempel()).isEmpty();
+	}
+
+	@Test
+	void shutdownBeiAlterBridgeMeldetFehlendenEndpunkt() throws Exception {
+		server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+		server.createContext("/status", exchange -> antwort(exchange, "{\"status\":\"ready\",\"qr\":\"\"}"));
+		server.start();
+
+		var client = bridgeClient();
+
+		assertThatThrownBy(client::shutdown).isInstanceOf(WhatsAppBridgeEndpunktFehltException.class);
+	}
+
 	private WhatsAppBridgeClient bridgeClient() {
 		return new WhatsAppBridgeClient(URI.create("http://127.0.0.1:" + server.getAddress().getPort()));
 	}

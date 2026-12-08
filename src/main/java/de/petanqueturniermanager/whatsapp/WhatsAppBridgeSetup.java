@@ -22,15 +22,20 @@ import java.security.NoSuchAlgorithmException;
 import java.time.Duration;
 import java.util.EnumSet;
 import java.util.HexFormat;
+import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
 import java.util.concurrent.TimeUnit;
 import java.util.function.Consumer;
 import java.util.zip.ZipEntry;
+import java.util.stream.Stream;
 import java.util.zip.ZipInputStream;
 
+import org.apache.commons.io.FileUtils;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
+
+import de.petanqueturniermanager.helper.i18n.I18n;
 
 public final class WhatsAppBridgeSetup {
 
@@ -51,7 +56,22 @@ public final class WhatsAppBridgeSetup {
 	private static final Duration DOWNLOAD_WIEDERHOLUNG_PAUSE = Duration.ofSeconds(2);
 
 	public enum Schritt {
-		NODE_DOWNLOAD, NODE_INSTALL, BRIDGE_INSTALL, FERTIG
+		NODE_DOWNLOAD("whatsapp.chat.konfig.status.setup.node.download"),
+		NODE_INSTALL("whatsapp.chat.konfig.status.setup.node.install"),
+		BRIDGE_INSTALL("whatsapp.chat.konfig.status.setup.bridge.install"),
+		BRIDGE_UPDATE("whatsapp.chat.konfig.status.setup.bridge.update"),
+		FERTIG("whatsapp.chat.konfig.status.setup.fertig");
+
+		private final String textSchluessel;
+
+		Schritt(String textSchluessel) {
+			this.textSchluessel = textSchluessel;
+		}
+
+		/** @return Anzeigetext des Schritts für Statuszeile bzw. ProcessBox */
+		public String text() {
+			return I18n.get(textSchluessel);
+		}
 	}
 
 	record NodePaket(String os, String arch, String dateiname, String rootVerzeichnis, Path executableRelativ) {
@@ -82,12 +102,12 @@ public final class WhatsAppBridgeSetup {
 
 	public static void vorbereitenWennMoeglich(Consumer<Schritt> fortschritt) throws WhatsAppBridgeException {
 		Path node = nodePfadOderSetupNoetig();
-		bereitstellenBridge(node, fortschritt);
+		bridgeBereitstellen(node, fortschritt);
 	}
 
 	public static void installieren(Consumer<Schritt> fortschritt) throws WhatsAppBridgeException {
 		Path node = installierePortableNode(fortschritt);
-		bereitstellenBridge(node, fortschritt);
+		bridgeBereitstellen(node, fortschritt);
 		fortschritt(fortschritt, Schritt.FERTIG);
 	}
 
@@ -124,46 +144,168 @@ public final class WhatsAppBridgeSetup {
 		}
 	}
 
-	static Path bridgeScriptBereitstellen(Path node, Consumer<Schritt> fortschritt) throws WhatsAppBridgeException {
-		return bereitstellenBridge(node, fortschritt).resolve("server.js");
-	}
-
-	private static Path bereitstellenBridge(Path node, Consumer<Schritt> fortschritt) throws WhatsAppBridgeException {
+	/**
+	 * Stellt die Bridge aus der Extension lauffähig bereit und liefert ihr Verzeichnis.
+	 * <p>
+	 * Im Entwicklungsbaum mit eigenen {@code node_modules} wird direkt dieser verwendet. Sonst liegt die Bridge im
+	 * Benutzerprofil: Sind dort genau die Abhängigkeiten der Extension installiert (Stempel), wird nur
+	 * {@code server.js} aktualisiert. Andernfalls wird die Bridge im Nebenordner {@code bridge-neu} komplett neu
+	 * installiert und erst nach Erfolg gegen den bisherigen Ordner getauscht. Schlägt die Installation fehl (z.B. ohne
+	 * Internet), wird die bisherige Bridge unverändert weiter benutzt, sofern sie vollständig ist; der Nebenordner
+	 * bleibt liegen und kann manuell mit {@code npm ci --omit=dev} fertig installiert werden.
+	 */
+	static Path bridgeBereitstellen(Path node, Consumer<Schritt> fortschritt) throws WhatsAppBridgeException {
 		Path sourceDir = WhatsAppBridgeManager.bridgeSourceDir();
-		if (!Files.isRegularFile(sourceDir.resolve("server.js"))) {
-			throw new WhatsAppBridgeException("WhatsApp-Bridge-Skript nicht gefunden: " + sourceDir.resolve("server.js"));
+		if (!Files.isRegularFile(sourceDir.resolve(WhatsAppBridgeStempel.SKRIPT))) {
+			throw new WhatsAppBridgeException("WhatsApp-Bridge-Skript nicht gefunden: "
+					+ sourceDir.resolve(WhatsAppBridgeStempel.SKRIPT));
 		}
 		if (bridgeAbhaengigkeitenVorhanden(sourceDir)) {
 			return sourceDir;
 		}
-		Path runtimeBridgeDir = WhatsAppBridgeManager.userConfigDir().resolve("whatsapp").resolve("bridge");
+		Path whatsAppDir = WhatsAppBridgeManager.userConfigDir().resolve("whatsapp");
+		Path bridgeDir = whatsAppDir.resolve("bridge");
+		if (istPassendInstalliert(sourceDir, bridgeDir)) {
+			kopiereBridgeDateienOderMelde(sourceDir, bridgeDir, List.of(WhatsAppBridgeStempel.SKRIPT));
+			return bridgeDir;
+		}
+		fortschritt(fortschritt, Files.isDirectory(bridgeDir) ? Schritt.BRIDGE_UPDATE : Schritt.BRIDGE_INSTALL);
+		Path nebenordner = whatsAppDir.resolve("bridge-neu");
 		try {
-			Files.createDirectories(runtimeBridgeDir);
-			kopiereWennVorhanden(sourceDir.resolve("server.js"), runtimeBridgeDir.resolve("server.js"));
-			kopiereWennVorhanden(sourceDir.resolve("package.json"), runtimeBridgeDir.resolve("package.json"));
-			kopiereWennVorhanden(sourceDir.resolve("package-lock.json"), runtimeBridgeDir.resolve("package-lock.json"), false);
-			kopiereWennVorhanden(sourceDir.resolve(".npmrc"), runtimeBridgeDir.resolve(".npmrc"), false);
+			installiereImNebenordner(node, sourceDir, nebenordner);
+		} catch (WhatsAppBridgeException e) {
+			if (!bridgeAbhaengigkeitenVorhanden(bridgeDir)) {
+				throw e;
+			}
+			logger.warn("Neue WhatsApp-Bridge konnte nicht installiert werden, verwende die bisherige in {}", bridgeDir, e);
+			return bridgeDir;
+		}
+		WhatsAppBridgeManager.beendeLaufendeBridge();
+		try {
+			tausche(nebenordner, bridgeDir, whatsAppDir.resolve("bridge-alt"));
+		} catch (IOException e) {
+			throw new WhatsAppBridgeException("Die neue WhatsApp-Bridge konnte nicht übernommen werden: "
+					+ e.getMessage(), e);
+		}
+		logger.info("WhatsApp-Bridge in {} installiert", bridgeDir);
+		return bridgeDir;
+	}
+
+	/**
+	 * Abhängigkeiten in {@code bridgeDir} passen zur Extension: laut Stempel oder – nach einer manuellen Installation
+	 * ohne Stempel – laut identischer Paketdateien. Im zweiten Fall wird der Stempel nachgetragen.
+	 */
+	private static boolean istPassendInstalliert(Path sourceDir, Path bridgeDir) throws WhatsAppBridgeException {
+		if (!bridgeAbhaengigkeitenVorhanden(bridgeDir)) {
+			return false;
+		}
+		try {
+			if (WhatsAppBridgeStempel.abhaengigkeitenAktuell(sourceDir, bridgeDir)) {
+				return true;
+			}
+			if (!WhatsAppBridgeStempel.gleicheAbhaengigkeiten(sourceDir, bridgeDir)) {
+				return false;
+			}
+			logger.info("Manuell installierte WhatsApp-Bridge in {} übernommen", bridgeDir);
+			WhatsAppBridgeStempel.schreibeAbhaengigkeiten(bridgeDir);
+			return true;
+		} catch (IOException e) {
+			throw new WhatsAppBridgeException("WhatsApp-Bridge konnte nicht geprüft werden: " + e.getMessage(), e);
+		}
+	}
+
+	private static void installiereImNebenordner(Path node, Path sourceDir, Path nebenordner)
+			throws WhatsAppBridgeException {
+		if (istPassendInstalliert(sourceDir, nebenordner)) {
+			kopiereBridgeDateienOderMelde(sourceDir, nebenordner, List.of(WhatsAppBridgeStempel.SKRIPT));
+			return;
+		}
+		try {
+			loescheVerzeichnis(nebenordner);
+			Files.createDirectories(nebenordner);
+			kopiereBridgeDateien(sourceDir, nebenordner, alleBridgeDateien());
 		} catch (IOException e) {
 			throw new WhatsAppBridgeException("WhatsApp-Bridge konnte nicht in den Benutzerordner kopiert werden: "
 					+ e.getMessage(), e);
 		}
-		if (!bridgeAbhaengigkeitenVorhanden(runtimeBridgeDir)) {
-			fortschritt(fortschritt, Schritt.BRIDGE_INSTALL);
-			installiereBridgeAbhaengigkeiten(node, runtimeBridgeDir);
-		}
-		if (!bridgeAbhaengigkeitenVorhanden(runtimeBridgeDir)) {
+		installiereBridgeAbhaengigkeiten(node, nebenordner);
+		if (!bridgeAbhaengigkeitenVorhanden(nebenordner)) {
 			throw new WhatsAppBridgeException("WhatsApp-Bridge-Abhängigkeiten wurden nicht vollständig installiert: "
-					+ runtimeBridgeDir.resolve("node_modules"));
+					+ nebenordner.resolve("node_modules"));
 		}
-		return runtimeBridgeDir;
+		try {
+			WhatsAppBridgeStempel.schreibeAbhaengigkeiten(nebenordner);
+		} catch (IOException e) {
+			throw new WhatsAppBridgeException("Stempel der WhatsApp-Bridge konnte nicht geschrieben werden: "
+					+ e.getMessage(), e);
+		}
 	}
 
+	/**
+	 * Ersetzt {@code ziel} durch {@code neu}. Das bisherige Ziel wird erst nach erfolgreichem Umbenennen gelöscht;
+	 * scheitert der zweite Schritt, wird es zurückgeholt.
+	 */
+	static void tausche(Path neu, Path ziel, Path sicherung) throws IOException {
+		loescheVerzeichnis(sicherung);
+		boolean zielVorhanden = Files.isDirectory(ziel);
+		if (zielVorhanden) {
+			Files.move(ziel, sicherung);
+		}
+		try {
+			Files.move(neu, ziel);
+		} catch (IOException e) {
+			if (zielVorhanden) {
+				Files.move(sicherung, ziel);
+			}
+			throw e;
+		}
+		loescheVerzeichnis(sicherung);
+	}
+
+	private static List<String> alleBridgeDateien() {
+		return Stream.concat(Stream.of(WhatsAppBridgeStempel.SKRIPT),
+				WhatsAppBridgeStempel.ABHAENGIGKEITS_DATEIEN.stream()).toList();
+	}
+
+	private static void kopiereBridgeDateienOderMelde(Path quellDir, Path zielDir, List<String> dateien)
+			throws WhatsAppBridgeException {
+		try {
+			kopiereBridgeDateien(quellDir, zielDir, dateien);
+		} catch (IOException e) {
+			throw new WhatsAppBridgeException("WhatsApp-Bridge konnte nicht in den Benutzerordner kopiert werden: "
+					+ e.getMessage(), e);
+		}
+	}
+
+	private static void kopiereBridgeDateien(Path quellDir, Path zielDir, List<String> dateien) throws IOException {
+		for (String name : dateien) {
+			Path quelle = quellDir.resolve(name);
+			Path ziel = zielDir.resolve(name);
+			if (!Files.isRegularFile(quelle)) {
+				Files.deleteIfExists(ziel);
+			} else if (!Files.isRegularFile(ziel) || Files.mismatch(quelle, ziel) != -1L) {
+				Files.copy(quelle, ziel, StandardCopyOption.REPLACE_EXISTING);
+			}
+		}
+	}
+
+	private static void loescheVerzeichnis(Path verzeichnis) throws IOException {
+		if (Files.exists(verzeichnis)) {
+			FileUtils.deleteDirectory(verzeichnis.toFile());
+		}
+	}
+
+	/**
+	 * {@code npm ci} installiert exakt den Stand der {@code package-lock.json}; ohne Lock-Datei (nur in alten
+	 * Entwicklungsständen denkbar) bleibt nur {@code npm install}.
+	 */
 	private static void installiereBridgeAbhaengigkeiten(Path node, Path bridgeDir) throws WhatsAppBridgeException {
 		Path npm = findeNpm(node);
 		if (npm == null) {
 			throw new WhatsAppBridgeException("npm wurde nicht gefunden. Die WhatsApp-Bridge kann nicht installiert werden.");
 		}
-		ProcessBuilder builder = new ProcessBuilder(npm.toString(), "install", "--omit=dev");
+		String befehl = Files.isRegularFile(bridgeDir.resolve("package-lock.json")) ? "ci" : "install";
+		ProcessBuilder builder = new ProcessBuilder(npm.toString(), befehl, "--omit=dev", "--no-audit", "--no-fund");
 		builder.directory(bridgeDir.toFile());
 		builder.redirectErrorStream(true);
 		ergaenzeNodeBinInPath(builder, node);
@@ -174,7 +316,7 @@ public final class WhatsAppBridgeSetup {
 			process.waitFor();
 			waechter.stoppen();
 			if (waechter.zeitUeberschritten()) {
-				throw new WhatsAppBridgeException("npm install für die WhatsApp-Bridge hat zu lange gedauert.");
+				throw new WhatsAppBridgeException("npm " + befehl + " für die WhatsApp-Bridge hat zu lange gedauert.");
 			}
 			if (process.exitValue() != 0) {
 				throw new WhatsAppBridgeException("WhatsApp-Bridge-Abhängigkeiten konnten nicht installiert werden (Exit-Code "
@@ -549,20 +691,6 @@ public final class WhatsAppBridgeSetup {
 		} catch (IOException | UnsupportedOperationException e) {
 			logger.debug("Ausführbar-Bit für portable Node.js konnte nicht gesetzt werden: {}", node, e);
 		}
-	}
-
-	private static void kopiereWennVorhanden(Path quelle, Path ziel) throws IOException {
-		kopiereWennVorhanden(quelle, ziel, true);
-	}
-
-	private static void kopiereWennVorhanden(Path quelle, Path ziel, boolean erforderlich) throws IOException {
-		if (!Files.isRegularFile(quelle)) {
-			if (erforderlich) {
-				throw new IOException("Datei fehlt: " + quelle);
-			}
-			return;
-		}
-		Files.copy(quelle, ziel, StandardCopyOption.REPLACE_EXISTING);
 	}
 
 	private static boolean istWindows() {

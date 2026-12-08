@@ -69,7 +69,8 @@ public class WhatsAppPostRunner extends SheetRunner {
 			var bild = new WhatsAppBildExportService(getWorkingSpreadsheet())
 					.exportiere(aktion, getTurnierSystem(), tempVerzeichnis, auswahl.mitKopfFusszeile());
 			String caption = I18n.get("whatsapp.post.caption", aktion.titel(getTurnierSystem()), bild.sheetName());
-			WhatsAppBridgeManager.starteOderVerbinde().sendeBild(chat.chatId(), caption, bild.bytes());
+			WhatsAppBridgeManager.starteOderVerbinde(schritt -> processBox().info(schritt.text()))
+					.sendeBild(chat.chatId(), caption, bild.bytes());
 			processBox().info(I18n.get("whatsapp.post.erfolg", chat.anzeigeName()));
 		} catch (WhatsAppBridgeException e) {
 			logger.error("WhatsApp-Post fehlgeschlagen", e);

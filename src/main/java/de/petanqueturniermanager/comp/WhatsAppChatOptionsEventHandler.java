@@ -173,7 +173,7 @@ public final class WhatsAppChatOptionsEventHandler extends WeakBase
 				}
 				String meldung = status.verbunden()
 						? I18n.get("whatsapp.chat.konfig.status.verbunden")
-						: I18n.get("whatsapp.chat.konfig.status.nicht.verbunden", status.status());
+						: I18n.get("whatsapp.chat.konfig.status.nicht.verbunden", status.beschreibung());
 				LoMainThread.post(context, () -> setStatus(container, meldung));
 			} catch (Exception e) {
 				logger.error("WhatsApp-Login/QR konnte nicht geöffnet werden", e);
@@ -186,7 +186,7 @@ public final class WhatsAppChatOptionsEventHandler extends WeakBase
 	}
 
 	/**
-	 * {@link WhatsAppBridgeManager#starteOderVerbinde()} liefert schon zurück, sobald der HTTP-Server
+	 * {@link WhatsAppBridgeManager#starteOderVerbinde(java.util.function.Consumer)} liefert schon zurück, sobald der HTTP-Server
 	 * antwortet – der Baileys-Client braucht danach aber noch etwas Zeit, bis er entweder einen QR-Code
 	 * erzeugt oder sich mit einer bestehenden Session verbindet. Ohne dieses Polling zeigt der erste
 	 * Login-Klick oft nur "starting" statt der QR-Seite.
@@ -225,8 +225,12 @@ public final class WhatsAppChatOptionsEventHandler extends WeakBase
 				WhatsAppBridgeManager.client().logout();
 			} catch (WhatsAppBridgeException e) {
 				logger.debug("WhatsApp-Logout beim Trennen fehlgeschlagen (Bridge vermutlich nicht aktiv)", e);
-			} finally {
-				WhatsAppBridgeManager.beenden();
+			}
+			try {
+				WhatsAppBridgeManager.beendeLaufendeBridge();
+			} catch (WhatsAppBridgeException e) {
+				logger.error("WhatsApp-Bridge konnte beim Trennen nicht beendet werden", e);
+				LoMainThread.post(context, () -> zeigeFehler(e.getMessage()));
 			}
 			LoMainThread.post(context, () -> setStatus(container, I18n.get("whatsapp.chat.konfig.status.getrennt")));
 		}, "PTM-WhatsApp-Trennen").start();
@@ -269,7 +273,7 @@ public final class WhatsAppChatOptionsEventHandler extends WeakBase
 						+ I18n.get("whatsapp.chat.konfig.setup.fehlgeschlagen.wiki"), installFehler);
 			}
 		}
-		return WhatsAppBridgeManager.starteOderVerbinde();
+		return WhatsAppBridgeManager.starteOderVerbinde(schritt -> zeigeSetupStatus(container, schritt));
 	}
 
 	/**
@@ -304,13 +308,8 @@ public final class WhatsAppChatOptionsEventHandler extends WeakBase
 	}
 
 	private void zeigeSetupStatus(XControlContainer container, WhatsAppBridgeSetup.Schritt schritt) {
-		String key = switch (schritt) {
-		case NODE_DOWNLOAD -> "whatsapp.chat.konfig.status.setup.node.download";
-		case NODE_INSTALL -> "whatsapp.chat.konfig.status.setup.node.install";
-		case BRIDGE_INSTALL -> "whatsapp.chat.konfig.status.setup.bridge.install";
-		case FERTIG -> "whatsapp.chat.konfig.status.setup.fertig";
-		};
-		LoMainThread.post(context, () -> setStatus(container, I18n.get(key)));
+		String text = schritt.text();
+		LoMainThread.post(context, () -> setStatus(container, text));
 	}
 
 	private int mergeChats(List<WhatsAppBridgeChat> chats) {

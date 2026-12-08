@@ -1,22 +1,76 @@
-'use strict';
-
-const fs = require('fs/promises');
-const express = require('express');
-const qrcode = require('qrcode');
-const pino = require('pino');
-const { default: makeWASocket, useMultiFileAuthState, DisconnectReason } = require('@whiskeysockets/baileys');
+import fs from 'fs/promises';
+import express from 'express';
+import qrcode from 'qrcode';
+import pino from 'pino';
+import makeWASocket, {
+  useMultiFileAuthState,
+  DisconnectReason,
+  fetchLatestBaileysVersion,
+  fetchLatestWaWebVersion
+} from '@whiskeysockets/baileys';
 
 const port = Number(process.env.PTM_WA_PORT || 9215);
 const sessionDir = process.env.PTM_WA_SESSION_DIR || '.ptm-wa-session';
+// Fingerabdruck der Bridge-Dateien, von PTM beim Start gesetzt; PTM erkennt daran eine veraltete laufende Bridge.
+const stempel = process.env.PTM_WA_BRIDGE_STAMP || '';
+
+const VERSIONS_ABFRAGE_TIMEOUT_MS = 5000;
+const ERSTE_WARTEZEIT_MS = 2000;
+const MAX_WARTEZEIT_MS = 60000;
+// WhatsApp lehnt mit 405 eine veraltete Client-Version ab (Issue #45). Nach so vielen Versuchen in Folge geben wir auf.
+const MAX_ABGELEHNT_VERSUCHE = 3;
+const CODE_ABGELEHNT = 405;
 
 let lastQr = '';
 let status = 'starting';
 let sock = null;
+let waVersion = null;
+let fehlversuche = 0;
+let abgelehntVersuche = 0;
+let neuverbindenTimer = null;
+
+function mitTimeout(promise, ms) {
+  let timer;
+  const ablauf = new Promise((_resolve, reject) => {
+    timer = setTimeout(() => reject(new Error(`Timeout nach ${ms} ms`)), ms);
+  });
+  return Promise.race([promise, ablauf]).finally(() => clearTimeout(timer));
+}
+
+/**
+ * Ermittelt die aktuelle WhatsApp-Web-Version. Die in Baileys eingebaute Version veraltet und wird von WhatsApp
+ * irgendwann mit 405 abgelehnt. Reihenfolge: Baileys-Repository, WhatsApp Web, eingebaute Version (undefined).
+ */
+async function ermittleWaVersion() {
+  const quellen = [
+    ['Baileys', fetchLatestBaileysVersion],
+    ['WhatsApp Web', fetchLatestWaWebVersion]
+  ];
+  for (const [name, abfrage] of quellen) {
+    try {
+      const ergebnis = await mitTimeout(abfrage({}), VERSIONS_ABFRAGE_TIMEOUT_MS);
+      if (ergebnis && Array.isArray(ergebnis.version) && !ergebnis.error) {
+        console.log(`WhatsApp-Version aus ${name}: ${ergebnis.version.join('.')}`);
+        return ergebnis.version;
+      }
+      console.log(`WhatsApp-Version aus ${name} nicht verfügbar: ${ergebnis && ergebnis.error}`);
+    } catch (error) {
+      console.log(`WhatsApp-Version aus ${name} nicht abrufbar: ${error.message}`);
+    }
+  }
+  console.log('Verwende die in Baileys eingebaute WhatsApp-Version');
+  return undefined;
+}
 
 async function starteVerbindung() {
+  neuverbindenTimer = null;
+  if (waVersion === null) {
+    waVersion = await ermittleWaVersion();
+  }
   const { state, saveCreds } = await useMultiFileAuthState(sessionDir);
   sock = makeWASocket({
     auth: state,
+    version: waVersion,
     logger: pino({ level: 'silent' })
   });
 
@@ -30,21 +84,54 @@ async function starteVerbindung() {
     if (update.connection === 'open') {
       lastQr = '';
       status = 'ready';
+      fehlversuche = 0;
+      abgelehntVersuche = 0;
     }
     if (update.connection === 'close') {
-      const code = update.lastDisconnect && update.lastDisconnect.error && update.lastDisconnect.error.output
-        ? update.lastDisconnect.error.output.statusCode
-        : 0;
-      if (code === DisconnectReason.loggedOut) {
-        status = 'disconnected:logged_out';
-      } else {
-        status = `disconnected:${code}`;
-        starteVerbindung().catch((error) => {
-          status = `error:${error.message}`;
-        });
-      }
+      verbindungGeschlossen(statusCodeAus(update));
     }
   });
+}
+
+function statusCodeAus(update) {
+  const fehler = update.lastDisconnect && update.lastDisconnect.error;
+  return fehler && fehler.output ? fehler.output.statusCode : 0;
+}
+
+function verbindungGeschlossen(code) {
+  lastQr = '';
+  if (code === DisconnectReason.loggedOut) {
+    status = 'disconnected:logged_out';
+    return;
+  }
+  status = `disconnected:${code}`;
+  if (code === CODE_ABGELEHNT) {
+    abgelehntVersuche += 1;
+    if (abgelehntVersuche >= MAX_ABGELEHNT_VERSUCHE) {
+      console.log(`WhatsApp lehnt die Verbindung ab (${code}), keine weiteren Versuche`);
+      return;
+    }
+    // Vor dem nächsten Versuch die WhatsApp-Version neu ermitteln.
+    waVersion = null;
+  }
+  if (code === DisconnectReason.restartRequired) {
+    // Normal direkt nach dem QR-Scan: sofort neu verbinden.
+    planeNeuverbindung(0);
+    return;
+  }
+  fehlversuche += 1;
+  planeNeuverbindung(Math.min(ERSTE_WARTEZEIT_MS * 2 ** (fehlversuche - 1), MAX_WARTEZEIT_MS));
+}
+
+function planeNeuverbindung(wartezeitMs) {
+  if (neuverbindenTimer) {
+    return;
+  }
+  neuverbindenTimer = setTimeout(() => {
+    starteVerbindung().catch((error) => {
+      status = `error:${error.message}`;
+    });
+  }, wartezeitMs);
 }
 
 starteVerbindung().catch((error) => {
@@ -55,7 +142,18 @@ const app = express();
 app.use(express.json({ limit: '25mb' }));
 
 app.get('/status', (_req, res) => {
-  res.json({ status, qr: lastQr });
+  res.json({ status, qr: lastQr, stamp: stempel });
+});
+
+app.post('/shutdown', (_req, res) => {
+  res.json({ ok: true });
+  console.log('Beende WhatsApp-Bridge auf Anforderung von PTM');
+  setTimeout(() => {
+    if (sock) {
+      sock.end(undefined);
+    }
+    process.exit(0);
+  }, 100);
 });
 
 app.get('/qr', async (_req, res) => {

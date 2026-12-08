@@ -13,7 +13,9 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayDeque;
 import java.util.Deque;
+import java.util.List;
 import java.util.Locale;
+import java.util.Optional;
 import java.util.concurrent.TimeUnit;
 import java.util.function.Consumer;
 
@@ -31,9 +33,6 @@ public final class WhatsAppBridgeManager {
 	/** Anzahl der zuletzt vom Bridge-Prozess gelesenen Ausgabezeilen, die für Fehlermeldungen vorgehalten werden. */
 	private static final int MAX_AUSGABE_ZEILEN = 40;
 
-	/** So lange darf eine neu gestartete Bridge brauchen, bis WhatsApp wieder verbunden ist. */
-	private static final int NEUSTART_VERBINDUNG_SEKUNDEN = 30;
-
 	private static volatile Process process;
 
 	/** stdout/stderr (zusammengeführt) des zuletzt gestarteten Bridge-Prozesses, für Diagnose bei Fehlschlag. */
@@ -46,12 +45,33 @@ public final class WhatsAppBridgeManager {
 		return new WhatsAppBridgeClient(URI.create("http://127.0.0.1:" + PORT));
 	}
 
-	public static WhatsAppBridgeClient starteOderVerbinde() throws WhatsAppBridgeException {
+	/**
+	 * Liefert einen Client zu einer laufenden, aktuellen Bridge. Vorher wird die Bridge aus der Extension
+	 * bereitgestellt (ggf. mit Neuinstallation, siehe {@link WhatsAppBridgeSetup#bridgeBereitstellen}). Eine noch
+	 * laufende Bridge mit abweichendem Stempel – etwa aus einer älteren Plugin-Version, die das Beenden von
+	 * LibreOffice überlebt hat – wird beendet und durch eine aktuelle ersetzt.
+	 *
+	 * @param fortschritt erhält die Installationsschritte, darf {@code null} sein
+	 */
+	public static synchronized WhatsAppBridgeClient starteOderVerbinde(Consumer<WhatsAppBridgeSetup.Schritt> fortschritt)
+			throws WhatsAppBridgeException {
+		Path node = WhatsAppBridgeSetup.nodePfadOderSetupNoetig();
+		Path bridgeDir = WhatsAppBridgeSetup.bridgeBereitstellen(node, fortschritt);
+		String stempel = stempel(bridgeDir);
 		var client = client();
-		if (istErreichbar(client)) {
+		Optional<WhatsAppBridgeStatus> laufend = statusFallsErreichbar(client);
+		if (laufend.isPresent() && stempel.equals(laufend.get().stempel())) {
 			return client;
 		}
-		starten();
+		if (laufend.isPresent()) {
+			logger.info("Laufende WhatsApp-Bridge ist veraltet, starte aktuelle Bridge");
+			beendeLaufendeBridge();
+		}
+		starten(node, bridgeDir.resolve(WhatsAppBridgeStempel.SKRIPT), stempel);
+		return warteBisErreichbar(client);
+	}
+
+	private static WhatsAppBridgeClient warteBisErreichbar(WhatsAppBridgeClient client) throws WhatsAppBridgeException {
 		Process gestarteterProzess = process;
 		long ende = System.nanoTime() + TimeUnit.SECONDS.toNanos(10);
 		while (System.nanoTime() < ende) {
@@ -63,49 +83,61 @@ public final class WhatsAppBridgeManager {
 						+ gestarteterProzess.exitValue() + "), bevor Port " + PORT + " erreichbar war."
 						+ ausgabeAnhang());
 			}
-			try {
-				Thread.sleep(300);
-			} catch (InterruptedException e) {
-				Thread.currentThread().interrupt();
-				throw new WhatsAppBridgeException("WhatsApp-Bridge-Start wurde unterbrochen", e);
-			}
+			schlafe(300, "WhatsApp-Bridge-Start wurde unterbrochen");
 		}
 		throw new WhatsAppBridgeException("WhatsApp-Bridge wurde gestartet, antwortet aber nicht auf Port "
 				+ PORT + "." + ausgabeAnhang());
 	}
 
 	/**
-	 * Sendet eine Textnachricht. Kennt eine noch laufende Bridge aus einer älteren Plugin-Version den Textversand
-	 * nicht, wird sie einmal neu gestartet und der Versand wiederholt, sobald WhatsApp wieder verbunden ist.
+	 * Beendet die Bridge, die gerade auf dem Port antwortet – auch eine, die nicht in dieser LibreOffice-Sitzung
+	 * gestartet wurde. Aktuelle Bridges beenden sich über {@code /shutdown}, ältere ohne diesen Endpunkt werden
+	 * über die Prozessliste gesucht ({@link WhatsAppBridgeProzesse}).
 	 */
-	public static void sendeText(String chatId, String text) throws WhatsAppBridgeException {
+	public static synchronized void beendeLaufendeBridge() throws WhatsAppBridgeException {
+		beenden();
+		var client = client();
+		if (!istErreichbar(client)) {
+			return;
+		}
 		try {
-			starteOderVerbinde().sendeText(chatId, text);
+			client.shutdown();
 		} catch (WhatsAppBridgeEndpunktFehltException e) {
-			logger.info("WhatsApp-Bridge veraltet, starte neu", e);
-			beenden();
-			WhatsAppBridgeClient neu = starteOderVerbinde();
-			warteBisVerbunden(neu);
-			try {
-				neu.sendeText(chatId, text);
-			} catch (WhatsAppBridgeEndpunktFehltException weiterhinVeraltet) {
-				throw new WhatsAppBridgeException(I18n.get("whatsapp.bridge.veraltet"), weiterhinVeraltet);
+			logger.info("WhatsApp-Bridge kennt /shutdown nicht, beende sie über die Prozessliste");
+			logger.debug("Antwort der WhatsApp-Bridge auf /shutdown", e);
+			Path whatsAppDir = userConfigDir().resolve("whatsapp");
+			int beendet = WhatsAppBridgeProzesse.beendeFremdeBridges(
+					List.of(bridgeSourceDir().resolve(WhatsAppBridgeStempel.SKRIPT),
+							whatsAppDir.resolve("bridge").resolve(WhatsAppBridgeStempel.SKRIPT)),
+					whatsAppDir.resolve("runtime"));
+			logger.info("{} veraltete WhatsApp-Bridge-Prozesse beendet", beendet);
+		} catch (WhatsAppBridgeException e) {
+			logger.debug("WhatsApp-Bridge hat /shutdown nicht beantwortet (vermutlich schon beendet)", e);
+		}
+		long ende = System.nanoTime() + TimeUnit.SECONDS.toNanos(10);
+		while (istErreichbar(client)) {
+			if (System.nanoTime() > ende) {
+				throw new WhatsAppBridgeException(I18n.get("whatsapp.bridge.alt.nicht.beendet"));
 			}
+			schlafe(300, "Beenden der WhatsApp-Bridge wurde unterbrochen");
 		}
 	}
 
-	private static void warteBisVerbunden(WhatsAppBridgeClient client) throws WhatsAppBridgeException {
-		long ende = System.nanoTime() + TimeUnit.SECONDS.toNanos(NEUSTART_VERBINDUNG_SEKUNDEN);
-		while (System.nanoTime() < ende) {
-			if (client.status().verbunden()) {
-				return;
-			}
-			try {
-				Thread.sleep(500);
-			} catch (InterruptedException e) {
-				Thread.currentThread().interrupt();
-				throw new WhatsAppBridgeException("WhatsApp-Bridge-Neustart wurde unterbrochen", e);
-			}
+	private static String stempel(Path bridgeDir) throws WhatsAppBridgeException {
+		try {
+			return WhatsAppBridgeStempel.gesamt(bridgeDir);
+		} catch (IOException e) {
+			throw new WhatsAppBridgeException("Stempel der WhatsApp-Bridge konnte nicht ermittelt werden: "
+					+ e.getMessage(), e);
+		}
+	}
+
+	private static void schlafe(long millis, String unterbrochenMeldung) throws WhatsAppBridgeException {
+		try {
+			Thread.sleep(millis);
+		} catch (InterruptedException e) {
+			Thread.currentThread().interrupt();
+			throw new WhatsAppBridgeException(unterbrochenMeldung, e);
 		}
 	}
 
@@ -118,22 +150,21 @@ public final class WhatsAppBridgeManager {
 	}
 
 	private static boolean istErreichbar(WhatsAppBridgeClient client) {
+		return statusFallsErreichbar(client).isPresent();
+	}
+
+	private static Optional<WhatsAppBridgeStatus> statusFallsErreichbar(WhatsAppBridgeClient client) {
 		try {
-			client.status();
-			return true;
+			return Optional.of(client.status());
 		} catch (WhatsAppBridgeException e) {
-			return false;
+			logger.trace("WhatsApp-Bridge nicht erreichbar", e);
+			return Optional.empty();
 		}
 	}
 
-	private static synchronized void starten() throws WhatsAppBridgeException {
+	private static synchronized void starten(Path node, Path script, String stempel) throws WhatsAppBridgeException {
 		if (process != null && process.isAlive()) {
-			return;
-		}
-		Path node = WhatsAppBridgeSetup.nodePfadOderSetupNoetig();
-		Path script = WhatsAppBridgeSetup.bridgeScriptBereitstellen(node, null);
-		if (!Files.isRegularFile(script)) {
-			throw new WhatsAppBridgeException("WhatsApp-Bridge-Skript nicht gefunden: " + script);
+			beenden();
 		}
 		try {
 			Path sessionDir = userConfigDir().resolve("whatsapp").resolve("session");
@@ -141,6 +172,7 @@ public final class WhatsAppBridgeManager {
 			ProcessBuilder builder = new ProcessBuilder(node.toString(), script.toString());
 			builder.environment().put("PTM_WA_PORT", String.valueOf(PORT));
 			builder.environment().put("PTM_WA_SESSION_DIR", sessionDir.toString());
+			builder.environment().put("PTM_WA_BRIDGE_STAMP", stempel);
 			Path scriptDir = script.getParent();
 			if (scriptDir != null) {
 				builder.directory(scriptDir.toFile());
@@ -159,11 +191,11 @@ public final class WhatsAppBridgeManager {
 	}
 
 	/**
-	 * Beendet den laufenden Bridge-Prozess (falls vorhanden). Der nächste {@link #starteOderVerbinde()}-Aufruf
+	 * Beendet den laufenden Bridge-Prozess (falls vorhanden). Der nächste {@link #starteOderVerbinde(Consumer)}-Aufruf
 	 * startet einen frischen Prozess, der mit der dann (leeren oder neuen) Session unter {@code PTM_WA_SESSION_DIR}
 	 * verbindet.
 	 */
-	public static synchronized void beenden() {
+	private static synchronized void beenden() {
 		Process laufenderProzess = process;
 		if (laufenderProzess == null) {
 			return;
@@ -192,7 +224,7 @@ public final class WhatsAppBridgeManager {
 	 * Liest stdout/stderr des Bridge-Prozesses (per {@code redirectErrorStream} zusammengeführt) fortlaufend
 	 * in einem Daemon-Thread mit. Ohne diesen Reader verschwindet die Ausgabe stillschweigend im Pipe-Puffer
 	 * des Betriebssystems – bei einem Absturz (z.B. fehlende node_modules) blieb dem Anwender bisher nur der
-	 * nichtssagende Timeout in {@link #starteOderVerbinde()}, ohne die eigentliche Fehlerursache.
+	 * nichtssagende Timeout in {@link #starteOderVerbinde(Consumer)}, ohne die eigentliche Fehlerursache.
 	 */
 	private static void leseAusgabeImHintergrund(Process bridgeProcess) {
 		Thread thread = new Thread(() -> {

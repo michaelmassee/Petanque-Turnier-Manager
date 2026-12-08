@@ -83,6 +83,45 @@ class WhatsAppBridgeSetupTest {
 				.withMessageContaining("Unsicherer Archiv-Eintrag");
 	}
 
+	@Test
+	void tauscheErsetztBisherigeBridgeOhneReste() throws IOException {
+		Path neu = Files.createDirectories(tempDir.resolve("bridge-neu"));
+		Path ziel = Files.createDirectories(tempDir.resolve("bridge"));
+		Path sicherung = tempDir.resolve("bridge-alt");
+		Files.writeString(neu.resolve("server.js"), "neu");
+		Files.writeString(ziel.resolve("server.js"), "alt");
+		Files.writeString(ziel.resolve("veraltet.txt"), "weg");
+
+		WhatsAppBridgeSetup.tausche(neu, ziel, sicherung);
+
+		assertThat(ziel.resolve("server.js")).hasContent("neu");
+		assertThat(ziel.resolve("veraltet.txt")).doesNotExist();
+		assertThat(neu).doesNotExist();
+		assertThat(sicherung).doesNotExist();
+	}
+
+	@Test
+	void tauscheLegtBridgeBeiErstinstallationAn() throws IOException {
+		Path neu = Files.createDirectories(tempDir.resolve("bridge-neu"));
+		Path ziel = tempDir.resolve("bridge");
+		Files.writeString(neu.resolve("server.js"), "neu");
+
+		WhatsAppBridgeSetup.tausche(neu, ziel, tempDir.resolve("bridge-alt"));
+
+		assertThat(ziel.resolve("server.js")).hasContent("neu");
+	}
+
+	@Test
+	void tauscheBehaeltBisherigeBridgeWennNeueFehlt() throws IOException {
+		Path ziel = Files.createDirectories(tempDir.resolve("bridge"));
+		Files.writeString(ziel.resolve("server.js"), "alt");
+
+		assertThatIOException().isThrownBy(
+				() -> WhatsAppBridgeSetup.tausche(tempDir.resolve("fehlt"), ziel, tempDir.resolve("bridge-alt")));
+
+		assertThat(ziel.resolve("server.js")).hasContent("alt");
+	}
+
 	private static void erstelleZip(Path zip, String name, String inhalt) throws IOException {
 		try (ZipOutputStream out = new ZipOutputStream(Files.newOutputStream(zip))) {
 			out.putNextEntry(new ZipEntry(name));

@@ -88,7 +88,8 @@ public final class AnkuendigungVersandRunner extends SheetRunner {
             return;
         }
         try {
-            WhatsAppBridgeManager.sendeText(whatsAppChat.chatId(), I18n.get("ankuendigung.whatsapp.text", text));
+            WhatsAppBridgeManager.starteOderVerbinde(schritt -> processBox().info(schritt.text()))
+                    .sendeText(whatsAppChat.chatId(), I18n.get("ankuendigung.whatsapp.text", text));
             erledigt.add(I18n.get("ankuendigung.ergebnis.whatsapp", whatsAppChat.anzeigeName()));
         } catch (WhatsAppBridgeException e) {
             getLogger().error("Ankündigung: Versand per WhatsApp fehlgeschlagen", e);
