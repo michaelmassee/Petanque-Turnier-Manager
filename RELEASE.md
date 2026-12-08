@@ -129,8 +129,16 @@ git push origin main vX.Y.Z   # Tag-Push triggert build-installers.yml
 > Aktiver Branch im Installer-Repo ist `main` (Remote `origin`). Ein veralteter `master`
 > existiert daneben – **nicht** dorthin pushen.
 
-Der Workflow erstellt automatisch das Installer-Release und lädt AppImage/exe/2× dmg
-zusätzlich ins Hauptprojekt-Release.
+Der Workflow legt zuerst das Installer-Release an (Job `release-anlegen`) und veröffentlicht dann
+**jede Plattform einzeln**, sobald ihr eigener Build und Smoketest erfolgreich sind: AppImage
+(`veroeffentlichen-linux`), exe (`veroeffentlichen-windows`) und je ein dmg aus den Abläufen
+`macos-intel` / `macos-arm64` (wiederverwendbarer Workflow `macos-installer.yml`). Jeder Installer
+wird ins Installer-Release und ins Hauptprojekt-Release geladen (`--clobber`).
+
+> **Hängt eine Plattform** (z. B. vergibt GitHub zeitweise keine macOS-arm64-Runner: „The job was not
+> acquired by Runner of type hosted …“), erscheinen die übrigen Installer trotzdem. Später nur die
+> fehlgeschlagenen Jobs neu starten: `gh run rerun <RUN-ID> --failed` (im Installer-Repo) – die
+> fehlende Plattform wird nachgeliefert. Es wird nie ein ungetesteter Installer veröffentlicht.
 
 > Hinweis: Das **Installer**-Release übernimmt die kuratierten **DE/EN-Notes aus dem
 > Hauptprojekt-Release** (Single Source of Truth) und hängt die trilingualen
@@ -157,6 +165,8 @@ gh release view vX.Y.Z --repo michaelmassee/Petanque-Turnier-Manager
 ## Fallstricke
 
 - **Reihenfolge:** Hauptprojekt-Release vor Installer-Tag, sonst 404 beim OXT-Download.
+- **Neustart nutzt den Workflow des Tags:** `gh run rerun` läuft immer mit der Workflow-Datei des
+  getaggten Commits. Änderungen am Workflow wirken erst ab dem nächsten Tag.
 - **Versions-Konsistenz:** `description.xml` (ohne `v`), Tag (`vX.Y.Z`) und OXT-Dateiname müssen
   zueinander passen.
 - **Kein Auto-Build auf Tags:** `ci.yml` läuft nicht auf Tags – Schritte 3 + 6 sind manuell Pflicht.
