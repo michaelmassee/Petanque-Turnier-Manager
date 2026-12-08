@@ -22,13 +22,16 @@ import java.util.stream.Stream;
  * <ul>
  * <li>{@link #abhaengigkeiten(Path)} über {@code package.json}, {@code package-lock.json} und {@code .npmrc} – wird
  * nach erfolgreicher Installation als Stempeldatei abgelegt; weicht er ab, muss neu installiert werden.</li>
- * <li>{@link #gesamt(Path)} zusätzlich über {@code server.js} – wird der laufenden Bridge übergeben und von ihr in
+ * <li>{@link #gesamt(Path)} zusätzlich über die Skripte ({@link #SKRIPTE}) – wird der laufenden Bridge übergeben und von ihr in
  * {@code /status} gemeldet; weicht er ab, läuft noch eine veraltete Bridge.</li>
  * </ul>
  */
 final class WhatsAppBridgeStempel {
 
+	/** Einstiegsskript der Bridge. */
 	static final String SKRIPT = "server.js";
+	/** Alle Skripte der Bridge; ändern sich nur diese, genügt Kopieren ohne Neuinstallation. */
+	static final List<String> SKRIPTE = List.of(SKRIPT, "gesendete-nachrichten.js");
 	static final List<String> ABHAENGIGKEITS_DATEIEN = List.of("package.json", "package-lock.json", ".npmrc");
 	static final String STEMPEL_DATEI = ".ptm-abhaengigkeiten";
 
@@ -40,7 +43,7 @@ final class WhatsAppBridgeStempel {
 	}
 
 	static String gesamt(Path bridgeDir) throws IOException {
-		return hash(bridgeDir, Stream.concat(Stream.of(SKRIPT), ABHAENGIGKEITS_DATEIEN.stream()).toList());
+		return hash(bridgeDir, Stream.concat(SKRIPTE.stream(), ABHAENGIGKEITS_DATEIEN.stream()).toList());
 	}
 
 	/**

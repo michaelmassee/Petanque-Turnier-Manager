@@ -174,8 +174,8 @@ public final class WhatsAppBridgeSetup {
 	 * Stellt die Bridge aus der Extension lauffähig bereit und liefert ihr Verzeichnis.
 	 * <p>
 	 * Im Entwicklungsbaum mit eigenen {@code node_modules} wird direkt dieser verwendet. Sonst liegt die Bridge im
-	 * Benutzerprofil: Sind dort genau die Abhängigkeiten der Extension installiert (Stempel), wird nur
-	 * {@code server.js} aktualisiert. Andernfalls wird die Bridge im Nebenordner {@code bridge-neu} komplett neu
+	 * Benutzerprofil: Sind dort genau die Abhängigkeiten der Extension installiert (Stempel), werden nur die
+	 * Skripte aktualisiert. Andernfalls wird die Bridge im Nebenordner {@code bridge-neu} komplett neu
 	 * installiert und erst nach Erfolg gegen den bisherigen Ordner getauscht. Schlägt die Installation fehl (z.B. ohne
 	 * Internet), wird die bisherige Bridge unverändert weiter benutzt, sofern sie vollständig ist; der Nebenordner
 	 * bleibt liegen und kann manuell mit {@code npm ci --omit=dev} fertig installiert werden.
@@ -192,7 +192,7 @@ public final class WhatsAppBridgeSetup {
 		Path whatsAppDir = WhatsAppBridgeManager.userConfigDir().resolve("whatsapp");
 		Path bridgeDir = whatsAppDir.resolve("bridge");
 		if (istPassendInstalliert(sourceDir, bridgeDir)) {
-			kopiereBridgeDateienOderMelde(sourceDir, bridgeDir, List.of(WhatsAppBridgeStempel.SKRIPT));
+			kopiereBridgeDateienOderMelde(sourceDir, bridgeDir, WhatsAppBridgeStempel.SKRIPTE);
 			return bridgeDir;
 		}
 		fortschritt(fortschritt, Files.isDirectory(bridgeDir) ? Schritt.BRIDGE_UPDATE : Schritt.BRIDGE_INSTALL);
@@ -253,7 +253,7 @@ public final class WhatsAppBridgeSetup {
 	private static void installiereImNebenordner(Path node, Path sourceDir, Path nebenordner)
 			throws WhatsAppBridgeException {
 		if (istPassendInstalliert(sourceDir, nebenordner)) {
-			kopiereBridgeDateienOderMelde(sourceDir, nebenordner, List.of(WhatsAppBridgeStempel.SKRIPT));
+			kopiereBridgeDateienOderMelde(sourceDir, nebenordner, WhatsAppBridgeStempel.SKRIPTE);
 			return;
 		}
 		try {
@@ -299,7 +299,7 @@ public final class WhatsAppBridgeSetup {
 	}
 
 	private static List<String> alleBridgeDateien() {
-		return Stream.concat(Stream.of(WhatsAppBridgeStempel.SKRIPT),
+		return Stream.concat(WhatsAppBridgeStempel.SKRIPTE.stream(),
 				WhatsAppBridgeStempel.ABHAENGIGKEITS_DATEIEN.stream()).toList();
 	}
 

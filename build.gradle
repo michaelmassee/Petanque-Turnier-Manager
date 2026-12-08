@@ -193,6 +193,11 @@ tasks.named('check').configure {
     dependsOn 'jacocoTestReport', 'jacocoTestCoverageVerification', 'jacocoSupportPackagesCoverageVerification'
 }
 
+// Die Node-Module der WhatsApp-Bridge laufen mit den Unit-Tests (auch in der CI, dort ist Node vorhanden).
+tasks.named('test').configure {
+    dependsOn 'testWhatsAppBridge'
+}
+
 // ===================================================
 // NullAway via ErrorProne (Block B4 aus architektur-robust-analyse.md)
 // ===================================================
@@ -503,6 +508,16 @@ tasks.register('npmInstallWhatsAppBridge', Exec) {
     outputs.dir('tools/whatsapp-bridge/node_modules')
 }
 
+tasks.register('testWhatsAppBridge', Exec) {
+    group = 'verification'
+    description = 'Testet die Module der WhatsApp-Bridge mit node --test (ohne WhatsApp-Verbindung)'
+    workingDir 'tools/whatsapp-bridge'
+    dependsOn 'npmInstallWhatsAppBridge'
+    commandLine 'node', '--test'
+    inputs.files(fileTree('tools/whatsapp-bridge') { include '*.js' })
+    outputs.upToDateWhen { false }
+}
+
 tasks.register('buildOXT', Zip) {
     group = 'LibreOffice'
     description = 'Erstellt die OXT-Datei (LibreOffice Extension)'
@@ -541,6 +556,7 @@ tasks.register('buildOXT', Zip) {
         include 'package.json'
         include 'package-lock.json'
         include 'server.js'
+        include 'gesendete-nachrichten.js'
         include '.npmrc'
         into 'tools/whatsapp-bridge'
     }

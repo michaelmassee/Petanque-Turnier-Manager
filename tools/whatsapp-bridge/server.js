@@ -1,12 +1,15 @@
 import fs from 'fs/promises';
+import path from 'path';
 import express from 'express';
 import qrcode from 'qrcode';
 import pino from 'pino';
+import { GesendeteNachrichten } from './gesendete-nachrichten.js';
 import makeWASocket, {
   useMultiFileAuthState,
   DisconnectReason,
   fetchLatestBaileysVersion,
-  fetchLatestWaWebVersion
+  fetchLatestWaWebVersion,
+  proto
 } from '@whiskeysockets/baileys';
 
 const port = Number(process.env.PTM_WA_PORT || 9215);
@@ -20,6 +23,18 @@ const MAX_WARTEZEIT_MS = 60000;
 // WhatsApp lehnt mit 405 eine veraltete Client-Version ab (Issue #45). Nach so vielen Versuchen in Folge geben wir auf.
 const MAX_ABGELEHNT_VERSUCHE = 3;
 const CODE_ABGELEHNT = 405;
+
+// Gesendete Nachrichten für Nachfragen der Empfänger („Es wird auf diese Nachricht gewartet“).
+const gesendet = new GesendeteNachrichten(path.join(sessionDir, 'ptm-gesendet.json'), {
+  max: 300,
+  ttlMs: 7 * 24 * 60 * 60 * 1000,
+  verzoegerungMs: 1000,
+  kodiere: (nachricht) => proto.Message.encode(nachricht).finish(),
+  dekodiere: (daten) => proto.Message.decode(daten)
+});
+
+// Warnungen und Fehler von Baileys landen auf stdout und damit im PTM-Log (DEBUG).
+const baileysLogger = pino({ level: 'warn' });
 
 let lastQr = '';
 let status = 'starting';
@@ -71,7 +86,8 @@ async function starteVerbindung() {
   sock = makeWASocket({
     auth: state,
     version: waVersion,
-    logger: pino({ level: 'silent' })
+    logger: baileysLogger,
+    getMessage: gesendeteNachricht
   });
 
   sock.ev.on('creds.update', saveCreds);
@@ -134,9 +150,19 @@ function planeNeuverbindung(wartezeitMs) {
   }, wartezeitMs);
 }
 
-starteVerbindung().catch((error) => {
-  status = `error:${error.message}`;
-});
+async function gesendeteNachricht(key) {
+  const nachricht = gesendet.finde(key && key.id);
+  console.log(nachricht
+    ? `Nachricht ${key.id} für einen Empfänger erneut bereitgestellt`
+    : `Nachfrage zu unbekannter Nachricht ${key && key.id}`);
+  return nachricht;
+}
+
+gesendet.laden()
+  .then(() => starteVerbindung())
+  .catch((error) => {
+    status = `error:${error.message}`;
+  });
 
 const app = express();
 app.use(express.json({ limit: '25mb' }));
@@ -183,6 +209,7 @@ app.post('/logout', async (_req, res) => {
   } catch (error) {
     // Konto ist serverseitig ggf. schon getrennt - trotzdem lokale Session entfernen.
   }
+  gesendet.leeren();
   try {
     await fs.rm(sessionDir, { recursive: true, force: true });
   } catch (error) {
@@ -205,7 +232,7 @@ app.post('/send-image', async (req, res) => {
     return;
   }
   try {
-    await sock.sendMessage(chatId, { image: Buffer.from(imageBase64, 'base64'), caption: caption || '' });
+    gesendet.merke(await sock.sendMessage(chatId, { image: Buffer.from(imageBase64, 'base64'), caption: caption || '' }));
     res.json({ ok: true });
   } catch (error) {
     res.status(502).json({ error: error.message });
@@ -223,7 +250,7 @@ app.post('/send-text', async (req, res) => {
     return;
   }
   try {
-    await sock.sendMessage(chatId, { text: String(text) });
+    gesendet.merke(await sock.sendMessage(chatId, { text: String(text) }));
     res.json({ ok: true });
   } catch (error) {
     res.status(502).json({ error: error.message });
