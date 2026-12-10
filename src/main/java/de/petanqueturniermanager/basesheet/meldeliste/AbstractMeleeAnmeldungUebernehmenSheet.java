@@ -154,6 +154,8 @@ public abstract class AbstractMeleeAnmeldungUebernehmenSheet extends SheetRunner
 			return;
 		}
 
+		// Auch hier, damit ein per Migration umgestelltes Altblatt seine Statuszeile ohne Neuaufbau bekommt.
+		MeleeAnmeldungStatusZeilen.schreibe(getSheetHelper(), getXSpreadSheet(), getTurnierSystem(), aktuelleWahl());
 		MeleeAnmeldungNummerierung.nummerieren(getWorkingSpreadsheet(), getXSpreadSheet());
 
 		List<MeleeAnmeldungZeile> alleZeilen = MeleeAnmeldungLeser.lesen(getWorkingSpreadsheet(),
@@ -268,6 +270,7 @@ public abstract class AbstractMeleeAnmeldungUebernehmenSheet extends SheetRunner
 		getFormationKonfiguration().setMeldeListeFormation(wahl.formation());
 		MeleeAnmeldungKonfiguration.einschalten(getWorkingSpreadsheet(), wahl.modus());
 		meldelisteAktualisieren();
+		MeleeAnmeldungStatusZeilen.schreibe(getSheetHelper(), getXSpreadSheet(), getTurnierSystem(), wahl);
 		logger.info("Mêlée-Teams geändert: {}/{} → {} ({} Teams aufgelöst)", bisher, modusBisher, wahl,
 				meleeTeamIndizes.size());
 		zeigeAenderungsMeldung(MessageBoxTypeEnum.INFO_OK, meleeTeamIndizes.isEmpty()

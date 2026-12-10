@@ -3,22 +3,42 @@
  */
 package de.petanqueturniermanager.basesheet.meldeliste;
 
+import java.util.List;
+
+import de.petanqueturniermanager.helper.sheet.SheetMetadataHelper;
+
 /**
  * Gemeinsame Konstanten des Mêlée-Anmeldung-Sheets: einer schlichten Vorstufe zur Meldeliste, in
  * der lose Einzelspieler erfasst werden, bevor sie per Menü-Kommando zu Teams gemischt und in die
  * eigentliche Meldeliste übernommen werden.
  * <p>
- * Spaltenlayout (fix, unabhängig vom Turniersystem):
+ * Aufbau (fix, unabhängig vom Turniersystem):
  * <pre>
- * Nr | Vorname | Nachname | SP | Eingecheckt | Übernommen
+ * Zeile 0: Turniersystem | Mêlée-Teams (Statuszeile, über alle Spalten verbunden)
+ * Zeile 1: Angemeldet · Eingecheckt · Übernommen · Offen (Zählerzeile, Formel)
+ * Zeile 2: Nr | Vorname | Nachname | SP | Eingecheckt | Übernommen
  * </pre>
  */
 public interface MeleeAnmeldungKonstanten {
 
+	/** Named-Range-Schlüssel der Mêlée-Anmeldung-Sheets aller Turniersysteme. */
+	List<String> ALLE_METADATEN_SCHLUESSEL = List.of(SheetMetadataHelper.SCHLUESSEL_SCHWEIZER_MELEE_ANMELDUNG,
+			SheetMetadataHelper.SCHLUESSEL_JGJ_MELEE_ANMELDUNG, SheetMetadataHelper.SCHLUESSEL_KO_MELEE_ANMELDUNG,
+			SheetMetadataHelper.SCHLUESSEL_KASKADE_MELEE_ANMELDUNG,
+			SheetMetadataHelper.SCHLUESSEL_POULE_MELEE_ANMELDUNG,
+			SheetMetadataHelper.SCHLUESSEL_FORMULEX_MELEE_ANMELDUNG,
+			SheetMetadataHelper.SCHLUESSEL_MAASTRICHTER_MELEE_ANMELDUNG);
+
+	/** Statuszeile: Turniersystem und gewählte Mêlée-Team-Bildung ({@link MeleeTeamWahl}). */
+	int STATUS_ZEILE = 0;
+	/** Zählerzeile: Angemeldet, Eingecheckt, Übernommen, Offen – als Formel, rechnet live mit. */
+	int ZAEHLER_ZEILE = 1;
 	/** Kopfzeile mit den Spaltenüberschriften. */
-	int KOPF_ZEILE = 0;
+	int KOPF_ZEILE = 2;
 	/** Erste Zeile mit Anmeldungsdaten. */
-	int ERSTE_DATEN_ZEILE = 1;
+	int ERSTE_DATEN_ZEILE = 3;
+	/** Anzahl Zeilen oberhalb der Spaltenüberschriften (Status- und Zählerzeile). */
+	int ANZ_STATUS_ZEILEN = KOPF_ZEILE - STATUS_ZEILE;
 
 	int SPALTE_NR = 0;
 	int SPALTE_VORNAME = 1;

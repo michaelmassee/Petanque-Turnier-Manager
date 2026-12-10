@@ -4,6 +4,7 @@
 package de.petanqueturniermanager.poule.meldeliste;
 
 import de.petanqueturniermanager.basesheet.meldeliste.AbstractMeleeAnmeldungSheet;
+import de.petanqueturniermanager.basesheet.meldeliste.IFormationKonfiguration;
 import de.petanqueturniermanager.basesheet.meldeliste.TurnierSystem;
 import de.petanqueturniermanager.comp.WorkingSpreadsheet;
 import de.petanqueturniermanager.helper.i18n.I18n;
@@ -26,6 +27,11 @@ public class PouleMeleeAnmeldungSheet extends AbstractMeleeAnmeldungSheet {
 
 	@Override
 	protected PouleKonfigurationSheet getKonfigurationSheet() {
+		return konfigurationSheet;
+	}
+
+	@Override
+	protected IFormationKonfiguration getFormationKonfiguration() {
 		return konfigurationSheet;
 	}
 

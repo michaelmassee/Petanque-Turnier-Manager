@@ -4,6 +4,7 @@
 package de.petanqueturniermanager.jedergegenjeden.meldeliste;
 
 import de.petanqueturniermanager.basesheet.meldeliste.AbstractMeleeAnmeldungSheet;
+import de.petanqueturniermanager.basesheet.meldeliste.IFormationKonfiguration;
 import de.petanqueturniermanager.basesheet.meldeliste.TurnierSystem;
 import de.petanqueturniermanager.comp.WorkingSpreadsheet;
 import de.petanqueturniermanager.helper.i18n.I18n;
@@ -26,6 +27,11 @@ public class JGJMeleeAnmeldungSheet extends AbstractMeleeAnmeldungSheet {
 
 	@Override
 	protected JGJKonfigurationSheet getKonfigurationSheet() {
+		return konfigurationSheet;
+	}
+
+	@Override
+	protected IFormationKonfiguration getFormationKonfiguration() {
 		return konfigurationSheet;
 	}
 

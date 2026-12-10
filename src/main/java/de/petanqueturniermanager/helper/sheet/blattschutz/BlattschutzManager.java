@@ -78,21 +78,6 @@ public class BlattschutzManager {
     private static final BlattschutzManager INSTANCE = new BlattschutzManager();
 
     /**
-     * Schlüssel aller Mêlée-Anmeldung-Sheets – identisches Spaltenlayout
-     * ({@link MeleeAnmeldungKonstanten}) in allen sieben Systemen, die die
-     * Mêlée-Anmeldung anbieten. Zentral statt pro System dupliziert, siehe
-     * {@link #sammleMeleeAnmeldungSchutzInfos}.
-     */
-    private static final List<String> MELEE_ANMELDUNG_SCHLUESSEL = List.of(
-            SheetMetadataHelper.SCHLUESSEL_SCHWEIZER_MELEE_ANMELDUNG,
-            SheetMetadataHelper.SCHLUESSEL_JGJ_MELEE_ANMELDUNG,
-            SheetMetadataHelper.SCHLUESSEL_KO_MELEE_ANMELDUNG,
-            SheetMetadataHelper.SCHLUESSEL_KASKADE_MELEE_ANMELDUNG,
-            SheetMetadataHelper.SCHLUESSEL_POULE_MELEE_ANMELDUNG,
-            SheetMetadataHelper.SCHLUESSEL_FORMULEX_MELEE_ANMELDUNG,
-            SheetMetadataHelper.SCHLUESSEL_MAASTRICHTER_MELEE_ANMELDUNG);
-
-    /**
      * Thread-lokaler Scope-Zustand eines laufenden Kommandos. Ein Scope hält
      * die Konfiguration und das Spreadsheet fest und merkt sich, ob im Verlauf
      * lazy bereits entsperrt wurde (damit weitere {@code ensureUnprotectedInScope}-
@@ -434,7 +419,7 @@ public class BlattschutzManager {
      * beim Übernehmen-Kommando gesetzt – beide Spalten bleiben gesperrt.
      */
     private void sammleMeleeAnmeldungSchutzInfos(XSpreadsheetDocument xDoc, List<SheetSchutzInfo> infos) {
-        for (var schluessel : MELEE_ANMELDUNG_SCHLUESSEL) {
+        for (var schluessel : MeleeAnmeldungKonstanten.ALLE_METADATEN_SCHLUESSEL) {
             SheetMetadataHelper.findeSheet(xDoc, schluessel).ifPresent(sheet -> infos.add(
                     SheetSchutzInfo.mitEditierbarenBereichen(sheet, List.of(RangePosition.from(
                             MeleeAnmeldungKonstanten.SPALTE_VORNAME, MeleeAnmeldungKonstanten.ERSTE_DATEN_ZEILE,

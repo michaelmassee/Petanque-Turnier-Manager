@@ -45,12 +45,13 @@ import de.petanqueturniermanager.helper.sheet.rangedata.RowData;
  * Meldeliste-Formation (Schweizer, JGJ, KO, Kaskade, Poule, Formule&nbsp;X).
  * <p>
  * Das Sheet ist eine schlichte Erfassungsliste loser Einzelspieler (Vorname, Nachname,
- * Setzposition, Eingecheckt-Markierung). Per Menü-Kommando „Mêlée-Anmeldung übernehmen" werden
+ * Setzposition, Eingecheckt-Markierung). Darüber stehen Status- und Zählerzeile
+ * ({@link MeleeAnmeldungStatusZeilen}). Per Menü-Kommando „Mêlée-Anmeldung übernehmen" werden
  * daraus Teams gemischt und in die eigentliche Meldeliste geschrieben; die Zeilen bleiben erhalten
  * und werden als „Übernommen" markiert.
  * <p>
  * Der Aufbau ist bewusst <b>datenerhaltend</b> ({@link NewSheet#useIfExist()}): ein erneuter Aufruf
- * des Menüpunkts baut nur Kopfzeile und Formatierung neu auf, die erfassten Anmeldungen bleiben
+ * des Menüpunkts baut nur Status-, Kopfzeile und Formatierung neu auf, die erfassten Anmeldungen bleiben
  * stehen.
  */
 public abstract class AbstractMeleeAnmeldungSheet extends SheetRunner
@@ -70,7 +71,7 @@ public abstract class AbstractMeleeAnmeldungSheet extends SheetRunner
 	}
 
 	/**
-	 * Erzeugt das Mêlée-Anmeldung-Sheet (falls noch nicht vorhanden) und baut Kopfzeile,
+	 * Erzeugt das Mêlée-Anmeldung-Sheet (falls noch nicht vorhanden) und baut Status- und Kopfzeile,
 	 * Spaltenformate, Fixierung und Druckbereich auf.
 	 */
 	public void generate() throws GenerateException {
@@ -81,12 +82,18 @@ public abstract class AbstractMeleeAnmeldungSheet extends SheetRunner
 				.useIfExist().hideGrid().setActiv().create();
 
 		kopfzeileSchreiben();
+		MeleeAnmeldungStatusZeilen.schreibe(getSheetHelper(), getXSpreadSheet(), getTurnierSystem(), aktuelleWahl());
 		datenSpaltenFormatieren();
 		nummernSchreiben();
 
 		SheetFreeze.from(getXSpreadSheet(), getWorkingSpreadsheet()).anzZeilen(ERSTE_DATEN_ZEILE).doFreeze();
 		PrintArea.from(getXSpreadSheet(), getWorkingSpreadsheet())
-				.setPrintArea(RangePosition.from(SPALTE_NR, KOPF_ZEILE, LETZTE_SPALTE, letzteFormatierteZeile()));
+				.setPrintArea(RangePosition.from(SPALTE_NR, STATUS_ZEILE, LETZTE_SPALTE, letzteFormatierteZeile()));
+	}
+
+	private MeleeTeamWahl aktuelleWahl() {
+		return MeleeTeamWahl.aus(getFormationKonfiguration().getMeldeListeFormation(),
+				getKonfigurationSheet().getMeleeAnmeldungModus());
 	}
 
 	private void kopfzeileSchreiben() throws GenerateException {
@@ -223,6 +230,9 @@ public abstract class AbstractMeleeAnmeldungSheet extends SheetRunner
 
 	@Override
 	protected abstract BaseKonfigurationSheet getKonfigurationSheet();
+
+	/** Formation des Systems – zusammen mit dem Team-Modus die angezeigte {@link MeleeTeamWahl}. */
+	protected abstract IFormationKonfiguration getFormationKonfiguration();
 
 	/** Named-Range-Schlüssel zur Wiedererkennung des Sheets. */
 	protected abstract String getMetadatenSchluessel();

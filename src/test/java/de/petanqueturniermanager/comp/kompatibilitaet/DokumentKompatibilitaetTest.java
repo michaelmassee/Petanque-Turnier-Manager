@@ -102,11 +102,27 @@ class DokumentKompatibilitaetTest {
 
 	@Test
 	void anzahlBahnenUmbenennungIstMigrierbarUndFolgtAufDieUuidGrenze() {
-		assertThat(DokumentKompatibilitaet.SCHRITTE).last().satisfies(schritt -> {
+		assertThat(DokumentKompatibilitaet.SCHRITTE.get(1)).satisfies(schritt -> {
 			assertThat(schritt).isInstanceOf(AnzahlBahnenUmbenennung.class);
 			assertThat(schritt.abVersion()).isEqualTo("5.40.46");
 			assertThat(schritt.istMigrierbar()).isTrue();
 		});
+	}
+
+	@Test
+	void meleeStatusZeilenSindDerLetzteUndMigrierbareSchritt() {
+		assertThat(DokumentKompatibilitaet.SCHRITTE).last().satisfies(schritt -> {
+			assertThat(schritt).isInstanceOf(MeleeAnmeldungStatusZeilenEinfuegen.class);
+			assertThat(schritt.abVersion()).isEqualTo("5.40.53");
+			assertThat(schritt.istMigrierbar()).isTrue();
+		});
+	}
+
+	@Test
+	void meleeAltesLayoutErkanntAnDerUeberschriftInDerErstenZeile() {
+		assertThat(MeleeAnmeldungStatusZeilenEinfuegen.istAltesLayout("Übernommen")).isTrue();
+		assertThat(MeleeAnmeldungStatusZeilenEinfuegen.istAltesLayout("")).as("verbundene Statuszeile").isFalse();
+		assertThat(MeleeAnmeldungStatusZeilenEinfuegen.istAltesLayout(" ")).isFalse();
 	}
 
 	@Test
