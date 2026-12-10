@@ -112,6 +112,22 @@
 
 							<node oor:name="C6A6" oor:op="replace">
 								<prop oor:name="Title">
+									<value xml:lang="en">Change Mêlée Teams …</value>
+									<value xml:lang="de">Mêlée-Teams ändern …</value>
+									<value xml:lang="es">Cambiar equipos Mêlée …</value>
+									<value xml:lang="fr">Modifier les équipes Mêlée …</value>
+									<value xml:lang="nl">Mêlée-teams wijzigen …</value>
+								</prop>
+								<prop oor:name="URL">
+									<value>ptm:melee_teams_aendern</value>
+								</prop>
+								<prop oor:name="Target" oor:type="xs:string">
+									<value>_self</value>
+								</prop>
+							</node>
+
+							<node oor:name="C6A7" oor:op="replace">
+								<prop oor:name="Title">
 									<value xml:lang="de">Meldeliste Aktualisieren</value>
 									<value xml:lang="en">Update Entry List</value>
 									<value xml:lang="es">Actualizar lista de inscritoses</value>
@@ -126,7 +142,7 @@
 								</prop>
 							</node>
 
-							<node oor:name="C6A7" oor:op="replace">
+							<node oor:name="C6A8" oor:op="replace">
 								<prop oor:name="Title">
 									<value xml:lang="de">Teilnehmerliste</value>
 									<value xml:lang="en">Participants List</value>
@@ -142,7 +158,7 @@
 								</prop>
 							</node>
 
-							<node oor:name="C6A8" oor:op="replace">
+							<node oor:name="C6A9" oor:op="replace">
 								<prop oor:name="Title">
 									<value xml:lang="en">Check-in List</value>
 									<value xml:lang="de">Checkin Liste</value>
@@ -158,13 +174,13 @@
 								</prop>
 							</node>
 
-							<node oor:name="C6A9" oor:op="replace">
+							<node oor:name="C6A10" oor:op="replace">
 								<prop oor:name="URL" oor:type="xs:string">
 									<value>private:separator</value>
 								</prop>
 							</node>
 
-							<node oor:name="C6A10" oor:op="replace">
+							<node oor:name="C6A11" oor:op="replace">
 								<prop oor:name="Title">
 									<value xml:lang="de">Neue Spielrunde</value>
 									<value xml:lang="en">New Round</value>
@@ -180,7 +196,7 @@
 								</prop>
 							</node>
 
-							<node oor:name="C6A11" oor:op="replace">
+							<node oor:name="C6A12" oor:op="replace">
 								<prop oor:name="Title">
 									<value xml:lang="de">Spielrunde neu auslosen</value>
 									<value xml:lang="en">Re-draw Round</value>
@@ -196,7 +212,7 @@
 								</prop>
 							</node>
 
-							<node oor:name="C6A12" oor:op="replace">
+							<node oor:name="C6A13" oor:op="replace">
 								<prop oor:name="Title">
 									<value xml:lang="de">Spielrunde werten / nicht werten</value>
 									<value xml:lang="en">Count / Do Not Count Round</value>
@@ -210,13 +226,13 @@
 								<prop oor:name="Target" oor:type="xs:string"><value>_self</value></prop>
 							</node>
 
-							<node oor:name="C6A13" oor:op="replace">
+							<node oor:name="C6A14" oor:op="replace">
 								<prop oor:name="URL" oor:type="xs:string">
 									<value>private:separator</value>
 								</prop>
 							</node>
 
-							<node oor:name="C6A14" oor:op="replace">
+							<node oor:name="C6A15" oor:op="replace">
 								<prop oor:name="Title">
 									<value xml:lang="de">Spielrunden-Rangliste</value>
 									<value xml:lang="en">Round Ranking</value>
@@ -232,13 +248,13 @@
 								</prop>
 							</node>
 
-							<node oor:name="C6A15" oor:op="replace">
+							<node oor:name="C6A16" oor:op="replace">
 								<prop oor:name="URL" oor:type="xs:string">
 									<value>private:separator</value>
 								</prop>
 							</node>
 
-							<node oor:name="C6A16" oor:op="replace">
+							<node oor:name="C6A17" oor:op="replace">
 								<prop oor:name="Title">
 									<value xml:lang="de">Finalrunden erstellen</value>
 									<value xml:lang="en">Create Final Rounds</value>
@@ -254,7 +270,7 @@
 								</prop>
 							</node>
 
-							<node oor:name="C6A17" oor:op="replace">
+							<node oor:name="C6A18" oor:op="replace">
 								<prop oor:name="Title">
 									<value xml:lang="de">Gruppen-Übersicht</value>
 									<value xml:lang="en">Group Overview</value>

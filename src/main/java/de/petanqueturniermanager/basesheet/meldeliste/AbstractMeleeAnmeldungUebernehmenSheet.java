@@ -26,6 +26,8 @@ import org.apache.logging.log4j.Logger;
 
 import com.sun.star.sheet.XSpreadsheet;
 import com.sun.star.sheet.XSpreadsheetDocument;
+import com.sun.star.table.XColumnRowRange;
+import com.sun.star.table.XTableColumns;
 
 import de.petanqueturniermanager.SheetRunner;
 import de.petanqueturniermanager.addins.GlobalImpl;
@@ -40,6 +42,7 @@ import de.petanqueturniermanager.comp.WorkingSpreadsheet;
 import de.petanqueturniermanager.exception.GenerateException;
 import de.petanqueturniermanager.helper.ColorHelper;
 import de.petanqueturniermanager.helper.ISheet;
+import de.petanqueturniermanager.helper.Lo;
 import de.petanqueturniermanager.helper.LoMainThread;
 import de.petanqueturniermanager.helper.cellvalue.properties.CellProperties;
 import de.petanqueturniermanager.helper.i18n.I18n;
@@ -112,14 +115,33 @@ public abstract class AbstractMeleeAnmeldungUebernehmenSheet extends SheetRunner
 	/** Erste Spalte des Datenblocks in der Meldeliste (direkt hinter der Nr-Spalte). */
 	private static final int MELDELISTE_ERSTE_BLOCK_SPALTE = 1;
 
+	/** Gesetzt für „Mêlée-Teams ändern“; sonst übernimmt der Lauf die Anmeldungen. */
+	private MeleeTeamWahl aenderung;
+
 	protected AbstractMeleeAnmeldungUebernehmenSheet(WorkingSpreadsheet workingSpreadsheet,
 			TurnierSystem turnierSystem, String logPrefix) {
 		super(workingSpreadsheet, turnierSystem, logPrefix);
 	}
 
+	/** Der Lauf ändert Formation und Team-Modus ({@link #aendern}), statt zu übernehmen. */
+	public AbstractMeleeAnmeldungUebernehmenSheet mitAenderung(MeleeTeamWahl wahl) {
+		this.aenderung = wahl;
+		return this;
+	}
+
 	@Override
 	protected void doRun() throws GenerateException {
-		uebernehmen();
+		if (aenderung != null) {
+			aendern(aenderung);
+		} else {
+			uebernehmen();
+		}
+	}
+
+	/** Aktuelle Wahl aus Formation und Team-Modus des Dokuments (Vorbelegung des Dialogs). */
+	public MeleeTeamWahl aktuelleWahl() {
+		return MeleeTeamWahl.aus(getFormationKonfiguration().getMeldeListeFormation(),
+				getKonfigurationSheet().getMeleeAnmeldungModus());
 	}
 
 	/**
@@ -184,6 +206,116 @@ public abstract class AbstractMeleeAnmeldungUebernehmenSheet extends SheetRunner
 		meldelisteAktualisieren();
 		markiereAlsUebernommen(teamUuidProMeleeZeile(teams, teamUuids), List.of());
 		meldeOffenGebliebene(offeneEingecheckte.size() - tatsaechlichUebernommene.size());
+	}
+
+	/**
+	 * „Mêlée-Teams ändern“ (E-53): stellt Formation und Team-Modus gemeinsam um, solange keine Spielrunde (bzw. kein
+	 * Spielplan/Turnierbaum) angelegt ist. Schon übernommene Mêlée-Teams werden nach Rückfrage aus der Meldeliste
+	 * entfernt, ihre Spieler sind in der Mêlée-Anmeldung wieder offen. Ändert sich die Formation, werden die Spalten
+	 * des dritten Spielers eingefügt bzw. entfernt – Setzposition, Aktiv und alle weiteren Spalten rücken mit, die
+	 * Meldeliste baut ihre Kopfzeile danach neu auf. Stehen von Hand gemeldete Teams in der Meldeliste, wird nicht
+	 * umgestellt. Läuft synchron im SheetRunner-Thread (Rückfrage auf dem Hauptthread).
+	 *
+	 * @return {@code true}, wenn umgestellt wurde
+	 */
+	public boolean aendern(MeleeTeamWahl wahl) throws GenerateException {
+		if (!MeleeAnmeldungKonfiguration.istAktiv(getKonfigurationSheet())) {
+			zeigeAenderungsMeldung(MessageBoxTypeEnum.WARN_OK, "msg.text.melee.nicht.aktiv");
+			return false;
+		}
+		if (istTurnierGestartet()) {
+			zeigeAenderungsMeldung(MessageBoxTypeEnum.WARN_OK, "msg.text.melee.teams.aendern.gestartet");
+			return false;
+		}
+		Formation bisher = getFormationKonfiguration().getMeldeListeFormation();
+		MeleeAnmeldungModus modusBisher = getKonfigurationSheet().getMeleeAnmeldungModus();
+		if (bisher == wahl.formation() && modusBisher == wahl.modus()) {
+			zeigeAenderungsMeldung(MessageBoxTypeEnum.INFO_OK, "msg.text.melee.teams.aendern.unveraendert",
+					wahl.getBezeichnung());
+			return false;
+		}
+
+		MeleeAnmeldungNummerierung.nummerieren(getWorkingSpreadsheet(), getXSpreadSheet());
+		List<MeleeAnmeldungZeile> alleZeilen = MeleeAnmeldungLeser.lesen(getWorkingSpreadsheet(),
+				getMeleeMetadatenSchluessel());
+		MeldelisteInhalt meldeliste = leseMeldeliste(naechsteFreieMeldelisteZeile());
+		Set<String> uebernommeneNamen = alleZeilen.stream().filter(MeleeAnmeldungZeile::uebernommen)
+				.map(AbstractMeleeAnmeldungUebernehmenSheet::namensSchluessel).collect(Collectors.toSet());
+		// Auch von Hand inaktiv gesetzte Mêlée-Teams zählen als Mêlée-Teams: Sie werden mit aufgelöst.
+		List<Integer> meleeTeamIndizes = MeleeNeuAuslosungPlan.meleeTeamZeilen(meldeliste.spielerJeZeile(),
+				meldeliste.spielerJeZeile().stream().map(spieler -> Boolean.TRUE).toList(), uebernommeneNamen);
+		long belegteZeilen = meldeliste.spielerJeZeile().stream().filter(spieler -> !spieler.isEmpty()).count();
+		if (belegteZeilen > meleeTeamIndizes.size()) {
+			zeigeAenderungsMeldung(MessageBoxTypeEnum.WARN_OK, "msg.text.melee.teams.aendern.handeingetragen");
+			return false;
+		}
+		if (!meleeTeamIndizes.isEmpty() && zeigeAufHauptthread(MessageBox.from(getxContext(),
+				MessageBoxTypeEnum.QUESTION_YES_NO).caption(I18n.get("msg.caption.melee.teams.aendern"))
+				.message(I18n.get("msg.text.melee.teams.aendern.frage", meleeTeamIndizes.size(),
+						wahl.getBezeichnung()))) != MessageBoxResult.YES) {
+			return false;
+		}
+
+		processBoxinfo("processbox.melee.teams.aendern", wahl.getBezeichnung());
+		if (!meleeTeamIndizes.isEmpty()) {
+			leereMeldelistenZeilen(meleeTeamIndizes.stream()
+					.map(index -> MeldeListeKonstanten.TEAM_MELDELISTE_ERSTE_DATEN_ZEILE + index).toList());
+			meldelisteAktualisieren();
+			markiereAlsUebernommen(new TreeMap<>(),
+					alleZeilen.stream().filter(MeleeAnmeldungZeile::uebernommen).toList());
+		}
+		passeSpielerSpaltenAn(bisher, wahl.formation());
+		getFormationKonfiguration().setMeldeListeFormation(wahl.formation());
+		MeleeAnmeldungKonfiguration.einschalten(getWorkingSpreadsheet(), wahl.modus());
+		meldelisteAktualisieren();
+		logger.info("Mêlée-Teams geändert: {}/{} → {} ({} Teams aufgelöst)", bisher, modusBisher, wahl,
+				meleeTeamIndizes.size());
+		zeigeAenderungsMeldung(MessageBoxTypeEnum.INFO_OK, meleeTeamIndizes.isEmpty()
+				? "msg.text.melee.teams.aendern.fertig" : "msg.text.melee.teams.aendern.fertig.neu.uebernehmen",
+				wahl.getBezeichnung(), meleeTeamIndizes.size());
+		return true;
+	}
+
+	/** Leert die Datenblöcke der Zeilen (ohne Nr); die Meldeliste entfernt Zeilen ohne Namen beim Aktualisieren. */
+	private void leereMeldelistenZeilen(List<Integer> zeilen) throws GenerateException {
+		int anzBlockSpalten = anzahlBlockSpalten();
+		for (int zeile : zeilen) {
+			testDoCancelTask();
+			RangeData data = new RangeData();
+			RowData rowData = data.addNewRow();
+			for (int spalte = 0; spalte < anzBlockSpalten; spalte++) {
+				rowData.newEmpty();
+			}
+			schreibeInMeldeliste(data, zeile);
+		}
+	}
+
+	/**
+	 * Fügt die Spalten des dritten Spielers ein (Doublette → Triplette) bzw. entfernt sie (Triplette → Doublette).
+	 * Ganze Blattspalten: Verbundene Zellen, bedingte Formate und alle Spalten dahinter rücken mit.
+	 */
+	private void passeSpielerSpaltenAn(Formation bisher, Formation neu) throws GenerateException {
+		int differenz = neu.getAnzSpieler() - bisher.getAnzSpieler();
+		if (differenz == 0) {
+			return;
+		}
+		int ersteSpielerSpalte = MELDELISTE_ERSTE_BLOCK_SPALTE
+				+ (getFormationKonfiguration().isMeldeListeTeamnameAnzeigen() ? 1 : 0);
+		int ab = ersteSpielerSpalte + Math.min(bisher.getAnzSpieler(), neu.getAnzSpieler()) * spaltenJeSpieler();
+		int anzahl = Math.abs(differenz) * spaltenJeSpieler();
+		BlattschutzManager.get().ensureUnprotectedInScope();
+		XTableColumns spalten = Lo.qi(XColumnRowRange.class, getMeldeliste().getXSpreadSheet()).getColumns();
+		if (differenz > 0) {
+			spalten.insertByIndex(ab, anzahl);
+		} else {
+			spalten.removeByIndex(ab, anzahl);
+		}
+	}
+
+	private void zeigeAenderungsMeldung(MessageBoxTypeEnum typ, String i18nKey, Object... args)
+			throws GenerateException {
+		zeigeAufHauptthread(MessageBox.from(getxContext(), typ).caption(I18n.get("msg.caption.melee.teams.aendern"))
+				.message(I18n.get(i18nKey, args)));
 	}
 
 	/**

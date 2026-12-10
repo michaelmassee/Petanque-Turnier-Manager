@@ -22,6 +22,12 @@ public interface IFormationKonfiguration {
 	Formation getMeldeListeFormation();
 
 	/**
+	 * Setzt die Meldeliste-Formation. Nur beim Anlegen der Meldeliste und über „Mêlée-Teams ändern“ vor der ersten
+	 * Spielrunde (E-53), sonst passten Meldeliste und Spielrunden nicht mehr zusammen.
+	 */
+	void setMeldeListeFormation(Formation formation);
+
+	/**
 	 * @return {@code true} wenn die Meldeliste eine freie Teamname-Spalte führt
 	 */
 	boolean isMeldeListeTeamnameAnzeigen();

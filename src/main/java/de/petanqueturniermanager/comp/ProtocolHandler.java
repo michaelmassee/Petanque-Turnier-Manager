@@ -7,9 +7,12 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
+import java.util.EnumSet;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 import org.apache.logging.log4j.LogManager;
@@ -49,6 +52,9 @@ import de.petanqueturniermanager.onlinesync.SpieltagKontext;
 import de.petanqueturniermanager.SheetRunner;
 import de.petanqueturniermanager.ankuendigung.AnkuendigungAktion;
 import de.petanqueturniermanager.basesheet.konfiguration.BasePropertiesSpalte;
+import de.petanqueturniermanager.basesheet.meldeliste.AbstractMeleeAnmeldungUebernehmenSheet;
+import de.petanqueturniermanager.basesheet.meldeliste.MeleeTeamWahl;
+import de.petanqueturniermanager.basesheet.meldeliste.MeleeTeamWahlDialog;
 import de.petanqueturniermanager.basesheet.meldeliste.TeamnummerAendernSheet;
 import de.petanqueturniermanager.basesheet.meldeliste.TeilnehmerListeSortModus;
 import de.petanqueturniermanager.comp.adapter.IGlobalEventListener;
@@ -425,6 +431,8 @@ public class ProtocolHandler extends WeakBase implements XDispatchProvider, XDis
 	public static final String CMD_SPIELERDB_WEBVIEW       = "spielerdb_webview";
 	// Meldeliste: Teamnummer ändern, UUID bleibt (alle umgestellten Turniersysteme)
 	public static final String CMD_TEAMNUMMER_AENDERN      = "teamnummer_aendern";
+	/** „Mêlée-Teams ändern“ (E-53): ein Befehl für alle Mêlée-Systeme, das System kommt aus dem Dokument. */
+	public static final String CMD_MELEE_TEAMS_AENDERN     = "melee_teams_aendern";
 	// PTM-Online
 	public static final String CMD_PTMONLINE_TURNIER_VERBINDEN       = "ptmonline_turnier_verbinden";
 	public static final String CMD_PTMONLINE_MENU = "ptmonline_menu";
@@ -1541,6 +1549,7 @@ public class ProtocolHandler extends WeakBase implements XDispatchProvider, XDis
 			case CMD_KONFIGURATION_TURNIER_STARTSEITE ->
 					new TurnierStartseiteDialog(erzeugeWorkingSpreadsheetFuerDispatch()).zeigen();
 			case CMD_EXPORT_VERZEICHNIS   -> exportiereAktuellesTurnierInVerzeichnis(erzeugeWorkingSpreadsheetFuerDispatch());
+			case CMD_MELEE_TEAMS_AENDERN  -> aendereMeleeTeams(erzeugeWorkingSpreadsheetFuerDispatch());
 			case CMD_EXPORT_NOTEBOOKLM   -> exportiereFuerNotebookLm(erzeugeWorkingSpreadsheetFuerDispatch());
 			case CMD_DOWNLOAD_EXTENSION   -> starteDownloadExtension();
 			case CMD_TOOLBAR_START        -> oeffneTurnierStartDialog();
@@ -1624,6 +1633,43 @@ public class ProtocolHandler extends WeakBase implements XDispatchProvider, XDis
 		} else {
 			new TurnierSystemAuswahlDialog(ws).zeige();
 		}
+	}
+
+	/**
+	 * „Mêlée-Teams ändern“: Auswahl im Dialog (Hauptthread), danach der Umbau im SheetRunner der Mêlée-Übernahme des
+	 * Turniersystems.
+	 */
+	private void aendereMeleeTeams(WorkingSpreadsheet ws) throws Exception {
+		TurnierSystem ts = new DocumentPropertiesHelper(ws).getTurnierSystemAusDocument();
+		AbstractMeleeAnmeldungUebernehmenSheet uebernahme = meleeUebernahme(ws, ts);
+		if (uebernahme == null) {
+			return;
+		}
+		Optional<MeleeTeamWahl> wahl = MeleeTeamWahlDialog.zeigen(ws, uebernahme.aktuelleWahl());
+		if (wahl.isEmpty()) {
+			return;
+		}
+		processBoxFuerDispatchFrame().visibleWennAutomatisch().clearWennNotRunning().info("Start " + CMD_MELEE_TEAMS_AENDERN);
+		uebernahme.mitAenderung(wahl.get()).testTurnierSystem(ts).backUpDocument().start();
+	}
+
+	/** Turniersysteme mit Mêlée-Anmeldung (wie {@link #meleeUebernahme}). */
+	private static final Set<TurnierSystem> MELEE_SYSTEME = EnumSet.of(TurnierSystem.SCHWEIZER, TurnierSystem.JGJ,
+			TurnierSystem.KO, TurnierSystem.KASKADE, TurnierSystem.POULE, TurnierSystem.FORMULEX,
+			TurnierSystem.MAASTRICHTER);
+
+	/** Mêlée-Übernahme des Turniersystems; {@code null} bei Systemen ohne Mêlée-Anmeldung. */
+	private static AbstractMeleeAnmeldungUebernehmenSheet meleeUebernahme(WorkingSpreadsheet ws, TurnierSystem ts) {
+		return switch (ts) {
+			case SCHWEIZER -> new de.petanqueturniermanager.schweizer.meldeliste.SchweizerMeleeAnmeldungUebernehmenSheet(ws);
+			case JGJ -> new de.petanqueturniermanager.jedergegenjeden.meldeliste.JGJMeleeAnmeldungUebernehmenSheet(ws);
+			case KO -> new de.petanqueturniermanager.ko.meldeliste.KoMeleeAnmeldungUebernehmenSheet(ws);
+			case KASKADE -> new de.petanqueturniermanager.kaskade.meldeliste.KaskadeMeleeAnmeldungUebernehmenSheet(ws);
+			case POULE -> new de.petanqueturniermanager.poule.meldeliste.PouleMeleeAnmeldungUebernehmenSheet(ws);
+			case FORMULEX -> new de.petanqueturniermanager.formulex.meldeliste.FormuleXMeleeAnmeldungUebernehmenSheet(ws);
+			case MAASTRICHTER -> new de.petanqueturniermanager.maastrichter.meldeliste.MaastrichterMeleeAnmeldungUebernehmenSheet(ws);
+			default -> null;
+		};
 	}
 
 	private void exportiereAktuellesTurnierInVerzeichnis(WorkingSpreadsheet ws) throws Exception {
@@ -2565,6 +2611,7 @@ public class ProtocolHandler extends WeakBase implements XDispatchProvider, XDis
 				 CMD_SPIELERDB_WEBVIEW                      -> true;
 			case CMD_SPIELERDB_IN_MELDELISTE                -> ts != TurnierSystem.KEIN;
 			case CMD_TEAMNUMMER_AENDERN                     -> ts != TurnierSystem.KEIN;
+			case CMD_MELEE_TEAMS_AENDERN                    -> MELEE_SYSTEME.contains(ts) && meleeAnmeldungAktiv(ws);
 			case CMD_ANKUENDIGUNG                           -> ts != TurnierSystem.KEIN;
 			// Ein leeres Dokument legt beim Verbinden die Meldeliste aus dem Online-Turnier an.
 			case CMD_PTMONLINE_TURNIER_VERBINDEN            -> true;
