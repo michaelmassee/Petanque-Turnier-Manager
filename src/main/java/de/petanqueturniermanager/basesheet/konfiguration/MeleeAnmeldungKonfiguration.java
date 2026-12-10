@@ -19,6 +19,7 @@ import de.petanqueturniermanager.basesheet.meldeliste.MeleeAnmeldungModus;
 import de.petanqueturniermanager.basesheet.meldeliste.MeleeAnmeldungZeile;
 import de.petanqueturniermanager.basesheet.meldeliste.TurnierSystem;
 import de.petanqueturniermanager.comp.WorkingSpreadsheet;
+import de.petanqueturniermanager.exception.GenerateException;
 import de.petanqueturniermanager.formulex.konfiguration.FormuleXKonfigurationSheet;
 import de.petanqueturniermanager.formulex.meldeliste.FormuleXMeleeAnmeldungSheet;
 import de.petanqueturniermanager.helper.DocumentPropertiesHelper;
@@ -179,6 +180,24 @@ public final class MeleeAnmeldungKonfiguration {
 		DocumentPropertiesHelper properties = new DocumentPropertiesHelper(ws);
 		properties.setStringProperty(BasePropertiesSpalte.KONFIG_PROP_MELEE_ANMELDUNG_MODUS, modus.getKey());
 		properties.setBooleanProperty(BasePropertiesSpalte.KONFIG_PROP_MELEE_ANMELDUNG, true);
+	}
+
+	/**
+	 * Nach einer Änderung des Team-Modus im Konfigurationsdialog: zeigt die neue Mêlée-Team-Bildung in der Statuszeile
+	 * des Mêlée-Anmeldung-Blatts an. Ein Fehler wird nur protokolliert – der Dialog bleibt bedienbar, die Zeile wird
+	 * beim nächsten Blattaufbau ohnehin neu geschrieben.
+	 *
+	 * @param ws Dokument, dessen Konfiguration geändert wurde
+	 */
+	public static void statusZeilenAktualisieren(WorkingSpreadsheet ws) {
+		try {
+			Optional<AbstractMeleeAnmeldungSheet> sheet = meleeAnmeldungSheet(ws);
+			if (sheet.isPresent()) {
+				sheet.get().statusZeilenAktualisieren();
+			}
+		} catch (GenerateException | RuntimeException e) {
+			logger.warn("Statuszeile der Mêlée-Anmeldung konnte nicht aktualisiert werden", e);
+		}
 	}
 
 	/**

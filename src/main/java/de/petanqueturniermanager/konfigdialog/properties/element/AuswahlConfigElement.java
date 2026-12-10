@@ -58,6 +58,7 @@ public class AuswahlConfigElement implements ConfigElement, XItemListener {
 		}
 		DocumentPropertiesHelper docPropHelper = new DocumentPropertiesHelper(workingSpreadsheet);
 		docPropHelper.setStringProperty(configProperty.getKey(), keyVal);
+		configProperty.invokeNachSpeichernAktion(workingSpreadsheet);
 	}
 
 	private String getComboboxItemValue() {

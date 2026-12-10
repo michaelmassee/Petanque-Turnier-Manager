@@ -12,18 +12,21 @@ import com.sun.star.text.XText;
 import com.sun.star.util.XMergeable;
 
 import de.petanqueturniermanager.BaseCalcUITest;
+import de.petanqueturniermanager.basesheet.konfiguration.BasePropertiesSpalte;
 import de.petanqueturniermanager.basesheet.konfiguration.MeleeAnmeldungKonfiguration;
 import de.petanqueturniermanager.basesheet.meldeliste.Formation;
 import de.petanqueturniermanager.basesheet.meldeliste.MeleeAnmeldungKonstanten;
 import de.petanqueturniermanager.basesheet.meldeliste.MeleeAnmeldungModus;
 import de.petanqueturniermanager.basesheet.meldeliste.MeleeTeamWahl;
 import de.petanqueturniermanager.basesheet.meldeliste.TurnierSystem;
+import de.petanqueturniermanager.helper.DocumentPropertiesHelper;
 import de.petanqueturniermanager.helper.Lo;
 import de.petanqueturniermanager.helper.i18n.I18n;
 import de.petanqueturniermanager.helper.position.Position;
 import de.petanqueturniermanager.helper.sheet.RangeHelper;
 import de.petanqueturniermanager.helper.sheet.rangedata.RangeData;
 import de.petanqueturniermanager.helper.sheet.rangedata.RowData;
+import de.petanqueturniermanager.schweizer.konfiguration.SchweizerPropertiesSpalte;
 
 /**
  * Status- und Zählerzeile über den Spaltenüberschriften der Mêlée-Anmeldung: Turniersystem mit gewählter
@@ -34,8 +37,11 @@ class SchweizerMeleeAnmeldungStatusZeilenUITest extends BaseCalcUITest implement
 	private SchweizerMeleeAnmeldungSheet melee;
 
 	private void meldelisteMitMelee(int anmeldungen, int eingecheckt) throws Exception {
-		new SchweizerMeldeListeSheetNew(wkingSpreadsheet).createMeldelisteWithParams(Formation.DOUBLETTE, false,
-				false);
+		meldelisteMitMelee(Formation.DOUBLETTE, anmeldungen, eingecheckt);
+	}
+
+	private void meldelisteMitMelee(Formation formation, int anmeldungen, int eingecheckt) throws Exception {
+		new SchweizerMeldeListeSheetNew(wkingSpreadsheet).createMeldelisteWithParams(formation, false, false);
 		MeleeAnmeldungKonfiguration.einschalten(wkingSpreadsheet, MeleeAnmeldungModus.EINFACH);
 		melee = new SchweizerMeleeAnmeldungSheet(wkingSpreadsheet);
 		melee.generate();
@@ -104,5 +110,23 @@ class SchweizerMeleeAnmeldungStatusZeilenUITest extends BaseCalcUITest implement
 				.aendern(MeleeTeamWahl.OHNE_FREILOS_TRIPLETTES)).isTrue();
 
 		assertThat(zelle(STATUS_ZEILE)).isEqualTo(status(MeleeTeamWahl.OHNE_FREILOS_TRIPLETTES));
+	}
+
+	@Test
+	void modusAenderungImKonfigurationsdialogAktualisiertDieStatuszeile() throws Exception {
+		meldelisteMitMelee(Formation.TRIPLETTE, 0, 0);
+		assertThat(zelle(STATUS_ZEILE)).isEqualTo(status(MeleeTeamWahl.TRIPLETTE));
+
+		DocumentPropertiesHelper properties = new DocumentPropertiesHelper(wkingSpreadsheet);
+		// wie in jedem angelegten Turnierdokument – darüber findet die Aktion das Mêlée-Blatt des Systems
+		properties.setIntProperty(BasePropertiesSpalte.KONFIG_PROP_NAME_TURNIERSYSTEM, TurnierSystem.SCHWEIZER.getId());
+		properties.setStringProperty(BasePropertiesSpalte.KONFIG_PROP_MELEE_ANMELDUNG_MODUS,
+				MeleeAnmeldungModus.DOUBLETTE_OHNE_FREILOS.getKey());
+		// wie AuswahlConfigElement nach dem Speichern
+		SchweizerPropertiesSpalte.KONFIG_PROPERTIES.stream()
+				.filter(property -> BasePropertiesSpalte.KONFIG_PROP_MELEE_ANMELDUNG_MODUS.equals(property.getKey()))
+				.findFirst().orElseThrow().invokeNachSpeichernAktion(wkingSpreadsheet);
+
+		assertThat(zelle(STATUS_ZEILE)).isEqualTo(status(MeleeTeamWahl.OHNE_FREILOS_DOUBLETTEN));
 	}
 }

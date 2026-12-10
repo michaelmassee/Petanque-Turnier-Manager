@@ -250,7 +250,8 @@ public abstract class BasePropertiesSpalte implements IPropertiesSpalte {
 				.setDefaultVal(MeleeAnmeldungModus.EINFACH.getKey())
 				.setDescription("config.desc.melee.anmeldung.modus")
 				.setShortDescription("config.label.melee.anmeldung.modus")
-				.aktivWenn(MeleeAnmeldungKonfiguration::istMoeglich))
+				.aktivWenn(MeleeAnmeldungKonfiguration::istMoeglich)
+				.mitNachSpeichernAktion(MeleeAnmeldungKonfiguration::statusZeilenAktualisieren))
 				.addAuswahl(MeleeAnmeldungModus.EINFACH.getKey(), MeleeAnmeldungModus.EINFACH.getBezeichnung())
 				.addAuswahl(MeleeAnmeldungModus.DOUBLETTE_OHNE_FREILOS.getKey(),
 						MeleeAnmeldungModus.DOUBLETTE_OHNE_FREILOS.getBezeichnung())

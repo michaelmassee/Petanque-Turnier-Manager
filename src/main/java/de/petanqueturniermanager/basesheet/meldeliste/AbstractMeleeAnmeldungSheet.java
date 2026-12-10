@@ -4,10 +4,12 @@
 package de.petanqueturniermanager.basesheet.meldeliste;
 
 import java.util.List;
+import java.util.Optional;
 
 import org.apache.commons.lang3.StringUtils;
 
 import com.sun.star.sheet.XSpreadsheet;
+import com.sun.star.sheet.XSpreadsheetDocument;
 import com.sun.star.table.CellHoriJustify;
 import com.sun.star.table.CellVertJustify2;
 import com.sun.star.table.TableBorder2;
@@ -19,6 +21,7 @@ import de.petanqueturniermanager.comp.WorkingSpreadsheet;
 import de.petanqueturniermanager.exception.GenerateException;
 import de.petanqueturniermanager.helper.ColorHelper;
 import de.petanqueturniermanager.helper.ISheet;
+import de.petanqueturniermanager.helper.RueckgaengigSperre;
 import de.petanqueturniermanager.helper.border.BorderFactory;
 import de.petanqueturniermanager.helper.cellvalue.StringCellValue;
 import de.petanqueturniermanager.helper.cellvalue.properties.CellProperties;
@@ -89,6 +92,21 @@ public abstract class AbstractMeleeAnmeldungSheet extends SheetRunner
 		SheetFreeze.from(getXSpreadSheet(), getWorkingSpreadsheet()).anzZeilen(ERSTE_DATEN_ZEILE).doFreeze();
 		PrintArea.from(getXSpreadSheet(), getWorkingSpreadsheet())
 				.setPrintArea(RangePosition.from(SPALTE_NR, STATUS_ZEILE, LETZTE_SPALTE, letzteFormatierteZeile()));
+	}
+
+	/**
+	 * Schreibt nur Status- und Zählerzeile neu, sofern das Blatt schon existiert – für eine Änderung des Team-Modus
+	 * im Konfigurationsdialog. Läuft dort auf dem Hauptthread außerhalb eines SheetRunner-Laufs, daher ohne eigenen
+	 * Rückgängig-Eintrag ({@link RueckgaengigSperre}).
+	 */
+	public void statusZeilenAktualisieren() throws GenerateException {
+		XSpreadsheetDocument xDoc = getWorkingSpreadsheet().getWorkingSpreadsheetDocument();
+		Optional<XSpreadsheet> sheet = SheetMetadataHelper.findeSheet(xDoc, getMetadatenSchluessel());
+		if (sheet.isEmpty()) {
+			return;
+		}
+		RueckgaengigSperre.ohneRueckgaengig(xDoc, () -> MeleeAnmeldungStatusZeilen.schreibe(
+				new SheetHelper(getWorkingSpreadsheet()), sheet.get(), getTurnierSystem(), aktuelleWahl()));
 	}
 
 	private MeleeTeamWahl aktuelleWahl() {
