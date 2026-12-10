@@ -7,12 +7,10 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
-import java.util.EnumSet;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
-import java.util.Set;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 import org.apache.logging.log4j.LogManager;
@@ -436,8 +434,14 @@ public class ProtocolHandler extends WeakBase implements XDispatchProvider, XDis
 	public static final String CMD_SPIELERDB_WEBVIEW       = "spielerdb_webview";
 	// Meldeliste: Teamnummer ändern, UUID bleibt (alle umgestellten Turniersysteme)
 	public static final String CMD_TEAMNUMMER_AENDERN      = "teamnummer_aendern";
-	/** „Mêlée-Teams ändern“ (E-53): ein Befehl für alle Mêlée-Systeme, das System kommt aus dem Dokument. */
-	public static final String CMD_MELEE_TEAMS_AENDERN     = "melee_teams_aendern";
+	// „Mêlée-Teams ändern“ (E-53): ein Befehl je Mêlée-System, damit nur das Menü des aktiven Systems aktiv ist
+	public static final String CMD_SCHWEIZER_MELEE_TEAMS_AENDERN    = "schweizer_melee_teams_aendern";
+	public static final String CMD_JGJ_MELEE_TEAMS_AENDERN          = "jgj_melee_teams_aendern";
+	public static final String CMD_KO_MELEE_TEAMS_AENDERN           = "ko_melee_teams_aendern";
+	public static final String CMD_KASKADE_MELEE_TEAMS_AENDERN      = "kaskade_melee_teams_aendern";
+	public static final String CMD_POULE_MELEE_TEAMS_AENDERN        = "poule_melee_teams_aendern";
+	public static final String CMD_FORMULEX_MELEE_TEAMS_AENDERN     = "formulex_melee_teams_aendern";
+	public static final String CMD_MAASTRICHTER_MELEE_TEAMS_AENDERN = "maastrichter_melee_teams_aendern";
 	// PTM-Online
 	public static final String CMD_PTMONLINE_TURNIER_VERBINDEN       = "ptmonline_turnier_verbinden";
 	public static final String CMD_PTMONLINE_MENU = "ptmonline_menu";
@@ -1566,11 +1570,15 @@ public class ProtocolHandler extends WeakBase implements XDispatchProvider, XDis
 	 * von der ProcessBox überdeckt.
 	 */
 	private boolean behandleDialogBefehl(String command) throws Exception {
+		TurnierSystem meleeTeamsSystem = MELEE_TEAMS_AENDERN_SYSTEM.get(command);
+		if (meleeTeamsSystem != null) {
+			aendereMeleeTeams(erzeugeWorkingSpreadsheetFuerDispatch(), meleeTeamsSystem, command);
+			return true;
+		}
 		switch (command) {
 			case CMD_KONFIGURATION_TURNIER_STARTSEITE ->
 					new TurnierStartseiteDialog(erzeugeWorkingSpreadsheetFuerDispatch()).zeigen();
 			case CMD_EXPORT_VERZEICHNIS   -> exportiereAktuellesTurnierInVerzeichnis(erzeugeWorkingSpreadsheetFuerDispatch());
-			case CMD_MELEE_TEAMS_AENDERN  -> aendereMeleeTeams(erzeugeWorkingSpreadsheetFuerDispatch());
 			case CMD_EXPORT_NOTEBOOKLM   -> exportiereFuerNotebookLm(erzeugeWorkingSpreadsheetFuerDispatch());
 			case CMD_DOWNLOAD_EXTENSION   -> starteDownloadExtension();
 			case CMD_TOOLBAR_START        -> oeffneTurnierStartDialog();
@@ -1660,24 +1668,35 @@ public class ProtocolHandler extends WeakBase implements XDispatchProvider, XDis
 	 * „Mêlée-Teams ändern“: Auswahl im Dialog (Hauptthread), danach der Umbau im SheetRunner der Mêlée-Übernahme des
 	 * Turniersystems.
 	 */
-	private void aendereMeleeTeams(WorkingSpreadsheet ws) throws Exception {
-		TurnierSystem ts = new DocumentPropertiesHelper(ws).getTurnierSystemAusDocument();
-		AbstractMeleeAnmeldungUebernehmenSheet uebernahme = meleeUebernahme(ws, ts);
+	private void aendereMeleeTeams(WorkingSpreadsheet ws, TurnierSystem system, String command) throws Exception {
+		AbstractMeleeAnmeldungUebernehmenSheet uebernahme = meleeUebernahme(ws, system);
 		if (uebernahme == null) {
+			return;
+		}
+		try {
+			uebernahme.testTurnierSystem(system);
+		} catch (GenerateException e) {
+			// Meldung „falsches Turniersystem“ wurde bereits angezeigt
+			logger.debug("Mêlée-Teams ändern abgebrochen: {}", e.getMessage(), e);
 			return;
 		}
 		Optional<MeleeTeamWahl> wahl = MeleeTeamWahlDialog.zeigen(ws, uebernahme.aktuelleWahl());
 		if (wahl.isEmpty()) {
 			return;
 		}
-		processBoxFuerDispatchFrame().visibleWennAutomatisch().clearWennNotRunning().info("Start " + CMD_MELEE_TEAMS_AENDERN);
-		uebernahme.mitAenderung(wahl.get()).testTurnierSystem(ts).backUpDocument().start();
+		processBoxFuerDispatchFrame().visibleWennAutomatisch().clearWennNotRunning().info("Start " + command);
+		uebernahme.mitAenderung(wahl.get()).testTurnierSystem(system).backUpDocument().start();
 	}
 
-	/** Turniersysteme mit Mêlée-Anmeldung (wie {@link #meleeUebernahme}). */
-	private static final Set<TurnierSystem> MELEE_SYSTEME = EnumSet.of(TurnierSystem.SCHWEIZER, TurnierSystem.JGJ,
-			TurnierSystem.KO, TurnierSystem.KASKADE, TurnierSystem.POULE, TurnierSystem.FORMULEX,
-			TurnierSystem.MAASTRICHTER);
+	/** „Mêlée-Teams ändern“-Befehl → Turniersystem, zu dessen Menü er gehört (wie {@link #meleeUebernahme}). */
+	private static final Map<String, TurnierSystem> MELEE_TEAMS_AENDERN_SYSTEM = Map.of(
+			CMD_SCHWEIZER_MELEE_TEAMS_AENDERN,    TurnierSystem.SCHWEIZER,
+			CMD_JGJ_MELEE_TEAMS_AENDERN,          TurnierSystem.JGJ,
+			CMD_KO_MELEE_TEAMS_AENDERN,           TurnierSystem.KO,
+			CMD_KASKADE_MELEE_TEAMS_AENDERN,      TurnierSystem.KASKADE,
+			CMD_POULE_MELEE_TEAMS_AENDERN,        TurnierSystem.POULE,
+			CMD_FORMULEX_MELEE_TEAMS_AENDERN,     TurnierSystem.FORMULEX,
+			CMD_MAASTRICHTER_MELEE_TEAMS_AENDERN, TurnierSystem.MAASTRICHTER);
 
 	/** Mêlée-Übernahme des Turniersystems; {@code null} bei Systemen ohne Mêlée-Anmeldung. */
 	private static AbstractMeleeAnmeldungUebernehmenSheet meleeUebernahme(WorkingSpreadsheet ws, TurnierSystem ts) {
@@ -2640,7 +2659,14 @@ public class ProtocolHandler extends WeakBase implements XDispatchProvider, XDis
 				 CMD_SPIELERDB_WEBVIEW                      -> true;
 			case CMD_SPIELERDB_IN_MELDELISTE                -> ts != TurnierSystem.KEIN;
 			case CMD_TEAMNUMMER_AENDERN                     -> ts != TurnierSystem.KEIN;
-			case CMD_MELEE_TEAMS_AENDERN                    -> MELEE_SYSTEME.contains(ts) && meleeAnmeldungAktiv(ws);
+			case CMD_SCHWEIZER_MELEE_TEAMS_AENDERN,
+				 CMD_JGJ_MELEE_TEAMS_AENDERN,
+				 CMD_KO_MELEE_TEAMS_AENDERN,
+				 CMD_KASKADE_MELEE_TEAMS_AENDERN,
+				 CMD_POULE_MELEE_TEAMS_AENDERN,
+				 CMD_FORMULEX_MELEE_TEAMS_AENDERN,
+				 CMD_MAASTRICHTER_MELEE_TEAMS_AENDERN -> MELEE_TEAMS_AENDERN_SYSTEM.get(command) == ts
+					&& meleeAnmeldungAktiv(ws);
 			case CMD_ANKUENDIGUNG                           -> ts != TurnierSystem.KEIN;
 			// Ein leeres Dokument legt beim Verbinden die Meldeliste aus dem Online-Turnier an.
 			case CMD_PTMONLINE_TURNIER_VERBINDEN            -> true;

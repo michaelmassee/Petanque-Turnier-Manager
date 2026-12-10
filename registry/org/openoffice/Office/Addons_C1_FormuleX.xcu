@@ -116,7 +116,7 @@
 									<value xml:lang="nl">Mêlée-teams wijzigen …</value>
 								</prop>
 								<prop oor:name="URL">
-									<value>ptm:melee_teams_aendern</value>
+									<value>ptm:formulex_melee_teams_aendern</value>
 								</prop>
 								<prop oor:name="Target" oor:type="xs:string">
 									<value>_self</value>
