@@ -61,9 +61,7 @@ class PtmOnlineErgebnismeldungZusammenspielTest extends BasePtmOnlineZusammenspi
 
     @Test
     void mitDirektEintragStehtDieMeldungOhneEntscheidungInDerSpielrunde() throws Exception {
-        rundeMitMeldungEinrichten(true);
-        new DocumentPropertiesHelper(wkingSpreadsheet)
-                .setBooleanProperty(BasePropertiesSpalte.KONFIG_PROP_PTMONLINE_ERGEBNISSE_PRUEFEN, false);
+        rundeMitMeldungEinrichten(true, ErgebnisFreigabe.SOFORT);
 
         assertThat(online.ergebnisMelden(idMitKonto, SPIELERKONTO, 13, 7)).as("Meldung des Spielers").isEqualTo(200);
         PtmOnlineLiveBeobachter.ergebnismeldungenAbholen(wkingSpreadsheet.getWorkingSpreadsheetDocument());
@@ -120,9 +118,20 @@ class PtmOnlineErgebnismeldungZusammenspielTest extends BasePtmOnlineZusammenspi
 
     /** Schweizer Triplette mit sechs Teams, verbunden, eingecheckt, erste Runde ausgelost und online. */
     private void rundeMitMeldungEinrichten(boolean meldungErlaubt) throws Exception {
+        rundeMitMeldungEinrichten(meldungErlaubt, ErgebnisFreigabe.TURNIERLEITUNG);
+    }
+
+    /**
+     * Die Freigabe wird vor dem Verbinden gesetzt: Beim Verbinden gehen die Spieleinstellungen vollständig nach
+     * PTM-Online, und PTM-Online legt den Zustand einer Meldung bei ihrem Eingang nach dem dort geltenden Modus fest.
+     * Eine erst später umgestellte Freigabe erreicht PTM-Online erst mit dem nächsten Durchlauf.
+     */
+    private void rundeMitMeldungEinrichten(boolean meldungErlaubt, ErgebnisFreigabe freigabe) throws Exception {
         JsonObject einstellungen = new JsonObject();
         einstellungen.addProperty("playerResultReportingEnabled", meldungErlaubt);
         turnierAnlegen(Formation.TRIPLETTE, IN_EINEM_MONAT, einstellungen);
+        new DocumentPropertiesHelper(wkingSpreadsheet)
+                .setStringProperty(BasePropertiesSpalte.KONFIG_PROP_PTMONLINE_ERGEBNIS_FREIGABE, freigabe.getKey());
         idMitKonto = online.anmelden(turnierId, TEAM_MIT_KONTO);
         Map<String, Person[]> weitere = vollstaendigeTeams(5);
         verbinden();

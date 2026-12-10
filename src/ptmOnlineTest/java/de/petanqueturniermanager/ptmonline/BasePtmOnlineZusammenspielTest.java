@@ -185,7 +185,8 @@ abstract class BasePtmOnlineZusammenspielTest extends BaseCalcUITest {
             docPropHelper.setBooleanProperty(BasePropertiesSpalte.KONFIG_PROP_PTMONLINE_ERGEBNISMELDUNG,
                     onlineEinstellungen.get("playerResultReportingEnabled").getAsBoolean());
         }
-        docPropHelper.setBooleanProperty(BasePropertiesSpalte.KONFIG_PROP_PTMONLINE_ERGEBNISSE_PRUEFEN, true);
+        docPropHelper.setStringProperty(BasePropertiesSpalte.KONFIG_PROP_PTMONLINE_ERGEBNIS_FREIGABE,
+                ErgebnisFreigabe.TURNIERLEITUNG.getKey());
     }
 
     /**
