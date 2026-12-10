@@ -221,7 +221,7 @@
 									<value xml:lang="nl">Ronde wel / niet meetellen</value>
 								</prop>
 								<prop oor:name="URL">
-									<value>ptm:spielrunde_wertung</value>
+									<value>ptm:maastrichter_vorrunde_wertung</value>
 								</prop>
 								<prop oor:name="Target" oor:type="xs:string"><value>_self</value></prop>
 							</node>

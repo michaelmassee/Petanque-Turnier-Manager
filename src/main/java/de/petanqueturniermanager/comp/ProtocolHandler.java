@@ -92,6 +92,7 @@ import de.petanqueturniermanager.formulex.rangliste.FormuleXRanglisteSheet;
 import de.petanqueturniermanager.formulex.spielrunde.FormuleXSpielrundeSheetNaechste;
 import de.petanqueturniermanager.formulex.spielrunde.FormuleXTurnierTestDaten;
 import de.petanqueturniermanager.formulex.spielrunde.FormuleXSpielrundeSheetUpdate;
+import de.petanqueturniermanager.formulex.spielrunde.FormuleXSpielrundeWertungUmschalten;
 import de.petanqueturniermanager.kaskade.KaskadeTurnierTestDaten;
 import de.petanqueturniermanager.kaskade.meldeliste.KaskadeMeldeListeSheetNew;
 import de.petanqueturniermanager.kaskade.meldeliste.KaskadeMeldeListeSheetTestDaten;
@@ -122,6 +123,7 @@ import de.petanqueturniermanager.konfigdialog.properties.TurnierStartseiteDialog
 import de.petanqueturniermanager.ki.KiNeuesTurnierDialog;
 import de.petanqueturniermanager.ki.KiFehlerMeldenService;
 import de.petanqueturniermanager.helper.notebooklm.NotebookLmExporter;
+import de.petanqueturniermanager.helper.sheet.SheetMetadataHelper;
 import de.petanqueturniermanager.helper.upload.ExportFormat;
 import de.petanqueturniermanager.helper.upload.ExportPfadHelper;
 import de.petanqueturniermanager.liga.meldeliste.LigaExportInVerzeichnis;
@@ -152,6 +154,7 @@ import de.petanqueturniermanager.maastrichter.meldeliste.MaastrichterTeilnehmerS
 import de.petanqueturniermanager.maastrichter.rangliste.MaastrichterVorrundenRanglisteSheet;
 import de.petanqueturniermanager.maastrichter.spielrunde.MaastrichterSpielrundeSheetNaechste;
 import de.petanqueturniermanager.maastrichter.spielrunde.MaastrichterSpielrundeSheetUpdate;
+import de.petanqueturniermanager.maastrichter.spielrunde.MaastrichterVorrundeWertungUmschalten;
 import de.petanqueturniermanager.poule.Poule37TeamsTurnierTestDaten;
 import de.petanqueturniermanager.poule.PouleTurnierTestDaten;
 import de.petanqueturniermanager.poule.meldeliste.PouleMeldeListeSheetNew;
@@ -172,6 +175,7 @@ import de.petanqueturniermanager.basesheet.meldeliste.TeamAnzeige;
 import de.petanqueturniermanager.schweizer.spielrunde.SchweizerSpielrundeSheetNaechste;
 import de.petanqueturniermanager.schweizer.spielrunde.SchweizerTurnierTestDaten;
 import de.petanqueturniermanager.schweizer.spielrunde.SchweizerSpielrundeSheetUpdate;
+import de.petanqueturniermanager.schweizer.spielrunde.SchweizerSpielrundeWertungUmschalten;
 import de.petanqueturniermanager.planungsrechner.PlanungsrechnerSheet;
 import de.petanqueturniermanager.siegergeld.SiegergeldSheet;
 import de.petanqueturniermanager.formulex.export.FormuleXExportInVerzeichnis;
@@ -206,6 +210,7 @@ import de.petanqueturniermanager.supermelee.spielrunde.SpielrundeSheet_Naechste;
 import de.petanqueturniermanager.supermelee.spielrunde.SpielrundeSheet_TestDaten;
 import de.petanqueturniermanager.supermelee.spielrunde.SpielrundeSheet_Update;
 import de.petanqueturniermanager.supermelee.spielrunde.SpielrundeSheet_Validator;
+import de.petanqueturniermanager.supermelee.spielrunde.SupermeleeSpielrundeWertungUmschalten;
 import de.petanqueturniermanager.supermelee.spieltagrangliste.SpieltagRanglisteSheet;
 import de.petanqueturniermanager.supermelee.spieltagrangliste.SpieltagRanglisteSheet_SortOnly;
 import de.petanqueturniermanager.supermelee.spieltagrangliste.SpieltagRanglisteSheet_TestDaten;
@@ -534,8 +539,11 @@ public class ProtocolHandler extends WeakBase implements XDispatchProvider, XDis
 	public static final String CMD_TOOLBAR_NEU_IN_NEUER_DATEI    = "toolbar_neu_in_neuer_datei";
 	public static final String CMD_TOOLBAR_OEFFNEN               = "toolbar_oeffnen";
 	public static final String CMD_TOOLBAR_NEU_AUSLOSEN          = "toolbar_neu_auslosen";
-	/** Menü (Supermêlée, Schweizer, Maastrichter, Formule X): aktive Spielrunde werten / nicht werten. */
-	public static final String CMD_SPIELRUNDE_WERTUNG            = "spielrunde_wertung";
+	// Menü je Turniersystem: aktive Spielrunde werten / nicht werten
+	public static final String CMD_SUPERMELEE_SPIELRUNDE_WERTUNG   = "supermelee_spielrunde_wertung";
+	public static final String CMD_SCHWEIZER_SPIELRUNDE_WERTUNG    = "schweizer_spielrunde_wertung";
+	public static final String CMD_MAASTRICHTER_VORRUNDE_WERTUNG   = "maastrichter_vorrunde_wertung";
+	public static final String CMD_FORMULEX_SPIELRUNDE_WERTUNG     = "formulex_spielrunde_wertung";
 	public static final String CMD_TOOLBAR_ABSCHLUSS             = "toolbar_abschluss";
 	public static final String CMD_TOOLBAR_NAECHSTER_SPIELTAG    = "toolbar_naechster_spieltag";
 	public static final String CMD_TOOLBAR_GESAMTRANGLISTE       = "toolbar_gesamtrangliste";
@@ -1469,8 +1477,21 @@ public class ProtocolHandler extends WeakBase implements XDispatchProvider, XDis
 			case CMD_TOOLBAR_NEU_AUSLOSEN:
 				ToolbarAktionDispatcher.neuAuslosen(ws);
 				break;
-			case CMD_SPIELRUNDE_WERTUNG:
-				ToolbarAktionDispatcher.spielrundeWertungUmschalten(ws);
+			case CMD_SUPERMELEE_SPIELRUNDE_WERTUNG:
+				new SupermeleeSpielrundeWertungUmschalten(ws).testTurnierSystem(TurnierSystem.SUPERMELEE)
+						.backUpDocument().backupDocumentAfterRun().start();
+				break;
+			case CMD_SCHWEIZER_SPIELRUNDE_WERTUNG:
+				new SchweizerSpielrundeWertungUmschalten(ws).testTurnierSystem(TurnierSystem.SCHWEIZER)
+						.backUpDocument().backupDocumentAfterRun().start();
+				break;
+			case CMD_MAASTRICHTER_VORRUNDE_WERTUNG:
+				new MaastrichterVorrundeWertungUmschalten(ws).testTurnierSystem(TurnierSystem.MAASTRICHTER)
+						.backUpDocument().backupDocumentAfterRun().start();
+				break;
+			case CMD_FORMULEX_SPIELRUNDE_WERTUNG:
+				new FormuleXSpielrundeWertungUmschalten(ws).testTurnierSystem(TurnierSystem.FORMULEX)
+						.backUpDocument().backupDocumentAfterRun().start();
 				break;
 			case CMD_TOOLBAR_ABSCHLUSS:
 				ToolbarAktionDispatcher.abschluss(ws);
@@ -2582,8 +2603,15 @@ public class ProtocolHandler extends WeakBase implements XDispatchProvider, XDis
 			case CMD_TOOLBAR_CHECKIN                        -> ts != TurnierSystem.KEIN;
 			case CMD_TOOLBAR_NEU_AUSLOSEN -> ts != TurnierSystem.KEIN
 					&& TurnierSystemToolbarStrategieRegistry.get(ts).hatNeuAuslosen();
-			case CMD_SPIELRUNDE_WERTUNG   -> ts != TurnierSystem.KEIN
-					&& TurnierSystemToolbarStrategieRegistry.get(ts).hatSpielrundeWertung();
+			// Werten / nicht werten: nur im Menü des aktiven Systems und erst, wenn es Spielrunden gibt
+			case CMD_SUPERMELEE_SPIELRUNDE_WERTUNG -> ts == TurnierSystem.SUPERMELEE
+					&& hatSpielrundenBlatt(ws, SheetMetadataHelper.SCHLUESSEL_SUPERMELEE_SPIELRUNDE_PREFIX);
+			case CMD_SCHWEIZER_SPIELRUNDE_WERTUNG  -> ts == TurnierSystem.SCHWEIZER
+					&& hatSpielrundenBlatt(ws, SheetMetadataHelper.SCHLUESSEL_SCHWEIZER_SPIELRUNDE_PREFIX);
+			case CMD_MAASTRICHTER_VORRUNDE_WERTUNG -> ts == TurnierSystem.MAASTRICHTER
+					&& hatSpielrundenBlatt(ws, SheetMetadataHelper.SCHLUESSEL_MAASTRICHTER_VORRUNDE_PREFIX);
+			case CMD_FORMULEX_SPIELRUNDE_WERTUNG   -> ts == TurnierSystem.FORMULEX
+					&& hatSpielrundenBlatt(ws, SheetMetadataHelper.SCHLUESSEL_FORMULEX_SPIELRUNDE_PREFIX);
 			case CMD_TOOLBAR_ABSCHLUSS    -> ts != TurnierSystem.KEIN
 					&& TurnierSystemToolbarStrategieRegistry.get(ts).hatAbschlussphase();
 			case CMD_TOOLBAR_NAECHSTER_SPIELTAG,
@@ -2698,6 +2726,15 @@ public class ProtocolHandler extends WeakBase implements XDispatchProvider, XDis
 			return doc.getSheets().hasByName(de.petanqueturniermanager.helper.i18n.SheetNamen.spielrunde(1))
 					|| doc.getSheets().hasByName(legacyName);
 		} catch (Exception e) { return false; }
+	}
+
+	/**
+	 * Ob das gemeinte Dokument mindestens ein Spielrunden-Blatt mit dem Identitäts-Schlüssel-Präfix
+	 * {@code praefix} enthält. Sprachunabhängig (Metadaten statt Blattname).
+	 */
+	private static boolean hatSpielrundenBlatt(WorkingSpreadsheet ws, String praefix) {
+		var doc = ws.getWorkingSpreadsheetDocument();
+		return doc != null && SheetMetadataHelper.getSchluesselMitPrefix(doc, praefix).length > 0;
 	}
 
 	private static boolean hatFormuleXSpielrunde(WorkingSpreadsheet ws) {
