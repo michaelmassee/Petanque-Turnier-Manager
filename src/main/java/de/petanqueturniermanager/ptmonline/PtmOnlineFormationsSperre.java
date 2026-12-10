@@ -20,6 +20,10 @@ import de.petanqueturniermanager.onlinesync.SpieltagKontext;
  * Ist das Dokument mit einem Online-Turnier verbunden und sind ihm bereits Anmeldungen zugeordnet, bleibt die
  * Formation fest – die Anmeldungen passen nur zur Teamgröße, unter der sie abgegeben wurden. PTM-Online sperrt die
  * Formation in diesem Fall ebenso. Die Prüfung arbeitet nur mit dem gespeicherten Sync-Zustand, also auch offline.
+ * <p>
+ * Ausnahme Supermêlée: Gemeldet sind Einzelspieler, jede Spielrunde wird mit dem aktuellen Modus neu ausgelost. Der
+ * Wechsel Doublette ↔ Triplette ist daher jederzeit möglich und gilt ab der nächsten Spielrunde; PTM-Online nimmt ihn
+ * mit den Spieleinstellungen an.
  */
 public final class PtmOnlineFormationsSperre {
 
@@ -27,9 +31,13 @@ public final class PtmOnlineFormationsSperre {
 
     private PtmOnlineFormationsSperre() {}
 
-    /** Ob das Dokument (bzw. der aktive Spieltag) verbunden ist und ihm Anmeldungen zugeordnet sind. */
+    /**
+     * Ob das Dokument (bzw. der aktive Spieltag) verbunden ist und ihm Anmeldungen zugeordnet sind. Supermêlée ist nie
+     * gesperrt.
+     */
     public static boolean istGesperrt(WorkingSpreadsheet ws, TurnierSystem turnierSystem) throws GenerateException {
-        if (new DocumentPropertiesHelper(ws).getTurnierSystemAusDocument() != turnierSystem) {
+        if (turnierSystem == TurnierSystem.SUPERMELEE
+                || new DocumentPropertiesHelper(ws).getTurnierSystemAusDocument() != turnierSystem) {
             return false;
         }
         PtmOnlineRegistrationMapping mapping = new PtmOnlineRegistrationMapping(ws, turnierSystem,

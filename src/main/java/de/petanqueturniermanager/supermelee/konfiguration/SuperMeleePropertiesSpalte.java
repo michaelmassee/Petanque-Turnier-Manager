@@ -9,7 +9,6 @@ import java.util.List;
 
 import de.petanqueturniermanager.basesheet.SheetTabFarben;
 import de.petanqueturniermanager.basesheet.konfiguration.BasePropertiesSpalte;
-import de.petanqueturniermanager.basesheet.meldeliste.TurnierSystem;
 import de.petanqueturniermanager.basesheet.spielrunde.SpielrundeSpielbahn;
 import de.petanqueturniermanager.exception.GenerateException;
 import de.petanqueturniermanager.helper.ISheet;
@@ -20,7 +19,6 @@ import de.petanqueturniermanager.konfigdialog.ConfigProperty;
 import de.petanqueturniermanager.konfigdialog.ConfigPropertyType;
 import de.petanqueturniermanager.konfigdialog.Dialoggruppe;
 import de.petanqueturniermanager.konfigdialog.HeaderFooterConfigProperty;
-import de.petanqueturniermanager.ptmonline.PtmOnlineFormationsSperre;
 import de.petanqueturniermanager.supermelee.SpielRundeNr;
 import de.petanqueturniermanager.supermelee.SpielTagNr;
 
@@ -136,11 +134,11 @@ public class SuperMeleePropertiesSpalte extends BasePropertiesSpalte implements 
 				.inDialog(Dialoggruppe.BAHNEN));
 		addBahnVorratProps(KONFIG_PROPERTIES);
 
-		// Bei einem verbundenen Online-Turnier mit Anmeldungen bleibt der Modus (= Online-Formation) fest.
+		// Jederzeit umstellbar, gilt ab der nächsten Spielrunde – auch bei einem verbundenen Online-Turnier mit
+		// Anmeldungen (Einzelspieler, siehe PtmOnlineFormationsSperre); die Online-Formation folgt dem Modus.
 		KONFIG_PROPERTIES.add(((AuswahlConfigProperty) AuswahlConfigProperty.from(KONFIG_PROP_SUPERMELEE_MODE)
 				.setDefaultVal(SuperMeleeMode.Triplette.getKey())
-				.setDescription("config.desc.supermelee.modus")
-				.aktivWenn(ws -> PtmOnlineFormationsSperre.istAenderbar(ws, TurnierSystem.SUPERMELEE)))
+				.setDescription("config.desc.supermelee.modus"))
 				.addAuswahl(SuperMeleeMode.Triplette.getKey(), "Triplette")
 				.addAuswahl(SuperMeleeMode.Doublette.getKey(), "Doublette"));
 
