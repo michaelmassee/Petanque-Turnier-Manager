@@ -28,7 +28,7 @@ import de.petanqueturniermanager.schweizer.konfiguration.SchweizerRankingModus;
 
 /**
  * Überträgt die Spieleinstellungen des Turnierdokuments nach PTM-Online (Formation, Schweizer Ranglistenmodus,
- * Spiel um Platz 3, Live-Ansicht, Ergebnismeldung durch Spieler). Ein verbundenes Dokument ist Master: Online gelten danach dieselben Werte,
+ * Spiel um Platz 3, Live-Ansicht, Ergebnismeldung durch Spieler und deren Freigabe, E-52). Ein verbundenes Dokument ist Master: Online gelten danach dieselben Werte,
  * die Live-Ansicht zeigt die Spalten passend zum Dokument.
  * <p>
  * Erfasst wird nur bei einer Änderung gegenüber dem zuletzt erfassten Stand; nach dem Öffnen oder Verbinden wird der
@@ -54,13 +54,14 @@ final class PtmOnlineSpieleinstellungen {
         }
         SpieleinstellungenDto einstellungen = leseSystem(ws, turnierSystem).mitTeamname(PtmOnlineFormation
                 .teamnameModusAusDokument(ws, turnierSystem).map(TeamnameModus::teamnameSpalte).orElse(null));
+        boolean mitMeldung = turnierSystem != TurnierSystem.TRIPTETE;
         return DocumentPropertiesHelper.nurLesend(() -> {
             DocumentPropertiesHelper properties = new DocumentPropertiesHelper(ws);
             return einstellungen.mitLive(
                     properties.getBooleanProperty(BasePropertiesSpalte.KONFIG_PROP_PTMONLINE_LIVE_ANSICHT, true),
-                    turnierSystem == TurnierSystem.TRIPTETE ? null
-                            : properties.getBooleanProperty(BasePropertiesSpalte.KONFIG_PROP_PTMONLINE_ERGEBNISMELDUNG,
-                                    true));
+                    mitMeldung ? properties.getBooleanProperty(BasePropertiesSpalte.KONFIG_PROP_PTMONLINE_ERGEBNISMELDUNG,
+                            true) : null,
+                    mitMeldung ? ErgebnisFreigabe.ausDokument(ws).onlineWert() : null);
         });
     }
 

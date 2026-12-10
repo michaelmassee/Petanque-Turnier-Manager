@@ -34,10 +34,12 @@ public enum KonfliktArt {
     /** PTM-Online hat einen Schreibauftrag fachlich abgelehnt (A-29). */
     AUFTRAG_ABGELEHNT(false),
     /**
-     * Ein Team hat in der Live-Ansicht ein Ergebnis gemeldet; es wartet auf die Turnierleitung (E-27, E-28). Steht als
-     * letzte Art am Ende der Liste: der Hintergrund ersetzt nur diesen Block.
+     * Ein Team hat in der Live-Ansicht ein Ergebnis gemeldet; es wartet auf die Turnierleitung (E-27, E-28). Steht mit
+     * {@link #ERGEBNIS_STRITTIG} am Ende der Liste: der Hintergrund ersetzt nur diesen Block.
      */
-    ERGEBNIS_GEMELDET(false);
+    ERGEBNIS_GEMELDET(false),
+    /** Der Gegner hat ein gemeldetes Ergebnis abgelehnt; die Turnierleitung entscheidet (E-52). */
+    ERGEBNIS_STRITTIG(false);
 
     private final boolean ausschlussgrund;
 

@@ -32,6 +32,7 @@ import de.petanqueturniermanager.konfigdialog.HeaderFooterConfigProperty;
 import de.petanqueturniermanager.konfigdialog.SpielrundeFooterConfigProperty;
 import de.petanqueturniermanager.konfigdialog.SheetAuswahlConfigProperty;
 import de.petanqueturniermanager.helper.i18n.I18n;
+import de.petanqueturniermanager.ptmonline.ErgebnisFreigabe;
 
 /**
  * @author Michael Massee
@@ -80,7 +81,13 @@ public abstract class BasePropertiesSpalte implements IPropertiesSpalte {
 	public static final String KONFIG_PROP_MELEE_ANMELDUNG_MODUS = "Melee Anmeldung Modus";
 
 	// PTM-Online
+	/**
+	 * Älterer Schalter, ersetzt durch {@link #KONFIG_PROP_PTMONLINE_ERGEBNIS_FREIGABE} (E-52). Nur noch gelesen, um
+	 * bestehende Dokumente zu übernehmen ({@link ErgebnisFreigabe#migriereAltenSchalter}).
+	 */
 	public static final String KONFIG_PROP_PTMONLINE_ERGEBNISSE_PRUEFEN = "PTM-Online Ergebnismeldungen durch Turnierleitung prüfen";
+	/** Wann ein von Spielern gemeldetes Ergebnis gilt ({@link ErgebnisFreigabe}, E-52). */
+	public static final String KONFIG_PROP_PTMONLINE_ERGEBNIS_FREIGABE = "PTM-Online Gemeldete Ergebnisse gelten";
 	public static final String KONFIG_PROP_PTMONLINE_LIVE_ANSICHT = "PTM-Online Live-Ansicht";
 	public static final String KONFIG_PROP_PTMONLINE_ERGEBNISMELDUNG = "PTM-Online Ergebnismeldung durch Spieler";
 	/** Info-Blatt „PTMOnline Sync“ anzeigen (Default {@code false}); rein informativ, für den Betrieb nicht nötig. */
@@ -252,10 +259,10 @@ public abstract class BasePropertiesSpalte implements IPropertiesSpalte {
 	}
 
 	/**
-	 * Fügt den Schalter {@link #KONFIG_PROP_PTMONLINE_ERGEBNISSE_PRUEFEN} hinzu (Default {@code false}): Eingeschaltet
-	 * landen Ergebnismeldungen von Spielern über PTM-Online immer in der Konfliktliste und die Turnierleitung prüft sie.
-	 * Ausgeschaltet trägt PTM eine Meldung direkt in die Spielrunde ein, sofern die Partie dort noch kein Ergebnis hat;
-	 * steht dort schon ein anderes, kommt sie ebenfalls in die Konfliktliste.
+	 * Fügt die Auswahl {@link #KONFIG_PROP_PTMONLINE_ERGEBNIS_FREIGABE} hinzu (Default {@link ErgebnisFreigabe#SOFORT}):
+	 * „sofort“ und „nach Freigabe durch den Gegner“ trägt PTM die Meldung direkt in die Spielrunde ein, sofern die Partie
+	 * dort noch kein Ergebnis hat (steht dort schon ein anderes, kommt sie in die Konfliktliste); „nach Prüfung durch die
+	 * Turnierleitung“ landet jede Meldung in der Konfliktliste. Aktiv nur mit Live-Ansicht und Ergebnismeldung.
 	 * <p>
 	 * Aufzurufen von jedem System, in dessen Spielrunden PTM-Online-Meldungen eingetragen werden können (nicht Liga,
 	 * nicht Trip-Tête).
@@ -263,11 +270,25 @@ public abstract class BasePropertiesSpalte implements IPropertiesSpalte {
 	 * @param KONFIG_PROPERTIES Property-Liste des jeweiligen Systems
 	 */
 	protected static void addPtmOnlineErgebnisPruefenProp(List<ConfigProperty<?>> KONFIG_PROPERTIES) {
-		KONFIG_PROPERTIES.add(ConfigProperty.<Boolean>from(ConfigPropertyType.BOOLEAN, KONFIG_PROP_PTMONLINE_ERGEBNISSE_PRUEFEN)
-				.setDefaultVal(false)
-				.setDescription("config.desc.ptmonline.ergebnisse.pruefen")
-				.setShortDescription("config.label.ptmonline.ergebnisse.pruefen")
-				.inDialog(Dialoggruppe.PTM_ONLINE));
+		AuswahlConfigProperty freigabe = (AuswahlConfigProperty) AuswahlConfigProperty
+				.from(KONFIG_PROP_PTMONLINE_ERGEBNIS_FREIGABE).setDefaultVal(ErgebnisFreigabe.STANDARD.getKey())
+				.setDescription("config.desc.ptmonline.ergebnis.freigabe")
+				.setShortDescription("config.label.ptmonline.ergebnis.freigabe")
+				.aktivWenn(BasePropertiesSpalte::ergebnismeldungAktiv)
+				.inDialog(Dialoggruppe.PTM_ONLINE);
+		for (ErgebnisFreigabe modus : ErgebnisFreigabe.values()) {
+			freigabe.addAuswahl(modus.getKey(), modus.getBezeichnung());
+		}
+		KONFIG_PROPERTIES.add(freigabe);
+	}
+
+	/** Die Freigabe ist nur mit Live-Ansicht und Ergebnismeldung durch Spieler wählbar (wie online, E-27). */
+	private static boolean ergebnismeldungAktiv(WorkingSpreadsheet ws) {
+		return DocumentPropertiesHelper.nurLesend(() -> {
+			DocumentPropertiesHelper properties = new DocumentPropertiesHelper(ws);
+			return properties.getBooleanProperty(KONFIG_PROP_PTMONLINE_LIVE_ANSICHT, true)
+					&& properties.getBooleanProperty(KONFIG_PROP_PTMONLINE_ERGEBNISMELDUNG, true);
+		});
 	}
 
 	/**

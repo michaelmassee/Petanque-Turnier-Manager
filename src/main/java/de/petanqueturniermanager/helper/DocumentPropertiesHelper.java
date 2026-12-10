@@ -390,6 +390,11 @@ public class DocumentPropertiesHelper {
 		setStringProperty(propName, StringTools.booleanToString(newVal));
 	}
 
+	/** Ob das Dokument die Property hat (Groß-/Kleinschreibung egal). */
+	public boolean hatProperty(String propName) {
+		return currentPropListe.keySet().stream().anyMatch(key -> key.equalsIgnoreCase(propName));
+	}
+
 	public void initBooleanPropertyIfAbsent(String propName, boolean defaultVal) {
 		if (istAnlegenFehlenderUnterdrueckt()) {
 			return;

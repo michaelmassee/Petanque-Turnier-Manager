@@ -380,6 +380,11 @@ public class TournamentSyncClientTest {
 		assertThat(TournamentSyncClient.spieleinstellungenBody(
 				new SpieleinstellungenDto("triplette", null, null, null).mitLive(true, false)))
 				.isEqualTo("{\"formation\":\"triplette\",\"liveViewEnabled\":true,\"playerResultReportingEnabled\":false}");
+		// Freigabemodus gemeldeter Ergebnisse (E-52)
+		assertThat(TournamentSyncClient.spieleinstellungenBody(
+				new SpieleinstellungenDto("triplette", null, null, null).mitLive(true, true, "opponent")))
+				.isEqualTo("{\"formation\":\"triplette\",\"liveViewEnabled\":true,\"playerResultReportingEnabled\":true,"
+						+ "\"resultReportMode\":\"opponent\"}");
 	}
 
 	@Test

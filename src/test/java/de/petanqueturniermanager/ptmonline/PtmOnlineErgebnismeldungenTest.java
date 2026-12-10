@@ -54,6 +54,43 @@ class PtmOnlineErgebnismeldungenTest {
                 Entscheidung.ERGEBNIS_VERWERFEN);
     }
 
+    private static ErgebnismeldungDto mitZustand(ErgebnismeldungDto meldung, String state) {
+        return new ErgebnismeldungDto(meldung.id(), meldung.roundNumber(), meldung.teamA(), meldung.teamB(),
+                meldung.scoreA(), meldung.scoreB(), meldung.reportedBy(), meldung.createdAt(), state);
+    }
+
+    /** E-52: Der Zustand aus PTM-Online entscheidet über den Direkt-Eintrag, ohne Zustand der Modus des Dokuments. */
+    @Test
+    void zustandAusPtmOnlineEntscheidetUeberDenDirektEintrag() {
+        LivePartie partie = LivePartie.teams(3, 4, null, null, null, null).mitErgebnisOrt(ORT);
+        var gilt = PtmOnlineErgebnismeldungen.ordneZu(List.of(mitZustand(meldung("m1", 1, "r3", "r4", 13, 7),
+                "confirmed")), runde1(partie), ONLINE_IDS).getFirst();
+        var pruefen = PtmOnlineErgebnismeldungen.ordneZu(List.of(mitZustand(meldung("m2", 1, "r3", "r4", 13, 7),
+                "director")), runde1(partie), ONLINE_IDS).getFirst();
+        var ohneZustand = PtmOnlineErgebnismeldungen.ordneZu(List.of(meldung("m3", 1, "r3", "r4", 13, 7)),
+                runde1(partie), ONLINE_IDS).getFirst();
+
+        assertThat(gilt.direkt(false)).isTrue();
+        assertThat(pruefen.direkt(true)).isFalse();
+        assertThat(ohneZustand.direkt(true)).isTrue();
+        assertThat(ohneZustand.direkt(false)).isFalse();
+    }
+
+    /** Vom Gegner abgelehnt: eigener Fall „Ergebnis strittig“ im selben Block am Ende der Konfliktliste. */
+    @Test
+    void strittigeMeldungIstEinEigenerFall() {
+        LivePartie partie = LivePartie.teams(3, 4, null, null, null, null).mitErgebnisOrt(ORT);
+        var zuordnung = PtmOnlineErgebnismeldungen.ordneZu(List.of(mitZustand(meldung("m1", 1, "r3", "r4", 13, 7),
+                "disputed")), runde1(partie), ONLINE_IDS).getFirst();
+
+        KonfliktFall fall = zuordnung.fall();
+        assertThat(fall.art()).isEqualTo(KonfliktArt.ERGEBNIS_STRITTIG);
+        assertThat(fall.schluessel()).startsWith(PtmOnlineErgebnismeldungen.BLOCK_PRAEFIX);
+        assertThat(fall.hinweis()).startsWith(I18n.get("ptmonline.konflikt.hinweis.ergebnis_strittig"));
+        assertThat(fall.optionen()).containsExactly(Entscheidung.ERGEBNIS_UEBERNEHMEN, Entscheidung.ERGEBNIS_VERWERFEN);
+        assertThat(zuordnung.direkt(true)).isFalse();
+    }
+
     /** Im Turnierbaum stehen die Ergebnis-Zellen untereinander; übernommen werden kann trotzdem. */
     @Test
     void partieImTurnierbaumLaesstSichUebernehmen() {

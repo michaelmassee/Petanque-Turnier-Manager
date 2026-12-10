@@ -13,6 +13,7 @@ import de.petanqueturniermanager.comp.WorkingSpreadsheet;
 import de.petanqueturniermanager.comp.newrelease.ExtensionsHelper;
 import de.petanqueturniermanager.exception.GenerateException;
 import de.petanqueturniermanager.helper.DocumentPropertiesHelper;
+import de.petanqueturniermanager.ptmonline.ErgebnisFreigabe;
 import de.petanqueturniermanager.helper.cellstyle.MeldungenHintergrundFarbeGeradeStyle;
 import de.petanqueturniermanager.helper.cellstyle.MeldungenHintergrundFarbeUnGeradeStyle;
 import de.petanqueturniermanager.helper.i18n.I18n;
@@ -72,6 +73,8 @@ public abstract class BaseKonfigurationSheet extends SheetRunner implements IPro
 		DocumentPropertiesHelper docPropHelper = new DocumentPropertiesHelper(getWorkingSpreadsheet());
 		docPropHelper.setIntProperty(BasePropertiesSpalte.KONFIG_PROP_NAME_TURNIERSYSTEM, getTurnierSystem().getId());
 		docPropHelper.initBooleanPropertyIfAbsent(EditierbaresZelleFormatHelper.PROPERTY_KEY, true);
+		// Vor jedem Lesen mit Standardwert: aus „Turnierleitung prüft“ darf nicht still „sofort“ werden (E-52).
+		ErgebnisFreigabe.migriereAltenSchalter(docPropHelper);
 	}
 
 	private void validateSpielSystem() throws GenerateException {

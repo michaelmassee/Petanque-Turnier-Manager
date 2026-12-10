@@ -27,6 +27,7 @@ import de.petanqueturniermanager.helper.msgbox.MessageBoxTypeEnum;
 import de.petanqueturniermanager.onlinesync.OnlineTournamentDto;
 import de.petanqueturniermanager.onlinesync.OnlineTurnierAnlage;
 import de.petanqueturniermanager.onlinesync.SpieltagKontext;
+import de.petanqueturniermanager.ptmonline.ErgebnisFreigabe;
 import de.petanqueturniermanager.ptmonline.PtmOnlineAuftraege;
 import de.petanqueturniermanager.ptmonline.PtmOnlineFehlerText;
 import de.petanqueturniermanager.ptmonline.PtmOnlineHttpException;
@@ -264,13 +265,15 @@ final class PtmOnlineVerbindenRunner extends SheetRunner {
         }
         PtmOnlineErsteinstellungen.Auswahl vorbelegung = DocumentPropertiesHelper.nurLesend(() -> {
             DocumentPropertiesHelper properties = new DocumentPropertiesHelper(ws);
-            return PtmOnlineErsteinstellungen.vorbelegung(properties::getBooleanProperty);
+            return PtmOnlineErsteinstellungen.vorbelegung(properties::getBooleanProperty,
+                    ErgebnisFreigabe.ausDokument(ws));
         });
         Optional<PtmOnlineErsteinstellungen.Auswahl> auswahl = PtmOnlineErsteinstellungenDialog.zeigen(ws,
                 turnier.name, vorbelegung, vorhanden);
         DocumentPropertiesHelper properties = new DocumentPropertiesHelper(ws);
         auswahl.ifPresent(gewaehlt -> PtmOnlineErsteinstellungen.uebernehmen(gewaehlt, vorhanden,
-                properties::setBooleanPropertyOhneEvent));
+                properties::setBooleanPropertyOhneEvent, freigabe -> properties.setStringPropertyOhneEvent(
+                        BasePropertiesSpalte.KONFIG_PROP_PTMONLINE_ERGEBNIS_FREIGABE, freigabe.getKey())));
         properties.setBooleanPropertyOhneEvent(BasePropertiesSpalte.KONFIG_PROP_PTMONLINE_ERSTEINSTELLUNGEN_ABGEFRAGT,
                 true);
         getLogger().info("PTM-Online: Ersteinstellungen für Turnier {} {}", turnier.id,

@@ -40,11 +40,13 @@ import de.petanqueturniermanager.helper.LoMainThread;
 import de.petanqueturniermanager.helper.i18n.I18n;
 import de.petanqueturniermanager.helper.msgbox.MessageBox;
 import de.petanqueturniermanager.konfigdialog.AbstractUnoDialog;
+import de.petanqueturniermanager.ptmonline.ErgebnisFreigabe;
 
 /**
- * Fragt beim ersten Verbinden die PTM-Online-Schalter ab ({@link PtmOnlineErsteinstellungen}): je Schalter ein
- * Häkchen, vorbelegt mit dem Stand des Dokuments. Die Ergebnismeldung setzt die Live-Ansicht voraus, das direkte
- * Eintragen die Ergebnismeldung; abhängige Häkchen sind sonst nicht wählbar.
+ * Fragt beim ersten Verbinden die PTM-Online-Schalter ab ({@link PtmOnlineErsteinstellungen}): Live-Ansicht und
+ * Ergebnismeldung als Häkchen, „Gemeldete Ergebnisse gelten“ als Auswahlliste, vorbelegt mit dem Stand des Dokuments.
+ * Die Ergebnismeldung setzt die Live-Ansicht voraus, die Freigabe die Ergebnismeldung; abhängige Felder sind sonst
+ * nicht wählbar.
  */
 final class PtmOnlineErsteinstellungenDialog extends AbstractUnoDialog {
 
@@ -58,6 +60,8 @@ final class PtmOnlineErsteinstellungenDialog extends AbstractUnoDialog {
     private static final int HINWEIS_HOEHE = 30;
     private static final int ZEILE = 15;
     private static final int KAESTCHEN_HOEHE = 12;
+    private static final int LISTE_LABEL_BREITE = 110;
+    private static final String FREIGABE = BasePropertiesSpalte.KONFIG_PROP_PTMONLINE_ERGEBNIS_FREIGABE;
     private static final int KNOPF_BREITE = 60;
     private static final int KNOPF_HOEHE = 14;
 
@@ -65,7 +69,7 @@ final class PtmOnlineErsteinstellungenDialog extends AbstractUnoDialog {
     private final String turnierName;
     private final PtmOnlineErsteinstellungen.Auswahl vorbelegung;
     private final Set<String> vorhandeneSchalter;
-    /** Modell je angezeigtem Schalter; Ereignisse und OK laufen auf dem Main-Thread. */
+    /** Modell je angezeigtem Schalter (Häkchen bzw. Auswahlliste); Ereignisse und OK laufen auf dem Main-Thread. */
     private final Map<String, XPropertySet> kaestchen = new HashMap<>();
     private PtmOnlineErsteinstellungen.Auswahl auswahl;
 
@@ -147,11 +151,19 @@ final class PtmOnlineErsteinstellungenDialog extends AbstractUnoDialog {
                 new Rahmen(RAND, RAND, INHALT_BREITE, HINWEIS_HOEHE), true);
         int y = RAND + HINWEIS_HOEHE;
         for (String schalter : PtmOnlineErsteinstellungen.SCHALTER) {
-            if (vorhandeneSchalter.contains(schalter)) {
+            if (!vorhandeneSchalter.contains(schalter)) {
+                continue;
+            }
+            if (FREIGABE.equals(schalter)) {
+                label(xMSF, cont, "lblFreigabe", I18n.get("config.label.ptmonline.ergebnis.freigabe"),
+                        new Rahmen(RAND, y + 2, LISTE_LABEL_BREITE, KAESTCHEN_HOEHE), false);
+                kaestchen.put(schalter, freigabeListe(xMSF, cont, new Rahmen(RAND + LISTE_LABEL_BREITE, y,
+                        INHALT_BREITE - LISTE_LABEL_BREITE, KAESTCHEN_HOEHE)));
+            } else {
                 kaestchen.put(schalter, checkBox(xMSF, cont, schalter, I18n.get(labelSchluessel(schalter)),
                         new Rahmen(RAND, y, INHALT_BREITE, KAESTCHEN_HOEHE), vorbelegt(schalter)));
-                y += ZEILE;
             }
+            y += ZEILE;
         }
         int knopfY = knopfZeile();
         int abbrechenX = BREITE - RAND - KNOPF_BREITE;
@@ -167,19 +179,50 @@ final class PtmOnlineErsteinstellungenDialog extends AbstractUnoDialog {
     }
 
     private static String labelSchluessel(String schalter) {
-        return switch (schalter) {
-            case BasePropertiesSpalte.KONFIG_PROP_PTMONLINE_LIVE_ANSICHT -> "config.label.ptmonline.live.ansicht";
-            case BasePropertiesSpalte.KONFIG_PROP_PTMONLINE_ERGEBNISMELDUNG -> "config.label.ptmonline.ergebnismeldung";
-            default -> "config.label.ptmonline.ergebnisse.pruefen";
-        };
+        return BasePropertiesSpalte.KONFIG_PROP_PTMONLINE_LIVE_ANSICHT.equals(schalter)
+                ? "config.label.ptmonline.live.ansicht"
+                : "config.label.ptmonline.ergebnismeldung";
     }
 
     private boolean vorbelegt(String schalter) {
-        return switch (schalter) {
-            case BasePropertiesSpalte.KONFIG_PROP_PTMONLINE_LIVE_ANSICHT -> vorbelegung.liveAnsicht();
-            case BasePropertiesSpalte.KONFIG_PROP_PTMONLINE_ERGEBNISMELDUNG -> vorbelegung.ergebnismeldung();
-            default -> vorbelegung.turnierleitungPrueft();
-        };
+        return BasePropertiesSpalte.KONFIG_PROP_PTMONLINE_LIVE_ANSICHT.equals(schalter) ? vorbelegung.liveAnsicht()
+                : vorbelegung.ergebnismeldung();
+    }
+
+    /** Auswahlliste „Gemeldete Ergebnisse gelten“ in der Reihenfolge von {@link ErgebnisFreigabe}. */
+    private XPropertySet freigabeListe(XMultiServiceFactory xMSF, XNameContainer cont, Rahmen rahmen)
+            throws com.sun.star.uno.Exception {
+        XPropertySet props = Lo.qi(XPropertySet.class, xMSF.createInstance("com.sun.star.awt.UnoControlListBoxModel"));
+        props.setPropertyValue("PositionX", rahmen.x());
+        props.setPropertyValue("PositionY", rahmen.y());
+        props.setPropertyValue("Width", rahmen.breite());
+        props.setPropertyValue("Height", rahmen.hoehe());
+        props.setPropertyValue("Dropdown", Boolean.TRUE);
+        ErgebnisFreigabe[] modi = ErgebnisFreigabe.values();
+        String[] eintraege = new String[modi.length];
+        for (int i = 0; i < modi.length; i++) {
+            eintraege[i] = modi[i].getBezeichnung();
+        }
+        props.setPropertyValue("StringItemList", eintraege);
+        props.setPropertyValue("SelectedItems", new short[] { (short) vorbelegung.freigabe().ordinal() });
+        cont.insertByName(FREIGABE, props);
+        return props;
+    }
+
+    private ErgebnisFreigabe gewaehlteFreigabe() {
+        XPropertySet modell = kaestchen.get(FREIGABE);
+        if (modell == null) {
+            return vorbelegung.freigabe();
+        }
+        try {
+            short[] gewaehlt = (short[]) modell.getPropertyValue("SelectedItems");
+            ErgebnisFreigabe[] modi = ErgebnisFreigabe.values();
+            return gewaehlt.length == 1 && gewaehlt[0] >= 0 && gewaehlt[0] < modi.length ? modi[gewaehlt[0]]
+                    : vorbelegung.freigabe();
+        } catch (com.sun.star.uno.Exception e) {
+            logger.warn("PTM-Online: Auswahl der Ergebnisfreigabe nicht lesbar", e);
+            return vorbelegung.freigabe();
+        }
     }
 
     /** Häkchen-Ereignisse kommen vom Dialog selbst und laufen damit bereits auf dem Main-Thread. */
@@ -201,24 +244,18 @@ final class PtmOnlineErsteinstellungenDialog extends AbstractUnoDialog {
         });
     }
 
-    /** Ergebnismeldung nur mit Live-Ansicht, Prüfung durch die Turnierleitung nur mit Ergebnismeldung. */
+    /** Ergebnismeldung nur mit Live-Ansicht, die Freigabe nur mit Ergebnismeldung. */
     private void aktualisiereAbhaengigkeiten() {
         boolean live = angehaktOderFehlend(BasePropertiesSpalte.KONFIG_PROP_PTMONLINE_LIVE_ANSICHT);
         setzeWaehlbar(BasePropertiesSpalte.KONFIG_PROP_PTMONLINE_ERGEBNISMELDUNG, live);
         boolean meldung = live && angehaktOderFehlend(BasePropertiesSpalte.KONFIG_PROP_PTMONLINE_ERGEBNISMELDUNG);
-        setzeWaehlbar(BasePropertiesSpalte.KONFIG_PROP_PTMONLINE_ERGEBNISSE_PRUEFEN, meldung);
+        setzeWaehlbar(FREIGABE, meldung);
     }
 
     /** Ein Schalter, den das System nicht kennt, sperrt die abhängigen nicht. */
     private boolean angehaktOderFehlend(String schalter) {
         XPropertySet modell = kaestchen.get(schalter);
         return modell == null || istAngehakt(modell);
-    }
-
-    /** Ein Schalter, den das System nicht kennt, gilt als nicht angehakt. */
-    private boolean angehakt(String schalter) {
-        XPropertySet modell = kaestchen.get(schalter);
-        return modell != null && istAngehakt(modell);
     }
 
     private void setzeWaehlbar(String schalter, boolean waehlbar) {
@@ -246,7 +283,6 @@ final class PtmOnlineErsteinstellungenDialog extends AbstractUnoDialog {
     protected void beiOkGeklickt() {
         boolean live = angehaktOderFehlend(BasePropertiesSpalte.KONFIG_PROP_PTMONLINE_LIVE_ANSICHT);
         boolean meldung = live && angehaktOderFehlend(BasePropertiesSpalte.KONFIG_PROP_PTMONLINE_ERGEBNISMELDUNG);
-        boolean pruefen = meldung && angehakt(BasePropertiesSpalte.KONFIG_PROP_PTMONLINE_ERGEBNISSE_PRUEFEN);
-        auswahl = new PtmOnlineErsteinstellungen.Auswahl(live, meldung, pruefen);
+        auswahl = new PtmOnlineErsteinstellungen.Auswahl(live, meldung, gewaehlteFreigabe());
     }
 }

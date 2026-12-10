@@ -47,6 +47,8 @@ import de.petanqueturniermanager.model.TeamMeldungen;
 import de.petanqueturniermanager.ptmonline.auftrag.AuftragsBestand;
 import de.petanqueturniermanager.ptmonline.auftrag.SyncAuftrag;
 import de.petanqueturniermanager.ptmonline.auftrag.versand.VersandStopp;
+import de.petanqueturniermanager.ptmonline.dto.ErgebnismeldungDto;
+import de.petanqueturniermanager.ptmonline.dto.ErgebnismeldungenDto;
 import de.petanqueturniermanager.ptmonline.dto.MeleeTeamDto;
 import de.petanqueturniermanager.ptmonline.status.Bedeutung;
 import de.petanqueturniermanager.ptmonline.status.Kanal;
@@ -157,6 +159,9 @@ public final class PtmOnlineSpielrundeSync {
             PtmOnlineVerbindung verbindung, Rundenstart rundenstart, Set<Integer> alleTeamNummern,
             Set<Integer> aktiveTeamNummern, Set<Integer> ausgestiegeneTeamNummern) throws GenerateException {
         boolean pausiert = !istSyncAktiv(verbindung.mapping());
+        if (rundenstart == Rundenstart.FOLGERUNDE && !pausiert) {
+            offeneErgebnismeldungenBestaetigt(ws.getxContext(), verbindung);
+        }
         Turnierbeginn beginn = switch (rundenstart) {
             case ERSTE_RUNDE -> turnierbeginn(ws, ts, verbindung, pausiert);
             case FOLGERUNDE -> wiederaufnahme(verbindung.mapping(), pausiert);
@@ -619,6 +624,62 @@ public final class PtmOnlineSpielrundeSync {
             throw SheetRunner.verarbeitungAbgebrochen();
         }
         return befunde;
+    }
+
+    /**
+     * Vor jeder weiteren Runde (E-52, Q9): Liegen noch offene Ergebnismeldungen vor – zu prüfen, strittig oder auf den
+     * Gegner wartend –, fragt PTM nach, statt die Auslosung zu sperren. Wer trotzdem auslost: Meldungen, die auf den
+     * Gegner warten, gelten danach als bestätigt (PTM-Online, sobald die neue Runde ankommt) und werden bei leerer
+     * Ergebniszelle in die alte Runde eingetragen; strittige bleiben in der Konfliktliste. Ist PTM-Online nicht
+     * erreichbar, wird ohne Rückfrage ausgelost – eine Prüfung ohne Stand hielte die Turnierleitung nur auf.
+     */
+    private static void offeneErgebnismeldungenBestaetigt(XComponentContext ctx, PtmOnlineVerbindung verbindung)
+            throws GenerateException {
+        ErgebnismeldungenDto abruf;
+        try {
+            abruf = new TournamentSyncClient(verbindung.config().baseUrl(), verbindung.config().apiKey())
+                    .fetchErgebnismeldungen(verbindung.tournamentId());
+        } catch (IOException e) {
+            logger.warn("PTM-Online: Offene Ergebnismeldungen vor der nächsten Runde nicht prüfbar", e);
+            return;
+        } catch (InterruptedException e) {
+            logger.debug("PTM-Online: Prüfung der Ergebnismeldungen vor der nächsten Runde abgebrochen", e);
+            throw SheetRunner.verarbeitungAbgebrochen();
+        }
+        OffeneErgebnismeldungen offen = OffeneErgebnismeldungen.aus(abruf);
+        if (offen.keine()) {
+            return;
+        }
+        MessageBoxResult antwort = MessageBox.from(ctx, MessageBoxTypeEnum.WARN_YES_NO)
+                .caption(I18n.get("ptmonline.frage.offene_ergebnismeldungen.titel"))
+                .message(I18n.get("ptmonline.frage.offene_ergebnismeldungen", offen.gesamt(), offen.strittig(),
+                        offen.wartenAufGegner()))
+                .show();
+        if (antwort != MessageBoxResult.YES) {
+            throw SheetRunner.verarbeitungAbgebrochen();
+        }
+        logger.info("PTM-Online: Nächste Runde trotz {} offener Ergebnismeldungen ausgelost ({} strittig, {} warten auf "
+                + "den Gegner)", offen.gesamt(), offen.strittig(), offen.wartenAufGegner());
+    }
+
+    /**
+     * Zahl der offenen Ergebnismeldungen für die Rückfrage vor der nächsten Runde. Nur bei eingeschalteter
+     * Ergebnismeldung; ohne sie liefert PTM-Online keine Meldungen.
+     */
+    record OffeneErgebnismeldungen(int gesamt, int strittig, int wartenAufGegner) {
+
+        static OffeneErgebnismeldungen aus(ErgebnismeldungenDto abruf) {
+            if (!abruf.enabled()) {
+                return new OffeneErgebnismeldungen(0, 0, 0);
+            }
+            int strittig = (int) abruf.reports().stream().filter(ErgebnismeldungDto::istStrittig).count();
+            int warten = Math.max(abruf.awaitingOpponentCount(), 0);
+            return new OffeneErgebnismeldungen(abruf.reports().size() + warten, strittig, warten);
+        }
+
+        boolean keine() {
+            return gesamt == 0;
+        }
     }
 
     /**

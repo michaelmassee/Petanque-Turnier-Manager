@@ -28,7 +28,6 @@ import de.petanqueturniermanager.basesheet.konfiguration.BasePropertiesSpalte;
 import de.petanqueturniermanager.basesheet.meldeliste.TurnierSystem;
 import de.petanqueturniermanager.comp.WorkingSpreadsheet;
 import de.petanqueturniermanager.exception.GenerateException;
-import de.petanqueturniermanager.helper.DocumentPropertiesHelper;
 import de.petanqueturniermanager.helper.i18n.I18n;
 import de.petanqueturniermanager.onlinesync.sheet.PtmOnlineKonfliktSheet;
 import de.petanqueturniermanager.ptmonline.auftrag.AuftragsBestand;
@@ -54,17 +53,26 @@ import de.petanqueturniermanager.ptmonline.status.PtmOnlineAktivitaeten;
  * schaltet die Spielermeldung dort vorerst ab, weil eine Meldung nur ein Ergebnis je Begegnung nennt, das Dokument
  * aber die drei Einzelpartien braucht (TODO in anforderungen/turnieranmeldung-ptmonline.md).
  * <p>
- * Ohne die Turnier-Option {@link BasePropertiesSpalte#KONFIG_PROP_PTMONLINE_ERGEBNISSE_PRUEFEN} (Standard) trägt PTM
- * eine Meldung ohne Entscheidung direkt ein, sofern die Partie in der Spielrunde noch kein Ergebnis hat. Steht dort schon
- * ein anderes (die Turnierleitung tippt parallel), bleibt es stehen und die Meldung kommt in die Konfliktliste. Mit der
- * Option prüft die Turnierleitung jede Meldung in der Konfliktliste.
+ * Wann eine Meldung gilt, legt die Turnier-Option {@link BasePropertiesSpalte#KONFIG_PROP_PTMONLINE_ERGEBNIS_FREIGABE}
+ * fest ({@link ErgebnisFreigabe}, E-52); PTM-Online liefert je Meldung ihren Zustand. Eine geltende Meldung (sofort oder
+ * vom Gegner freigegeben) trägt PTM ohne Entscheidung direkt ein, sofern die Partie in der Spielrunde noch kein
+ * Ergebnis hat – auch in einer früheren Runde. Steht dort schon ein anderes (die Turnierleitung tippt parallel), bleibt
+ * es stehen und die Meldung kommt in die Konfliktliste. „Nach Prüfung durch die Turnierleitung“ kommt jede Meldung in
+ * die Konfliktliste; eine vom Gegner abgelehnte als eigener Fall „Ergebnis strittig“. Meldungen, die noch auf den
+ * Gegner warten, liefert PTM-Online nicht.
  */
 final class PtmOnlineErgebnismeldungen {
 
     private static final Logger logger = LogManager.getLogger(PtmOnlineErgebnismeldungen.class);
 
-    /** Schlüsselanfang der Fälle in der Konfliktliste; der Block steht dort immer am Ende. */
+    /** Schlüsselanfang der Fälle „Ergebnis gemeldet“ in der Konfliktliste. */
     static final String SCHLUESSEL_PRAEFIX = KonfliktArt.ERGEBNIS_GEMELDET.name() + "|";
+
+    /**
+     * Schlüsselanfang des ganzen Blocks am Ende der Konfliktliste: „Ergebnis gemeldet“ und „Ergebnis strittig“. Keine
+     * andere Art beginnt so.
+     */
+    static final String BLOCK_PRAEFIX = "ERGEBNIS_";
 
     /** Schlüsselende einer erledigten Zeile, die nur stehen bleibt, damit die übrigen nicht verrutschen. */
     static final String ERLEDIGT_SUFFIX = "|erledigt";
@@ -119,16 +127,28 @@ final class PtmOnlineErgebnismeldungen {
             String lokal = I18n.get("ptmonline.konflikt.ergebnis.partie", meldung.roundNumber(), seite(links),
                     seite(rechts));
             String online = I18n.get("ptmonline.konflikt.ergebnis.meldung", punkteA(), punkteB(), meldung.reportedBy());
+            KonfliktArt art = meldung.istStrittig() ? KonfliktArt.ERGEBNIS_STRITTIG : KonfliktArt.ERGEBNIS_GEMELDET;
             if (ort() == null) {
-                return new KonfliktFall(KonfliktArt.ERGEBNIS_GEMELDET, null, List.of(meldung.id()), lokal, online,
+                return new KonfliktFall(art, null, List.of(meldung.id()), lokal, online,
                         I18n.get("ptmonline.konflikt.hinweis.ergebnis_partie_fehlt"),
                         List.of(Entscheidung.ERGEBNIS_VERWERFEN));
             }
             String hinweis = partie.punkteA() != null && partie.punkteB() != null
                     ? I18n.get("ptmonline.konflikt.hinweis.ergebnis_vorhanden", partie.punkteA() + ":" + partie.punkteB())
                     : I18n.get("ptmonline.konflikt.hinweis.ergebnis_gemeldet");
-            return new KonfliktFall(KonfliktArt.ERGEBNIS_GEMELDET, null, List.of(meldung.id()), lokal, online, hinweis,
-                    OPTIONEN);
+            if (meldung.istStrittig()) {
+                hinweis = I18n.get("ptmonline.konflikt.hinweis.ergebnis_strittig") + " " + hinweis;
+            }
+            return new KonfliktFall(art, null, List.of(meldung.id()), lokal, online, hinweis, OPTIONEN);
+        }
+
+        /**
+         * Ob die Meldung ohne Entscheidung eingetragen wird: nach ihrem Zustand aus PTM-Online (E-52), ohne Zustand
+         * (ältere PTM-Online-Version) nach dem Modus des Dokuments.
+         */
+        boolean direkt(boolean direktOhneZustand) {
+            return meldung.state() == null ? direktOhneZustand
+                    : ErgebnismeldungDto.STATE_CONFIRMED.equals(meldung.state());
         }
 
         private static String seite(List<Integer> nummern) {
@@ -203,12 +223,11 @@ final class PtmOnlineErgebnismeldungen {
     }
 
     /**
-     * Ob Meldungen ohne Entscheidung direkt eingetragen werden sollen, also die Turnierleitung sie nicht prüfen muss.
-     * Liest nur: Eine fehlende Property wird nicht im Dokument angelegt (läuft auch im Hintergrund).
+     * Ob Meldungen ohne Zustand (ältere PTM-Online-Version) ohne Entscheidung direkt eingetragen werden, also die
+     * Turnierleitung sie nicht prüfen muss. Liest nur (läuft auch im Hintergrund).
      */
     static boolean direktEintragen(WorkingSpreadsheet ws) {
-        return !DocumentPropertiesHelper.nurLesend(() -> new DocumentPropertiesHelper(ws)
-                .getBooleanProperty(BasePropertiesSpalte.KONFIG_PROP_PTMONLINE_ERGEBNISSE_PRUEFEN, false));
+        return ErgebnisFreigabe.ausDokument(ws) != ErgebnisFreigabe.TURNIERLEITUNG;
     }
 
     /**
@@ -219,7 +238,8 @@ final class PtmOnlineErgebnismeldungen {
      * Dokument-Kontext eines SheetRunners.
      *
      * @param entscheidung  eingetragene Entscheidung je Fall; hat Vorrang vor dem Direkt-Eintrag
-     * @param direkt        Meldungen ohne Entscheidung direkt eintragen
+     * @param direkt        Meldungen ohne Zustand und ohne Entscheidung direkt eintragen (siehe
+     *                      {@link Zuordnung#direkt})
      * @param vorAenderung  öffnet den Blattschutz-Scope, bevor das Dokument geändert wird
      */
     static Anwendung wendeAn(WorkingSpreadsheet ws, List<Zuordnung> zuordnungen,
@@ -231,7 +251,7 @@ final class PtmOnlineErgebnismeldungen {
             KonfliktFall fall = zuordnung.fall();
             Optional<Entscheidung> gewaehlt = entscheidung.apply(fall);
             ErgebnisOrt ort = zuordnung.ort();
-            if (gewaehlt.isEmpty() && direkt && ort != null) {
+            if (gewaehlt.isEmpty() && zuordnung.direkt(direkt) && ort != null) {
                 if (tragDirektEin(ws, zuordnung, fall, ort, vorAenderung)) {
                     entschieden.put(zuordnung.meldung().id(), Boolean.TRUE);
                     continue;
@@ -361,7 +381,7 @@ final class PtmOnlineErgebnismeldungen {
     }
 
     /**
-     * Bringt den Block „Ergebnis gemeldet“ am Ende der Konfliktliste auf den Stand der offenen Fälle; andere Fälle
+     * Bringt den Block „Ergebnis gemeldet“/„Ergebnis strittig“ am Ende der Konfliktliste auf den Stand der offenen Fälle; andere Fälle
      * bleiben unberührt. Eine eingetragene, noch nicht angewendete Wahl bleibt stehen. Ohne Änderung wird nichts
      * geschrieben.
      *
@@ -372,7 +392,7 @@ final class PtmOnlineErgebnismeldungen {
      */
     static boolean aktualisiereKonfliktliste(PtmOnlineKonfliktSheet konfliktListe, List<KonfliktFall> offen,
             boolean zusammenschieben, Runnable vorAenderung) throws GenerateException {
-        List<PtmOnlineKonfliktSheet.Zeile> bisher = konfliktListe.leseBlock(SCHLUESSEL_PRAEFIX);
+        List<PtmOnlineKonfliktSheet.Zeile> bisher = konfliktListe.leseBlock(BLOCK_PRAEFIX);
         Map<String, String> eingetragen = new HashMap<>();
         bisher.stream().filter(zeile -> !zeile.entscheidung().isEmpty())
                 .forEach(zeile -> eingetragen.put(zeile.schluessel(), zeile.entscheidung()));
@@ -383,7 +403,7 @@ final class PtmOnlineErgebnismeldungen {
             return false;
         }
         vorAenderung.run();
-        konfliktListe.ersetzeBlock(SCHLUESSEL_PRAEFIX, neu, RegistrationImportTask.zeitpunktText(Instant.now()));
+        konfliktListe.ersetzeBlock(BLOCK_PRAEFIX, neu, RegistrationImportTask.zeitpunktText(Instant.now()));
         return true;
     }
 
