@@ -2448,7 +2448,8 @@ public class ProtocolHandler extends WeakBase implements XDispatchProvider, XDis
 				 CMD_SUPERMELEE_ENDRANGLISTE, CMD_SUPERMELEE_ENDRANGLISTE_SORT,
 				 CMD_SUPERMELEE_TEAMPAARUNGEN,
 				 CMD_SUPERMELEE_VALIDATE, CMD_SUPERMELEE_SPIELTAGRANGLISTE_VALIDATE -> ts == TurnierSystem.SUPERMELEE;
-			case CMD_AKTUELLE_SPIELRUNDE                    -> ts == TurnierSystem.SUPERMELEE && hatSupermeleeSpielrunde(ws);
+			case CMD_AKTUELLE_SPIELRUNDE                    -> ts == TurnierSystem.SUPERMELEE
+					&& hatSpielrundenBlatt(ws, SheetMetadataHelper.SCHLUESSEL_SUPERMELEE_SPIELRUNDE_PREFIX);
 			case CMD_MELDELISTE_TESTDATEN, CMD_SPIELRUNDEN_TESTDATEN,
 				 CMD_SPIELTAGRANGLISTE_TESTDATEN        -> ts == TurnierSystem.KEIN || ts == TurnierSystem.SUPERMELEE;
 			case CMD_LIGA_NEUE_MELDELISTE                   -> ts == TurnierSystem.KEIN;
@@ -2681,17 +2682,6 @@ public class ProtocolHandler extends WeakBase implements XDispatchProvider, XDis
 
 	private static boolean istExportfaehigesTurnier(TurnierSystem ts) {
 		return ts != TurnierSystem.KEIN;
-	}
-
-	private static boolean hatSupermeleeSpielrunde(WorkingSpreadsheet ws) {
-		try {
-			var doc = ws.getWorkingSpreadsheetDocument();
-			if (doc == null) return false;
-			for (var name : doc.getSheets().getElementNames()) {
-				if (name.matches("\\d+\\.\\d+\\. Spielrunde")) return true;
-			}
-			return false;
-		} catch (Exception e) { return false; }
 	}
 
 	private static boolean hatMaastrichterVorrunde(WorkingSpreadsheet ws) {
