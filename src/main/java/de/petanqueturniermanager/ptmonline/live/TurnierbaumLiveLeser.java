@@ -17,6 +17,8 @@ import org.jspecify.annotations.Nullable;
 import com.sun.star.container.XNamed;
 import com.sun.star.sheet.XSpreadsheet;
 
+import de.petanqueturniermanager.algorithmen.common.Anwurf;
+import de.petanqueturniermanager.basesheet.spielrunde.AnwurfSpalte;
 import de.petanqueturniermanager.basesheet.spielrunde.SpielrundeSpielbahn;
 import de.petanqueturniermanager.comp.WorkingSpreadsheet;
 import de.petanqueturniermanager.helper.Lo;
@@ -30,7 +32,9 @@ import de.petanqueturniermanager.ko.konfiguration.IKoBracketKonfiguration;
  * gespeicherten Positionen der Ergebnis-Zellen ({@code PTM_EDIT:spalte,zeile|…}, je Partie Team A und Team B).
  * <p>
  * Layout je Partie: Team-Zelle links neben der Ergebnis-Zelle, Bahn links neben der Team-Zelle der Seite A – in
- * welchen Runden, bestimmt die Turnierbaum-Konfiguration ({@link BahnSpalten}). Jede Ergebnis-Spalte ist eine
+ * welchen Runden, bestimmt die Turnierbaum-Konfiguration ({@link BahnSpalten}). Wurde der Baum mit „Anwurf auslosen“
+ * erzeugt, steht zwischen Bahn und Team die Anwurf-Spalte; {@link AnwurfSpalte#SYMBOL} markiert die Zeile des
+ * beginnenden Teams und wird als Anwurf „A“ (obere Zeile) bzw. „B“ (untere Zeile) übertragen. Jede Ergebnis-Spalte ist eine
  * Runde; eine erste Spalte mit weniger Partien als für einen vollständigen Baum nötig ist die Cadrage. Die zweite Partie der Finalspalte ist das Spiel um Platz 3.
  * Partien, deren Teams noch nicht feststehen, entfallen. Jede Partie kennt ihre beiden Ergebnis-Zellen, damit eine
  * übernommene Spieler-Ergebnismeldung dort eingetragen werden kann. Ist das Finale entschieden, liefert
@@ -174,10 +178,31 @@ final class TurnierbaumLiveLeser {
         if (teamA <= 0 || teamB <= 0) {
             return Optional.empty();
         }
+        Optional<Anwurf> anwurf = anwurf(zellen, a, b);
         // Als Text gelesen, damit auch Bahnbezeichnungen wie „A3“ ankommen (die Bahnspalte erlaubt bewusst Text).
-        String bahn = mitBahn ? zellen.text(a.getSpalte() - 2, a.getZeile()) : null;
+        int bahnSpalte = a.getSpalte() - (anwurf.isPresent() ? 3 : 2);
+        String bahn = mitBahn ? zellen.text(bahnSpalte, a.getZeile()) : null;
         return Optional.of(LivePartie.teams(teamA, teamB, zellen.punkte(a.getSpalte(), a.getZeile()),
-                zellen.punkte(b.getSpalte(), b.getZeile()), bahn, stufe));
+                zellen.punkte(b.getSpalte(), b.getZeile()), bahn, stufe)
+                .mitAnwurf(anwurf.map(Anwurf::name).orElse(null)));
+    }
+
+    /**
+     * Anwurf einer Partie aus der Spalte links neben den Team-Zellen. Ohne Anwurf-Spalte steht dort die Bahn, der
+     * Verbinder der Vorrunde oder nichts – nie {@link AnwurfSpalte#SYMBOL}.
+     */
+    private static Optional<Anwurf> anwurf(LiveZellbereich zellen, Position a, Position b) {
+        int spalte = a.getSpalte() - 2;
+        if (spalte < 0) {
+            return Optional.empty();
+        }
+        if (AnwurfSpalte.SYMBOL.equals(zellen.text(spalte, a.getZeile()))) {
+            return Optional.of(Anwurf.A);
+        }
+        if (AnwurfSpalte.SYMBOL.equals(zellen.text(spalte, b.getZeile()))) {
+            return Optional.of(Anwurf.B);
+        }
+        return Optional.empty();
     }
 
     /**

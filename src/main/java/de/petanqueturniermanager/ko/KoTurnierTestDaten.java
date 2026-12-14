@@ -34,12 +34,21 @@ import de.petanqueturniermanager.basesheet.meldeliste.TurnierSystem;
 public class KoTurnierTestDaten extends SheetRunner implements ISheet, MeldeListeKonstanten {
 
 	private final int anzTeams;
+	private final boolean anwurfAuslosen;
 	private final KoMeldeListeSheetTestDaten meldeListeTestDaten;
 	private final KoTurnierbaumSheet turnierbaumSheet;
 
 	public KoTurnierTestDaten(WorkingSpreadsheet workingSpreadsheet, int anzTeams) {
+		this(workingSpreadsheet, anzTeams, false);
+	}
+
+	/**
+	 * @param anwurfAuslosen „Anwurf auslosen“ vor dem Erzeugen des Turnierbaums einschalten
+	 */
+	public KoTurnierTestDaten(WorkingSpreadsheet workingSpreadsheet, int anzTeams, boolean anwurfAuslosen) {
 		super(workingSpreadsheet, TurnierSystem.KO, "KO-Turnier-Testdaten");
 		this.anzTeams = anzTeams;
+		this.anwurfAuslosen = anwurfAuslosen;
 		meldeListeTestDaten = new KoMeldeListeSheetTestDaten(workingSpreadsheet, anzTeams);
 		turnierbaumSheet = new KoTurnierbaumSheet(workingSpreadsheet);
 	}
@@ -78,6 +87,9 @@ public class KoTurnierTestDaten extends SheetRunner implements ISheet, MeldeList
 		var konfig = getKonfigurationSheet();
 		konfig.setMeldeListeTeamnameAnzeigen(true);
 		konfig.setSpielbaumSpielbahn(SpielrundeSpielbahn.N);
+		if (anwurfAuslosen) {
+			konfig.setAnwurfAuslosen(true);
+		}
 		// Bei 16 Teams: 2 Gruppen à 8 erstellen (demonstriert Gruppen-Feature)
 		if (anzTeams == 16) {
 			konfig.setGruppenGroesse(8);

@@ -48,6 +48,7 @@ public class PouleKoConfigAdapter implements IKoBracketKonfiguration {
         return false;
     }
 
+    @Override public boolean isAnwurfAuslosen()                { return konfigurationSheet.isAnwurfAuslosen(); }
     @Override public boolean isMeldeListeTeamnameAnzeigen()    { return konfigurationSheet.isMeldeListeTeamnameAnzeigen(); }
     @Override public boolean isMeldeListeVereinsnameAnzeigen() { return konfigurationSheet.isMeldeListeVereinsnameAnzeigen(); }
     @Override public Formation getMeldeListeFormation()        { return konfigurationSheet.getMeldeListeFormation(); }

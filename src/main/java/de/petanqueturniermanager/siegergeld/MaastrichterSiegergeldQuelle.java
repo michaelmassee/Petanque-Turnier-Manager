@@ -26,6 +26,7 @@ import de.petanqueturniermanager.helper.i18n.SheetNamen;
 import de.petanqueturniermanager.helper.position.Position;
 import de.petanqueturniermanager.helper.sheet.SheetHelper;
 import de.petanqueturniermanager.helper.sheet.SheetMetadataHelper;
+import de.petanqueturniermanager.basesheet.spielrunde.AnwurfSpalte;
 import de.petanqueturniermanager.ko.KoTurnierbaumLayout;
 import de.petanqueturniermanager.ko.KoWeitergabeFormel;
 import de.petanqueturniermanager.basesheet.meldeliste.TeamAnzeige;
@@ -67,10 +68,10 @@ final class MaastrichterSiegergeldQuelle implements SiegergeldQuelle {
 			if (finalSheet == null || gruppe.getValue().size() < 2) {
 				continue;
 			}
-			KoTurnierbaumLayout layout = KoTurnierbaumLayout.from(gruppe.getValue().size(),
-					konfigurationSheet.getSpielbaumSpielbahn() != SpielrundeSpielbahn.X,
+			boolean mitBahn = konfigurationSheet.getSpielbaumSpielbahn() != SpielrundeSpielbahn.X;
+			KoTurnierbaumLayout layout = KoTurnierbaumLayout.from(gruppe.getValue().size(), mitBahn,
 					konfigurationSheet.isSpielbaumBahnNurRunde1(), true,
-					konfigurationSheet.isSpielbaumSpielUmPlatz3());
+					konfigurationSheet.isSpielbaumSpielUmPlatz3(), hatAnwurfSpalten(finalSheet, mitBahn));
 			leseGruppe(finalSheet, layout, gruppe.getKey(), namenIndex, result, maxPlatz);
 		}
 		result.sort(Comparator.comparing(SiegergeldEintrag::gruppe).thenComparingInt(SiegergeldEintrag::platz));
@@ -86,6 +87,11 @@ final class MaastrichterSiegergeldQuelle implements SiegergeldQuelle {
 	public List<SiegergeldEintrag> allgemeineEintraege() throws GenerateException {
 		Map<String, List<Integer>> gruppen = teamsNachFinalgruppe(meldeliste.getAktiveMeldungen());
 		return SiegergeldAllgemeineEintraege.gruppen(gruppen.keySet(), gruppen.size() > 1 ? 4 : 3);
+	}
+
+	private boolean hatAnwurfSpalten(XSpreadsheet finalSheet, boolean mitBahn) {
+		return AnwurfSpalte.SYMBOL.equals(
+				sheetHelper.getTextFromCell(finalSheet, KoTurnierbaumLayout.anwurfKopfZelle(mitBahn, true)));
 	}
 
 	private void leseGruppe(XSpreadsheet finalSheet, KoTurnierbaumLayout layout, String gruppe,

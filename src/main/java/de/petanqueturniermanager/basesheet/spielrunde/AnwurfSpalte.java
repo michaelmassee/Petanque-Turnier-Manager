@@ -73,14 +73,40 @@ public final class AnwurfSpalte {
 	 */
 	public static void kopfUndBreite(SheetHelper sheetHelper, XSpreadsheet sheet, int spalte, int ersteKopfZeile,
 			Integer kopfFarbe, boolean sichtbar) {
-		StringCellValue kopf = StringCellValue.from(sheet, Position.from(spalte, ersteKopfZeile))
-				.setVertJustify(CellVertJustify2.CENTER).setHoriJustify(CellHoriJustify.CENTER)
-				.setBorder(BorderFactory.from().allThin().toBorder()).setCellBackColor(kopfFarbe)
-				.setCharHeight(CHAR_HEIGHT_KOPF).setEndPosMergeZeilePlus(1).setValue(SYMBOL)
-				.setComment(I18n.get("spielrunde.spalte.anwurf.kommentar"));
-		sheetHelper.setStringValueInCell(kopf);
+		sheetHelper.setStringValueInCell(
+				kopf(sheet, Position.from(spalte, ersteKopfZeile), kopfFarbe).setEndPosMergeZeilePlus(1));
 		sheetHelper.setColumnWidth(sheet, spalte, BREITE);
 		sheetHelper.setColumnVisible(sheet, spalte, sichtbar);
+	}
+
+	/**
+	 * Kopf einer Anwurf-Spalte im KO-Turnierbaum: nur in der Zeile der Spaltenüberschriften, darüber steht der
+	 * Rundentitel. Der Baum hat die Spalte nur, wenn „Anwurf auslosen“ beim Erzeugen aktiv war.
+	 *
+	 * @param schriftFarbe Schriftfarbe als Hex-Text, passend zu den übrigen Spaltenüberschriften des Baums
+	 */
+	public static void baumKopfUndBreite(SheetHelper sheetHelper, XSpreadsheet sheet, Position kopfZelle,
+			int kopfFarbe, String schriftFarbe) {
+		sheetHelper.setStringValueInCell(kopf(sheet, kopfZelle, kopfFarbe).setCharColor(schriftFarbe));
+		sheetHelper.setColumnWidth(sheet, kopfZelle.getSpalte(), BREITE);
+	}
+
+	/**
+	 * Zelle eines Teams im KO-Turnierbaum: {@link #SYMBOL} beim Team mit dem Anwurf, sonst leer. Team A und Team B
+	 * einer Partie stehen im Baum in verschiedenen Zeilen, deshalb markiert das Symbol die Zeile statt „A“/„B“.
+	 */
+	public static StringCellValue baumZelle(XSpreadsheet sheet, Position zelle, boolean hatAnwurf, int hintergrund) {
+		return StringCellValue.from(sheet, zelle, hatAnwurf ? SYMBOL : "").setCellBackColor(hintergrund)
+				.setBorder(BorderFactory.from().allThin().toBorder()).setHoriJustify(CellHoriJustify.CENTER)
+				.setVertJustify(CellVertJustify2.CENTER).setCharHeight(CHAR_HEIGHT_DATEN)
+				.setCharWeight(FontWeight.BOLD);
+	}
+
+	private static StringCellValue kopf(XSpreadsheet sheet, Position zelle, Integer kopfFarbe) {
+		return StringCellValue.from(sheet, zelle).setVertJustify(CellVertJustify2.CENTER)
+				.setHoriJustify(CellHoriJustify.CENTER).setBorder(BorderFactory.from().allThin().toBorder())
+				.setCellBackColor(kopfFarbe).setCharHeight(CHAR_HEIGHT_KOPF).setValue(SYMBOL)
+				.setComment(I18n.get("spielrunde.spalte.anwurf.kommentar"));
 	}
 
 	/** Formatiert die Werte: fett und zentriert. */

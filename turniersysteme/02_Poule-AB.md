@@ -221,4 +221,11 @@ Das Poule‑A/B‑System ist:
 - strukturiert & planbar
 - optimal für große Turniere
 
+---
+# Anwurf auslosen (PTM)
+
+Optional würfelt PTM beim Erzeugen der KO-Bäume für jede Partie aus, welches Team die erste Aufnahme hat (Spalte
+„●“ je Runde, das Symbol markiert das beginnende Team). Die Vorrunden-Poules haben keinen Anwurf. Regeln und
+Darstellung: [`ANWURF.md`](ANWURF.md).
+
 Das nächste Kapitel ist **Kapitel 3 – Schweizer System (Premium-Version)**.

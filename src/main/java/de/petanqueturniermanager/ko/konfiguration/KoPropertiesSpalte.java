@@ -117,6 +117,8 @@ public class KoPropertiesSpalte extends TeamAnzeigePropertiesSpalte {
 
 		KONFIG_PROPERTIES.add(bahnNurRunde1Property());
 
+		addAnwurfAuslosenProp(KONFIG_PROPERTIES);
+
 		KONFIG_PROPERTIES.add(ConfigProperty.from(ConfigPropertyType.COLOR, KONFIG_PROP_TAB_COLOR_KO_TURNIERBAUM)
 				.setDefaultVal(SheetTabFarben.KO_TURNIERBAUM)
 				.setDescription("config.desc.tab.farbe.ko.turnierbaum").tabFarbe());

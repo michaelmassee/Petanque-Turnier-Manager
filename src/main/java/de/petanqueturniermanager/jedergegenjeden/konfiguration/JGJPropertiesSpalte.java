@@ -51,6 +51,7 @@ public class JGJPropertiesSpalte extends TeamAnzeigePropertiesSpalte implements 
 		addTeilnehmerListeSortProp(KONFIG_PROPERTIES);
 		addMeleeAnmeldungProp(KONFIG_PROPERTIES);
 		addBahnVorratProps(KONFIG_PROPERTIES);
+		addAnwurfAuslosenProp(KONFIG_PROPERTIES);
 	}
 
 	static {

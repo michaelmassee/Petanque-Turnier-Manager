@@ -22,6 +22,9 @@ public interface IKoBracketKonfiguration extends IBahnVorratKonfiguration {
 	boolean isSpielbaumSpielUmPlatz3();
 	default boolean isSpielbaumBahnNurRunde1() { return true; }
 
+	/** Anwurf je Partie beim Erzeugen des Baums auslosen; Systeme ohne die Einstellung würfeln nicht. */
+	default boolean isAnwurfAuslosen() { return false; }
+
 	// Meldeliste-Struktur (für VLOOKUP-Formeln in den Bracket-Zellen)
 	boolean isMeldeListeTeamnameAnzeigen();
 	boolean isMeldeListeVereinsnameAnzeigen();

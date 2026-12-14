@@ -19,7 +19,9 @@ import com.sun.star.table.CellVertJustify2;
 
 import de.petanqueturniermanager.basesheet.meldeliste.TeamSpaltenBreite;
 import de.petanqueturniermanager.SheetRunner;
+import de.petanqueturniermanager.algorithmen.common.Anwurf;
 import de.petanqueturniermanager.algorithmen.common.CadrageRechner;
+import de.petanqueturniermanager.basesheet.spielrunde.AnwurfSpalte;
 import de.petanqueturniermanager.algorithmen.common.GruppenAufteilungRechner;
 import de.petanqueturniermanager.basesheet.meldeliste.Formation;
 import de.petanqueturniermanager.basesheet.meldeliste.MeldeListeHelper;
@@ -77,6 +79,9 @@ import de.petanqueturniermanager.ptmonline.Rundenstart;
  * <br>
  * Spaltenstruktur pro Runde (ohne Bahn): Team | Pkt | Connector<br>
  * Spaltenstruktur pro Runde (mit Bahn):  Bahn | Team | Pkt | Connector<br>
+ * Mit „Anwurf auslosen“ steht direkt vor der Team-Spalte jeder Runde eine schmale Anwurf-Spalte; das Symbol
+ * {@link AnwurfSpalte#SYMBOL} markiert die Zeile des Teams, das beginnt. Gewürfelt wird beim Erzeugen des Baums für
+ * jede Partie.<br>
  * <br>
  * Die Team-Spalte enthält im NR-Modus die Teamnummer, im NAME-Modus den Teamnamen (SVERWEIS).<br>
  * <br>
@@ -142,12 +147,17 @@ public class KoTurnierbaumSheet extends SheetRunner implements ISheet, PtmOnline
 	private static final String CHAR_BOTTOM = "┘";
 	private static final String CHAR_MITTE = "│";
 
+	/** Schriftfarbe der Spaltenüberschriften auf der Kopffarbe. */
+	private static final String KOPF_SCHRIFT_FARBE = "FFFFFF";
+
 	// Konfigurations-State für die aktuelle Turnierbaum-Erstellung
 	private volatile SpielrundeSpielbahn spielbahn = SpielrundeSpielbahn.X;
 	private BahnVorrat bahnVorrat = BahnVorrat.OHNE;
 	private volatile TeamAnzeige teamAnzeige = TeamAnzeige.NR;
 	private volatile boolean spielUmPlatz3 = false;
 	private volatile boolean bahnNurRunde1 = true;
+	/** „Anwurf auslosen“ beim Erzeugen des Baums: je Runde eine Anwurf-Spalte vor der Team-Spalte. */
+	private volatile boolean mitAnwurf = false;
 
 	// Meldeliste-Struktur (für die VLOOKUP-Formeln auf Team-/Sieger-Zellen)
 	private volatile boolean meldeListeTeamnameAnzeigen = true;
@@ -267,9 +277,18 @@ public class KoTurnierbaumSheet extends SheetRunner implements ISheet, PtmOnline
 		return rundenStartSpalte(runde);
 	}
 
+	/** Anwurf-Spalte für Runde r – nur gültig wenn {@link #mitAnwurf}; steht direkt vor der Team-Spalte. */
+	int anwurfSpalte(int runde) {
+		return rundenStartSpalte(runde) + (mitBahnInRunde(runde) ? 1 : 0);
+	}
+
 	/** Team-Spalte für Runde r (enthält Nr oder Teamname je nach teamAnzeige). */
 	int teamSpalte(int runde) {
-		return rundenStartSpalte(runde) + (mitBahnInRunde(runde) ? 1 : 0);
+		return anwurfSpalte(runde) + anwurfSpaltenAnzahl();
+	}
+
+	private int anwurfSpaltenAnzahl() {
+		return mitAnwurf ? 1 : 0;
 	}
 
 	int scoreSpalte(int runde) {
@@ -293,8 +312,15 @@ public class KoTurnierbaumSheet extends SheetRunner implements ISheet, PtmOnline
 	}
 
 	// Cadrage-Spalten (immer am linken Rand, kein Offset)
+	private static final int CADRAGE_START_SPALTE = 0;
+
+	/** Anwurf-Spalte der Cadrage – nur gültig wenn {@link #mitAnwurf}. */
+	int cadrageAnwurfSpalte() {
+		return CADRAGE_START_SPALTE + (mitBahnInCadrage() ? 1 : 0);
+	}
+
 	int cadrageTeamSpalte() {
-		return mitBahnInCadrage() ? 1 : 0;
+		return cadrageAnwurfSpalte() + anwurfSpaltenAnzahl();
 	}
 
 	int cadrageScoreSpalte() {
@@ -306,7 +332,7 @@ public class KoTurnierbaumSheet extends SheetRunner implements ISheet, PtmOnline
 	}
 
 	int cadrageBahnSpalte() {
-		return 0;
+		return CADRAGE_START_SPALTE;
 	}
 
 	private int rundenStartSpalte(int runde) {
@@ -325,8 +351,8 @@ public class KoTurnierbaumSheet extends SheetRunner implements ISheet, PtmOnline
 		return spaltenProRunde(mitBahnInRunde(runde));
 	}
 
-	private static int spaltenProRunde(boolean mitBahnSpalte) {
-		return mitBahnSpalte ? 4 : 3;
+	private int spaltenProRunde(boolean mitBahnSpalte) {
+		return (mitBahnSpalte ? 4 : 3) + anwurfSpaltenAnzahl();
 	}
 
 	// ---------------------------------------------------------------
@@ -928,6 +954,7 @@ public class KoTurnierbaumSheet extends SheetRunner implements ISheet, PtmOnline
 		this.teamAnzeige = konfig.getSpielbaumTeamAnzeige();
 		this.spielUmPlatz3 = konfig.isSpielbaumSpielUmPlatz3();
 		this.bahnNurRunde1 = konfig.isSpielbaumBahnNurRunde1();
+		this.mitAnwurf = konfig.isAnwurfAuslosen();
 		this.headerFarbe      = konfig.getTurnierbaumHeaderFarbe();
 		this.teamAFarbe       = konfig.getTurnierbaumTeamAFarbe();
 		this.teamBFarbe       = konfig.getTurnierbaumTeamBFarbe();
@@ -984,6 +1011,7 @@ public class KoTurnierbaumSheet extends SheetRunner implements ISheet, PtmOnline
 			if (mitBahnInRunde(1)) {
 				schreibeBahnZelle(xSheet, 1, rowA, rowB, bahnR1[m]);
 			}
+			schreibeAnwurfZellen(xSheet, anwurfSpalte(1), rowA, rowB);
 
 			if (mitCadrage && seedA > anzOhneCadrage) {
 				schreibeCadrageMatch(xSheet, meldungen, seedA);
@@ -1015,6 +1043,7 @@ public class KoTurnierbaumSheet extends SheetRunner implements ISheet, PtmOnline
 				if (mitBahnInRunde(r)) {
 					schreibeBahnZelle(xSheet, r, rowA, rowB, bahnRunde[m]);
 				}
+				schreibeAnwurfZellen(xSheet, anwurfSpalte(r), rowA, rowB);
 				schreibeGewinnerFormel(xSheet, r, m, true);
 				schreibeGewinnerFormel(xSheet, r, m, false);
 				schreibeScoreZelle(xSheet, r, rowA, true);
@@ -1353,9 +1382,9 @@ public class KoTurnierbaumSheet extends SheetRunner implements ISheet, PtmOnline
 		String teamHeader = I18n.get(TeamAnzeigeHelper.headerI18nKey(teamAnzeige));
 
 		if (mitCadrage) {
-			int titelStartSpalte = mitBahnInCadrage() ? cadrageBahnSpalte() : cadrageTeamSpalte();
 			getSheetHelper().setStringValueInCell(
-					StringCellValue.from(xSheet, Position.from(titelStartSpalte, headerZeileTitel()), I18n.get("column.header.cadrage"))
+					StringCellValue.from(xSheet, Position.from(CADRAGE_START_SPALTE, headerZeileTitel()),
+							I18n.get("column.header.cadrage"))
 							.setEndPosMergeSpaltePlus(cadrageSpalten() - 1)
 							.setCharWeight(FontWeight.BOLD)
 							.setHoriJustify(CellHoriJustify.CENTER)
@@ -1366,6 +1395,7 @@ public class KoTurnierbaumSheet extends SheetRunner implements ISheet, PtmOnline
 			if (mitBahnInCadrage()) {
 				schreibeSpaltenHeader(xSheet, cadrageBahnSpalte(), I18n.get("column.header.bahn.kurz"));
 			}
+			schreibeAnwurfKopf(xSheet, cadrageAnwurfSpalte());
 			schreibeSpaltenHeader(xSheet, cadrageTeamSpalte(), teamHeader);
 			schreibeSpaltenHeader(xSheet, cadrageScoreSpalte(), I18n.get("column.header.punkte.kurz"));
 		}
@@ -1374,9 +1404,8 @@ public class KoTurnierbaumSheet extends SheetRunner implements ISheet, PtmOnline
 			String rundentitel = berechnRundenTitel(r, numRunden);
 
 			// Zeile 0: Rundentitel über alle Spalten der Runde (merged)
-			int titelStartSpalte = mitBahnInRunde(r) ? bahnSpalte(r) : teamSpalte(r);
 			getSheetHelper().setStringValueInCell(
-					StringCellValue.from(xSheet, Position.from(titelStartSpalte, headerZeileTitel()), rundentitel)
+					StringCellValue.from(xSheet, Position.from(rundenStartSpalte(r), headerZeileTitel()), rundentitel)
 							.setEndPosMergeSpaltePlus(hauptRundenSpalten(r) - 1)
 							.setCharWeight(FontWeight.BOLD)
 							.setHoriJustify(CellHoriJustify.CENTER)
@@ -1389,6 +1418,7 @@ public class KoTurnierbaumSheet extends SheetRunner implements ISheet, PtmOnline
 			if (mitBahnInRunde(r)) {
 				schreibeSpaltenHeader(xSheet, bahnSpalte(r), I18n.get("column.header.bahn.kurz"));
 			}
+			schreibeAnwurfKopf(xSheet, anwurfSpalte(r));
 			schreibeSpaltenHeader(xSheet, teamSpalte(r), teamHeader);
 			schreibeSpaltenHeader(xSheet, scoreSpalte(r), I18n.get("column.header.punkte.kurz"));
 		}
@@ -1412,6 +1442,13 @@ public class KoTurnierbaumSheet extends SheetRunner implements ISheet, PtmOnline
 		} else {
 			int anzTeamsInRunde = 1 << (numRunden - r + 1);
 			return I18n.get("ko.runde.titel.ntel.finale", anzTeamsInRunde / 2);
+		}
+	}
+
+	private void schreibeAnwurfKopf(XSpreadsheet xSheet, int spalte) throws GenerateException {
+		if (mitAnwurf) {
+			AnwurfSpalte.baumKopfUndBreite(getSheetHelper(), xSheet, Position.from(spalte, headerZeileSpalten()),
+					headerFarbe, KOPF_SCHRIFT_FARBE);
 		}
 	}
 
@@ -1459,6 +1496,22 @@ public class KoTurnierbaumSheet extends SheetRunner implements ISheet, PtmOnline
 							.setHoriJustify(CellHoriJustify.CENTER)
 							.centerVertJustify());
 		}
+	}
+
+	/**
+	 * Würfelt den Anwurf einer Partie aus und markiert die Zeile des beginnenden Teams. Ohne „Anwurf auslosen“ wird
+	 * weder geschrieben noch gewürfelt, damit die Zufallsfolge der übrigen Auslosung unverändert bleibt.
+	 */
+	private void schreibeAnwurfZellen(XSpreadsheet xSheet, int spalte, int rowA, int rowB)
+			throws GenerateException {
+		if (!mitAnwurf) {
+			return;
+		}
+		boolean anwurfA = Anwurf.wuerfle() == Anwurf.A;
+		getSheetHelper().setStringValueInCell(
+				AnwurfSpalte.baumZelle(xSheet, Position.from(spalte, rowA), anwurfA, teamBFarbe));
+		getSheetHelper().setStringValueInCell(
+				AnwurfSpalte.baumZelle(xSheet, Position.from(spalte, rowB), !anwurfA, teamAFarbe));
 	}
 
 	private void schreibeScoreZelle(XSpreadsheet xSheet, int runde, int zeile, boolean istTeamA)
@@ -1655,6 +1708,7 @@ public class KoTurnierbaumSheet extends SheetRunner implements ISheet, PtmOnline
 			int bahnNr = cadrageIdx < cadrageBahnNummern.length ? cadrageBahnNummern[cadrageIdx] : 0;
 			schreibeBahnZelleAnSpalte(xSheet, cadrageBahnSpalte(), rowA, rowB, bahnNr);
 		}
+		schreibeAnwurfZellen(xSheet, cadrageAnwurfSpalte(), rowA, rowB);
 
 		schreibeTeamZelleInSpalte(xSheet, cadrageTeamSpalte(), rowA, nrA, true);
 		schreibeTeamZelleInSpalte(xSheet, cadrageTeamSpalte(), rowB, nrB, false);
@@ -1811,9 +1865,8 @@ public class KoTurnierbaumSheet extends SheetRunner implements ISheet, PtmOnline
 		int platz3TeamBZeile = platz3HeaderZeile + 2;
 
 		// Bereichs-Header "Spiel um Platz 3/4" in den Finale-Spalten
-		int headerStartSpalte = mitBahnInRunde(numRunden) ? bahnSpalte(numRunden) : teamSpalte(numRunden);
 		getSheetHelper().setStringValueInCell(
-				StringCellValue.from(xSheet, Position.from(headerStartSpalte, platz3HeaderZeile),
+				StringCellValue.from(xSheet, Position.from(rundenStartSpalte(numRunden), platz3HeaderZeile),
 						I18n.get("ko.turnierbaum.platz3.spiel"))
 						.setEndPosMergeSpaltePlus(hauptRundenSpalten(numRunden) - 1)
 						.setCharWeight(FontWeight.BOLD)
@@ -1831,6 +1884,7 @@ public class KoTurnierbaumSheet extends SheetRunner implements ISheet, PtmOnline
 		if (mitBahnInRunde(numRunden)) {
 			schreibeBahnZelle(xSheet, numRunden, platz3TeamAZeile, platz3TeamBZeile, 0);
 		}
+		schreibeAnwurfZellen(xSheet, anwurfSpalte(numRunden), platz3TeamAZeile, platz3TeamBZeile);
 
 		// Verlierer-Formeln: Verlierer Halbfinale-Match 0 → TeamA, Match 1 → TeamB
 		schreibeVerliererFormel(xSheet, numRunden, halbfinaleRunde, 0, platz3TeamAZeile, true);

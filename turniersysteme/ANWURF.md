@@ -27,6 +27,21 @@ Im Plugin ist das eine schmale Spalte (ein Buchstabe breit) **direkt vor Team A*
 fest zum Layout; mit ausgeschalteter Einstellung bleibt sie leer und ausgeblendet. Druck, Webserver und
 WhatsApp-Bild zeigen sie, weil sie das Blatt lesen.
 
+## KO-Turnierbaum
+
+Der Baum wird einmal komplett erzeugt; die Teams späterer Runden stehen dann noch nicht fest. Deshalb gilt im Baum:
+
+- Gewürfelt wird **beim Erzeugen des Baums für jede Partie** – Cadrage, alle Runden bis zum Finale und das Spiel um
+  Platz 3. Der Wert gilt für die obere (A) bzw. untere (B) Position der Partie.
+- Je Runde (und Cadrage) eine schmale Spalte `●` direkt **vor der Team-Spalte**, nach der Bahn. Statt „A“/„B“ steht
+  das Symbol `●` **in der Zeile des beginnenden Teams**, die andere Zeile bleibt leer.
+- Die Spalten gibt es **nur, wenn „Anwurf auslosen“ beim Erzeugen aktiv war** – keine feste Spalte, keine Migration
+  bestehender Bäume. Leser erkennen das am Kopf `●` der ersten Anwurf-Spalte
+  (`KoTurnierbaumLayout.anwurfKopfZelle`) bzw. am Symbol neben den Team-Zellen (Live-Sync).
+- Die Einstellung gilt für das ganze Turnier, also auch für Maastrichter-Finalrunden, die JGJ-Finalrunde und Poule-KO.
+  Umschalten wirkt beim nächsten Erzeugen des Baums.
+- Live-Sync: Das markierte Team wird zu `anwurf` `"A"` (obere Zeile) bzw. `"B"` (untere Zeile).
+
 ## PTM-Online
 
 - Verbundene Turniere: Der Live-Sync (`PUT rounds`) überträgt je Partie das Feld `anwurf` (`"A"`/`"B"`, fehlt ohne
@@ -42,8 +57,9 @@ WhatsApp-Bild zeigen sie, weil sie das Blatt lesen.
 | Maastrichter (Vorrunden) | umgesetzt (5.40.56, gleiche Spielrunden-Basis wie Schweizer) |
 | Formule X | umgesetzt (5.40.56) |
 | Supermêlée | umgesetzt (5.40.56); Spalte vor Spieler A1, kein Freilos |
+| KO-Turnierbaum | umgesetzt (5.40.56) – KO, Maastrichter-Finalrunden, JGJ-Finalrunde, Poule-KO (gemeinsamer Generator) |
 | Liga | bewusst ohne Anwurf (Heim/Gast, Spieltage über die Saison) |
-| übrige Systeme | offen |
+| übrige Systeme | offen (Kaskaden-Felder nutzen den Baumgenerator, haben aber keine Einstellung) |
 
 ## Technik
 
@@ -63,3 +79,6 @@ WhatsApp-Bild zeigen sie, weil sie das Blatt lesen.
   (`titelSpalte()`/`belegteDatenSpalte()` in den Unterklassen von `AbstractSpielrundeWertungUmschalten`).
 - Live-Sync: `TeamSpielrundenLeser.Layout` bzw. `SupermeleeLiveQuelle` lesen die Anwurf-Spalte →
   `LivePartie.anwurf` → `LiveMatchDto.anwurf`.
+- KO-Turnierbaum: `KoTurnierbaumSheet.anwurfSpalte(runde)`/`cadrageAnwurfSpalte()` vor der Team-Spalte, Option über
+  `IKoBracketKonfiguration.isAnwurfAuslosen()` (Default `false`, z. B. Kaskade). `TurnierbaumLiveLeser` erkennt die
+  Spalte am Symbol links neben den Team-Zellen und liest die Bahn dann eine Spalte weiter links.

@@ -44,6 +44,7 @@ public class PoulePropertiesSpalte extends TeamAnzeigePropertiesSpalte implement
         addPtmOnlineSyncBlattProp(KONFIG_PROPERTIES);
         addTeilnehmerListeSortProp(KONFIG_PROPERTIES);
         addMeleeAnmeldungProp(KONFIG_PROPERTIES);
+        addAnwurfAuslosenProp(KONFIG_PROPERTIES);
     }
 
     private static final String KONFIG_PROP_KOPF_ZEILE_LINKS      = "Kopfzeile Links";

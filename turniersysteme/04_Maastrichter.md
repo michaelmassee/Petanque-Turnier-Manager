@@ -258,7 +258,8 @@ C: 19 Teams → Ziel = 16 → Diff = 3 → Cadrage = 6 Teams → 3 Spiele
 # Anwurf auslosen (PTM)
 
 Optional würfelt PTM beim Erzeugen einer Runde je Begegnung aus, welches Team die erste Aufnahme hat (Spalte „●“
-direkt vor Team A mit „A“/„B“). Regeln und Darstellung: [`ANWURF.md`](ANWURF.md).
+direkt vor Team A mit „A“/„B“). Dieselbe Einstellung gilt für die Finalrunden-Bäume. Regeln und Darstellung:
+[`ANWURF.md`](ANWURF.md).
 
 ---
 # 9.0 Spielrunde nicht werten (PTM)

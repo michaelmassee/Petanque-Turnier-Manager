@@ -50,6 +50,8 @@ class KoLiveQuelleUITest extends BaseCalcUITest {
                 I18n.get("ko.runde.titel.halbfinale"), I18n.get("ko.runde.titel.finale"));
         assertThat(runden.get(0).partien()).allSatisfy(
                 partie -> assertThat(partie.bahn()).as("Bahn der Cadrage").matches("\\d+"));
+        assertThat(runden).flatExtracting(LiveRunde::partien).extracting(LivePartie::anwurf)
+                .as("ohne „Anwurf auslosen“ kein Anwurf").containsOnlyNulls();
         for (LiveRunde runde : runden) {
             assertThat(runde.partien()).allSatisfy(partie -> {
                 assertThat(partie.punkteA()).isNotNull();

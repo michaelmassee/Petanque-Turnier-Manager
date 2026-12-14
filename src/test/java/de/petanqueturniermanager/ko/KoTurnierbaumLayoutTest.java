@@ -8,6 +8,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import org.junit.jupiter.api.Test;
 
+import de.petanqueturniermanager.helper.position.Position;
+
 class KoTurnierbaumLayoutTest {
 
 	@Test
@@ -36,5 +38,23 @@ class KoTurnierbaumLayoutTest {
 		assertEquals(4, layout.teamSpalte(2));
 		assertEquals(7, layout.teamSpalte(3));
 		assertEquals(10, layout.siegerSpalte());
+	}
+
+	@Test
+	void anwurfSpalteStehtJeRundeVorDerTeamSpalte() {
+		KoTurnierbaumLayout layout = KoTurnierbaumLayout.from(8, true, true, true, false, true);
+
+		// Runde 1: Bahn | Anwurf | Team | Pkt | Verbinder, danach je Runde Anwurf | Team | Pkt | Verbinder
+		assertEquals(2, layout.teamSpalte(1));
+		assertEquals(3, layout.scoreSpalte(1));
+		assertEquals(6, layout.teamSpalte(2));
+		assertEquals(10, layout.teamSpalte(3));
+		assertEquals(13, layout.siegerSpalte());
+	}
+
+	@Test
+	void anwurfKopfZelleIstDieErsteSpalteNachDerBahn() {
+		assertEquals(Position.from(1, 2), KoTurnierbaumLayout.anwurfKopfZelle(true, true));
+		assertEquals(Position.from(0, 1), KoTurnierbaumLayout.anwurfKopfZelle(false, false));
 	}
 }
