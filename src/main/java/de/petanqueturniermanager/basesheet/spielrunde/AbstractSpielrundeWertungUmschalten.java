@@ -53,9 +53,9 @@ public abstract class AbstractSpielrundeWertungUmschalten extends SheetRunner {
 	/** Tab-Farbe einer nicht gewerteten Spielrunde (grau). */
 	public static final int TAB_FARBE_NICHT_GEWERTET = 0x9e9e9e;
 
-	/** Titelzelle (verbunden) – in allen Spielrunden-Layouts B1. */
-	static final int TITEL_SPALTE = 1;
-	static final int TITEL_ZEILE = 0;
+	/** Titelzelle (verbunden) in der ersten Zeile; Standardspalte B, siehe {@link #titelSpalte()}. */
+	private static final int STANDARD_TITEL_SPALTE = 1;
+	private static final int TITEL_ZEILE = 0;
 
 	/** Erste Zeile/Spalte der Tabelle inkl. Kopf. */
 	private static final int ERSTE_TABELLEN_ZEILE = 0;
@@ -96,7 +96,12 @@ public abstract class AbstractSpielrundeWertungUmschalten extends SheetRunner {
 	 * Footer folgt erst nach einer Leerzeile. Standard: Team A (Spalte B).
 	 */
 	protected int belegteDatenSpalte() {
-		return 1;
+		return STANDARD_TITEL_SPALTE;
+	}
+
+	/** Spalte der Titelzelle in der ersten Zeile. Standard: Spalte B (über Team A). */
+	protected int titelSpalte() {
+		return STANDARD_TITEL_SPALTE;
 	}
 
 	/**
@@ -175,9 +180,9 @@ public abstract class AbstractSpielrundeWertungUmschalten extends SheetRunner {
 		}
 	}
 
-	private static XText titelZelle(XSpreadsheet rundeSheet) throws GenerateException {
+	private XText titelZelle(XSpreadsheet rundeSheet) throws GenerateException {
 		try {
-			return Lo.qi(XText.class, rundeSheet.getCellByPosition(TITEL_SPALTE, TITEL_ZEILE));
+			return Lo.qi(XText.class, rundeSheet.getCellByPosition(titelSpalte(), TITEL_ZEILE));
 		} catch (IndexOutOfBoundsException e) {
 			logger.error(e.getMessage(), e);
 			throw new GenerateException("Titelzelle der Spielrunde nicht gefunden: " + e.getMessage());

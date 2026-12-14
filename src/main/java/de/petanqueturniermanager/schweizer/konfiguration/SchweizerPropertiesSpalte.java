@@ -155,6 +155,8 @@ public class SchweizerPropertiesSpalte extends TeamAnzeigePropertiesSpalte imple
 				.setDefaultVal(false)
 				.setDescription("config.desc.schweizer.rangliste.freilos.spalte"));
 
+		addAnwurfAuslosenProp(KONFIG_PROPERTIES);
+
 		KONFIG_PROPERTIES.add(ConfigProperty.from(ConfigPropertyType.INTEGER, KONFIG_PROP_FREISPIEL_PUNKTE_PLUS)
 				.setDefaultVal(DEFAULT_FREISPIEL_PUNKTE_PLUS).setDescription("config.desc.freispiel.punkte.plus")
 				.setShortDescription("config.label.freispiel.punkte.plus"));

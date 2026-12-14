@@ -575,11 +575,12 @@ public class MaastrichterTurnierTestDatenUITest extends BaseCalcUITest {
 		assertThat(sheet).as("Vorrunden-Sheet '%s' muss existieren", sheetName).isNotNull();
 
 		// Schweizer-Format: aufgerundet anzTeams/2 Paarungen pro Runde (bei ungerader Anzahl inkl. Freilos-Zeile),
-		// Spalten 0..6.
+		// Spalten Bahn bis Fehler (inkl. Anwurf-Spalte).
 		int anzPaarungen = (anzTeams + 1) / 2;
 		RangePosition vorrundenRange = RangePosition.from(
-				0, SchweizerAbstractSpielrundeSheet.ERSTE_DATEN_ZEILE,
-				6, SchweizerAbstractSpielrundeSheet.ERSTE_DATEN_ZEILE + anzPaarungen - 1);
+				SchweizerAbstractSpielrundeSheet.BAHN_NR_SPALTE, SchweizerAbstractSpielrundeSheet.ERSTE_DATEN_ZEILE,
+				SchweizerAbstractSpielrundeSheet.FEHLER_SPALTE,
+				SchweizerAbstractSpielrundeSheet.ERSTE_DATEN_ZEILE + anzPaarungen - 1);
 
 		// writeToJson(referenzDatei, vorrundenRange, sheet, wkingSpreadsheet.getWorkingSpreadsheetDocument());
 

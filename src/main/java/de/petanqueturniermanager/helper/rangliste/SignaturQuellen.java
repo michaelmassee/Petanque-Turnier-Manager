@@ -12,6 +12,8 @@ import com.sun.star.sheet.XSpreadsheetDocument;
 import de.petanqueturniermanager.basesheet.konfiguration.BasePropertiesSpalte;
 import de.petanqueturniermanager.basesheet.meldeliste.TeilnehmerListeSortModus;
 import de.petanqueturniermanager.formulex.konfiguration.FormuleXPropertiesSpalte;
+import de.petanqueturniermanager.formulex.spielrunde.FormuleXAbstractSpielrundeSheet;
+import de.petanqueturniermanager.schweizer.spielrunde.SchweizerAbstractSpielrundeSheet;
 import de.petanqueturniermanager.schweizer.konfiguration.SchweizerPropertiesSpalte;
 import de.petanqueturniermanager.helper.DocumentPropertiesHelper;
 import de.petanqueturniermanager.helper.sheet.SheetMetadataHelper;
@@ -36,8 +38,14 @@ import de.petanqueturniermanager.liga.spielplan.LigaSpielPlanSheet;
 public final class SignaturQuellen {
 
     // ── Schweizer / Maastrichter / FormuleX: Spielrunden-Whitelist ──────────
-    // TEAM_A, TEAM_B, ERG_TEAM_A, ERG_TEAM_B (= SchweizerAbstractSpielrundeSheet.* / FormuleXAbstractSpielrundeSheet.*)
-    private static final Set<Integer> SPIELRUNDE_SCHWEIZER_LIKE_SPALTEN = Set.of(1, 2, 3, 4);
+    // TEAM_A, TEAM_B, ERG_TEAM_A, ERG_TEAM_B. Schweizer und Maastrichter haben davor die Anwurf-Spalte; sie ist keine
+    // Eingabe und gehört nicht in die Signatur.
+    private static final Set<Integer> SPIELRUNDE_SCHWEIZER_SPALTEN = Set.of(SchweizerAbstractSpielrundeSheet.TEAM_A_SPALTE,
+            SchweizerAbstractSpielrundeSheet.TEAM_B_SPALTE, SchweizerAbstractSpielrundeSheet.ERG_TEAM_A_SPALTE,
+            SchweizerAbstractSpielrundeSheet.ERG_TEAM_B_SPALTE);
+    private static final Set<Integer> SPIELRUNDE_FORMULEX_SPALTEN = Set.of(FormuleXAbstractSpielrundeSheet.TEAM_A_SPALTE,
+            FormuleXAbstractSpielrundeSheet.TEAM_B_SPALTE, FormuleXAbstractSpielrundeSheet.ERG_TEAM_A_SPALTE,
+            FormuleXAbstractSpielrundeSheet.ERG_TEAM_B_SPALTE);
     private static final int SPIELRUNDE_SCHWEIZER_LIKE_ERSTE_DATEN_ZEILE = 2;
     private static final int SPIELRUNDE_SCHWEIZER_LIKE_MAX_ZEILEN = 1000;
 
@@ -109,14 +117,20 @@ public final class SignaturQuellen {
                 MELDELISTE_MAX_ZEILEN, MELDELISTE_BREIT_SPALTEN, true);
     }
 
-    /**
-     * Erzeugt eine SignaturQuelle für eine Schweizer-/Maastrichter-/FormuleX-Spielrunde.
-     */
-    private static SignaturQuelle spielrundeSchweizerLike(String stabileId, String schluessel) {
+    /** Erzeugt eine SignaturQuelle für eine Schweizer-Spielrunde oder Maastrichter-Vorrunde. */
+    private static SignaturQuelle spielrundeSchweizer(String stabileId, String schluessel) {
         return new SignaturQuelle(stabileId, schluessel,
                 SPIELRUNDE_SCHWEIZER_LIKE_ERSTE_DATEN_ZEILE,
                 SPIELRUNDE_SCHWEIZER_LIKE_MAX_ZEILEN,
-                SPIELRUNDE_SCHWEIZER_LIKE_SPALTEN, true);
+                SPIELRUNDE_SCHWEIZER_SPALTEN, true);
+    }
+
+    /** Erzeugt eine SignaturQuelle für eine FormuleX-Spielrunde. */
+    private static SignaturQuelle spielrundeFormuleX(String stabileId, String schluessel) {
+        return new SignaturQuelle(stabileId, schluessel,
+                SPIELRUNDE_SCHWEIZER_LIKE_ERSTE_DATEN_ZEILE,
+                SPIELRUNDE_SCHWEIZER_LIKE_MAX_ZEILEN,
+                SPIELRUNDE_FORMULEX_SPALTEN, true);
     }
 
     // ── System-Builder ──────────────────────────────────────────────────────
@@ -130,7 +144,7 @@ public final class SignaturQuellen {
         quellen.add(meldelisteSchweizerLike("SCHWEIZER-MELDELISTE",
                 SheetMetadataHelper.SCHLUESSEL_SCHWEIZER_MELDELISTE));
         sammelePraefixSchluessel(xDoc, SheetMetadataHelper.SCHLUESSEL_SCHWEIZER_SPIELRUNDE_PREFIX,
-                "SCHWEIZER-SPIELRUNDE-", quellen, SignaturQuellen::spielrundeSchweizerLike);
+                "SCHWEIZER-SPIELRUNDE-", quellen, SignaturQuellen::spielrundeSchweizer);
         return quellen;
     }
 
@@ -140,7 +154,7 @@ public final class SignaturQuellen {
         quellen.add(meldelisteSchweizerLike("MAASTRICHTER-MELDELISTE",
                 SheetMetadataHelper.SCHLUESSEL_MAASTRICHTER_MELDELISTE));
         sammelePraefixSchluessel(xDoc, SheetMetadataHelper.SCHLUESSEL_MAASTRICHTER_VORRUNDE_PREFIX,
-                "MAASTRICHTER-VORRUNDE-", quellen, SignaturQuellen::spielrundeSchweizerLike);
+                "MAASTRICHTER-VORRUNDE-", quellen, SignaturQuellen::spielrundeSchweizer);
         return quellen;
     }
 
@@ -150,7 +164,7 @@ public final class SignaturQuellen {
         quellen.add(meldelisteSchweizerLike("FORMULEX-MELDELISTE",
                 SheetMetadataHelper.SCHLUESSEL_FORMULEX_MELDELISTE));
         sammelePraefixSchluessel(xDoc, SheetMetadataHelper.SCHLUESSEL_FORMULEX_SPIELRUNDE_PREFIX,
-                "FORMULEX-SPIELRUNDE-", quellen, SignaturQuellen::spielrundeSchweizerLike);
+                "FORMULEX-SPIELRUNDE-", quellen, SignaturQuellen::spielrundeFormuleX);
         return quellen;
     }
 

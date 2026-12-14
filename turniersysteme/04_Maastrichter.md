@@ -255,6 +255,12 @@ C: 19 Teams → Ziel = 16 → Diff = 3 → Cadrage = 6 Teams → 3 Spiele
 - aufwendige Software nötig (Schweizer)
 
 ---
+# Anwurf auslosen (PTM)
+
+Optional würfelt PTM beim Erzeugen einer Runde je Begegnung aus, welches Team die erste Aufnahme hat (Spalte „●“
+direkt vor Team A mit „A“/„B“). Regeln und Darstellung: [`ANWURF.md`](ANWURF.md).
+
+---
 # 9.0 Spielrunde nicht werten (PTM)
 
 Über **„Spielrunde werten / nicht werten"** im Turniermenü lässt sich die Vorrunde des gerade

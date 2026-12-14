@@ -55,7 +55,7 @@ class SchweizerSpielrundeWertungUITest extends BaseCalcUITest {
 	private static final int ERG_A = SchweizerAbstractSpielrundeSheet.ERG_TEAM_A_SPALTE;
 	private static final int ERSTE_DATEN_ZEILE = SchweizerAbstractSpielrundeSheet.ERSTE_DATEN_ZEILE;
 	/** Titel, Bahn, Team A und Ergebnis A der ersten Datenzeile – {spalte, zeile}. */
-	private static final int[][] PRUEF_ZELLEN = { { 1, 0 }, { 0, ERSTE_DATEN_ZEILE }, { TEAM_A, ERSTE_DATEN_ZEILE },
+	private static final int[][] PRUEF_ZELLEN = { { TEAM_A, 0 }, { 0, ERSTE_DATEN_ZEILE }, { TEAM_A, ERSTE_DATEN_ZEILE },
 			{ ERG_A, ERSTE_DATEN_ZEILE } };
 
 	private SchweizerTurnierTestDaten testDaten;
@@ -306,7 +306,7 @@ class SchweizerSpielrundeWertungUITest extends BaseCalcUITest {
 	}
 
 	private static String titel(XSpreadsheet sheet) throws Exception {
-		return Lo.qi(XText.class, sheet.getCellByPosition(1, 0)).getString();
+		return Lo.qi(XText.class, sheet.getCellByPosition(TEAM_A, 0)).getString();
 	}
 
 	private static int anzahlRegeln(XSpreadsheet sheet, int spalte, int zeile) throws Exception {

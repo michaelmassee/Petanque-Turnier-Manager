@@ -43,6 +43,7 @@ import de.petanqueturniermanager.basesheet.meldeliste.TeamAnzeige;
 import de.petanqueturniermanager.basesheet.meldeliste.MeldelisteUuidIndex;
 import de.petanqueturniermanager.basesheet.meldeliste.TeamAnzeigeHelper;
 import de.petanqueturniermanager.basesheet.meldeliste.TurnierSystem;
+import de.petanqueturniermanager.basesheet.spielrunde.AnwurfSpalte;
 import de.petanqueturniermanager.basesheet.spielrunde.BahnBelegung;
 import de.petanqueturniermanager.basesheet.spielrunde.ErgebnisBlattLayout;
 import de.petanqueturniermanager.basesheet.spielrunde.IZeitplanSpielrundeSheet;
@@ -101,7 +102,12 @@ public abstract class SchweizerAbstractSpielrundeSheet extends SheetRunner imple
 
 	public static final int NR_CHARHEIGHT = 18;
 	public static final int BAHN_NR_SPALTE = 0;
-	public static final int TEAM_A_SPALTE = BAHN_NR_SPALTE + 1;
+	/**
+	 * Anwurf „A“/„B“ je Begegnung ({@link AnwurfSpalte}). Gehört seit 5.40.56 fest zum Layout, bei ausgeschaltetem
+	 * „Anwurf auslosen“ leer und ausgeblendet; ältere Blätter stellt {@code SchweizerAnwurfSpalteEinfuegen} um.
+	 */
+	public static final int ANWURF_SPALTE = BAHN_NR_SPALTE + 1;
+	public static final int TEAM_A_SPALTE = ANWURF_SPALTE + 1;
 	/** Breite der Mannschaftsspalten im Namens-Modus: 6 cm (Spielernamen siehe {@link TeamSpaltenBreite}). */
 	private static final int TEAM_SPALTE_NAME_BREITE = 6000;
 	public static final int TEAM_B_SPALTE = TEAM_A_SPALTE + 1;
@@ -538,6 +544,9 @@ public abstract class SchweizerAbstractSpielrundeSheet extends SheetRunner imple
 		headerValueZeile2.setValue(I18n.get("schweizer.spielrunde.spalte.ergebnis")).spaltePlus(1).setEndPosMergeSpaltePlus(1);
 		getSheetHelper().setStringValueInCell(headerValueZeile2);
 
+		AnwurfSpalte.kopfUndBreite(getSheetHelper(), getXSpreadSheet(), ANWURF_SPALTE, ERSTE_HEADER_ZEILE, headerColor,
+				getKonfigurationSheet().isAnwurfAuslosen());
+
 		rundenStartzeitFeld();
 	}
 
@@ -557,10 +566,10 @@ public abstract class SchweizerAbstractSpielrundeSheet extends SheetRunner imple
 		processBoxinfo("processbox.formatiere.daten");
 
 		XSpreadsheet sheet = getXSpreadSheet();
-		Position datenStart = Position.from(TEAM_A_SPALTE, ERSTE_DATEN_ZEILE);
+		Position datenStart = Position.from(ANWURF_SPALTE, ERSTE_DATEN_ZEILE);
 		Position datenEnd = letztePositionRechtsUnten();
 
-		// komplett mit normal gitter
+		// komplett mit normal gitter (Anwurf, A, B, Erg)
 		RangePosition datenRangeInclErg = RangePosition.from(datenStart, datenEnd);
 		TableBorder2 border = BorderFactory.from().allThin().toBorder();
 		getSheetHelper().setPropertyInRange(sheet, datenRangeInclErg, TABLE_BORDER2, border);
@@ -571,15 +580,20 @@ public abstract class SchweizerAbstractSpielrundeSheet extends SheetRunner imple
 				.getSpielRundeHintergrundFarbeUnGeradeStyle();
 
 		// Zebra-Farbe: Team-A- und Team-B-Spalten
-		RangePosition datenRangeSpielpaarungen = RangePosition.from(datenRangeInclErg).endeSpalte(TEAM_B_SPALTE);
+		RangePosition datenRangeSpielpaarungen = RangePosition.from(datenRangeInclErg).startSpalte(TEAM_A_SPALTE)
+				.endeSpalte(TEAM_B_SPALTE);
 		spielrundeHelper.formatiereGeradeUngradeSpielpaarungen(this, datenRangeSpielpaarungen, geradeColor,
 				unGeradeColor);
 
-		// Alle Spalten (A, B, Erg) zentrieren
+		// Alle Spalten (Anwurf, A, B, Erg) zentrieren
 		getSheetHelper().setPropertyInRange(sheet, datenRangeInclErg, HORI_JUSTIFY, CellHoriJustify.CENTER);
 		getSheetHelper().setPropertyInRange(sheet, datenRangeInclErg, VERT_JUSTIFY, CellVertJustify2.CENTER);
 
-		RangePosition abSpalten = RangePosition.from(datenRangeInclErg).endeSpalte(TEAM_B_SPALTE);
+		AnwurfSpalte.datenFormatieren(getSheetHelper(), sheet,
+				RangePosition.from(datenRangeInclErg).endeSpalte(ANWURF_SPALTE));
+
+		RangePosition abSpalten = RangePosition.from(datenRangeInclErg).startSpalte(TEAM_A_SPALTE)
+				.endeSpalte(TEAM_B_SPALTE);
 		if (getKonfigurationSheet().getSpielplanTeamAnzeige() != TeamAnzeige.NR) {
 			// Namens-Modus: Font 12, an Zellgröße anpassen
 			getSheetHelper().setPropertyInRange(sheet, abSpalten, CHAR_HEIGHT, 12);
@@ -679,13 +693,13 @@ public abstract class SchweizerAbstractSpielrundeSheet extends SheetRunner imple
 		getSheetHelper().setPropertyInRange(sheet, headerUntenRange, TABLE_BORDER2,
 				BorderFactory.from().boldLn().forBottom().toBorder());
 
-		// BAHN_NR_SPALTE ist vertikal über ERSTE_HEADER_ZEILE+ZWEITE_HEADER_ZEILE gemerged
-		// (rotierte "Bahn/Nr"-Beschriftung, siehe SpielrundeHelper.datenErsteSpalte). Fuer
-		// gemergte Zellen wird die untere Rand-Linie beim Rendern von der ANKER-Zelle (erste
-		// Zeile des Merge) bestimmt, nicht von der oben gesetzten zweiten Zeile — sonst fehlt die
-		// dicke Linie unter "Nr" visuell, obwohl das Property-Objekt korrekt gesetzt ist.
+		// BAHN_NR_SPALTE und ANWURF_SPALTE sind vertikal über ERSTE_HEADER_ZEILE+ZWEITE_HEADER_ZEILE
+		// gemerged (rotierte "Bahn/Nr"-Beschriftung, siehe SpielrundeHelper.datenErsteSpalte, bzw.
+		// AnwurfSpalte). Fuer gemergte Zellen wird die untere Rand-Linie beim Rendern von der
+		// ANKER-Zelle (erste Zeile des Merge) bestimmt, nicht von der oben gesetzten zweiten Zeile —
+		// sonst fehlt die dicke Linie unter "Nr" visuell, obwohl das Property-Objekt korrekt gesetzt ist.
 		RangePosition bahnNrHeaderAnker = RangePosition.from(BAHN_NR_SPALTE, ERSTE_HEADER_ZEILE,
-				BAHN_NR_SPALTE, ERSTE_HEADER_ZEILE);
+				ANWURF_SPALTE, ERSTE_HEADER_ZEILE);
 		getSheetHelper().setPropertyInRange(sheet, bahnNrHeaderAnker, TABLE_BORDER2,
 				BorderFactory.from().boldLn().forBottom().toBorder());
 	}
@@ -825,11 +839,14 @@ public abstract class SchweizerAbstractSpielrundeSheet extends SheetRunner imple
 
 		int freispielPlus = getKonfigurationSheet().getFreispielPunktePlus();
 		int freispielMinus = getKonfigurationSheet().getFreispielPunkteMinus();
+		List<String> anwurf = AnwurfSpalte.wuerfle(paarungen, getKonfigurationSheet().isAnwurfAuslosen());
 		RangeData rangeData = new RangeData();
 
-		for (TeamPaarung teamPaarung : paarungen) {
+		for (int i = 0; i < paarungen.size(); i++) {
 			SheetRunner.testDoCancelTask();
+			TeamPaarung teamPaarung = paarungen.get(i);
 			RowData row = rangeData.addNewRow();
+			row.add(new CellData(anwurf.get(i))); // Anwurf „A“/„B“, leer beim Freilos oder ohne Auslosung
 			row.add(new CellData("")); // Team A folgt per Formel (teamFormelnSchreiben)
 			row.add(new CellData("")); // Team B bzw. leer = Freilos
 			if (!teamPaarung.hasB()) {
@@ -839,7 +856,7 @@ public abstract class SchweizerAbstractSpielrundeSheet extends SheetRunner imple
 			}
 		}
 
-		Position startPos = Position.from(TEAM_A_SPALTE, ERSTE_DATEN_ZEILE);
+		Position startPos = Position.from(ANWURF_SPALTE, ERSTE_DATEN_ZEILE);
 		RangeHelper.from(this, rangeData.getRangePosition(startPos)).setDataInRange(rangeData);
 		teamFormelnSchreiben(paarungen);
 		durchgangInfoSpaltenSchreiben(paarungen);

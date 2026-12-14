@@ -34,6 +34,20 @@ class LiveUebertragungsDatenTest {
     }
 
     @Test
+    void uebertraegtDenAnwurf() {
+        List<LiveMatchDto> matches = LiveUebertragungsDaten.matches(
+                new LiveRunde(1, List.of(LivePartie.teams(1, 2, null, null, null, null).mitAnwurf(" B "))), ONLINE_IDS);
+
+        assertThat(matches).containsExactly(
+                new LiveMatchDto(List.of("r1"), List.of("r2"), null, null, null, null, 1, 2, "B"));
+    }
+
+    @Test
+    void leererAnwurfZaehltAlsKeiner() {
+        assertThat(LivePartie.teams(1, 2, null, null, null, null).mitAnwurf("").anwurf()).isNull();
+    }
+
+    @Test
     void freilosHatLeeresTeamB() {
         List<LiveMatchDto> matches = LiveUebertragungsDaten.matches(
                 new LiveRunde(1, List.of(LivePartie.freilos(3, null, null))), ONLINE_IDS);

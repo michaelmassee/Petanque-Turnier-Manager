@@ -33,6 +33,15 @@ public class SchweizerTurnierTestDaten19TeamsUITest extends BaseCalcUITest {
 	private static final int ANZ_RUNDEN   = 3;
 	private static final int PAARUNGEN_PRO_RUNDE = ANZ_TEAMS / 2; // 9
 	private static final int ZEILEN_PRO_RUNDE    = (ANZ_TEAMS + 1) / 2; // 10 (9 Paarungen + 1 Freilos)
+	/** Spalten relativ zum gelesenen Bereich, der bei der Bahn-Spalte beginnt. */
+	private static final int TEAM_A = SchweizerAbstractSpielrundeSheet.TEAM_A_SPALTE
+			- SchweizerAbstractSpielrundeSheet.BAHN_NR_SPALTE;
+	private static final int TEAM_B = SchweizerAbstractSpielrundeSheet.TEAM_B_SPALTE
+			- SchweizerAbstractSpielrundeSheet.BAHN_NR_SPALTE;
+	private static final int ERG_A = SchweizerAbstractSpielrundeSheet.ERG_TEAM_A_SPALTE
+			- SchweizerAbstractSpielrundeSheet.BAHN_NR_SPALTE;
+	private static final int ERG_B = SchweizerAbstractSpielrundeSheet.ERG_TEAM_B_SPALTE
+			- SchweizerAbstractSpielrundeSheet.BAHN_NR_SPALTE;
 
 	private SchweizerTurnierTestDaten testDaten;
 
@@ -84,19 +93,19 @@ public class SchweizerTurnierTestDaten19TeamsUITest extends BaseCalcUITest {
 
 			// Bahn-Spalte (Index 0 in diesem Range): bei SpielrundeSpielbahn.R muss eine Zahl stehen
 			// (Ausnahme: Freilos-Zeile hat keine Bahn)
-			String teamAName = row.size() > 1 ? row.get(1).getStringVal() : "";
+			String teamAName = row.size() > TEAM_A ? row.get(TEAM_A).getStringVal() : "";
 			assertThat(teamAName).as("Runde %d, Zeile %d: Team A Name darf nicht leer sein", runde, i + 1)
 					.isNotEmpty();
 
-			String teamBName = row.size() > 2 ? row.get(2).getStringVal() : "";
+			String teamBName = row.size() > TEAM_B ? row.get(TEAM_B).getStringVal() : "";
 
 			if (teamBName == null || teamBName.isBlank()) {
 				// Freilos-Zeile
 				freilosZaehler++;
 			} else {
 				// Normale Paarung: Ergebnis muss eingetragen sein
-				int ergA = row.size() > 3 ? row.get(3).getIntVal(0) : 0;
-				int ergB = row.size() > 4 ? row.get(4).getIntVal(0) : 0;
+				int ergA = row.size() > ERG_A ? row.get(ERG_A).getIntVal(0) : 0;
+				int ergB = row.size() > ERG_B ? row.get(ERG_B).getIntVal(0) : 0;
 				assertThat(ergA + ergB)
 						.as("Runde %d, Zeile %d: Ergebnis muss eingetragen sein", runde, i + 1)
 						.isGreaterThan(0);

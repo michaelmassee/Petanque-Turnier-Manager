@@ -99,6 +99,9 @@ public abstract class BasePropertiesSpalte implements IPropertiesSpalte {
 	public static final String KONFIG_PROP_PTMONLINE_ERSTEINSTELLUNGEN_ABGEFRAGT = "PTM-Online Ersteinstellungen abgefragt";
 
 	// Export
+	/** Anwurf je Teambegegnung beim Erzeugen einer Spielrunde auswürfeln (Default {@code false}). */
+	public static final String KONFIG_PROP_ANWURF_AUSLOSEN = "Anwurf auslosen";
+
 	public static final String KONFIG_PROP_MELDELISTE_EXPORTIEREN = "Meldeliste exportieren";
 	public static final String KONFIG_PROP_SPIELRUNDEN_EXPORTIEREN = "Spielrunden exportieren";
 	public static final String KONFIG_PROP_TEILNEHMERLISTE_EXPORTIEREN = "Teilnehmerliste exportieren";
@@ -321,6 +324,28 @@ public abstract class BasePropertiesSpalte implements IPropertiesSpalte {
 				.setDescription("config.desc.ptmonline.sync.blatt")
 				.setShortDescription("config.label.ptmonline.sync.blatt")
 				.inDialog(Dialoggruppe.PTM_ONLINE));
+	}
+
+	/**
+	 * Fügt den Schalter {@link #KONFIG_PROP_ANWURF_AUSLOSEN} hinzu (Default {@code false}). Aufzurufen von jedem
+	 * System, dessen Spielrunden eine Anwurf-Spalte haben.
+	 *
+	 * @param KONFIG_PROPERTIES Property-Liste des jeweiligen Systems
+	 */
+	protected static void addAnwurfAuslosenProp(List<ConfigProperty<?>> KONFIG_PROPERTIES) {
+		KONFIG_PROPERTIES.add(ConfigProperty.<Boolean>from(ConfigPropertyType.BOOLEAN, KONFIG_PROP_ANWURF_AUSLOSEN)
+				.setDefaultVal(false)
+				.setDescription("config.desc.anwurf.auslosen")
+				.setShortDescription("config.label.anwurf.auslosen"));
+	}
+
+	/** @return {@code true}, wenn beim Erzeugen einer Spielrunde der Anwurf je Begegnung ausgewürfelt wird */
+	public boolean isAnwurfAuslosen() {
+		return Boolean.TRUE.equals(readBooleanProperty(KONFIG_PROP_ANWURF_AUSLOSEN));
+	}
+
+	public void setAnwurfAuslosen(boolean auslosen) {
+		setStringProperty(KONFIG_PROP_ANWURF_AUSLOSEN, StringTools.booleanToString(auslosen));
 	}
 
 	/** Feldbreite in Pixel für die Sperrliste, Platz für z.&nbsp;B. „4, 11, 20-22, 30-35“. */

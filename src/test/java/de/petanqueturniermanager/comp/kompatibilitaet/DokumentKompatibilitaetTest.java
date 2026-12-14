@@ -110,10 +110,19 @@ class DokumentKompatibilitaetTest {
 	}
 
 	@Test
-	void meleeStatusZeilenSindDerLetzteUndMigrierbareSchritt() {
+	void meleeStatusZeilenSindMigrierbar() {
+		assertThat(DokumentKompatibilitaet.SCHRITTE).filteredOn(MeleeAnmeldungStatusZeilenEinfuegen.class::isInstance)
+				.singleElement().satisfies(schritt -> {
+					assertThat(schritt.abVersion()).isEqualTo("5.40.53");
+					assertThat(schritt.istMigrierbar()).isTrue();
+				});
+	}
+
+	@Test
+	void anwurfSpalteIstDerLetzteUndMigrierbareSchritt() {
 		assertThat(DokumentKompatibilitaet.SCHRITTE).last().satisfies(schritt -> {
-			assertThat(schritt).isInstanceOf(MeleeAnmeldungStatusZeilenEinfuegen.class);
-			assertThat(schritt.abVersion()).isEqualTo("5.40.53");
+			assertThat(schritt).isInstanceOf(SchweizerAnwurfSpalteEinfuegen.class);
+			assertThat(schritt.abVersion()).isEqualTo("5.40.56");
 			assertThat(schritt.istMigrierbar()).isTrue();
 		});
 	}

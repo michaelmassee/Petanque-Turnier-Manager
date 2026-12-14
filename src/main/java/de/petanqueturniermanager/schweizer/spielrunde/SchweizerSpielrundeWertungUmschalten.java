@@ -34,6 +34,17 @@ public class SchweizerSpielrundeWertungUmschalten extends AbstractSpielrundeWert
 		return SheetMetadataHelper.SCHLUESSEL_SCHWEIZER_SPIELRUNDE_PREFIX;
 	}
 
+	/** Vor Team A steht die Anwurf-Spalte; Titel und belegte Datenspalte liegen über bzw. in Team A. */
+	@Override
+	protected int belegteDatenSpalte() {
+		return SchweizerAbstractSpielrundeSheet.TEAM_A_SPALTE;
+	}
+
+	@Override
+	protected int titelSpalte() {
+		return SchweizerAbstractSpielrundeSheet.TEAM_A_SPALTE;
+	}
+
 	@Override
 	protected int letzteTabellenSpalte() {
 		return konfigurationSheet.isZeitplanAktiv() ? SchweizerAbstractSpielrundeSheet.ZEIT_SPALTE
