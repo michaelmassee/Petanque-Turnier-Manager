@@ -109,10 +109,10 @@ public class FormuleXTurnierTestDatenUITest extends BaseCalcUITest {
 		XSpreadsheet sheet = sheetHlp.findByName(sheetName);
 		assertThat(sheet).as("Spielrunde-Sheet '%s' muss existieren", sheetName).isNotNull();
 
-		// 39 Teams → 19 Paarungen + 1 Freilos = 20 Zeilen, Spalten 0..6 (Bahn, NrA, NrB, ErgA, ErgB, ...).
+		// 39 Teams → 19 Paarungen + 1 Freilos = 20 Zeilen, Spalten Bahn bis Fehler (Bahn, Anwurf, NrA, NrB, ErgA, ErgB, ...).
 		RangePosition spielrundenRange = RangePosition.from(
-				0, FormuleXAbstractSpielrundeSheet.ERSTE_DATEN_ZEILE,
-				6, FormuleXAbstractSpielrundeSheet.ERSTE_DATEN_ZEILE + 19);
+				FormuleXAbstractSpielrundeSheet.BAHN_NR_SPALTE, FormuleXAbstractSpielrundeSheet.ERSTE_DATEN_ZEILE,
+				FormuleXAbstractSpielrundeSheet.FEHLER_SPALTE, FormuleXAbstractSpielrundeSheet.ERSTE_DATEN_ZEILE + 19);
 
 		// writeToJson(referenzDatei, spielrundenRange, sheet, wkingSpreadsheet.getWorkingSpreadsheetDocument());
 

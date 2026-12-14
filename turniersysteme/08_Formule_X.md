@@ -296,6 +296,12 @@ Runde. Ein zweiter Aufruf nimmt die Runde wieder in die Wertung auf.
 Technisch: blattgebundener Named Range `__PTM_NICHT_GEWERTET_<Rundenschlüssel>` (`RundenWertungHelper`); Kennzeichnung im Blatt über `NichtGewertetFormatHelper` (Regel wird allen vorhandenen Regeln vorangestellt, da bei LO das erste passende Format gewinnt).
 
 ---
+# Anwurf auslosen (PTM)
+
+Optional würfelt PTM beim Erzeugen einer Runde je Begegnung aus, welches Team die erste Aufnahme hat (Spalte „●“
+direkt vor Team A mit „A“/„B“). Regeln und Darstellung: [`ANWURF.md`](ANWURF.md).
+
+---
 # 8.4 Optionales Zeitplan-Feature: Rundenzeitplanung mit Durchgang-Aufteilung
 
 Reichen die verfügbaren Bahnen nicht für alle Paarungen einer Runde, kann PTM die Runde

@@ -230,15 +230,6 @@ public class SchweizerKonfigurationSheet extends BaseKonfigurationSheet
 		propertiesSpalte.setZeitplanAktiv(aktiv);
 	}
 
-	/** @return {@code true}, wenn beim Erzeugen einer Spielrunde der Anwurf je Begegnung ausgewürfelt wird */
-	public boolean isAnwurfAuslosen() {
-		return propertiesSpalte.isAnwurfAuslosen();
-	}
-
-	public void setAnwurfAuslosen(boolean auslosen) {
-		propertiesSpalte.setAnwurfAuslosen(auslosen);
-	}
-
 	@Override
 	public int getAnzahlBahnen() {
 		return propertiesSpalte.getAnzahlBahnen();

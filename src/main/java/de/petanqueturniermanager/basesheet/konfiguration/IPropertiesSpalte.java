@@ -133,4 +133,22 @@ public interface IPropertiesSpalte {
 		return MeleeAnmeldungModus.EINFACH;
 	}
 
+	/**
+	 * Ob beim Erzeugen einer Spielrunde der Anwurf je Begegnung ausgewürfelt wird. Default {@code false}; Systeme mit
+	 * Anwurf-Spalte registrieren die Property, siehe
+	 * {@code BasePropertiesSpalte#addAnwurfAuslosenProp(java.util.List)}.
+	 */
+	default boolean isAnwurfAuslosen() {
+		return false;
+	}
+
+	/**
+	 * Schaltet „Anwurf auslosen“ ein oder aus.
+	 *
+	 * @throws UnsupportedOperationException bei Systemen ohne Anwurf-Spalte
+	 */
+	default void setAnwurfAuslosen(boolean auslosen) {
+		throw new UnsupportedOperationException("Turniersystem ohne Anwurf-Spalte");
+	}
+
 }

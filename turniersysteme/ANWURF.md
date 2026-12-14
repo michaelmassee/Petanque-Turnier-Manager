@@ -40,16 +40,26 @@ WhatsApp-Bild zeigen sie, weil sie das Blatt lesen.
 |---|---|
 | Schweizer | umgesetzt (5.40.56) |
 | Maastrichter (Vorrunden) | umgesetzt (5.40.56, gleiche Spielrunden-Basis wie Schweizer) |
+| Formule X | umgesetzt (5.40.56) |
+| Supermêlée | umgesetzt (5.40.56); Spalte vor Spieler A1, kein Freilos |
+| Liga | bewusst ohne Anwurf (Heim/Gast, Spieltage über die Saison) |
 | übrige Systeme | offen |
 
 ## Technik
 
 - `algorithmen/common/Anwurf` würfelt, `basesheet/spielrunde/AnwurfSpalte` schreibt Kopf, Breite, Sichtbarkeit und
-  liefert die Werte je Paarung. Property `Anwurf auslosen` in `BasePropertiesSpalte.addAnwurfAuslosenProp`.
-- Schweizer/Maastrichter: `SchweizerAbstractSpielrundeSheet.ANWURF_SPALTE` (1), alle folgenden Spalten um eins
-  verschoben. Migration `SchweizerAnwurfSpalteEinfuegen` (ab 5.40.56) fügt die Spalte in bestehenden Spielrunden
-  und Vorrunden ein (ausgeblendet, idempotent über den Kopf `●`).
+  liefert die Werte je Paarung. Property `Anwurf auslosen` in `BasePropertiesSpalte.addAnwurfAuslosenProp`,
+  Zugriff über `IPropertiesSpalte`/`BaseKonfigurationSheet.isAnwurfAuslosen()`.
+- Spalte 1 (`ANWURF_SPALTE`) in `SchweizerAbstractSpielrundeSheet`, `FormuleXAbstractSpielrundeSheet` und
+  `SpielrundeSheetKonstanten` (Supermêlée); alle folgenden Spalten um eins verschoben.
+- Migration `AnwurfSpalteEinfuegen` (ab 5.40.56) fügt die Spalte in bestehenden Rundenblättern aller vier Systeme ein
+  (ausgeblendet, idempotent über den Kopf `●`). Calc zieht dabei keine festen Spaltennummern in `ADDRESS(…)` mit:
+  Die Migration erhöht sie in den Fehlerregeln der Ergebniszellen (`ADDRESS(ROW();n)`) und schreibt die
+  Supermêlée-Plus-/Minus-Formeln neu. Neue Blätter verwenden dort `COLUMN($X$1)`-Bezüge
+  (`SpielrundeHelper.formatiereErgebnissRange`, `VertikaleErgebnisFormeln`) – keine festen Spaltennummern mehr in
+  Formeln von Spielrunden schreiben.
 - Die Anwurf-Spalte ist keine Eingabe und gehört nicht in die Ranglisten-Signatur (`SignaturQuellen`).
 - „Spielrunde werten / nicht werten“: Titel und belegte Datenspalte liegen über bzw. in Team A
-  (`titelSpalte()`/`belegteDatenSpalte()` in den Schweizer-/Maastrichter-Unterklassen).
-- Live-Sync: `TeamSpielrundenLeser.Layout` mit Anwurf-Spalte → `LivePartie.anwurf` → `LiveMatchDto.anwurf`.
+  (`titelSpalte()`/`belegteDatenSpalte()` in den Unterklassen von `AbstractSpielrundeWertungUmschalten`).
+- Live-Sync: `TeamSpielrundenLeser.Layout` bzw. `SupermeleeLiveQuelle` lesen die Anwurf-Spalte →
+  `LivePartie.anwurf` → `LiveMatchDto.anwurf`.

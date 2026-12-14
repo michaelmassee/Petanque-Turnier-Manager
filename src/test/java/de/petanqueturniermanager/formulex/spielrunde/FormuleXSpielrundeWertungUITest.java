@@ -79,7 +79,7 @@ class FormuleXSpielrundeWertungUITest extends BaseCalcUITest {
 	}
 
 	private static String titel(XSpreadsheet sheet) throws Exception {
-		return Lo.qi(XText.class, sheet.getCellByPosition(1, 0)).getString();
+		return Lo.qi(XText.class, sheet.getCellByPosition(FormuleXAbstractSpielrundeSheet.TEAM_A_SPALTE, 0)).getString();
 	}
 
 	private int summeSiege() throws Exception {

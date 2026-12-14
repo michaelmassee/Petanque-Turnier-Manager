@@ -41,7 +41,7 @@ public final class DokumentKompatibilitaet {
 	 * neuer ist als seine Version – mehrere nacheinander, aufsteigend nach Version.
 	 */
 	static final List<DokumentMigration> SCHRITTE = List.of(new TeamUuidUmstellung(), new AnzahlBahnenUmbenennung(),
-			new MeleeAnmeldungStatusZeilenEinfuegen(), new SchweizerAnwurfSpalteEinfuegen());
+			new MeleeAnmeldungStatusZeilenEinfuegen(), new AnwurfSpalteEinfuegen());
 
 	/** Ergebnis der Prüfung. */
 	public enum Status {

@@ -14,6 +14,7 @@ import de.petanqueturniermanager.basesheet.meldeliste.TeilnehmerListeSortModus;
 import de.petanqueturniermanager.formulex.konfiguration.FormuleXPropertiesSpalte;
 import de.petanqueturniermanager.formulex.spielrunde.FormuleXAbstractSpielrundeSheet;
 import de.petanqueturniermanager.schweizer.spielrunde.SchweizerAbstractSpielrundeSheet;
+import de.petanqueturniermanager.supermelee.spielrunde.SpielrundeSheetKonstanten;
 import de.petanqueturniermanager.schweizer.konfiguration.SchweizerPropertiesSpalte;
 import de.petanqueturniermanager.helper.DocumentPropertiesHelper;
 import de.petanqueturniermanager.helper.sheet.SheetMetadataHelper;
@@ -75,10 +76,13 @@ public final class SignaturQuellen {
 
     // ── Supermelee Spielrunde ─────────────────────────────────────────────
     // Nur Eingaben (alles Werte, exakt wie SpielrundeSheet_Update.ergebnisseEinlesen() liest):
-    // ERSTE_SPALTE_ERGEBNISSE(7)+(8) = eingetragene Ergebnisse,
-    // ERSTE_SPIELERNR_SPALTE(11)..(16) = Spieler-Zuordnung.
-    // VERT_ERGEBNISSE_PLUS(19)/MINUS(20) sind Formel-Aggregate → raus (Recalc-Flapping).
-    private static final Set<Integer> SUPERMELEE_SPIELRUNDE_SPALTEN = Set.of(7, 8, 11, 12, 13, 14, 15, 16);
+    // ERSTE_SPALTE_ERGEBNISSE + 0/1 = eingetragene Ergebnisse, ERSTE_SPIELERNR_SPALTE + 0..5 = Spieler-Zuordnung.
+    // Die vertikalen Plus-/Minus-Spalten sind Formel-Aggregate → raus (Recalc-Flapping), ebenso der Anwurf.
+    private static final Set<Integer> SUPERMELEE_SPIELRUNDE_SPALTEN = Set.of(
+            SpielrundeSheetKonstanten.ERSTE_SPALTE_ERGEBNISSE, SpielrundeSheetKonstanten.ERSTE_SPALTE_ERGEBNISSE + 1,
+            SpielrundeSheetKonstanten.ERSTE_SPIELERNR_SPALTE, SpielrundeSheetKonstanten.ERSTE_SPIELERNR_SPALTE + 1,
+            SpielrundeSheetKonstanten.ERSTE_SPIELERNR_SPALTE + 2, SpielrundeSheetKonstanten.ERSTE_SPIELERNR_SPALTE + 3,
+            SpielrundeSheetKonstanten.ERSTE_SPIELERNR_SPALTE + 4, SpielrundeSheetKonstanten.ERSTE_SPIELERNR_SPALTE + 5);
     private static final int SUPERMELEE_SPIELRUNDE_ERSTE_DATEN_ZEILE = 2;
     private static final int SUPERMELEE_SPIELRUNDE_MAX_ZEILEN = 1000;
 

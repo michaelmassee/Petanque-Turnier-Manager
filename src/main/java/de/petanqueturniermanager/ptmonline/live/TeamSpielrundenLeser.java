@@ -14,29 +14,14 @@ import de.petanqueturniermanager.comp.WorkingSpreadsheet;
 import de.petanqueturniermanager.exception.GenerateException;
 
 /**
- * Liest Spielrunden im Team-Layout „Bahn | (Anwurf) | Team A | Team B | Ergebnis A | Ergebnis B“ (Schweizer,
+ * Liest Spielrunden im Team-Layout „Bahn | Anwurf | Team A | Team B | Ergebnis A | Ergebnis B“ (Schweizer,
  * Formule X, Maastrichter-Vorrunden): ein Blatt je Runde, eine Partie je Zeile, Team B leer = Freilos. Gelesen wird
  * ab Runde 1, bis ein Rundenblatt fehlt.
  */
 final class TeamSpielrundenLeser {
 
-    /**
-     * Spalten des Rundenblatts.
-     *
-     * @param anwurf Spalte mit dem Anwurf „A“/„B“, {@link #KEIN_ANWURF} bei Layouts ohne Anwurf-Spalte
-     */
+    /** Spalten des Rundenblatts; {@code anwurf} enthält „A“/„B“ bzw. ist leer. */
     record Layout(int bahn, int anwurf, int teamA, int teamB, int ergebnisA, int ergebnisB) {
-
-        static final int KEIN_ANWURF = -1;
-
-        /** „Bahn | Team A | Team B | Ergebnis A | Ergebnis B“ ohne Anwurf-Spalte (Formule X). */
-        static Layout ohneAnwurf(int bahn) {
-            return new Layout(bahn, KEIN_ANWURF, bahn + 1, bahn + 2, bahn + 3, bahn + 4);
-        }
-
-        boolean mitAnwurf() {
-            return anwurf != KEIN_ANWURF;
-        }
     }
 
     private final WorkingSpreadsheet ws;
@@ -93,7 +78,7 @@ final class TeamSpielrundenLeser {
             partien.add(teamB <= 0 ? LivePartie.freilos(teamA, punkteA, punkteB, bahn, null)
                     : LivePartie.teams(teamA, teamB, punkteA, punkteB, bahn, null)
                             .mitErgebnisOrt(ergebnisOrt.apply(zeile))
-                            .mitAnwurf(layout.mitAnwurf() ? zellen.text(layout.anwurf(), zeile) : null));
+                            .mitAnwurf(zellen.text(layout.anwurf(), zeile)));
         }
         return partien;
     }

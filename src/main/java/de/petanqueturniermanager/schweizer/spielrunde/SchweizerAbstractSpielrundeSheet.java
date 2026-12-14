@@ -104,7 +104,7 @@ public abstract class SchweizerAbstractSpielrundeSheet extends SheetRunner imple
 	public static final int BAHN_NR_SPALTE = 0;
 	/**
 	 * Anwurf „A“/„B“ je Begegnung ({@link AnwurfSpalte}). Gehört seit 5.40.56 fest zum Layout, bei ausgeschaltetem
-	 * „Anwurf auslosen“ leer und ausgeblendet; ältere Blätter stellt {@code SchweizerAnwurfSpalteEinfuegen} um.
+	 * „Anwurf auslosen“ leer und ausgeblendet; ältere Blätter stellt {@code AnwurfSpalteEinfuegen} um.
 	 */
 	public static final int ANWURF_SPALTE = BAHN_NR_SPALTE + 1;
 	public static final int TEAM_A_SPALTE = ANWURF_SPALTE + 1;

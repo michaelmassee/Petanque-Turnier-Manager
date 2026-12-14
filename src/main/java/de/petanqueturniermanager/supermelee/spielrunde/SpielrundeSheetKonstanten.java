@@ -23,11 +23,16 @@ public interface SpielrundeSheetKonstanten {
 	int ERSTE_HEADER_ZEILE = ERSTE_DATEN_ZEILE - 2;
 	int ZWEITE_HEADER_ZEILE = ERSTE_HEADER_ZEILE + 1;
 
-	int ERSTE_SPALTE_RUNDESPIELPLAN = 1; // spalte B
-	int NUMMER_SPALTE_RUNDESPIELPLAN = ERSTE_SPALTE_RUNDESPIELPLAN - 1; // spalte A
+	int NUMMER_SPALTE_RUNDESPIELPLAN = 0; // spalte A
+	/**
+	 * Anwurf „A“/„B“ je Begegnung ({@code AnwurfSpalte}). Gehört seit 5.40.56 fest zum Layout, bei ausgeschaltetem
+	 * „Anwurf auslosen“ leer und ausgeblendet; ältere Blätter stellt {@code AnwurfSpalteEinfuegen} um.
+	 */
+	int ANWURF_SPALTE = NUMMER_SPALTE_RUNDESPIELPLAN + 1; // spalte B
+	int ERSTE_SPALTE_RUNDESPIELPLAN = ANWURF_SPALTE + 1; // spalte C
 	int ERSTE_SPALTE_ERGEBNISSE = ERSTE_SPALTE_RUNDESPIELPLAN + 6;
 	int EINGABE_VALIDIERUNG_SPALTE = ERSTE_SPALTE_ERGEBNISSE + 2;
-	int ERSTE_SPIELERNR_SPALTE = 11; // spalte L + 5 Spalten
+	int ERSTE_SPIELERNR_SPALTE = ERSTE_SPALTE_RUNDESPIELPLAN + 10; // spalte M + 5 Spalten
 	int PAARUNG_CNTR_SPALTE = ERSTE_SPIELERNR_SPALTE - 1;
 	int ERSTE_SPALTE_VERTIKALE_ERGEBNISSE = ERSTE_SPIELERNR_SPALTE + 7;
 	int SPALTE_VERTIKALE_ERGEBNISSE_PLUS = ERSTE_SPALTE_VERTIKALE_ERGEBNISSE + 1;

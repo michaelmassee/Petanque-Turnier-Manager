@@ -339,11 +339,12 @@ public abstract class BasePropertiesSpalte implements IPropertiesSpalte {
 				.setShortDescription("config.label.anwurf.auslosen"));
 	}
 
-	/** @return {@code true}, wenn beim Erzeugen einer Spielrunde der Anwurf je Begegnung ausgewürfelt wird */
+	@Override
 	public boolean isAnwurfAuslosen() {
 		return Boolean.TRUE.equals(readBooleanProperty(KONFIG_PROP_ANWURF_AUSLOSEN));
 	}
 
+	@Override
 	public void setAnwurfAuslosen(boolean auslosen) {
 		setStringProperty(KONFIG_PROP_ANWURF_AUSLOSEN, StringTools.booleanToString(auslosen));
 	}

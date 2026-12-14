@@ -121,7 +121,7 @@ class DokumentKompatibilitaetTest {
 	@Test
 	void anwurfSpalteIstDerLetzteUndMigrierbareSchritt() {
 		assertThat(DokumentKompatibilitaet.SCHRITTE).last().satisfies(schritt -> {
-			assertThat(schritt).isInstanceOf(SchweizerAnwurfSpalteEinfuegen.class);
+			assertThat(schritt).isInstanceOf(AnwurfSpalteEinfuegen.class);
 			assertThat(schritt.abVersion()).isEqualTo("5.40.56");
 			assertThat(schritt.istMigrierbar()).isTrue();
 		});

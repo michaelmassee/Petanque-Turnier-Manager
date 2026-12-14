@@ -291,6 +291,16 @@ public abstract class BaseKonfigurationSheet extends SheetRunner implements IPro
 		return getPropertiesSpalte().getMeleeAnmeldungModus();
 	}
 
+	@Override
+	public final boolean isAnwurfAuslosen() {
+		return getPropertiesSpalte().isAnwurfAuslosen();
+	}
+
+	@Override
+	public final void setAnwurfAuslosen(boolean auslosen) {
+		getPropertiesSpalte().setAnwurfAuslosen(auslosen);
+	}
+
 	/**
 	 * @return the propertiesSpalte
 	 */

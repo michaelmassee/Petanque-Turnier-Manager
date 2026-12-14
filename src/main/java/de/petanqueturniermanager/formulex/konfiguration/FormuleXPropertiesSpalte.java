@@ -118,6 +118,8 @@ public class FormuleXPropertiesSpalte extends TeamAnzeigePropertiesSpalte
                 .addAuswahl(TeamAnzeige.SPIELERNAMEN.name(), "Spielernamen")
                 .addAuswahl(TeamAnzeige.NAME.name(), "Teamname"));
 
+        addAnwurfAuslosenProp(KONFIG_PROPERTIES);
+
         KONFIG_PROPERTIES.add(ConfigProperty.from(ConfigPropertyType.INTEGER, KONFIG_PROP_FREISPIEL_PUNKTE_PLUS)
                 .setDefaultVal(DEFAULT_FREISPIEL_PUNKTE_PLUS).setDescription("config.desc.freispiel.punkte.plus"));
         KONFIG_PROPERTIES.add(ConfigProperty.from(ConfigPropertyType.INTEGER, KONFIG_PROP_FREISPIEL_PUNKTE_MINUS)

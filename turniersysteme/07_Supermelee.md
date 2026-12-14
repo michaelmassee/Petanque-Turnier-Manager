@@ -213,3 +213,9 @@ Das Supermêlée ist:
 - sozial und abwechslungsreich
 - fair in der Einzelwertung
 - ideal für Mannschaftsmischung und Vereinsabende
+
+---
+# Anwurf auslosen (PTM)
+
+Optional würfelt PTM beim Erzeugen einer Runde je Begegnung aus, welches Team die erste Aufnahme hat (Spalte „●“
+direkt vor Spieler A1 mit „A“/„B“). Regeln und Darstellung: [`ANWURF.md`](ANWURF.md).

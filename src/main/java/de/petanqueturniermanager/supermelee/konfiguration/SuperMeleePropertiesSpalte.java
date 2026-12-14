@@ -133,6 +133,7 @@ public class SuperMeleePropertiesSpalte extends BasePropertiesSpalte implements 
 				.addAuswahl(SpielrundeSpielbahn.R.name(), "Zufällig vergeben")
 				.inDialog(Dialoggruppe.BAHNEN));
 		addBahnVorratProps(KONFIG_PROPERTIES);
+		addAnwurfAuslosenProp(KONFIG_PROPERTIES);
 
 		// Jederzeit umstellbar, gilt ab der nächsten Spielrunde – auch bei einem verbundenen Online-Turnier mit
 		// Anmeldungen (Einzelspieler, siehe PtmOnlineFormationsSperre); die Online-Formation folgt dem Modus.

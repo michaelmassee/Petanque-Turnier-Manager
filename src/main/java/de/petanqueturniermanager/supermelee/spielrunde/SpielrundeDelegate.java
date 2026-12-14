@@ -26,6 +26,8 @@ import com.sun.star.table.CellVertJustify2;
 import com.sun.star.table.TableBorder2;
 import com.sun.star.util.CellProtection;
 
+import de.petanqueturniermanager.basesheet.spielrunde.AnwurfSpalte;
+import de.petanqueturniermanager.helper.sheet.rangedata.CellData;
 import de.petanqueturniermanager.SheetRunner;
 import de.petanqueturniermanager.algorithmen.supermelee.SuperMeleePaarungenV2;
 import de.petanqueturniermanager.basesheet.meldeliste.MeldeListeHelper;
@@ -291,6 +293,7 @@ class SpielrundeDelegate implements SpielrundeSheetKonstanten {
 		headerPaarungen(sheet.getXSpreadSheet(), meleeSpielRunde);
 		headerSpielerNr(sheet.getXSpreadSheet());
 		spielerNummerEinfuegen(meleeSpielRunde);
+		anwurfEinfuegen(meleeSpielRunde);
 		vertikaleErgbnisseFormulaEinfuegen(meleeSpielRunde);
 		datenErsteSpalte();
 		datenformatieren(sheet.getXSpreadSheet());
@@ -493,29 +496,20 @@ class SpielrundeDelegate implements SpielrundeSheetKonstanten {
 		}
 
 		int letzteZeile = (ERSTE_DATEN_ZEILE + (teams.size() * 3)) - 1;
-		String plusminusFormula = "IF(INDIRECT(ADDRESS(ROW();%d;4;1))>0;INDIRECT(ADDRESS(((ROW( )+3)/6)+2;IF(ISODD(ROUNDDOWN((ROW())/3)+2);%d;%d);4;1));\"\")";
-		String plusPunkteFormula = String.format(plusminusFormula,
-				ERSTE_SPALTE_VERTIKALE_ERGEBNISSE + 1,
-				ERSTE_SPALTE_ERGEBNISSE + 1,
-				ERSTE_SPALTE_ERGEBNISSE + 2);
 		//@formatter:off
 		StringCellValue plusSpalteFormula = StringCellValue.from(sheet.getXSpreadSheet())
 				.zeile(ERSTE_DATEN_ZEILE)
 				.spalte(SPALTE_VERTIKALE_ERGEBNISSE_PLUS)
-				.setValue(plusPunkteFormula)
+				.setValue(VertikaleErgebnisFormeln.pluspunkte())
 				.setFillAutoDown(letzteZeile);
 		//@formatter:on
 		sheet.getSheetHelper().setFormulaInCell(plusSpalteFormula);
 
-		String minusPunkteFormula = String.format(plusminusFormula,
-				ERSTE_SPALTE_VERTIKALE_ERGEBNISSE + 1,
-				ERSTE_SPALTE_ERGEBNISSE + 2,
-				ERSTE_SPALTE_ERGEBNISSE + 1);
 		//@formatter:off
 		StringCellValue minusSpalteFormula = StringCellValue.from(sheet.getXSpreadSheet())
 				.zeile(ERSTE_DATEN_ZEILE)
 				.spalte(SPALTE_VERTIKALE_ERGEBNISSE_MINUS)
-				.setValue(minusPunkteFormula)
+				.setValue(VertikaleErgebnisFormeln.minuspunkte())
 				.setFillAutoDown(letzteZeile);
 		//@formatter:on
 		sheet.getSheetHelper().setFormulaInCell(minusSpalteFormula);
@@ -662,6 +656,19 @@ class SpielrundeDelegate implements SpielrundeSheetKonstanten {
 				.operator(ConditionOperator.FORMULA).style(fehlerStyle).applyAndDoReset();
 	}
 
+	/** Anwurf je Begegnung als Block; ohne „Anwurf auslosen“ leer (es wird dann nicht gewürfelt). */
+	private void anwurfEinfuegen(MeleeSpielRunde spielRunde) throws GenerateException {
+		int anzahlBegegnungen = spielRunde.teams().size() / 2;
+		if (anzahlBegegnungen == 0) {
+			return;
+		}
+		RangeData anwurf = new RangeData();
+		AnwurfSpalte.wuerfle(anzahlBegegnungen, konfigurationSheet.isAnwurfAuslosen())
+				.forEach(kennung -> anwurf.addNewRow().add(new CellData(kennung)));
+		RangeHelper.from(sheet, anwurf.getRangePosition(Position.from(ANWURF_SPALTE, ERSTE_DATEN_ZEILE)))
+				.setDataInRange(anwurf);
+	}
+
 	private void verweisAufSpielerNamenEinfuegen(Position spielerNrPos, String formulaVerweis) throws GenerateException {
 		int anzSpaltenDiv = ERSTE_SPIELERNR_SPALTE - ERSTE_SPALTE_RUNDESPIELPLAN;
 
@@ -714,6 +721,9 @@ class SpielrundeDelegate implements SpielrundeSheetKonstanten {
 		Position ergebnis = Position.from(ERSTE_SPALTE_ERGEBNISSE, ERSTE_DATEN_ZEILE - 1);
 		headerVal.setValue(I18n.get("column.header.ergebnis")).setPos(ergebnis).setEndPosMerge(Position.from(ergebnis).spaltePlusEins());
 		sheet.getSheetHelper().setStringValueInCell(headerVal);
+
+		AnwurfSpalte.kopfUndBreite(sheet.getSheetHelper(), xsheet, ANWURF_SPALTE, ERSTE_HEADER_ZEILE, headerFarbe,
+				konfigurationSheet.isAnwurfAuslosen());
 
 		for (int i = 1; i <= 2; i++) {
 			XPropertySet xpropSet = sheet.getSheetHelper().setColumnWidth(xsheet, ergebnis, 1800);
@@ -774,7 +784,7 @@ class SpielrundeDelegate implements SpielrundeSheetKonstanten {
 	private void datenformatieren(XSpreadsheet xsheet) throws GenerateException {
 		sheet.processBoxinfo("processbox.formatiere.daten");
 
-		Position datenStartOhneNrSpalte = Position.from(ERSTE_SPALTE_RUNDESPIELPLAN, ERSTE_DATEN_ZEILE);
+		Position datenStartOhneNrSpalte = Position.from(ANWURF_SPALTE, ERSTE_DATEN_ZEILE);
 		Position datenEnd = letztePositionRechtsUnten();
 
 		RangePosition datenRangeErsteHaelfteOhneNummer = RangePosition.from(datenStartOhneNrSpalte,
@@ -791,12 +801,18 @@ class SpielrundeDelegate implements SpielrundeSheetKonstanten {
 			sheet.getSheetHelper().setRowProperty(xsheet, zeileCntr, HEIGHT, 800);
 		}
 
+		// Zebra-Farbe: Anwurf und Spieler A/B
 		RangePosition datenRangeSpielpaarungen = RangePosition.from(
-				Position.from(ERSTE_SPALTE_RUNDESPIELPLAN, ERSTE_DATEN_ZEILE),
+				Position.from(ANWURF_SPALTE, ERSTE_DATEN_ZEILE),
 				datenEnd.spalte(ERSTE_SPALTE_ERGEBNISSE - 1));
 		spielrundeHelper.formatiereGeradeUngradeSpielpaarungen(sheet, datenRangeSpielpaarungen,
 				konfigurationSheet.getSpielRundeHintergrundFarbeGeradeStyle(),
 				konfigurationSheet.getSpielRundeHintergrundFarbeUnGeradeStyle());
+		RangePosition anwurfRange = RangePosition.from(ANWURF_SPALTE, ERSTE_DATEN_ZEILE, ANWURF_SPALTE,
+				datenEnd.getZeile());
+		sheet.getSheetHelper().setPropertyInRange(xsheet, anwurfRange, HORI_JUSTIFY, CellHoriJustify.CENTER);
+		sheet.getSheetHelper().setPropertyInRange(xsheet, anwurfRange, VERT_JUSTIFY, CellVertJustify2.CENTER);
+		AnwurfSpalte.datenFormatieren(sheet.getSheetHelper(), xsheet, anwurfRange);
 
 		datenEnd = letztePositionRechtsUnten();
 		RangePosition ergbenissRange = RangePosition.from(Position.from(ERSTE_SPALTE_ERGEBNISSE, ERSTE_DATEN_ZEILE),

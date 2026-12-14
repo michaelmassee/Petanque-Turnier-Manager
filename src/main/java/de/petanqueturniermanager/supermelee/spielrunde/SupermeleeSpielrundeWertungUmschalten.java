@@ -56,6 +56,12 @@ public class SupermeleeSpielrundeWertungUmschalten extends AbstractSpielrundeWer
 		return SpielrundeSheetKonstanten.ERSTE_SPIELERNR_SPALTE;
 	}
 
+	/** Vor den Spielern steht die Anwurf-Spalte; der Titel liegt über Spieler A1. */
+	@Override
+	protected int titelSpalte() {
+		return SpielrundeSheetKonstanten.ERSTE_SPALTE_RUNDESPIELPLAN;
+	}
+
 	@Override
 	protected void ranglisteNeuAufbauen(String rundenSchluessel) throws GenerateException {
 		SpielTagNr spieltag = spieltagAusSchluessel(rundenSchluessel);

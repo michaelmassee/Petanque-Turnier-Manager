@@ -3,6 +3,7 @@
  */
 package de.petanqueturniermanager.ptmonline.live;
 
+import static de.petanqueturniermanager.supermelee.spielrunde.SpielrundeSheetKonstanten.ANWURF_SPALTE;
 import static de.petanqueturniermanager.supermelee.spielrunde.SpielrundeSheetKonstanten.ERSTE_DATEN_ZEILE;
 import static de.petanqueturniermanager.supermelee.spielrunde.SpielrundeSheetKonstanten.ERSTE_SPALTE_ERGEBNISSE;
 import static de.petanqueturniermanager.supermelee.spielrunde.SpielrundeSheetKonstanten.ERSTE_SPIELERNR_SPALTE;
@@ -88,7 +89,8 @@ final class SupermeleeLiveQuelle implements LiveStandQuelle {
             partien.add(new LivePartie(teamA, spieler(zellen, zeile, ERSTE_SPIELERNR_SPALTE + SPIELER_PRO_TEAM),
                     zellen.punkte(ERSTE_SPALTE_ERGEBNISSE, zeile), zellen.punkte(ERSTE_SPALTE_ERGEBNISSE + 1, zeile),
                     mitBahn ? zellen.text(NUMMER_SPALTE_RUNDESPIELPLAN, zeile) : null, null)
-                    .mitErgebnisOrt(ergebnisOrt.apply(zeile)));
+                    .mitErgebnisOrt(ergebnisOrt.apply(zeile))
+                    .mitAnwurf(zellen.text(ANWURF_SPALTE, zeile)));
         }
         return partien;
     }

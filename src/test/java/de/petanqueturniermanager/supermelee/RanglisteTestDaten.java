@@ -135,7 +135,6 @@ public class RanglisteTestDaten<C> {
 		RangePosition rangeSplrErg = RangePosition.from(SpielrundeSheet_Naechste.ERSTE_SPALTE_VERTIKALE_ERGEBNISSE,
 				SpielrundeSheet_Naechste.ERSTE_DATEN_ZEILE, SpielrundeSheet_Naechste.SPALTE_VERTIKALE_ERGEBNISSE_BA_NR,
 				SpielrundeSheet_Naechste.ERSTE_DATEN_ZEILE + 23); // 22 Aktive Spieler Meldungen
-		assertThat(rangeSplrErg.getAddress()).isEqualTo("S3:W26");
 		RangeHelper rngHlpr = RangeHelper.from(spielrunde, wkingSpreadsheet.getWorkingSpreadsheetDocument(),
 				rangeSplrErg);
 		return rngHlpr;

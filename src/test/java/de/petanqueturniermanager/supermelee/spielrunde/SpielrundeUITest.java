@@ -71,8 +71,9 @@ public class SpielrundeUITest extends BaseCalcUITest {
 		for (int runde = 1; runde < 5; runde++) { // 4 runden
 			rundeAuslosenUndErgebnisseEintragen(spielrundeSheetNaechste);
 			validateAnzSpielrundeInMeldeliste(runde, docPropHelper);
-			Position letztePositionRechtsUnten = spielrundeSheetNaechste.letztePositionRechtsUnten(); // I6
-			assertThat(letztePositionRechtsUnten.getAddress()).isEqualTo("I6");
+			Position letztePositionRechtsUnten = spielrundeSheetNaechste.letztePositionRechtsUnten();
+			assertThat(letztePositionRechtsUnten).as("Ergebnis B der letzten Begegnung (Zeile 6)")
+					.isEqualTo(Position.from(SpielrundeSheetKonstanten.ERSTE_SPALTE_ERGEBNISSE + 1, 5));
 		}
 
 		// die maximale anzahl an Spieltage die bei der neu auslosung eingelesen werden
@@ -96,7 +97,8 @@ public class SpielrundeUITest extends BaseCalcUITest {
 		spielrundeSheetNaechste.run(); // no thread
 
 		Position letztePositionRechtsUnten = spielrundeSheetNaechste.letztePositionRechtsUnten();
-		assertThat(letztePositionRechtsUnten.getAddress()).isEqualTo("I7");
+		assertThat(letztePositionRechtsUnten).as("Ergebnis B der letzten Begegnung (Zeile 7)")
+				.isEqualTo(Position.from(SpielrundeSheetKonstanten.ERSTE_SPALTE_ERGEBNISSE + 1, 6));
 
 		// paarungen einlesen
 		XSpreadsheet spielrunde1 = sheetHlp.findByName("1.1. Spielrunde");
@@ -154,7 +156,8 @@ public class SpielrundeUITest extends BaseCalcUITest {
 		spielrundeSheetNaechste.run(); // no thread 
 
 		Position letztePositionRechtsUnten = spielrundeSheetNaechste.letztePositionRechtsUnten();
-		assertThat(letztePositionRechtsUnten.getAddress()).isEqualTo("I7");
+		assertThat(letztePositionRechtsUnten).as("Ergebnis B der letzten Begegnung (Zeile 7)")
+				.isEqualTo(Position.from(SpielrundeSheetKonstanten.ERSTE_SPALTE_ERGEBNISSE + 1, 6));
 
 		// paarungen einlesen
 		XSpreadsheet spielrunde1 = sheetHlp.findByName("1.1. Spielrunde");

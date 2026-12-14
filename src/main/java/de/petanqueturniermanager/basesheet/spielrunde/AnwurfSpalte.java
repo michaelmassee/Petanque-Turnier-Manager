@@ -4,6 +4,7 @@
 package de.petanqueturniermanager.basesheet.spielrunde;
 
 import java.util.List;
+import java.util.stream.IntStream;
 
 import com.sun.star.awt.FontWeight;
 import com.sun.star.sheet.XSpreadsheet;
@@ -52,6 +53,16 @@ public final class AnwurfSpalte {
 	public static List<String> wuerfle(List<TeamPaarung> paarungen, boolean anwurfAuslosen) {
 		return paarungen.stream()
 				.map(paarung -> anwurfAuslosen && paarung.hasB() ? Anwurf.wuerfle().name() : "")
+				.toList();
+	}
+
+	/**
+	 * Würfelt für Begegnungen ohne Freilos (Supermêlée), sonst wie {@link #wuerfle(List, boolean)}.
+	 *
+	 * @return je Begegnung die Kennung „A“/„B“ bzw. ein leerer Text
+	 */
+	public static List<String> wuerfle(int anzahlBegegnungen, boolean anwurfAuslosen) {
+		return IntStream.range(0, anzahlBegegnungen).mapToObj(nr -> anwurfAuslosen ? Anwurf.wuerfle().name() : "")
 				.toList();
 	}
 

@@ -34,6 +34,17 @@ public class FormuleXSpielrundeWertungUmschalten extends AbstractSpielrundeWertu
         return SheetMetadataHelper.SCHLUESSEL_FORMULEX_SPIELRUNDE_PREFIX;
     }
 
+    /** Vor Team A steht die Anwurf-Spalte; Titel und belegte Datenspalte liegen über bzw. in Team A. */
+    @Override
+    protected int belegteDatenSpalte() {
+        return FormuleXAbstractSpielrundeSheet.TEAM_A_SPALTE;
+    }
+
+    @Override
+    protected int titelSpalte() {
+        return FormuleXAbstractSpielrundeSheet.TEAM_A_SPALTE;
+    }
+
     @Override
     protected int letzteTabellenSpalte() {
         return konfigurationSheet.isZeitplanAktiv() ? FormuleXAbstractSpielrundeSheet.ZEIT_SPALTE

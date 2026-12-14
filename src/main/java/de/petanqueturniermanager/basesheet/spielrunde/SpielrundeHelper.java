@@ -293,8 +293,10 @@ public class SpielrundeHelper {
 	public void formatiereErgebnissRange(ISheet iSheet, RangePosition ergebnissRange, int ersteErgebnisSpalte)
 			throws GenerateException {
 		DatengueltigkeitHelper.entfernePruefungFuerSpielpunkte(iSheet, ergebnissRange);
-		String cellA = "INDIRECT(ADDRESS(ROW();" + (ersteErgebnisSpalte + 1) + "))";
-		String cellB = "INDIRECT(ADDRESS(ROW();" + (ersteErgebnisSpalte + 2) + "))";
+		// Spalte als COLUMN($X$1)-Bezug statt fester Zahl: Calc zieht ihn beim Einfügen einer Spalte mit.
+		String cellA = "INDIRECT(ADDRESS(ROW();COLUMN(" + Position.from(ersteErgebnisSpalte, 0).getAddressWith$() + ")))";
+		String cellB = "INDIRECT(ADDRESS(ROW();COLUMN(" + Position.from(ersteErgebnisSpalte + 1, 0).getAddressWith$()
+				+ ")))";
 		String formulaGleicheWerte = "AND(NOT(ISBLANK(" + cellA + "));NOT(ISBLANK(" + cellB + "));"
 				+ cellA + "=" + cellB + ")";
 		ConditionalFormatHelper.from(iSheet, ergebnissRange).clear()
