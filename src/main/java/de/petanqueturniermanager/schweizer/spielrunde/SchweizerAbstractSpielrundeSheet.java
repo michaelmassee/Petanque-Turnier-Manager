@@ -579,9 +579,8 @@ public abstract class SchweizerAbstractSpielrundeSheet extends SheetRunner imple
 		SpielrundeHintergrundFarbeUnGeradeStyle unGeradeColor = getKonfigurationSheet()
 				.getSpielRundeHintergrundFarbeUnGeradeStyle();
 
-		// Zebra-Farbe: Team-A- und Team-B-Spalten
-		RangePosition datenRangeSpielpaarungen = RangePosition.from(datenRangeInclErg).startSpalte(TEAM_A_SPALTE)
-				.endeSpalte(TEAM_B_SPALTE);
+		// Zebra-Farbe: Anwurf-, Team-A- und Team-B-Spalten
+		RangePosition datenRangeSpielpaarungen = RangePosition.from(datenRangeInclErg).endeSpalte(TEAM_B_SPALTE);
 		spielrundeHelper.formatiereGeradeUngradeSpielpaarungen(this, datenRangeSpielpaarungen, geradeColor,
 				unGeradeColor);
 

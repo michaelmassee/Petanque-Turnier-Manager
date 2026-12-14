@@ -83,6 +83,24 @@ class SchweizerAnwurfUITest extends BaseCalcUITest {
 	}
 
 	@Test
+	void anwurfSpalteHatDieZebrafarbeDerZeile() throws Exception {
+		XSpreadsheet sheet = ersteRunde(true);
+
+		for (int zeile = SchweizerAbstractSpielrundeSheet.ERSTE_DATEN_ZEILE; zeile < FREILOS_ZEILE; zeile++) {
+			assertThat(hintergrund(sheet, SchweizerAbstractSpielrundeSheet.ANWURF_SPALTE, zeile))
+					.as("Zeile %d", zeile)
+					.isEqualTo(hintergrund(sheet, SchweizerAbstractSpielrundeSheet.TEAM_A_SPALTE, zeile));
+		}
+		assertThat(hintergrund(sheet, SchweizerAbstractSpielrundeSheet.ANWURF_SPALTE, FREILOS_ZEILE - 1))
+				.as("gerade und ungerade Zeile unterscheiden sich").isNotEqualTo(
+						hintergrund(sheet, SchweizerAbstractSpielrundeSheet.ANWURF_SPALTE, FREILOS_ZEILE - 2));
+	}
+
+	private static Object hintergrund(XSpreadsheet sheet, int spalte, int zeile) throws Exception {
+		return Lo.qi(XPropertySet.class, sheet.getCellByPosition(spalte, zeile)).getPropertyValue("CellBackColor");
+	}
+
+	@Test
 	void liveSyncLiestDenAnwurf() throws Exception {
 		XSpreadsheet sheet = ersteRunde(true);
 		List<String> anwurf = anwurfJeZeile(sheet);
