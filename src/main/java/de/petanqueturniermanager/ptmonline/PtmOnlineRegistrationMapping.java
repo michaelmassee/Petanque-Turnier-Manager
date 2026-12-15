@@ -436,7 +436,14 @@ public class PtmOnlineRegistrationMapping {
         return speicher.getSyncDocumentId();
     }
 
+    /**
+     * Lease-Token für die schreibenden Aufrufe der Bindung.
+     *
+     * @throws GenerateException wenn das Dokument schreibgeschützt geöffnet ist ({@link PtmOnlineSchreibschutz})
+     *                           oder der Sync-Zustand nicht lesbar ist
+     */
     public Optional<String> getLeaseToken() throws GenerateException {
+        PtmOnlineSchreibschutz.pruefe(ws.getWorkingSpreadsheetDocument());
         return speicher.getLeaseToken();
     }
 

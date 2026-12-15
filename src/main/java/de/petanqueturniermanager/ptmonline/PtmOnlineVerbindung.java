@@ -40,7 +40,8 @@ record PtmOnlineVerbindung(LibreOfficePtmOnlineSpeicher.Zugangsdaten config, Mel
     /**
      * @return leer, wenn kein PTM-Online-Zugang eingerichtet, keine Meldeliste vorhanden oder das Dokument nicht
      *         verbunden ist
-     * @throws GenerateException wenn die Verbindungsdaten nicht lesbar sind
+     * @throws GenerateException wenn die Verbindungsdaten nicht lesbar sind oder das verbundene Dokument
+     *                           schreibgeschützt geöffnet ist
      */
     static Optional<PtmOnlineVerbindung> ermitteln(WorkingSpreadsheet ws, TurnierSystem ts) throws GenerateException {
         if (!de.petanqueturniermanager.comp.PtmOnlineAktivierung.istAktiv()) return Optional.empty();
@@ -53,6 +54,8 @@ record PtmOnlineVerbindung(LibreOfficePtmOnlineSpeicher.Zugangsdaten config, Mel
      * Spieltag und mit vorgegebenen Zugangsdaten.
      *
      * @param zugangsdaten werden erst gelesen, wenn eine Bindung besteht
+     * @throws GenerateException wenn die Verbindungsdaten nicht lesbar sind oder das verbundene Dokument
+     *                           schreibgeschützt geöffnet ist ({@link PtmOnlineSchreibschutz})
      */
     static Optional<PtmOnlineVerbindung> fuerSpieltag(WorkingSpreadsheet ws, TurnierSystem ts,
             @Nullable Integer spieltagNr, Supplier<LibreOfficePtmOnlineSpeicher.Zugangsdaten> zugangsdaten)
@@ -62,6 +65,7 @@ record PtmOnlineVerbindung(LibreOfficePtmOnlineSpeicher.Zugangsdaten config, Mel
         if (tournamentId.isEmpty()) {
             return Optional.empty();
         }
+        PtmOnlineSchreibschutz.pruefe(ws.getWorkingSpreadsheetDocument());
         LibreOfficePtmOnlineSpeicher.Zugangsdaten config = zugangsdaten.get();
         if (!config.isConfigured()) {
             return Optional.empty();

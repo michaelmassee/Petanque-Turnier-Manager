@@ -52,6 +52,7 @@ import de.petanqueturniermanager.ptmonline.PtmOnlineFehlerText;
 import de.petanqueturniermanager.ptmonline.PtmOnlineFormation;
 import de.petanqueturniermanager.ptmonline.PtmOnlineHttpException;
 import de.petanqueturniermanager.ptmonline.PtmOnlineRegistrationMapping;
+import de.petanqueturniermanager.ptmonline.PtmOnlineSchreibschutz;
 import de.petanqueturniermanager.ptmonline.PtmOnlineZuordnungWiederherstellRunner;
 import de.petanqueturniermanager.ptmonline.RegistrationImportTask;
 import de.petanqueturniermanager.ptmonline.TournamentSyncClient;
@@ -99,6 +100,14 @@ public final class PtmOnlineDispatcher {
         if (!config.isConfigured()) {
             logger.info("PTM-Online: nicht konfiguriert, breche ab");
             zeigeFehler(ctx, I18n.get("ptmonline.fehler.nicht_konfiguriert"));
+            return;
+        }
+        // Vor Turnierliste und Auswahl: Verbinden scheiterte sonst erst nach dem Dialog am Lease-Token.
+        try {
+            PtmOnlineSchreibschutz.pruefe(ws.getWorkingSpreadsheetDocument());
+        } catch (GenerateException e) {
+            logger.info("PTM-Online: Dokument schreibgeschützt, breche Verbinden ab", e);
+            zeigeFehler(ctx, e.getMessage());
             return;
         }
 

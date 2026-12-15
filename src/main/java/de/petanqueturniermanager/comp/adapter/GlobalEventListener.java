@@ -33,6 +33,7 @@ public class GlobalEventListener implements XEventListener {
 	private static final String ON_VIEW_CREATED = "OnViewCreated";
 	private static final String ON_VIEW_CLOSED  = "OnViewClosed";
 	private static final String ON_LOAD = "OnLoad";
+	private static final String ON_MODE_CHANGED = "OnModeChanged";
 
 	private static final String ON_UNFOCUS = "OnUnfocus";
 
@@ -80,6 +81,8 @@ public class GlobalEventListener implements XEventListener {
 				onLoadFinished(docEvent.Source);
 			} else if (ON_LOAD.equals(event)) { // 5
 				onLoad(docEvent.Source);
+			} else if (ON_MODE_CHANGED.equals(event)) {
+				onModeChanged(docEvent.Source);
 			} else if (ON_UNFOCUS.equals(event)) {
 				onUnfocus(docEvent.Source);
 			} else if (ON_FOCUS.equals(event)) {
@@ -114,6 +117,14 @@ public class GlobalEventListener implements XEventListener {
 
 	private void onLoad(Object source) {
 		verteile("onLoad", source, IGlobalEventListener::onLoad);
+	}
+
+	/**
+	 * OnModeChanged kommt u.a., wenn der Schreibschutz eines Dokuments wechselt (Bearbeitungsmodus), ohne dass es neu
+	 * geladen wird.
+	 */
+	private void onModeChanged(Object source) {
+		verteile("onModeChanged", source, IGlobalEventListener::onModeChanged);
 	}
 
 	private void onFocus(Object source) {

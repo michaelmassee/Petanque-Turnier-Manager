@@ -38,4 +38,8 @@ public interface IGlobalEventListener {
 	default void onFocus(@SuppressWarnings("unused") Object source) {
 	}
 
+	/** Modus des Dokuments gewechselt, z.B. Schreibschutz ein/aus. */
+	default void onModeChanged(@SuppressWarnings("unused") Object source) {
+	}
+
 }

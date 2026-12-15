@@ -367,31 +367,68 @@ public final class PtmOnlineLiveBeobachter implements IGlobalEventListener {
         }
     }
 
+    /**
+     * Gespeicherte, noch offene Aufträge nach dem Laden senden (P-55) und online geänderte Anmeldungen übernehmen, die
+     * eingegangen sind, während das Dokument geschlossen war (E-40).
+     */
     @Override
     public void onLoad(Object source) {
+        beobachteGemaessSchreibschutz(source, false);
+    }
+
+    /**
+     * Der Schreibschutz kann wechseln, ohne dass LibreOffice das Dokument neu lädt (Bearbeitungsmodus). Bearbeitbar
+     * geworden: Beobachtung wie nach dem Laden; schreibgeschützt geworden: Beobachtung beenden.
+     */
+    @Override
+    public void onModeChanged(Object source) {
+        beobachteGemaessSchreibschutz(source, true);
+    }
+
+    /** Ein schreibgeschütztes Dokument wird nie beobachtet ({@link PtmOnlineSchreibschutz}). */
+    private void beobachteGemaessSchreibschutz(Object source, boolean moduswechsel) {
         if (beendet || !PtmOnlineAktivierung.istAktiv()) {
             return;
         }
         XSpreadsheetDocument xDoc = Lo.qi(XSpreadsheetDocument.class, Lo.qi(XModel.class, source));
-        if (xDoc != null && new DocumentPropertiesHelper(xDoc).getTurnierSystemAusDocument() != TurnierSystem.KEIN) {
-            // Gespeicherte, noch offene Aufträge nach dem Laden senden (P-55) und online geänderte Anmeldungen
-            // übernehmen, die eingegangen sind, während das Dokument geschlossen war (E-40).
-            registriere(xDoc).ifPresent(Beobachtung::nachDemLaden);
+        if (xDoc == null || new DocumentPropertiesHelper(xDoc).getTurnierSystemAusDocument() == TurnierSystem.KEIN) {
+            return;
+        }
+        String oid = UnoRuntime.generateOid(xDoc);
+        if (PtmOnlineSchreibschutz.istSchreibgeschuetzt(xDoc)) {
+            Beobachtung beobachtung = beobachtungen.get(oid);
+            if (beobachtung != null) {
+                beobachtung.beenden();
+            }
+            if (istVerbunden(xDoc)) {
+                logger.info("PTM-Online Live: Dokument {} schreibgeschützt geöffnet, Abgleich ruht", oid);
+                LoMainThread.post(xContext, new PtmOnlineSchreibschutz.Hinweis(xDoc, true)::aktualisiere);
+            }
+            return;
+        }
+        if (moduswechsel) {
+            LoMainThread.post(xContext, new PtmOnlineSchreibschutz.Hinweis(xDoc, false)::aktualisiere);
+            if (beobachtungen.containsKey(oid)) {
+                // Der Modus wechselt auch aus anderen Gründen; eine laufende Beobachtung braucht keinen Neustart.
+                return;
+            }
+        }
+        registriere(xDoc).ifPresent(Beobachtung::nachDemLaden);
+    }
+
+    private boolean istVerbunden(XSpreadsheetDocument xDoc) {
+        try {
+            return PtmOnlineVerbindung.hatVerbindung(new WorkingSpreadsheet(xContext, xDoc),
+                    new DocumentPropertiesHelper(xDoc).getTurnierSystemAusDocument());
+        } catch (GenerateException e) {
+            logger.debug("PTM-Online Live: lokale Verbindung nicht lesbar", e);
+            return false;
         }
     }
 
     private Optional<Beobachtung> registriere(XSpreadsheetDocument xDoc) {
-        if (beendet || !PtmOnlineAktivierung.istAktiv()) {
-            return Optional.empty();
-        }
-        WorkingSpreadsheet ws = new WorkingSpreadsheet(xContext, xDoc);
-        TurnierSystem ts = new DocumentPropertiesHelper(xDoc).getTurnierSystemAusDocument();
-        try {
-            if (!PtmOnlineVerbindung.hatVerbindung(ws, ts)) {
-                return Optional.empty();
-            }
-        } catch (GenerateException e) {
-            logger.debug("PTM-Online Live: lokale Verbindung nicht lesbar, Beobachtung übersprungen", e);
+        if (beendet || !PtmOnlineAktivierung.istAktiv() || PtmOnlineSchreibschutz.istSchreibgeschuetzt(xDoc)
+                || !istVerbunden(xDoc)) {
             return Optional.empty();
         }
         XModifyBroadcaster broadcaster = Lo.qi(XModifyBroadcaster.class, xDoc);
@@ -522,6 +559,22 @@ public final class PtmOnlineLiveBeobachter implements IGlobalEventListener {
                     infoleistenInhalt);
         }
 
+        /**
+         * Das Dokument bleibt offen, wird aber nicht mehr beobachtet: getrennt oder schreibgeschützt geworden. Geplante
+         * Läufe enden am Merker {@link #geschlossen}.
+         */
+        void beenden() {
+            geschlossen = true;
+            aenderungsKanalSchliessen();
+            // Noch beobachtet: die Benachrichtigung räumt eine stehende Infoleiste ab.
+            PtmOnlineAktivitaeten.vergessen(oid);
+            beobachtungen.remove(oid, this);
+            XModifyBroadcaster broadcaster = Lo.qi(XModifyBroadcaster.class, xDoc);
+            if (broadcaster != null) {
+                broadcaster.removeModifyListener(this);
+            }
+        }
+
         void anstossen() {
             offen.set(true);
             planeEin(ANSTOSS_MS);
@@ -635,15 +688,7 @@ public final class PtmOnlineLiveBeobachter implements IGlobalEventListener {
                 TurnierSystem ts = new DocumentPropertiesHelper(xDoc).getTurnierSystemAusDocument();
                 WorkingSpreadsheet ws = new WorkingSpreadsheet(xContext, xDoc);
                 if (!PtmOnlineVerbindung.hatVerbindung(ws, ts)) {
-                    geschlossen = true;
-                    aenderungsKanalSchliessen();
-                    // Noch beobachtet: die Benachrichtigung räumt eine stehende Infoleiste ab.
-                    PtmOnlineAktivitaeten.vergessen(oid);
-                    beobachtungen.remove(oid, this);
-                    XModifyBroadcaster broadcaster = Lo.qi(XModifyBroadcaster.class, xDoc);
-                    if (broadcaster != null) {
-                        broadcaster.removeModifyListener(this);
-                    }
+                    beenden();
                     return;
                 }
                 uebertrage(ws, ts);
