@@ -16,48 +16,18 @@
 				<node oor:name="Submenu">
 					<node oor:name="X5" oor:op="replace">
 						<prop oor:name="Title" oor:type="xs:string">
-							<value xml:lang="de">KI</value>
-							<value xml:lang="en">AI</value>
-							<value xml:lang="es">IA</value>
-							<value xml:lang="fr">IA</value>
-							<value xml:lang="nl">AI</value>
+							<value xml:lang="de">KI-Hilfe</value>
+							<value xml:lang="en">AI help</value>
+							<value xml:lang="es">Ayuda IA</value>
+							<value xml:lang="fr">Aide IA</value>
+							<value xml:lang="nl">AI-hulp</value>
+						</prop>
+						<prop oor:name="URL" oor:type="xs:string">
+							<value>ptm:ki_hilfe</value>
 						</prop>
 						<prop oor:name="Target" oor:type="xs:string">
 							<value>_self</value>
 						</prop>
-						<node oor:name="Submenu">
-							<node oor:name="X5X1" oor:op="replace">
-								<prop oor:name="Title">
-									<value xml:lang="de">KI-Hilfe: Frage zu PTM</value>
-									<value xml:lang="en">AI help: ask about PTM</value>
-									<value xml:lang="es">Ayuda IA: preguntar sobre PTM</value>
-									<value xml:lang="fr">Aide IA : question sur PTM</value>
-									<value xml:lang="nl">AI-hulp: vraag over PTM</value>
-								</prop>
-								<prop oor:name="URL">
-									<value>ptm:ki_hilfe</value>
-								</prop>
-								<prop oor:name="Target" oor:type="xs:string">
-									<value>_self</value>
-								</prop>
-							</node>
-
-							<node oor:name="X5X2" oor:op="replace">
-								<prop oor:name="Title">
-									<value xml:lang="de">Für Gemini Notebook exportieren</value>
-									<value xml:lang="en">Export for Gemini Notebook</value>
-									<value xml:lang="es">Exportar para Gemini Notebook</value>
-									<value xml:lang="fr">Exporter pour Gemini Notebook</value>
-									<value xml:lang="nl">Exporteren voor Gemini Notebook</value>
-								</prop>
-								<prop oor:name="URL">
-									<value>ptm:export_notebooklm</value>
-								</prop>
-								<prop oor:name="Target" oor:type="xs:string">
-									<value>_self</value>
-								</prop>
-							</node>
-						</node>
 					</node>
 				</node>
 			</node>
