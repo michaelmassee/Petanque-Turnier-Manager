@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
+
+  <!-- Sandfläche -->
+  <rect x="6" y="8" width="44" height="44" rx="3" fill="#E7C98F" stroke="#1F2937" stroke-width="1.5"/>
+  <!-- Bahn-Trennlinien -->
+  <line x1="20.7" y1="8" x2="20.7" y2="52" stroke="#FFFFFF" stroke-width="2.4000000000000004"/>
+  <line x1="35.3" y1="8" x2="35.3" y2="52" stroke="#FFFFFF" stroke-width="2.4000000000000004"/>
+  <!-- Kugel + Schweinchen in der mittleren Bahn -->
+  <circle cx="28" cy="22" r="5" fill="#B0B7C0" stroke="#1F2937" stroke-width="1.5"/>
+<path d="M 23.75 22 Q 28 20.0 32.25 22" fill="none" stroke="#7C8591" stroke-width="1.0499999999999998"/>
+<path d="M 23.75 22 Q 28 24.0 32.25 22" fill="none" stroke="#7C8591" stroke-width="1.0499999999999998"/>
+<ellipse cx="26.25" cy="20.25" rx="1.25" ry="0.75" fill="#FFFFFF" opacity="0.5"/>
+  <circle cx="28" cy="38" r="2.5" fill="#F59E0B" stroke="#1F2937" stroke-width="0.8999999999999999"/>
+  <!-- Zahnrad-Badge -->
+  <path d="M 61.77 45.49 L 61.77 50.51 L 57.24 51.83 L 59.51 55.97 L 55.97 59.51 L 51.83 57.24 L 50.51 61.77 L 45.49 61.77 L 44.17 57.24 L 40.03 59.51 L 36.49 55.97 L 38.76 51.83 L 34.23 50.51 L 34.23 45.49 L 38.76 44.17 L 36.49 40.03 L 40.03 36.49 L 44.17 38.76 L 45.49 34.23 L 50.51 34.23 L 51.83 38.76 L 55.97 36.49 L 59.51 40.03 L 57.24 44.17 Z" fill="#2563EB" stroke="#1F2937" stroke-width="1.5" stroke-linejoin="round"/>
+  <circle cx="48" cy="48" r="4.5" fill="#FFFFFF" stroke="#1F2937" stroke-width="1.5"/>
+
+</svg>

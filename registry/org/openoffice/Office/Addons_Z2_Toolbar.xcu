@@ -260,16 +260,37 @@
                 </node>
 
                 <!-- ****************************************************************** -->
-                <!-- Trennlinie -->
+                <!-- Schaltfläche 12: Bahnen Konfiguration -->
                 <node oor:name="m12" oor:op="replace">
+                    <prop oor:name="URL" oor:type="xs:string">
+                        <value>ptm:konfiguration_bahnen</value>
+                    </prop>
+                    <prop oor:name="Title">
+                        <value xml:lang="de">Bahnen Konfiguration</value>
+                        <value xml:lang="en">Courts Configuration</value>
+                        <value xml:lang="es">Configuración de pistas</value>
+                        <value xml:lang="fr">Configuration des terrains</value>
+                        <value xml:lang="nl">Banen configuratie</value>
+                    </prop>
+                    <prop oor:name="Target" oor:type="xs:string">
+                        <value>_self</value>
+                    </prop>
+                    <prop oor:name="Context" oor:type="xs:string">
+                        <value>com.sun.star.sheet.SpreadsheetDocument</value>
+                    </prop>
+                </node>
+
+                <!-- ****************************************************************** -->
+                <!-- Trennlinie -->
+                <node oor:name="m13" oor:op="replace">
                     <prop oor:name="URL" oor:type="xs:string">
                         <value>private:separator</value>
                     </prop>
                 </node>
 
                 <!-- ****************************************************************** -->
-                <!-- Schaltfläche 13: Turnier Modus (Kiosk-Toggle) -->
-                <node oor:name="m13" oor:op="replace">
+                <!-- Schaltfläche 14: Turnier Modus (Kiosk-Toggle) -->
+                <node oor:name="m14" oor:op="replace">
                     <prop oor:name="URL" oor:type="xs:string">
                         <value>ptm:turnier_modus</value>
                     </prop>
@@ -289,8 +310,8 @@
                 </node>
 
                 <!-- ****************************************************************** -->
-                <!-- Schaltfläche 14: Ankündigung (global: Webserver, PTM-Online, optional WhatsApp) -->
-                <node oor:name="m14" oor:op="replace">
+                <!-- Schaltfläche 15: Ankündigung (global: Webserver, PTM-Online, optional WhatsApp) -->
+                <node oor:name="m15" oor:op="replace">
                     <prop oor:name="URL" oor:type="xs:string">
                         <value>ptm:ankuendigung</value>
                     </prop>
@@ -311,15 +332,15 @@
 
                 <!-- ****************************************************************** -->
                 <!-- Trennlinie -->
-                <node oor:name="m15" oor:op="replace">
+                <node oor:name="m16" oor:op="replace">
                     <prop oor:name="URL" oor:type="xs:string">
                         <value>private:separator</value>
                     </prop>
                 </node>
 
                 <!-- ****************************************************************** -->
-                <!-- Schaltfläche 16: Webserver starten -->
-                <node oor:name="m16" oor:op="replace">
+                <!-- Schaltfläche 17: Webserver starten -->
+                <node oor:name="m17" oor:op="replace">
                     <prop oor:name="URL" oor:type="xs:string">
                         <value>ptm:webserver_starten</value>
                     </prop>
@@ -339,8 +360,8 @@
                 </node>
 
                 <!-- ****************************************************************** -->
-                <!-- Schaltfläche 17: Webserver stoppen -->
-                <node oor:name="m17" oor:op="replace">
+                <!-- Schaltfläche 18: Webserver stoppen -->
+                <node oor:name="m18" oor:op="replace">
                     <prop oor:name="URL" oor:type="xs:string">
                         <value>ptm:webserver_stoppen</value>
                     </prop>
@@ -361,8 +382,8 @@
 
 
                 <!-- ****************************************************************** -->
-                <!-- Schaltfläche 18: Webserver-Regie öffnen -->
-                <node oor:name="m18" oor:op="replace">
+                <!-- Schaltfläche 19: Webserver-Regie öffnen -->
+                <node oor:name="m19" oor:op="replace">
                     <prop oor:name="URL" oor:type="xs:string">
                         <value>ptm:webserver_regie_oeffnen</value>
                     </prop>
@@ -382,8 +403,8 @@
                 </node>
 
                 <!-- ****************************************************************** -->
-                <!-- Schaltfläche 19: Turnier-Startseite öffnen -->
-                <node oor:name="m19" oor:op="replace">
+                <!-- Schaltfläche 20: Turnier-Startseite öffnen -->
+                <node oor:name="m20" oor:op="replace">
                     <prop oor:name="URL" oor:type="xs:string">
                         <value>ptm:webserver_startseite_oeffnen</value>
                     </prop>
@@ -404,7 +425,7 @@
 
                 <!-- ****************************************************************** -->
                 <!-- Trennlinie -->
-                <node oor:name="m20" oor:op="replace">
+                <node oor:name="m21" oor:op="replace">
                     <prop oor:name="URL" oor:type="xs:string">
                         <value>private:separator</value>
                     </prop>
@@ -412,8 +433,8 @@
 
 
                 <!-- ****************************************************************** -->
-                <!-- Schaltfläche 21: Neues Turnier in neuer Datei -->
-                <node oor:name="m21" oor:op="replace">
+                <!-- Schaltfläche 22: Neues Turnier in neuer Datei -->
+                <node oor:name="m22" oor:op="replace">
                     <prop oor:name="URL" oor:type="xs:string">
                         <value>ptm:toolbar_neu_in_neuer_datei</value>
                     </prop>
@@ -433,7 +454,7 @@
                 </node>
 
 
-                <node oor:name="m22" oor:op="replace">
+                <node oor:name="m23" oor:op="replace">
                     <prop oor:name="URL" oor:type="xs:string">
                         <value>ptm:toolbar_oeffnen</value>
                     </prop>
@@ -450,7 +471,7 @@
 
 
                 </node>
-                <node oor:name="m23" oor:op="replace">
+                <node oor:name="m24" oor:op="replace">
                     <prop oor:name="CommandURL"><value>.uno:Save</value></prop>
 
                     <prop oor:name="URL" oor:type="xs:string">
@@ -467,7 +488,7 @@
                         <value>_self</value>
                     </prop>
                 </node>
-                <node oor:name="m24" oor:op="replace">
+                <node oor:name="m25" oor:op="replace">
                     <prop oor:name="URL" oor:type="xs:string">
                         <value>ptm:toolbar_drucken</value>
                     </prop>
@@ -482,7 +503,7 @@
                         <value>_self</value>
                     </prop>
                 </node>
-                <node oor:name="m25" oor:op="replace">
+                <node oor:name="m26" oor:op="replace">
                     <prop oor:name="URL" oor:type="xs:string">
                         <value>ptm:toolbar_druckvorschau</value>
                     </prop>
@@ -497,7 +518,7 @@
                         <value>_self</value>
                     </prop>
                 </node>
-                <node oor:name="m26" oor:op="replace">
+                <node oor:name="m27" oor:op="replace">
                     <prop oor:name="URL" oor:type="xs:string">
                         <value>.uno:ExportToPDF</value>
                     </prop>
@@ -515,7 +536,7 @@
 
                 <!-- ****************************************************************** -->
                 <!-- Druckbereich festlegen -->
-                <node oor:name="m27" oor:op="replace">
+                <node oor:name="m28" oor:op="replace">
                     <prop oor:name="URL" oor:type="xs:string">
                         <value>.uno:DefinePrintArea</value>
                     </prop>
@@ -533,7 +554,7 @@
 
                 <!-- ****************************************************************** -->
                 <!-- Trennlinie -->
-                <node oor:name="m28" oor:op="replace">
+                <node oor:name="m29" oor:op="replace">
                     <prop oor:name="URL" oor:type="xs:string">
                         <value>private:separator</value>
                     </prop>
@@ -542,7 +563,7 @@
                 <!-- ****************************************************************** -->
                 <!-- Spieler-DB: Meldungen in Meldeliste übernehmen
                      (nur aktiv wenn Turnier vorhanden) -->
-                <node oor:name="m29" oor:op="replace">
+                <node oor:name="m30" oor:op="replace">
                     <prop oor:name="URL" oor:type="xs:string">
                         <value>ptm:spielerdb_in_meldeliste</value>
                     </prop>
@@ -562,7 +583,7 @@
                 </node>
                 <!-- ****************************************************************** -->
                 <!-- Trennlinie -->
-                <node oor:name="m30" oor:op="replace">
+                <node oor:name="m31" oor:op="replace">
                     <prop oor:name="URL" oor:type="xs:string">
                         <value>private:separator</value>
                     </prop>
@@ -572,7 +593,7 @@
                 <!-- Schaltfläche: Verarbeitung abbrechen
                      (gleiche Aktion wie Menü "Verarbeitung abbrechen" und Stop-Button in der ProzessBox:
                       ruft SheetRunner.cancelRunner() über CMD_ABBRUCH) -->
-                <node oor:name="m31" oor:op="replace">
+                <node oor:name="m32" oor:op="replace">
                     <prop oor:name="URL" oor:type="xs:string">
                         <value>ptm:abbruch</value>
                     </prop>
@@ -592,7 +613,7 @@
                 </node>
                 <!-- ****************************************************************** -->
                 <!-- Trennlinie -->
-                <node oor:name="m32" oor:op="replace">
+                <node oor:name="m33" oor:op="replace">
                     <prop oor:name="URL" oor:type="xs:string">
                         <value>private:separator</value>
                     </prop>
@@ -606,7 +627,7 @@
                      Add-on-Toolbar wird die URL nur als .Complete dispatcht -> Argument
                      fehlt -> Klick verpufft. ProtocolHandler togglet das Deck stattdessen
                      direkt über die UNO-Sidebar-API (XController2.getSidebar). -->
-                <node oor:name="m33" oor:op="replace">
+                <node oor:name="m34" oor:op="replace">
                     <prop oor:name="URL" oor:type="xs:string">
                         <value>ptm:sidebar_toggle</value>
                     </prop>
@@ -757,6 +778,20 @@
                     </prop>
                     <prop oor:name="ImageBigURL" oor:type="xs:string">
                         <value>%origin%/images/24/toolbar-konfiguration.png</value>
+                    </prop>
+                </node>
+            </node>
+
+            <node oor:name="de.petanqueturniermanager.toolbar.konfiguration_bahnen" oor:op="replace">
+                <prop oor:name="URL" oor:type="xs:string">
+                    <value>ptm:konfiguration_bahnen</value>
+                </prop>
+                <node oor:name="UserDefinedImages">
+                    <prop oor:name="ImageSmallURL" oor:type="xs:string">
+                        <value>%origin%/images/16/toolbar-bahnen.png</value>
+                    </prop>
+                    <prop oor:name="ImageBigURL" oor:type="xs:string">
+                        <value>%origin%/images/24/toolbar-bahnen.png</value>
                     </prop>
                 </node>
             </node>

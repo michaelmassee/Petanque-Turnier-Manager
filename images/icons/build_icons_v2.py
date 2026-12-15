@@ -691,6 +691,23 @@ ICONS["toolbar-ankuendigung"] = svg(f'''
 ''')
 
 # ============================================================
+# 43. BAHNEN — Spielfläche mit Bahn-Trennlinien + Zahnrad-Badge (Bahnen Konfiguration)
+# ============================================================
+ICONS["toolbar-bahnen"] = svg(f'''
+  <!-- Sandfläche -->
+  <rect x="6" y="8" width="44" height="44" rx="3" fill="#E7C98F" stroke="{C['ink']}" stroke-width="{S}"/>
+  <!-- Bahn-Trennlinien -->
+  <line x1="20.7" y1="8" x2="20.7" y2="52" stroke="{C['paper']}" stroke-width="{S*1.6}"/>
+  <line x1="35.3" y1="8" x2="35.3" y2="52" stroke="{C['paper']}" stroke-width="{S*1.6}"/>
+  <!-- Kugel + Schweinchen in der mittleren Bahn -->
+  {boule(28, 22, 5)}
+  <circle cx="28" cy="38" r="2.5" fill="{C['cochon']}" stroke="{C['ink']}" stroke-width="{S*0.6}"/>
+  <!-- Zahnrad-Badge -->
+  <path d="{gear_path(48, 48, 14, 10, 8)}" fill="{C['info']}" stroke="{C['ink']}" stroke-width="{S}" stroke-linejoin="round"/>
+  <circle cx="48" cy="48" r="4.5" fill="{C['paper']}" stroke="{C['ink']}" stroke-width="{S}"/>
+''')
+
+# ============================================================
 # SCHREIBEN
 # ============================================================
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "svg")
