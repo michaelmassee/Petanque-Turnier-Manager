@@ -21,6 +21,7 @@ import com.sun.star.uno.XComponentContext;
 import com.sun.star.util.XModifiable;
 
 import de.petanqueturniermanager.basesheet.konfiguration.IKonfigurationSheet;
+import de.petanqueturniermanager.basesheet.meldeliste.MeldelisteBlockade;
 import de.petanqueturniermanager.comp.DokumentKontext;
 import de.petanqueturniermanager.comp.GlobalProperties;
 import de.petanqueturniermanager.comp.PetanqueTurnierMngrSingleton;
@@ -28,6 +29,7 @@ import de.petanqueturniermanager.comp.WorkingSpreadsheet;
 import de.petanqueturniermanager.comp.kompatibilitaet.DokumentKompatibilitaet;
 import de.petanqueturniermanager.webserver.WebServerManager;
 import de.petanqueturniermanager.exception.AltesDokumentException;
+import de.petanqueturniermanager.exception.DoppelterNameException;
 import de.petanqueturniermanager.exception.GenerateException;
 import de.petanqueturniermanager.helper.DocumentPropertiesHelper;
 import de.petanqueturniermanager.helper.Lo;
@@ -315,6 +317,15 @@ public abstract class SheetRunner extends Thread {
 					if (silentBackground) {
 						// Hintergrundlauf (z. B. Tabwechsel): kein Dialog bei jedem Tabwechsel.
 						logger.info("Altes Dokument, Hintergrundlauf {} übersprungen", getClass().getSimpleName());
+					} else {
+						handleGenerateException(e);
+					}
+				} catch (DoppelterNameException e) {
+					istFehlgeschlagen = true;
+					if (silentBackground) {
+						// Hintergrundlauf: Infoleiste statt Meldung, bis der Name bereinigt ist.
+						getLogger().warn(e.getMessage());
+						MeldelisteBlockade.gemeldet(workingSpreadsheet, e);
 					} else {
 						handleGenerateException(e);
 					}

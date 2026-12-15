@@ -25,6 +25,7 @@ import com.sun.star.table.CellVertJustify2;
 
 import de.petanqueturniermanager.addins.GlobalImpl;
 import de.petanqueturniermanager.exception.DoppelteStartnummerException;
+import de.petanqueturniermanager.exception.DoppelterNameException;
 import de.petanqueturniermanager.exception.GenerateException;
 import de.petanqueturniermanager.helper.ColorHelper;
 import de.petanqueturniermanager.helper.ISheet;
@@ -391,6 +392,7 @@ public class MeldeListeHelper<MLD_LIST_TYPE, MLDTYPE> implements MeldeListeKonst
 
 		int letzteSpielZeile = meldeListe.getMeldungenSpalte().letzteZeileMitSpielerName();
 		if (letzteSpielZeile < meldeListe.getErsteDatenZiele()) { // daten vorhanden ?
+			MeldelisteBlockade.aufgehoben(meldeListe.getWorkingSpreadsheet());
 			return; // keine Daten
 		}
 
@@ -455,11 +457,14 @@ public class MeldeListeHelper<MLD_LIST_TYPE, MLDTYPE> implements MeldeListeKonst
 					}
 					// Erwartbare Eingabe-Validierung (Anwender muss den Namen selbst bereinigen),
 					// kein Plugin-Fehler – daher nur als Warnung protokollieren (GenerateException(msg, true)).
-					throw new GenerateException(I18n.get("error.meldeliste.spieler.name", spielerName, spielerZeilecntr), true);
+					int calcZeile = spielerZeilecntr + 1;
+					throw new DoppelterNameException(spielerName, calcZeile,
+							I18n.get("error.meldeliste.spieler.name", spielerName, calcZeile));
 				}
 				spielrNamenInSheet.add(cleanUpSpielerName(spielerName));
 			}
 		}
+		MeldelisteBlockade.aufgehoben(meldeListe.getWorkingSpreadsheet());
 	}
 
 	/**

@@ -14,6 +14,7 @@ import com.sun.star.document.XEventBroadcaster;
 import com.sun.star.uno.XComponentContext;
 
 import de.petanqueturniermanager.addins.UpdatePropertieFunctionsSheetRecalcOnLoad;
+import de.petanqueturniermanager.basesheet.meldeliste.MeldelisteBlockade;
 import de.petanqueturniermanager.comp.kompatibilitaet.DokumentKompatibilitaetsHinweis;
 import de.petanqueturniermanager.helper.sheetsync.SheetAktivierungsDispatcher;
 import de.petanqueturniermanager.helper.sheetsync.SheetSyncNachzieher;
@@ -178,6 +179,7 @@ public class PetanqueTurnierMngrSingleton {
 		addGlobalEventListener(new UpdatePropertieFunctionsSheetRecalcOnLoad());
 		t = logTimingAndReset("addGlobalEventListener UpdatePropertieFunctionsSheetRecalcOnLoad", t);
 		addGlobalEventListener(new DokumentKompatibilitaetsHinweis(context));
+		addGlobalEventListener(MeldelisteBlockade.aufraeumer());
 		sheetAktivierungsDispatcher = new SheetAktivierungsDispatcher();
 		addGlobalEventListener(sheetAktivierungsDispatcher);
 		t = logTimingAndReset("addGlobalEventListener SheetAktivierungsDispatcher", t);
