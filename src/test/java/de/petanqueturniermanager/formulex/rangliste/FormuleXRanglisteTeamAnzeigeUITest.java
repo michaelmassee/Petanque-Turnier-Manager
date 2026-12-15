@@ -11,6 +11,7 @@ import com.sun.star.sheet.XSpreadsheet;
 
 import de.petanqueturniermanager.BaseCalcUITest;
 import de.petanqueturniermanager.basesheet.meldeliste.TeamAnzeige;
+import de.petanqueturniermanager.basesheet.meldeliste.TurnierSystem;
 import de.petanqueturniermanager.exception.GenerateException;
 import de.petanqueturniermanager.formulex.konfiguration.FormuleXKonfigurationSheet;
 import de.petanqueturniermanager.formulex.spielrunde.FormuleXTurnierTestDaten;
@@ -36,6 +37,39 @@ class FormuleXRanglisteTeamAnzeigeUITest extends BaseCalcUITest {
 		assertThat(sheetHlp.getTextFromCell(rangliste(),
 				Position.from(FormuleXRanglisteSheet.TEAM_NAME_SPALTE, FormuleXRanglisteSheet.HEADER_ZEILE)))
 				.isEqualTo(I18n.get("column.header.spieler"));
+	}
+
+	/**
+	 * Regression Issue #48: Das Update schrieb die Namen im neuen Modus, ließ aber die alte Überschrift stehen
+	 * („Teamname“ über Spielernamen). Läuft unter Blattschutz, weil die Rangliste im Turniermodus gesperrt ist.
+	 */
+	@Test
+	void updatePfadSchreibtKopfPassendZurTeamAnzeige() throws GenerateException {
+		new FormuleXTurnierTestDaten(wkingSpreadsheet).generate(1, false);
+		var konfig = new FormuleXKonfigurationSheet(wkingSpreadsheet);
+		konfig.setRanglisteTeamAnzeige(TeamAnzeige.NAME);
+		new FormuleXRanglisteSheet(wkingSpreadsheet).run();
+
+		konfig.setRanglisteTeamAnzeige(TeamAnzeige.SPIELERNAMEN);
+		mitKioskModus(TurnierSystem.FORMULEX, () -> new FormuleXRanglisteSheetUpdate(wkingSpreadsheet).doRun());
+		assertThat(kopfDerNamensspalte()).isEqualTo(I18n.get("column.header.spieler"));
+		assertThat(sheetHlp.getTextFromCell(rangliste(),
+				Position.from(FormuleXRanglisteSheet.TEAM_NAME_SPALTE, FormuleXRanglisteSheet.ERSTE_DATEN_ZEILE)))
+				.as("Update muss die Spielernamen schreiben").isNotBlank();
+
+		konfig.setRanglisteTeamAnzeige(TeamAnzeige.NR);
+		mitKioskModus(TurnierSystem.FORMULEX, () -> new FormuleXRanglisteSheetUpdate(wkingSpreadsheet).doRun());
+		assertThat(istSpalteSichtbar(rangliste(), FormuleXRanglisteSheet.TEAM_NAME_SPALTE)).isFalse();
+
+		konfig.setRanglisteTeamAnzeige(TeamAnzeige.NAME);
+		mitKioskModus(TurnierSystem.FORMULEX, () -> new FormuleXRanglisteSheetUpdate(wkingSpreadsheet).doRun());
+		assertThat(istSpalteSichtbar(rangliste(), FormuleXRanglisteSheet.TEAM_NAME_SPALTE)).isTrue();
+		assertThat(kopfDerNamensspalte()).isEqualTo(I18n.get("column.header.teamname"));
+	}
+
+	private String kopfDerNamensspalte() {
+		return sheetHlp.getTextFromCell(rangliste(),
+				Position.from(FormuleXRanglisteSheet.TEAM_NAME_SPALTE, FormuleXRanglisteSheet.HEADER_ZEILE));
 	}
 
 	private XSpreadsheet rangliste() {

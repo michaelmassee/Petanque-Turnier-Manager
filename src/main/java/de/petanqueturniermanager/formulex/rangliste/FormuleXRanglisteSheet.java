@@ -395,7 +395,7 @@ public class FormuleXRanglisteSheet extends SheetRunner implements IRangliste, I
                 if (nr <= 0) {
                     break;
                 }
-                String name = nameSpalte < row.size() ? row.get(nameSpalte).getStringVal() : null;
+                String name = nameSpalte >= 0 && nameSpalte < row.size() ? row.get(nameSpalte).getStringVal() : null;
                 result.put(nr, name != null ? name.trim() : "");
             }
         } else {
@@ -457,7 +457,7 @@ public class FormuleXRanglisteSheet extends SheetRunner implements IRangliste, I
      * überspannen beide Header-Zeilen vertikal, die drei Punkte-Spalten (+/-/Δ) bilden
      * eine horizontal zusammengeführte Gruppe "Punkte" in Zeile 1 mit Sub-Headern in Zeile 2.
      */
-    private void insertHeader(XSpreadsheet sheet) throws GenerateException {
+    protected void insertHeader(XSpreadsheet sheet) throws GenerateException {
         Integer headerColor = konfigurationSheet.getRanglisteHeaderFarbe();
         TeamAnzeige teamAnzeige = konfigurationSheet.getRanglisteTeamAnzeige();
 

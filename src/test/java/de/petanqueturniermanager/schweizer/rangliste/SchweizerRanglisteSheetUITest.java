@@ -25,6 +25,7 @@ import de.petanqueturniermanager.helper.position.RangePosition;
 import de.petanqueturniermanager.helper.sheet.RangeHelper;
 import de.petanqueturniermanager.helper.sheet.rangedata.RangeData;
 import de.petanqueturniermanager.helper.sheet.rangedata.RowData;
+import de.petanqueturniermanager.helper.i18n.I18n;
 import de.petanqueturniermanager.helper.i18n.SheetNamen;
 import de.petanqueturniermanager.helper.rangliste.RangListeSpalte;
 import de.petanqueturniermanager.schweizer.spielrunde.SchweizerAbstractSpielrundeSheet;
@@ -91,6 +92,43 @@ public class SchweizerRanglisteSheetUITest extends BaseCalcUITest {
 			assertThat(zeile.get(SchweizerRanglisteSheet.TEAM_NAME_SPALTE).getStringVal())
 					.isEqualTo(String.valueOf(zeile.get(SchweizerRanglisteSheet.TEAM_NR_SPALTE).getIntVal()));
 		}
+	}
+
+	/**
+	 * Regression Issue #48: Das Update schrieb die Namen im neuen Modus, ließ aber die alte Überschrift stehen.
+	 * Läuft unter Blattschutz, weil die Rangliste im Turniermodus gesperrt ist.
+	 */
+	@Test
+	public void updatePfadSchreibtKopfPassendZurTeamAnzeige() throws GenerateException {
+		testDaten.generate(1, false);
+		var konfiguration = testDaten.naechsteSpielrunde.getKonfigurationSheet();
+		konfiguration.setRanglisteTeamAnzeige(TeamAnzeige.NAME);
+		new SchweizerRanglisteSheet(wkingSpreadsheet).doRun();
+
+		konfiguration.setRanglisteTeamAnzeige(TeamAnzeige.SPIELERNAMEN);
+		mitKioskModus(TurnierSystem.SCHWEIZER, () -> new SchweizerRanglisteSheetUpdate(wkingSpreadsheet).doRun());
+		assertThat(kopfDerNamensspalte()).isEqualTo(I18n.get("column.header.spieler"));
+		assertThat(ladeRanglisteDaten())
+				.extracting(zeile -> zeile.get(SchweizerRanglisteSheet.TEAM_NAME_SPALTE).getStringVal())
+				.anySatisfy(name -> assertThat(name).contains(" / "));
+
+		konfiguration.setRanglisteTeamAnzeige(TeamAnzeige.NR);
+		mitKioskModus(TurnierSystem.SCHWEIZER, () -> new SchweizerRanglisteSheetUpdate(wkingSpreadsheet).doRun());
+		assertThat(istSpalteSichtbar(rangliste(), SchweizerRanglisteSheet.TEAM_NAME_SPALTE)).isFalse();
+
+		konfiguration.setRanglisteTeamAnzeige(TeamAnzeige.NAME);
+		mitKioskModus(TurnierSystem.SCHWEIZER, () -> new SchweizerRanglisteSheetUpdate(wkingSpreadsheet).doRun());
+		assertThat(istSpalteSichtbar(rangliste(), SchweizerRanglisteSheet.TEAM_NAME_SPALTE)).isTrue();
+		assertThat(kopfDerNamensspalte()).isEqualTo(I18n.get("column.header.teamname"));
+	}
+
+	private String kopfDerNamensspalte() throws GenerateException {
+		return sheetHlp.getTextFromCell(rangliste(),
+				Position.from(SchweizerRanglisteSheet.TEAM_NAME_SPALTE, SchweizerRanglisteSheet.HEADER_ZEILE));
+	}
+
+	private XSpreadsheet rangliste() throws GenerateException {
+		return new SchweizerRanglisteSheetUpdate(wkingSpreadsheet).getXSpreadSheet();
 	}
 
 	@Test

@@ -20,9 +20,9 @@ import de.petanqueturniermanager.basesheet.meldeliste.TurnierSystem;
 import de.petanqueturniermanager.ptmonline.PtmOnlineLiveAusloeser;
 
 /**
- * Aktualisiert die Kaskade-Gruppenrangliste ohne Sheet-Neuaufbau: schreibt nur
- * den Datenbereich (Pos + Team-Nr pro Gruppe) neu. Header, Spaltenbreiten und
- * Metadaten bleiben unverändert.
+ * Aktualisiert die Kaskade-Gruppenrangliste ohne Sheet-Neuaufbau: schreibt den
+ * Datenbereich (Pos, Team-Nr und sichtbare Kennung pro Gruppe) samt Gruppen-Kopf und
+ * Sichtbarkeit der Namensspalte neu. Spaltenbreiten und Metadaten bleiben unverändert.
  * <p>
  * Fallback: existiert das Sheet noch nicht, wird {@link KaskadeGruppenRanglisteSheet#doRun()}
  * zum vollständigen Erstaufbau aufgerufen.
@@ -60,24 +60,21 @@ public class KaskadeGruppenRanglisteSheetUpdate extends KaskadeGruppenRanglisteS
 	}
 
 	private void updateIntern() throws GenerateException {
-		try {
-			XSpreadsheet sheet = getXSpreadSheet();
-			if (sheet == null) {
-				logger.debug("Kaskade-Gruppenrangliste-Sheet fehlt – vollständiger Erstaufbau");
-				new KaskadeGruppenRanglisteSheet(getWorkingSpreadsheet()).doRun();
-				return;
-			}
-			processBoxinfo("processbox.rangliste.aktualisieren");
-
-			var plan = ermittlePlan();
-			List<KaskadenFeldBelegung> belegungen = ermittleBelegungen(plan);
-			if (belegungen.isEmpty()) {
-				return;
-			}
-			aktualisiereDatenblock(belegungen);
-			getxCalculatable().calculate();
-		} finally {
+		XSpreadsheet sheet = getXSpreadSheet();
+		if (sheet == null) {
+			logger.debug("Kaskade-Gruppenrangliste-Sheet fehlt – vollständiger Erstaufbau");
+			new KaskadeGruppenRanglisteSheet(getWorkingSpreadsheet()).doRun();
+			return;
 		}
+		processBoxinfo("processbox.rangliste.aktualisieren");
+
+		var plan = ermittlePlan();
+		List<KaskadenFeldBelegung> belegungen = ermittleBelegungen(plan);
+		if (belegungen.isEmpty()) {
+			return;
+		}
+		aktualisiereDatenblock(belegungen);
+		getxCalculatable().calculate();
 	}
 
 	private static final class ReentrancyState {

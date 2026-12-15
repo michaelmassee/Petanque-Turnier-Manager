@@ -94,8 +94,9 @@ final class SheetSyncKatalog {
 	}
 
 	private void ranglisten() {
-		// Schweizer, Maastrichter und Formule X: Freilos-Punkte stehen in der Signatur, eine Änderung im
-		// Konfig-Dialog muss den Abgleich daher selbst auslösen.
+		// Schweizer, Maastrichter und Formule X: Freilos-Punkte und Team-Anzeige stehen in der Signatur, eine
+		// Änderung im Konfig-Dialog muss den Abgleich daher selbst auslösen. Die Kaskade-Gruppenrangliste
+		// zieht eine geänderte Team-Anzeige beim nächsten Tabwechsel nach.
 		mitPropertyTrigger(mitErstaufbau(SheetSyncListener.fuerSchluessel(context,
 				SheetMetadataHelper.SCHLUESSEL_SCHWEIZER_RANGLISTE, TurnierSystem.SCHWEIZER,
 				SignaturQuellen.schweizerRanglisteSignatur(),
@@ -126,10 +127,10 @@ final class SheetSyncKatalog {
 				ws -> () -> new FormuleXRanglisteSheetUpdate(ws).doRun()));
 		ohnePropertyTrigger(mitErstaufbau(SheetSyncListener.fuerSchluessel(context,
 				SheetMetadataHelper.SCHLUESSEL_KASKADE_GRUPPENRANGLISTE, TurnierSystem.KASKADE,
-				new EingabeSignatur(SignaturQuellen::fuerKaskade),
+				SignaturQuellen.kaskadeGruppenranglisteSignatur(),
 				(ws, ignored) -> new KaskadeGruppenRanglisteSheetUpdate(ws)),
 				SheetMetadataHelper.SCHLUESSEL_KASKADE_GRUPPENRANGLISTE,
-				new EingabeSignatur(SignaturQuellen::fuerKaskade),
+				SignaturQuellen.kaskadeGruppenranglisteSignatur(),
 				ws -> () -> new KaskadeGruppenRanglisteSheetUpdate(ws).doRun()));
 		jgj();
 		liga();

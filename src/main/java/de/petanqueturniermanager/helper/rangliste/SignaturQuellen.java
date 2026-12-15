@@ -10,6 +10,8 @@ import java.util.TreeSet;
 import com.sun.star.sheet.XSpreadsheetDocument;
 
 import de.petanqueturniermanager.basesheet.konfiguration.BasePropertiesSpalte;
+import de.petanqueturniermanager.basesheet.konfiguration.TeamAnzeigePropertiesSpalte;
+import de.petanqueturniermanager.basesheet.meldeliste.TeamAnzeige;
 import de.petanqueturniermanager.basesheet.meldeliste.TeilnehmerListeSortModus;
 import de.petanqueturniermanager.formulex.konfiguration.FormuleXPropertiesSpalte;
 import de.petanqueturniermanager.formulex.spielrunde.FormuleXAbstractSpielrundeSheet;
@@ -172,22 +174,33 @@ public final class SignaturQuellen {
         return quellen;
     }
 
-    // ── Ranglisten-Signaturen mit Freilos-Punkten ─────────────────────────────
+    // ── Ranglisten-Signaturen mit Konfigurations-Kontext ──────────────────────
     // Je eine Fabrik für Sync-Listener und Vollaufbau, damit beide denselben Hash bilden.
 
-    /** Signatur der Schweizer Rangliste: Eingabe-Blätter plus Freilos-Punkte. */
+    /** Signatur der Schweizer Rangliste: Eingabe-Blätter plus Freilos-Punkte und Team-Anzeige. */
     public static EingabeSignatur schweizerRanglisteSignatur() {
-        return new EingabeSignatur(SignaturQuellen::fuerSchweizer, SignaturQuellen::schweizerFreilosKontext);
+        return new EingabeSignatur(SignaturQuellen::fuerSchweizer,
+                xDoc -> schweizerFreilosKontext(xDoc) + ";" + ranglisteTeamAnzeigeKontext(xDoc));
     }
 
-    /** Signatur der Maastrichter Vorrunden-Rangliste (Schweizer Wertung): Eingabe-Blätter plus Freilos-Punkte. */
+    /**
+     * Signatur der Maastrichter Vorrunden-Rangliste (Schweizer Wertung): Eingabe-Blätter plus Freilos-Punkte und
+     * Team-Anzeige.
+     */
     public static EingabeSignatur maastrichterRanglisteSignatur() {
-        return new EingabeSignatur(SignaturQuellen::fuerMaastrichter, SignaturQuellen::schweizerFreilosKontext);
+        return new EingabeSignatur(SignaturQuellen::fuerMaastrichter,
+                xDoc -> schweizerFreilosKontext(xDoc) + ";" + ranglisteTeamAnzeigeKontext(xDoc));
     }
 
-    /** Signatur der Formule-X-Rangliste: Eingabe-Blätter plus Freilos-Punkte. */
+    /** Signatur der Formule-X-Rangliste: Eingabe-Blätter plus Freilos-Punkte und Team-Anzeige. */
     public static EingabeSignatur formuleXRanglisteSignatur() {
-        return new EingabeSignatur(SignaturQuellen::fuerFormuleX, SignaturQuellen::formuleXFreilosKontext);
+        return new EingabeSignatur(SignaturQuellen::fuerFormuleX,
+                xDoc -> formuleXFreilosKontext(xDoc) + ";" + ranglisteTeamAnzeigeKontext(xDoc));
+    }
+
+    /** Signatur der Kaskade-Gruppenrangliste: Eingabe-Blätter plus Team-Anzeige. */
+    public static EingabeSignatur kaskadeGruppenranglisteSignatur() {
+        return new EingabeSignatur(SignaturQuellen::fuerKaskade, SignaturQuellen::ranglisteTeamAnzeigeKontext);
     }
 
     /** Quellen für Liga-Rangliste: Meldeliste + Spielplan. */
@@ -443,6 +456,18 @@ public final class SignaturQuellen {
                 FormuleXPropertiesSpalte.DEFAULT_FREISPIEL_PUNKTE_PLUS,
                 FormuleXPropertiesSpalte.KONFIG_PROP_FREISPIEL_PUNKTE_MINUS,
                 FormuleXPropertiesSpalte.DEFAULT_FREISPIEL_PUNKTE_MINUS);
+    }
+
+    // ── Zusatz-Kontext: Team-Anzeige der Rangliste ─────────────────────────────
+    // Die Namensspalte der Rangliste (Kopf, Inhalt, Sichtbarkeit) folgt der Property „Rangliste Team Anzeige“.
+    // Ohne sie im Hash würde ein Wechsel erst mit der nächsten Eingabe sichtbar. Der Default muss dem der
+    // Konfiguration entsprechen (alle Systeme: NAME).
+
+    /** Zusatz-Kontext für Ranglisten mit wählbarer Team-Anzeige: gespeicherter Wert der Property. */
+    public static String ranglisteTeamAnzeigeKontext(XSpreadsheetDocument xDoc) {
+        String schluessel = TeamAnzeigePropertiesSpalte.KONFIG_PROP_RANGLISTE_TEAM_ANZEIGE;
+        return schluessel + "=" + new DocumentPropertiesHelper(xDoc).getStringProperty(schluessel,
+                TeamAnzeige.NAME.name());
     }
 
     private static String freilosKontext(XSpreadsheetDocument xDoc, String plusSchluessel, int plusDefault,

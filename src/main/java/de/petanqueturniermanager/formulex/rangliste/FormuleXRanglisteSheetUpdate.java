@@ -13,12 +13,14 @@ import de.petanqueturniermanager.exception.GenerateException;
 import de.petanqueturniermanager.formulex.meldeliste.FormuleXMeldeListeSheetUpdate;
 import de.petanqueturniermanager.helper.rangliste.RanglisteUpdateHelper;
 import de.petanqueturniermanager.ptmonline.PtmOnlineLiveAusloeser;
+import de.petanqueturniermanager.helper.sheet.blattschutz.BlattschutzManager;
 
 /**
  * Aktualisiert die Formule X Rangliste ohne das Sheet neu zu erstellen.
  * <p>
  * Im Gegensatz zu {@link FormuleXRanglisteSheet} (vollständiger Neuaufbau) schreibt
- * diese Klasse nur den Datenbereich neu. Header und Metadaten bleiben unverändert.
+ * diese Klasse nur Kopf und Datenbereich neu. Der Kopf wird mitgeschrieben, weil Überschrift und
+ * Sichtbarkeit der Namensspalte wie die Daten der aktuellen Team-Anzeige folgen. Metadaten bleiben unverändert.
  * <p>
  * Fallback: Wenn das Rangliste-Sheet noch nicht existiert, wird automatisch
  * {@link FormuleXRanglisteSheet#doRun()} ausgelöst.
@@ -54,6 +56,9 @@ public class FormuleXRanglisteSheetUpdate extends FormuleXRanglisteSheet impleme
         }
 
         RanglisteUpdateHelper.loescheDatenzeilen(this, sheet, daten.ergebnisse().size());
+        // Der Kopf wird vor den Daten geschrieben; im Turniermodus ist die Rangliste voll gesperrt.
+        BlattschutzManager.get().ensureUnprotectedInScope(sheet);
+        insertHeader(sheet);
         berechnungUndSchreiben(sheet, meldeliste, daten);
 
 

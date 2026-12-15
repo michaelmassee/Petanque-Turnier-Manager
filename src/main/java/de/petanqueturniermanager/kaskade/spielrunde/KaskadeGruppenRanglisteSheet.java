@@ -38,7 +38,6 @@ import de.petanqueturniermanager.helper.i18n.SheetNamen;
 import de.petanqueturniermanager.helper.position.Position;
 import de.petanqueturniermanager.helper.position.RangePosition;
 import de.petanqueturniermanager.helper.print.PrintArea;
-import de.petanqueturniermanager.helper.sheetsync.EingabeSignatur;
 import de.petanqueturniermanager.helper.sheetsync.SheetSyncSignaturStore;
 import de.petanqueturniermanager.helper.rangliste.SignaturQuellen;
 import de.petanqueturniermanager.helper.sheet.DefaultSheetPos;
@@ -55,6 +54,7 @@ import de.petanqueturniermanager.kaskade.meldeliste.KaskadeMeldeListeSheetUpdate
 import de.petanqueturniermanager.basesheet.meldeliste.MeldeListeKonstanten;
 import de.petanqueturniermanager.basesheet.meldeliste.TurnierSystem;
 import de.petanqueturniermanager.basesheet.meldeliste.TeamAnzeige;
+import de.petanqueturniermanager.helper.sheet.blattschutz.BlattschutzManager;
 
 /**
  * Erstellt die Kaskaden-Gruppenrangliste nach Abschluss aller Kaskadenrunden.<br>
@@ -83,7 +83,7 @@ public class KaskadeGruppenRanglisteSheet extends SheetRunner implements ISheet 
     /** Zeilen-Layout. */
     private static final int HAUPTHEADER_ZEILE = 0;
     private static final int GRUPPE_HEADER_ZEILE = 1;
-    private static final int SPALTEN_HEADER_ZEILE = 2;
+    public static final int SPALTEN_HEADER_ZEILE = 2;
     public static final int ERSTE_DATEN_ZEILE = 3;
 
     private static final int CHARHEIGHT_HAUPTHEADER = 16;
@@ -159,7 +159,7 @@ public class KaskadeGruppenRanglisteSheet extends SheetRunner implements ISheet 
         SheetSyncSignaturStore.commitVollaufbau(
                 getWorkingSpreadsheet().getWorkingSpreadsheetDocument(),
                 SheetMetadataHelper.SCHLUESSEL_KASKADE_GRUPPENRANGLISTE,
-                new EingabeSignatur(SignaturQuellen::fuerKaskade));
+                SignaturQuellen.kaskadeGruppenranglisteSignatur());
     }
 
     /**
@@ -184,12 +184,16 @@ public class KaskadeGruppenRanglisteSheet extends SheetRunner implements ISheet 
     }
 
     /**
-     * Schreibt nur den Datenbereich (Pos, Team-Nr, sichtbare Kennung) ohne Sheet-Neuaufbau
-     * oder Header-/Formatierungs-Änderungen. Für das inkrementelle Update aus
-     * {@link KaskadeGruppenRanglisteSheetUpdate}.
+     * Schreibt den Datenbereich (Pos, Team-Nr, sichtbare Kennung) ohne Sheet-Neuaufbau. Kopf und Sichtbarkeit
+     * der Namensspalte werden mitgeschrieben, weil beide wie die Daten der aktuellen Team-Anzeige folgen. Für das
+     * inkrementelle Update aus {@link KaskadeGruppenRanglisteSheetUpdate}.
      */
     protected void aktualisiereDatenblock(List<KaskadenFeldBelegung> belegungen) throws GenerateException {
+        // Der Kopf wird vor den Daten geschrieben; im Turniermodus ist die Gruppenrangliste gesperrt.
+        BlattschutzManager.get().ensureUnprotectedInScope(getXSpreadSheet());
+        gruppeHeadersSchreiben(belegungen);
         datenSchreiben(belegungen, leseTeamNamen());
+        namensspaltenSichtbarkeitSetzen(belegungen);
     }
 
     // ---------------------------------------------------------------
@@ -375,6 +379,12 @@ public class KaskadeGruppenRanglisteSheet extends SheetRunner implements ISheet 
 
         // Alle Spalten und Zeilen auf optimale Breite/Höhe setzen
         getSheetHelper().setOptimaleBreiteUndHoeheAlles(sheet, HAUPTHEADER_ZEILE, letzteZeile, 0, letzteSpalte);
+        namensspaltenSichtbarkeitSetzen(belegungen);
+    }
+
+    /** Blendet die Namensspalte jeder Gruppe aus, wenn die Rangliste nur Teamnummern zeigt. */
+    private void namensspaltenSichtbarkeitSetzen(List<KaskadenFeldBelegung> belegungen) throws GenerateException {
+        var sheet = getXSpreadSheet();
         boolean namenSichtbar = !konfigurationSheet.getRanglisteTeamAnzeige().istNummer();
         for (int i = 0; i < belegungen.size(); i++) {
             getSheetHelper().setColumnVisible(sheet, i * BLOCK_BREITE + BLOCK_NAME_OFFSET, namenSichtbar);

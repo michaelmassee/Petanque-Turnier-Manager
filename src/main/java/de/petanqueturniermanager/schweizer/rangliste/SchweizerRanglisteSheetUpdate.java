@@ -11,13 +11,15 @@ import de.petanqueturniermanager.helper.rangliste.RanglisteUpdateHelper;
 import de.petanqueturniermanager.ptmonline.PtmOnlineLiveAusloeser;
 import de.petanqueturniermanager.schweizer.meldeliste.SchweizerMeldeListeSheetUpdate;
 import de.petanqueturniermanager.basesheet.meldeliste.TurnierSystem;
+import de.petanqueturniermanager.helper.sheet.blattschutz.BlattschutzManager;
 
 /**
  * Aktualisiert die Schweizer Rangliste ohne das Sheet neu zu erstellen.
  * <p>
  * Im Gegensatz zu {@link SchweizerRanglisteSheet} (vollständiger Neuaufbau mit
- * {@code NewSheet.forceCreate()}) schreibt diese Klasse nur den Datenbereich neu.
- * Header, Spaltenbreiten und Metadaten bleiben unverändert.
+ * {@code NewSheet.forceCreate()}) schreibt diese Klasse nur Kopf und Datenbereich neu.
+ * Der Kopf wird mitgeschrieben, weil Überschriften und Spaltensichtbarkeit wie die Daten der
+ * aktuellen Konfiguration folgen. Metadaten bleiben unverändert.
  * <p>
  * Wird vom {@link de.petanqueturniermanager.helper.sheetsync.SheetSyncListener}
  * verwendet, um bei einem Tab-Wechsel zur Rangliste nur die Daten zu aktualisieren –
@@ -67,6 +69,10 @@ public class SchweizerRanglisteSheetUpdate extends SchweizerRanglisteSheet imple
 		}
 
 		RanglisteUpdateHelper.loescheDatenzeilen(this, sheet, daten.gelistet().size());
+		// Kopf mitschreiben: Überschrift und Sichtbarkeit der Namens- und Buchholz-Spalten folgen wie die Daten
+		// der aktuellen Konfiguration (Team-Anzeige, Ranking-Modus). Im Turniermodus ist die Rangliste gesperrt.
+		BlattschutzManager.get().ensureUnprotectedInScope(sheet);
+		insertHeader(sheet, getKonfigurationSheet().getRankingModus());
 		berechnungUndSchreiben(sheet, meldeliste, daten);
 
 

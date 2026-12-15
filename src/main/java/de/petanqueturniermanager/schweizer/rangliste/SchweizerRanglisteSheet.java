@@ -471,7 +471,7 @@ public class SchweizerRanglisteSheet extends SheetRunner implements IRangliste {
 		}
 	}
 
-	private void insertHeader(XSpreadsheet sheet, SchweizerRankingModus modus) throws GenerateException {
+	protected void insertHeader(XSpreadsheet sheet, SchweizerRankingModus modus) throws GenerateException {
 		Integer headerColor = getKonfigurationSheet().getMeldeListeHeaderFarbe();
 		boolean ohneBuchholz = modus == SchweizerRankingModus.OHNE_BUCHHOLZ;
 		boolean nurTeamnummer = getKonfigurationSheet().getRanglisteTeamAnzeige() == TeamAnzeige.NR;

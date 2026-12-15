@@ -11,14 +11,18 @@ import org.junit.jupiter.api.Test;
 import com.sun.star.sheet.XSpreadsheet;
 
 import de.petanqueturniermanager.BaseCalcUITest;
+import de.petanqueturniermanager.basesheet.meldeliste.TeamAnzeige;
 import de.petanqueturniermanager.basesheet.meldeliste.TurnierSystem;
 import de.petanqueturniermanager.exception.GenerateException;
+import de.petanqueturniermanager.helper.i18n.I18n;
 import de.petanqueturniermanager.helper.i18n.SheetNamen;
+import de.petanqueturniermanager.helper.position.Position;
 import de.petanqueturniermanager.helper.position.RangePosition;
 import de.petanqueturniermanager.helper.random.RandomSource;
 import de.petanqueturniermanager.helper.sheet.RangeHelper;
 import de.petanqueturniermanager.helper.sheet.rangedata.RangeData;
 import de.petanqueturniermanager.kaskade.KaskadeTurnierTestDaten;
+import de.petanqueturniermanager.kaskade.konfiguration.KaskadeKonfigurationSheet;
 
 /**
  * UI-Tests für den Kaskade-Rangliste-Listener-Pfad
@@ -70,6 +74,42 @@ public class KaskadeGruppenRanglisteHookUITest extends BaseCalcUITest {
 		assertThat(restored)
 				.as("KaskadeGruppenRanglisteSheetUpdate muss den korrekten Team-Nr-Wert wiederherstellen")
 				.isEqualTo(originalTeamNr);
+	}
+
+	/**
+	 * Regression Issue #48: Das Update schrieb die Namen im neuen Modus, ließ aber die alte Überschrift stehen.
+	 * Läuft unter Blattschutz, weil die Gruppenrangliste im Turniermodus gesperrt ist.
+	 */
+	@Test
+	public void updatePfadSchreibtKopfPassendZurTeamAnzeige() throws GenerateException {
+		new KaskadeTurnierTestDaten(wkingSpreadsheet).generate();
+		var konfig = new KaskadeKonfigurationSheet(wkingSpreadsheet);
+		assertThat(kopfDerNamensspalte()).isEqualTo(I18n.get("column.header.teamname"));
+
+		konfig.setRanglisteTeamAnzeige(TeamAnzeige.SPIELERNAMEN);
+		mitKioskModus(TurnierSystem.KASKADE, () -> new KaskadeGruppenRanglisteSheetUpdate(wkingSpreadsheet).doRun());
+		assertThat(kopfDerNamensspalte()).isEqualTo(I18n.get("column.header.spieler"));
+		assertThat(sheetHlp.getTextFromCell(gruppenRangliste(), Position.from(
+				KaskadeGruppenRanglisteSheet.BLOCK_NAME_OFFSET, KaskadeGruppenRanglisteSheet.ERSTE_DATEN_ZEILE)))
+				.as("Update muss die Spielernamen schreiben").isNotBlank();
+
+		konfig.setRanglisteTeamAnzeige(TeamAnzeige.NR);
+		mitKioskModus(TurnierSystem.KASKADE, () -> new KaskadeGruppenRanglisteSheetUpdate(wkingSpreadsheet).doRun());
+		assertThat(istSpalteSichtbar(gruppenRangliste(), KaskadeGruppenRanglisteSheet.BLOCK_NAME_OFFSET)).isFalse();
+
+		konfig.setRanglisteTeamAnzeige(TeamAnzeige.NAME);
+		mitKioskModus(TurnierSystem.KASKADE, () -> new KaskadeGruppenRanglisteSheetUpdate(wkingSpreadsheet).doRun());
+		assertThat(istSpalteSichtbar(gruppenRangliste(), KaskadeGruppenRanglisteSheet.BLOCK_NAME_OFFSET)).isTrue();
+		assertThat(kopfDerNamensspalte()).isEqualTo(I18n.get("column.header.teamname"));
+	}
+
+	private String kopfDerNamensspalte() {
+		return sheetHlp.getTextFromCell(gruppenRangliste(), Position.from(
+				KaskadeGruppenRanglisteSheet.BLOCK_NAME_OFFSET, KaskadeGruppenRanglisteSheet.SPALTEN_HEADER_ZEILE));
+	}
+
+	private XSpreadsheet gruppenRangliste() {
+		return sheetHlp.findByName(SheetNamen.kaskadeGruppenrangliste());
 	}
 
 	/**
