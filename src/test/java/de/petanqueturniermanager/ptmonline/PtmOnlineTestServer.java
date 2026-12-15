@@ -37,6 +37,7 @@ final class PtmOnlineTestServer implements AutoCloseable {
 
     private static final long MAX_WARTEZEIT_SEKUNDEN = 30;
     private static final int HTTP_OK = 200;
+    private static final int HTTP_FORBIDDEN = 403;
     private static final int HTTP_GONE = 410;
 
     private final HttpServer server;
@@ -57,6 +58,7 @@ final class PtmOnlineTestServer implements AutoCloseable {
     private volatile String turnierStatus;
     private volatile JsonArray rangliste;
     private volatile boolean turnierGeloescht;
+    private volatile boolean zugriffVerweigert;
     private final CountDownLatch abrufAngekommen = new CountDownLatch(1);
     private volatile CountDownLatch antwortFreigabe = new CountDownLatch(0);
 
@@ -93,6 +95,11 @@ final class PtmOnlineTestServer implements AutoCloseable {
     /** Ab jetzt antwortet der Server wie PTM-Online nach dem Löschen des Turniers (410 mit Löschnachweis). */
     void turnierLoeschen() {
         turnierGeloescht = true;
+    }
+
+    /** Ab jetzt antwortet der Server beim Trennen wie für ein Turnier eines anderen Kontos (403). */
+    void zugriffVerweigern() {
+        zugriffVerweigert = true;
     }
 
     int anzahlGetrennt() {
@@ -227,6 +234,11 @@ final class PtmOnlineTestServer implements AutoCloseable {
         if (turnierGeloescht) {
             antworte(exchange, HTTP_GONE,
                     "{\"error\":\"Turnier gelöscht\",\"details\":{\"code\":\"tournament_deleted\"}}");
+            return;
+        }
+        if (zugriffVerweigert) {
+            antworte(exchange, HTTP_FORBIDDEN,
+                    "{\"error\":\"Zugriff verweigert\",\"details\":{\"code\":\"tournament_access_denied\"}}");
             return;
         }
         anzahlGetrennt.incrementAndGet();

@@ -12,8 +12,10 @@ public enum VersandStopp {
     NETZ(true),
     /** Serverfehler oder Drosselung (5xx, 429); später erneut. */
     SERVERFEHLER(true),
-    /** API-Schlüssel abgelehnt (401/403); später erneut, der Nutzer muss den Zugang prüfen. */
-    NICHT_BERECHTIGT(true),
+    /** API-Schlüssel abgelehnt (401): ungültig, gesperrt oder nicht freigeschaltet. */
+    SCHLUESSEL_UNGUELTIG(false),
+    /** Kein Zugriff auf das Online-Turnier (403): es gehört einem anderen Konto. */
+    KEIN_TURNIERZUGRIFF(false),
     /** Veralteter Schreibzähler: eine Kopie des Dokuments schreibt parallel (E-24). */
     DOKUMENT_GEFORKT(false),
     /** Ein anderes Dokument hat das Online-Turnier übernommen, oder es ist nicht mehr gebunden. */

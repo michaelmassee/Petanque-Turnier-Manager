@@ -166,6 +166,14 @@ public final class PtmOnlineAbgleichSheetRunner extends SheetRunner implements P
             getLogger().debug("PTM-Online: automatischer Abgleich unterbrochen", e);
             throw verarbeitungAbgebrochen();
         } catch (IOException e) {
+            Optional<PtmOnlineZugriffsfehler> zugriffsfehler = PtmOnlineZugriffsfehler.aus(e);
+            if (zugriffsfehler.isPresent()) {
+                // Kein erneuter Versuch: der Hintergrund hält an und meldet den Grund einmal.
+                getLogger().debug("PTM-Online: automatischer Abgleich – Zugriff verweigert", e);
+                PtmOnlineLiveBeobachter.zugriffVerweigert(getWorkingSpreadsheet().getWorkingSpreadsheetDocument(),
+                        zugriffsfehler.get(), tournamentId, e.getMessage());
+                return;
+            }
             getLogger().info("PTM-Online: Online-Änderungen der Anmeldungen nicht abrufbar, neuer Versuch später", e);
             abrufGescheitert = true;
             PtmOnlineAktivitaeten.gestoert(oid, Kanal.ABRUF, PtmOnlineFehlerText.fuer(e), null, 0);

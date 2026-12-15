@@ -1084,7 +1084,9 @@ public final class RegistrationImportTask {
             case DOKUMENT_GEFORKT -> throw new PtmOnlineDokumentGeforktException();
             case BINDUNG_ABGELOEST -> throw new GenerateException(I18n.get("ptmonline.fehler.bindung_abgeloest"));
             case TURNIER_GELOESCHT -> throw new GenerateException(I18n.get("ptmonline.turnier.geloescht"));
-            case NETZ, SERVERFEHLER, NICHT_BERECHTIGT -> throw new IOException(
+            case SCHLUESSEL_UNGUELTIG, KEIN_TURNIERZUGRIFF -> throw new IOException(
+                    PtmOnlineZugriffsfehler.meldungFuer(versand.stopp()));
+            case NETZ, SERVERFEHLER -> throw new IOException(
                     I18n.get("ptmonline.fehler.auftraege_nicht_gesendet", versand.stopp()));
             default -> throw new IllegalStateException("Unbekannter Versandstopp " + versand.stopp());
         }

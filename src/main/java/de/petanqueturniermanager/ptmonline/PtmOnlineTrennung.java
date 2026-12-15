@@ -24,7 +24,9 @@ import de.petanqueturniermanager.ptmonline.auftrag.versand.VersandErgebnis;
  * {@code document_managed} auf und damit die Bearbeitungssperre in der Web-UI. Gemeinsam genutzt von „Verbindung
  * trennen“ und dem Supermelee-Spieltagwechsel. Das Trennen ist ein gezählter Auftrag (Auftragsmatrix) und geht allein
  * vor allen anderen hinaus. Erst wenn es gelungen ist, werden die noch offenen Aufträge der Bindung verworfen; scheitert
- * es, bleiben sie unverändert und das Trennen entfällt. Läuft synchron im SheetRunner.
+ * es, bleiben sie unverändert und das Trennen entfällt. Verweigert PTM-Online den Zugriff (401/403), lässt sich online
+ * nichts ändern: dann wird nur lokal getrennt, damit ein fremdes Dokument nicht dauerhaft gebunden bleibt. Läuft
+ * synchron im SheetRunner.
  */
 public final class PtmOnlineTrennung {
 
@@ -36,10 +38,11 @@ public final class PtmOnlineTrennung {
      * Trennt online. Hält inzwischen ein anderes Dokument das Online-Turnier (oder niemand) oder wurde es online
      * gelöscht, gilt die Bindung als bereits gelöst – kein Fehler.
      *
+     * @return der Zugriffsfehler, wenn PTM-Online den Zugriff verweigert hat und deshalb nur lokal getrennt wird
      * @throws GenerateException wenn die Verbindung lokal nicht vollständig ist oder PTM-Online das Trennen ablehnt
      * @throws IOException       wenn PTM-Online nicht erreichbar ist
      */
-    public static void online(WorkingSpreadsheet ws, @Nullable Integer spieltagNr,
+    public static Optional<PtmOnlineZugriffsfehler> online(WorkingSpreadsheet ws, @Nullable Integer spieltagNr,
             LibreOfficePtmOnlineSpeicher.Zugangsdaten config, PtmOnlineRegistrationMapping mapping)
             throws GenerateException, IOException, InterruptedException {
         Optional<String> tournamentId = mapping.getTournamentId();
@@ -64,6 +67,7 @@ public final class PtmOnlineTrennung {
             nimmZurueckTrotz(e, bestand, mapping, trennen);
             throw e;
         }
+        Optional<PtmOnlineZugriffsfehler> zugriffsfehler = PtmOnlineZugriffsfehler.aus(versand.stopp());
         switch (versand.stopp()) {
             case FERTIG -> pruefeAblehnung(versand.anwendung().abgelehnt(AuftragsArt.TRENNEN));
             case BINDUNG_ABGELOEST, TURNIER_GELOESCHT -> logger.info(
@@ -73,13 +77,17 @@ public final class PtmOnlineTrennung {
                 nimmZurueck(bestand, mapping, trennen);
                 throw new PtmOnlineDokumentGeforktException();
             }
-            case NETZ, SERVERFEHLER, NICHT_BERECHTIGT -> {
+            case SCHLUESSEL_UNGUELTIG, KEIN_TURNIERZUGRIFF -> logger.warn(
+                    "PTM-Online: Zugriff auf Turnier {} verweigert ({}), trenne nur lokal", tournamentId.get(),
+                    versand.stopp());
+            case NETZ, SERVERFEHLER -> {
                 nimmZurueck(bestand, mapping, trennen);
                 throw new IOException(I18n.get("ptmonline.fehler.trennen_nicht_gesendet", versand.stopp()));
             }
         }
         PtmOnlineAuftraege.nachTrennen(bestand, I18n.get("ptmonline.auftrag.verworfen.trennen"));
         logger.info("PTM-Online: Turnier {} getrennt", tournamentId.get());
+        return zugriffsfehler;
     }
 
     /** Gespeichert, damit auch das Dokument das gescheiterte Trennen nicht mehr als offenen Auftrag führt. */

@@ -31,8 +31,8 @@ import de.petanqueturniermanager.ptmonline.status.PtmOnlineDokumentAktivitaet.An
  * {@link PtmOnlineAktivitaetsListener}; zeitabhängige Änderungen (laufender Vorgang wird sichtbar, Störung erreicht die
  * Schwelle der Infoleiste) meldet ein eigener Thread „PTM-Online-Status“ nach.
  * <p>
- * Protokolliert wird auf {@code debug}; auf {@code info} nur Beginn und Ende einer Störungsphase sowie ein
- * endgültiger Halt.
+ * Protokolliert wird auf {@code debug}; auf {@code info} nur Beginn und Ende einer Störungsphase. Einen endgültigen
+ * Halt protokolliert sein Auslöser mit den Einzelheiten.
  */
 public final class PtmOnlineAktivitaeten {
 
@@ -130,7 +130,8 @@ public final class PtmOnlineAktivitaeten {
     public static void angehalten(String oid, String grund) {
         aendere(oid, stand -> {
             if (stand.angehalten(grund)) {
-                logger.info("PTM-Online: Versand angehalten – {}", grund);
+                // Den Grund protokolliert der Auslöser mit seinen Einzelheiten.
+                logger.debug("PTM-Online: Versand angehalten – {}", grund);
             }
         });
     }

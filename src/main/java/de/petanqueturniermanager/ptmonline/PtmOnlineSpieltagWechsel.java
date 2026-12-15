@@ -222,8 +222,8 @@ public final class PtmOnlineSpieltagWechsel {
                     I18n.get("ptmonline.fehler.nicht_konfiguriert")));
         }
         try {
-            PtmOnlineTrennung.online(ws, spieltag, config, mapping);
-            return Optional.empty();
+            return PtmOnlineTrennung.online(ws, spieltag, config, mapping)
+                    .map(fehler -> I18n.get("ptmonline.spieltag.trennen.fehlgeschlagen", spieltag, fehler.grund()));
         } catch (GenerateException e) {
             logger.warn("PTM-Online: Spieltag {} online nicht getrennt", spieltag, e);
             return Optional.of(I18n.get("ptmonline.spieltag.trennen.fehlgeschlagen", spieltag, e.getMessage()));

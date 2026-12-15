@@ -4,6 +4,7 @@
 package de.petanqueturniermanager.ptmonline.ui;
 
 import java.io.IOException;
+import java.util.Optional;
 
 import de.petanqueturniermanager.SheetRunner;
 import de.petanqueturniermanager.basesheet.konfiguration.IKonfigurationSheet;
@@ -19,6 +20,7 @@ import de.petanqueturniermanager.ptmonline.PtmOnlineFehlerText;
 import de.petanqueturniermanager.ptmonline.PtmOnlineLiveBeobachter;
 import de.petanqueturniermanager.ptmonline.PtmOnlineRegistrationMapping;
 import de.petanqueturniermanager.ptmonline.PtmOnlineTrennung;
+import de.petanqueturniermanager.ptmonline.PtmOnlineZugriffsfehler;
 
 /**
  * Änderungen an einer bestehenden PTM-Online-Verbindung. Pausieren/Fortsetzen kommen ohne Server-Aufruf aus und
@@ -57,9 +59,10 @@ final class PtmOnlineVerbindungsRunner extends SheetRunner {
                 getTurnierSystem(), spieltagNr);
         switch (aktion) {
             case TRENNEN -> {
-                onlineTrennen(mapping);
+                Optional<PtmOnlineZugriffsfehler> nurLokal = onlineTrennen(mapping);
                 mapping.trennen();
-                zeigeInfo(I18n.get("ptmonline.erfolg.verbindung_getrennt"));
+                zeigeInfo(nurLokal.map(PtmOnlineZugriffsfehler::nurLokalGetrennt)
+                        .orElseGet(() -> I18n.get("ptmonline.erfolg.verbindung_getrennt")));
             }
             case PAUSIEREN, FORTSETZEN -> schalteSync(mapping, aktion == Aktion.PAUSIEREN);
         }
@@ -68,17 +71,21 @@ final class PtmOnlineVerbindungsRunner extends SheetRunner {
     /**
      * Hebt serverseitig die Dokument-Verwaltung auf. Hält online inzwischen ein anderes Dokument das Turnier (oder
      * niemand), wird trotzdem lokal aufgeräumt. Ist PTM-Online nicht erreichbar (offline), kann auf Nachfrage nur
-     * lokal getrennt werden.
+     * lokal getrennt werden. Verweigert PTM-Online den Zugriff, wird ohne Nachfrage nur lokal getrennt.
+     *
+     * @return der Zugriffsfehler, wenn deshalb nur lokal getrennt wird
      */
-    private void onlineTrennen(PtmOnlineRegistrationMapping mapping) throws GenerateException {
+    private Optional<PtmOnlineZugriffsfehler> onlineTrennen(PtmOnlineRegistrationMapping mapping)
+            throws GenerateException {
         try {
-            PtmOnlineTrennung.online(getWorkingSpreadsheet(), spieltagNr,
+            return PtmOnlineTrennung.online(getWorkingSpreadsheet(), spieltagNr,
                     new LibreOfficePtmOnlineSpeicher(getxContext()).laden(), mapping);
         } catch (IOException e) {
             getLogger().warn("PTM-Online: Verbindung trennen – Server nicht erreichbar", e);
             if (!nurLokalTrennen(e)) {
                 throw verarbeitungAbgebrochen();
             }
+            return Optional.empty();
         } catch (InterruptedException e) {
             // Interrupt-Flag bleibt verbraucht, damit die UNO-Aufräumaufrufe nicht auf einem unterbrochenen Thread laufen.
             getLogger().debug("PTM-Online: Trennen während des Serveraufrufs abgebrochen", e);

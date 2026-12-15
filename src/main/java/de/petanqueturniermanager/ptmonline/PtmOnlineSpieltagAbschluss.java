@@ -91,7 +91,9 @@ final class PtmOnlineSpieltagAbschluss {
             case FERTIG -> true;
             case BINDUNG_ABGELOEST, TURNIER_GELOESCHT -> false;
             case DOKUMENT_GEFORKT -> throw new PtmOnlineDokumentGeforktException();
-            case NETZ, SERVERFEHLER, NICHT_BERECHTIGT -> throw new IOException(
+            case SCHLUESSEL_UNGUELTIG, KEIN_TURNIERZUGRIFF -> throw new IOException(
+                    PtmOnlineZugriffsfehler.meldungFuer(stopp));
+            case NETZ, SERVERFEHLER -> throw new IOException(
                     I18n.get("ptmonline.fehler.abschluss_nicht_gesendet", stopp));
         };
     }

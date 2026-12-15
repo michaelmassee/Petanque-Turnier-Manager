@@ -75,6 +75,16 @@ class AuftragsVersandTest {
     }
 
     @Test
+    void verweigerterZugriffWirdNichtSpaeterWiederholt() throws Exception {
+        VersandStopp stopp = AuftragsVersand.sende(List.of(auftrag(1), auftrag(2)),
+                auftrag -> antwort(403, "{\"error\":\"Zugriff verweigert\"}"), ergebnis -> {});
+
+        assertThat(stopp).isEqualTo(VersandStopp.KEIN_TURNIERZUGRIFF);
+        assertThat(stopp.spaeterErneut()).isFalse();
+        assertThat(VersandStopp.SCHLUESSEL_UNGUELTIG.spaeterErneut()).isFalse();
+    }
+
+    @Test
     void ordnetAntwortenDenRichtigenStoppgruendenZu() {
         assertThat(AuftragsVersand.stoppGrund(antwort(409, "{\"details\":{\"code\":\"lease_invalid\"}}")))
                 .contains(VersandStopp.BINDUNG_ABGELOEST);
@@ -85,7 +95,13 @@ class AuftragsVersandTest {
         assertThat(AuftragsVersand.stoppGrund(antwort(404, "{\"error\":\"Turnier nicht gefunden\"}")))
                 .as("404 ist kein Löschnachweis (P-31)").isEmpty();
         assertThat(AuftragsVersand.stoppGrund(antwort(404, "{\"error\":\"Anmeldung nicht gefunden\"}"))).isEmpty();
-        assertThat(AuftragsVersand.stoppGrund(antwort(403, "{}"))).contains(VersandStopp.NICHT_BERECHTIGT);
+        assertThat(AuftragsVersand.stoppGrund(antwort(401, "{\"error\":\"Invalid or inactive API key\"}")))
+                .contains(VersandStopp.SCHLUESSEL_UNGUELTIG);
+        assertThat(AuftragsVersand.stoppGrund(antwort(403,
+                "{\"error\":\"Zugriff verweigert\",\"details\":{\"code\":\"tournament_access_denied\"}}")))
+                .contains(VersandStopp.KEIN_TURNIERZUGRIFF);
+        assertThat(AuftragsVersand.stoppGrund(antwort(403, "{\"error\":\"Zugriff verweigert\"}")))
+                .as("403 ohne Code (älterer Server)").contains(VersandStopp.KEIN_TURNIERZUGRIFF);
         assertThat(AuftragsVersand.stoppGrund(antwort(503, "kaputt"))).contains(VersandStopp.SERVERFEHLER);
         assertThat(AuftragsVersand.stoppGrund(antwort(429, "{}"))).contains(VersandStopp.SERVERFEHLER);
         assertThat(AuftragsVersand.stoppGrund(antwort(409, "{\"details\":{\"code\":\"idempotency_mismatch\"}}")))

@@ -18,6 +18,7 @@ import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.ScheduledThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicLong;
 import java.util.concurrent.atomic.AtomicReference;
 
 import org.apache.logging.log4j.LogManager;
@@ -78,7 +79,9 @@ import de.petanqueturniermanager.ptmonline.status.PtmOnlineAktivitaetsListener;
  * neuere Aufträge dieses Dokuments ({@code document_forked}, z.&nbsp;B. nach einem Neustart ohne Speichern), hält der
  * Versand an und die Turnierleitung wird einmal gefragt, ob der Stand dieses Dokuments gelten soll
  * ({@link PtmOnlineDokumentstand}). Hat ein anderes Dokument übernommen, hält der Versand an und die Turnierleitung
- * wird einmal informiert.
+ * wird einmal informiert. Verweigert PTM-Online den Zugriff ({@link PtmOnlineZugriffsfehler}: Schlüssel ungültig oder
+ * Turnier eines anderen Kontos), halten Versand und Abruf ebenso an, bis neu verbunden wird oder sich die Zugangsdaten
+ * ändern.
  */
 public final class PtmOnlineLiveBeobachter implements IGlobalEventListener {
 
@@ -196,6 +199,8 @@ public final class PtmOnlineLiveBeobachter implements IGlobalEventListener {
             if (neu) bisher = init(context);
         }
         if (neu) PetanqueTurnierMngrSingleton.addGlobalEventListener(bisher);
+        // Geänderte Zugangsdaten können einen verweigerten Zugriff beheben; onLoad stößt die Dokumente neu an.
+        bisher.beobachtungen.values().forEach(Beobachtung::zugriffsHaltAufheben);
         var desktop = DocumentHelper.getCurrentDesktop(context);
         if (desktop != null) {
             var dokumente = desktop.getComponents().createEnumeration();
@@ -338,6 +343,20 @@ public final class PtmOnlineLiveBeobachter implements IGlobalEventListener {
         nachPauseUebertragen(xDoc, tournamentId);
     }
 
+    /**
+     * Ein Lauf im Hintergrund dieses Dokuments (z.&nbsp;B. der automatische Abgleich der Anmeldungen) wurde mit
+     * verweigertem Zugriff abgewiesen: Versand und Abruf anhalten und die Turnierleitung einmal informieren.
+     */
+    static void zugriffVerweigert(XSpreadsheetDocument xDoc, PtmOnlineZugriffsfehler fehler, String tournamentId,
+            String quelle) {
+        PtmOnlineLiveBeobachter beobachter = instanz;
+        Beobachtung beobachtung = beobachter == null ? null
+                : beobachter.beobachtungen.get(UnoRuntime.generateOid(xDoc));
+        if (beobachtung != null) {
+            beobachtung.halteWegenZugriff(fehler, tournamentId, quelle);
+        }
+    }
+
     /** Fremd-Thread: nur die Infoleiste des beobachteten Dokuments auf dem Main-Thread nachführen lassen. */
     private void infoleisteNachfuehren(String oid) {
         Beobachtung beobachtung = beobachtungen.get(oid);
@@ -389,15 +408,20 @@ public final class PtmOnlineLiveBeobachter implements IGlobalEventListener {
      * Änderungs-Listener eines Dokuments mit „offen“-Merker: je Welle von Änderungen genau ein Durchlauf, nach
      * Fehlern Wiederholung mit wachsendem Abstand.
      */
-    private final class Beobachtung implements XModifyListener {
+    final class Beobachtung implements XModifyListener {
 
         private final String oid;
         private final XSpreadsheetDocument xDoc;
         private volatile boolean geschlossen;
         private final AtomicBoolean offen = new AtomicBoolean();
         private final AtomicBoolean eingeplant = new AtomicBoolean();
-        /** Versand angehalten (Kopie im Einsatz, Bindung abgelöst) bis zu einer neuen Bindung. */
+        /**
+         * Versand angehalten (Kopie im Einsatz, Bindung abgelöst, Zugriff verweigert) bis zu einer neuen Bindung; bei
+         * verweigertem Zugriff auch bis zu geänderten Zugangsdaten.
+         */
         private final AtomicBoolean angehalten = new AtomicBoolean();
+        /** Grund des Halts, wenn PTM-Online den Zugriff verweigert hat. */
+        private volatile @Nullable PtmOnlineZugriffsfehler zugriffsHalt;
         /** Offene Rückfrage nach {@code document_forked}, bis die Turnierleitung geantwortet hat. */
         private final AtomicReference<@Nullable DokumentstandFrage> dokumentstandFrage = new AtomicReference<>();
         /** Nur in SheetRunnern dieses Dokuments verwendet (nie gleichzeitig). */
@@ -427,7 +451,7 @@ public final class PtmOnlineLiveBeobachter implements IGlobalEventListener {
         /** Sofort-Signal, solange das Dokument verbunden ist und der Versand nicht angehalten wurde. */
         private final AtomicReference<@Nullable PtmOnlineAenderungsKanal> aenderungsKanal = new AtomicReference<>();
         /** Nur vom Thread „PTM-Online-Live“ verändert. */
-        private long naechsteWiederholungMs = VERZOEGERUNG_MS;
+        private final AtomicLong naechsteWiederholungMs = new AtomicLong(VERZOEGERUNG_MS);
         /** Zuletzt in der Infoleiste gezeigter Text; nur auf dem Main-Thread geschrieben. */
         private volatile @Nullable String infoleistenText;
         /** Bündelt Statusänderungen zu einem Nachführen der Infoleiste. */
@@ -568,6 +592,7 @@ public final class PtmOnlineLiveBeobachter implements IGlobalEventListener {
         void bindungErneuert() {
             // Neue Bindung = neues Lease: das Sofort-Signal verbindet beim nächsten Abruf neu.
             aenderungsKanalSchliessen();
+            zugriffsHalt = null;
             angehalten.set(false);
             PtmOnlineAktivitaeten.haltAufgehoben(oid);
             onlineStand = null;
@@ -628,10 +653,10 @@ public final class PtmOnlineLiveBeobachter implements IGlobalEventListener {
                 planeEin(VERZOEGERUNG_MS);
             } catch (GenerateException | RuntimeException e) {
                 logger.warn("PTM-Online Live: Durchlauf fehlgeschlagen, neuer Versuch in {} ms",
-                        naechsteWiederholungMs, e);
+                        naechsteWiederholungMs.get(), e);
                 PtmOnlineAktivitaeten.beendet(oid);
                 PtmOnlineAktivitaeten.gestoert(oid, Kanal.VERSAND, I18n.get("sidebar.ptmonline.stoerung.durchlauf"),
-                        Instant.now().plusMillis(naechsteWiederholungMs), 0);
+                        Instant.now().plusMillis(naechsteWiederholungMs.get()), 0);
                 wiederholen();
             } catch (InterruptedException e) {
                 Thread.currentThread().interrupt();
@@ -647,6 +672,11 @@ public final class PtmOnlineLiveBeobachter implements IGlobalEventListener {
                 return;
             }
             PtmOnlineErfassungsRunner.Erfassung e = erfassung.get();
+            if (angehalten.get()) {
+                // Ergebnisse sind angewendet; weder Online-Zustand abrufen noch senden.
+                zeigeHinweise(e.anwendung());
+                return;
+            }
             zeigeHinweise(e.anwendung());
             if (e.nachlauf()) {
                 // Gelöschte Meldungen erst nach einem weiteren Lauf stornieren – auch ohne weitere Dokumentänderung.
@@ -667,9 +697,6 @@ public final class PtmOnlineLiveBeobachter implements IGlobalEventListener {
                     planeMeldungsAbruf(0);
                 }
                 anstossen();
-                return;
-            }
-            if (angehalten.get()) {
                 return;
             }
             aenderungsKanalSicherstellen(client, tournamentId);
@@ -742,7 +769,12 @@ public final class PtmOnlineLiveBeobachter implements IGlobalEventListener {
                 return Optional.of(stand);
             } catch (IOException e) {
                 logger.debug("PTM-Online: Online-Zustand von {} nicht abrufbar, erfasse ohne", tournamentId, e);
-                PtmOnlineAktivitaeten.gestoert(oid, Kanal.ABRUF, PtmOnlineFehlerText.fuer(e), null, 0);
+                Optional<PtmOnlineZugriffsfehler> zugriffsfehler = PtmOnlineZugriffsfehler.aus(e);
+                if (zugriffsfehler.isPresent()) {
+                    halteWegenZugriff(zugriffsfehler.get(), tournamentId, e.getMessage());
+                } else {
+                    PtmOnlineAktivitaeten.gestoert(oid, Kanal.ABRUF, PtmOnlineFehlerText.fuer(e), null, 0);
+                }
                 return Optional.empty();
             }
         }
@@ -768,7 +800,7 @@ public final class PtmOnlineLiveBeobachter implements IGlobalEventListener {
                 } finally {
                     PtmOnlineAktivitaeten.beendet(oid);
                 }
-                bericht.abgeschlossen(stopp, naechsteWiederholungMs);
+                bericht.abgeschlossen(stopp, naechsteWiederholungMs.get());
                 return stopp;
             } finally {
                 bestand.versandSperre().unlock();
@@ -848,10 +880,10 @@ public final class PtmOnlineLiveBeobachter implements IGlobalEventListener {
          * solange die Meldung eingeschaltet ist und das Turnier läuft – sonst erst wieder nach einem Huckepack oder
          * einem Sofort-Signal.
          */
-        private void holeErgebnismeldungen() {
+        void holeErgebnismeldungen() {
             TournamentSyncClient client = letzterClient;
             String tournamentId = letzteTurnierId;
-            if (beendet || geschlossen || client == null || tournamentId == null) {
+            if (beendet || geschlossen || angehalten.get() || client == null || tournamentId == null) {
                 return;
             }
             ErgebnismeldungenDto abruf;
@@ -859,6 +891,12 @@ public final class PtmOnlineLiveBeobachter implements IGlobalEventListener {
                 abruf = client.fetchErgebnismeldungen(tournamentId);
                 PtmOnlineAktivitaeten.erreicht(oid, Kanal.ABRUF);
             } catch (IOException e) {
+                Optional<PtmOnlineZugriffsfehler> zugriffsfehler = PtmOnlineZugriffsfehler.aus(e);
+                if (zugriffsfehler.isPresent()) {
+                    logger.debug("PTM-Online: Ergebnismeldungen von {} nicht abrufbar", tournamentId, e);
+                    halteWegenZugriff(zugriffsfehler.get(), tournamentId, e.getMessage());
+                    return;
+                }
                 logger.debug("PTM-Online: Ergebnismeldungen von {} nicht abrufbar, neuer Versuch in {} ms",
                         tournamentId, ERGEBNISMELDUNGEN_ABRUF_MS, e);
                 PtmOnlineAktivitaeten.gestoert(oid, Kanal.ABRUF, PtmOnlineFehlerText.fuer(e),
@@ -933,13 +971,15 @@ public final class PtmOnlineLiveBeobachter implements IGlobalEventListener {
             }
         }
 
-        private void reagiere(VersandStopp stopp, WorkingSpreadsheet ws, TurnierSystem ts,
+        void reagiere(VersandStopp stopp, WorkingSpreadsheet ws, TurnierSystem ts,
                 PtmOnlineVerbindung verbindung, AuftragsBestand bestand) throws GenerateException, InterruptedException {
             switch (stopp) {
-                case FERTIG -> naechsteWiederholungMs = VERZOEGERUNG_MS;
-                case NETZ, SERVERFEHLER, NICHT_BERECHTIGT -> {
+                case FERTIG -> naechsteWiederholungMs.set(VERZOEGERUNG_MS);
+                case SCHLUESSEL_UNGUELTIG, KEIN_TURNIERZUGRIFF -> halteWegenZugriff(
+                        PtmOnlineZugriffsfehler.aus(stopp).orElseThrow(), verbindung.tournamentId(), "Versand");
+                case NETZ, SERVERFEHLER -> {
                     logger.debug("PTM-Online: Versand unterbrochen ({}), neuer Versuch in {} ms", stopp,
-                            naechsteWiederholungMs);
+                            naechsteWiederholungMs.get());
                     wiederholen();
                 }
                 case DOKUMENT_GEFORKT -> {
@@ -960,13 +1000,44 @@ public final class PtmOnlineLiveBeobachter implements IGlobalEventListener {
         private void halteAn(String meldungSchluessel) {
             aenderungsKanalSchliessen();
             if (angehalten.compareAndSet(false, true)) {
-                LoMainThread.post(xContext, () -> {
-                    if (!beendet) {
-                        MessageBox.from(xContext, MessageBoxTypeEnum.WARN_OK)
-                                .caption(I18n.get("ptmonline.menu.toplevel")).message(I18n.get(meldungSchluessel)).show();
-                    }
-                });
+                zeigeWarnung(I18n.get(meldungSchluessel));
             }
+        }
+
+        /**
+         * PTM-Online verweigert den Zugriff: Versand und Abruf bis zu einer neuen Bindung oder geänderten Zugangsdaten
+         * anhalten, statt endlos zu wiederholen. Grund und Abhilfe erfährt die Turnierleitung einmal; protokolliert wird
+         * genau eine Zeile.
+         *
+         * @param quelle wobei der Zugriff verweigert wurde (Versand oder Fehlertext des Abrufs)
+         */
+        void halteWegenZugriff(PtmOnlineZugriffsfehler fehler, String tournamentId, String quelle) {
+            aenderungsKanalSchliessen();
+            if (angehalten.compareAndSet(false, true)) {
+                zugriffsHalt = fehler;
+                logger.warn("PTM-Online: Zugriff auf Turnier {} verweigert ({}, HTTP {}), Abgleich dieses Dokuments "
+                        + "angehalten – {}", tournamentId, fehler, fehler.httpStatus(), quelle);
+                PtmOnlineAktivitaeten.angehalten(oid, fehler.haltText());
+                zeigeWarnung(fehler.meldung());
+            }
+        }
+
+        /** Geänderte Zugangsdaten: ein Halt wegen verweigerten Zugriffs gilt nicht mehr. */
+        void zugriffsHaltAufheben() {
+            if (zugriffsHalt != null) {
+                zugriffsHalt = null;
+                angehalten.set(false);
+                PtmOnlineAktivitaeten.haltAufgehoben(oid);
+            }
+        }
+
+        private void zeigeWarnung(String meldung) {
+            LoMainThread.post(xContext, () -> {
+                if (!beendet) {
+                    MessageBox.from(xContext, MessageBoxTypeEnum.WARN_OK).caption(I18n.get("ptmonline.menu.toplevel"))
+                            .message(meldung).show();
+                }
+            });
         }
 
         /**
@@ -1005,11 +1076,11 @@ public final class PtmOnlineLiveBeobachter implements IGlobalEventListener {
                 PtmOnlineDokumentstand.uebernehme(frage.bestand(), frage.client(), frage.tournamentId());
             } catch (IOException e) {
                 // Die Antwort der Turnierleitung gilt weiter: nur der Abruf des Zählerstands wird wiederholt.
-                logger.warn("PTM-Online: Zählerstand nicht abrufbar, neuer Versuch in {} ms", naechsteWiederholungMs,
+                logger.warn("PTM-Online: Zählerstand nicht abrufbar, neuer Versuch in {} ms", naechsteWiederholungMs.get(),
                         e);
                 dokumentstandFrage.set(frage);
-                planeDokumentstandUebernahme(naechsteWiederholungMs);
-                naechsteWiederholungMs = Math.min(naechsteWiederholungMs * 2, MAX_WIEDERHOLUNG_MS);
+                planeDokumentstandUebernahme(naechsteWiederholungMs.get());
+                verdoppleWiederholungsabstand();
                 return;
             } catch (InterruptedException e) {
                 Thread.currentThread().interrupt();
@@ -1088,8 +1159,12 @@ public final class PtmOnlineLiveBeobachter implements IGlobalEventListener {
 
         private void wiederholen() {
             offen.set(true);
-            planeEin(naechsteWiederholungMs);
-            naechsteWiederholungMs = Math.min(naechsteWiederholungMs * 2, MAX_WIEDERHOLUNG_MS);
+            planeEin(naechsteWiederholungMs.get());
+            verdoppleWiederholungsabstand();
+        }
+
+        private void verdoppleWiederholungsabstand() {
+            naechsteWiederholungMs.updateAndGet(abstand -> Math.min(abstand * 2, MAX_WIEDERHOLUNG_MS));
         }
 
         private void pruefeNichtBeendet() throws InterruptedException {

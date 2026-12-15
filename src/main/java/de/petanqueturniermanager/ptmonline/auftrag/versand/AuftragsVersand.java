@@ -20,8 +20,9 @@ import de.petanqueturniermanager.ptmonline.auftrag.SyncAuftrag;
  * Aufträge sind fertig serialisiert, die Ergebnisse wendet der Dokument-Kontext an (T-09).
  * <p>
  * Ein Auftrag endet angenommen oder fachlich abgelehnt; beides ist endgültig und geht an den Ergebnis-Empfänger.
- * Netz-, Server- und Berechtigungsfehler sowie Bindungsprobleme beenden den Lauf, ohne den Auftrag zu verbrauchen: er
- * wird später mit derselben Auftrags-ID wiederholt, PTM-Online erkennt ihn dann wieder (T-23).
+ * Netz-, Server- und Zugriffsfehler sowie Bindungsprobleme beenden den Lauf, ohne den Auftrag zu verbrauchen: er wird
+ * später mit derselben Auftrags-ID wiederholt, PTM-Online erkennt ihn dann wieder (T-23). Nach einem Zugriffsfehler
+ * (401/403) erst, wenn die Turnierleitung den Zugang geändert oder neu verbunden hat.
  */
 public final class AuftragsVersand {
 
@@ -56,6 +57,12 @@ public final class AuftragsVersand {
                 return VersandStopp.NETZ;
             }
             Optional<VersandStopp> stopp = stoppGrund(antwort);
+            if (stopp.isPresent() && istZugriffsfehler(stopp.get())) {
+                // Der Aufrufer hält an und meldet den Grund einmal mit Turnier-ID.
+                logger.debug("PTM-Online: Versand bei Auftrag {} ({}) angehalten: {} – HTTP {} {}", auftrag.zaehler(),
+                        auftrag.art(), stopp.get(), antwort.status(), antwort.body());
+                return stopp.get();
+            }
             if (stopp.isPresent()) {
                 logger.warn("PTM-Online: Versand bei Auftrag {} ({}) angehalten: {} – HTTP {} {}", auftrag.zaehler(),
                         auftrag.art(), stopp.get(), antwort.status(), antwort.body());
@@ -89,13 +96,21 @@ public final class AuftragsVersand {
             return Optional.of(VersandStopp.TURNIER_GELOESCHT);
         }
         int status = antwort.status();
-        if (status == HTTP_UNAUTHORIZED || status == HTTP_FORBIDDEN) {
-            return Optional.of(VersandStopp.NICHT_BERECHTIGT);
+        if (status == HTTP_UNAUTHORIZED) {
+            return Optional.of(VersandStopp.SCHLUESSEL_UNGUELTIG);
+        }
+        if (status == HTTP_FORBIDDEN) {
+            // Mit Code tournament_access_denied oder ohne: auf den Sync-Routen hat eine 403 keine andere Ursache.
+            return Optional.of(VersandStopp.KEIN_TURNIERZUGRIFF);
         }
         if (status == HTTP_TOO_MANY_REQUESTS || status >= HTTP_SERVER_ERROR) {
             return Optional.of(VersandStopp.SERVERFEHLER);
         }
         return Optional.empty();
+    }
+
+    private static boolean istZugriffsfehler(VersandStopp stopp) {
+        return stopp == VersandStopp.SCHLUESSEL_UNGUELTIG || stopp == VersandStopp.KEIN_TURNIERZUGRIFF;
     }
 
     /** Nur der ausdrückliche Löschnachweis zählt; 404, 403 oder ein Netzfehler nie (KP-07, P-31). */

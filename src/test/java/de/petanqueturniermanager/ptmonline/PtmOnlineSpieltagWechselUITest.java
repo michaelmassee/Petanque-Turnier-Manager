@@ -114,6 +114,16 @@ class PtmOnlineSpieltagWechselUITest extends BaseCalcUITest {
     }
 
     @Test
+    void verweigerterZugriffTrenntNurLokal() throws Exception {
+        server.zugriffVerweigern();
+
+        assertThat(PtmOnlineTrennung.online(wkingSpreadsheet, 1, server.zugangsdaten(), spieltag1))
+                .as("Turnier eines anderen Kontos darf das lokale Trennen nicht blockieren")
+                .contains(PtmOnlineZugriffsfehler.KEIN_TURNIERZUGRIFF);
+        assertThat(server.anzahlGetrennt()).isZero();
+    }
+
+    @Test
     void erneutesVerbindenHebtDasArchivAuf() throws Exception {
         spieltagWechseln(server.zugangsdaten());
         OnlineTournamentDto turnier = new OnlineTournamentDto();

@@ -123,7 +123,8 @@ public final class PtmOnlineNeueMeldeliste {
     }
 
     /**
-     * @return leer, wenn online getrennt; sonst der Grund, warum PTM-Online nicht erreicht wurde
+     * @return leer, wenn getrennt (online oder bei verweigertem Zugriff nur lokal); sonst der Grund, warum PTM-Online
+     *         nicht erreicht wurde
      * @throws GenerateException auch bei Unterbrechung (Stop-Knopf) – die Meldeliste wird dann nicht angelegt
      */
     private static Optional<String> trenneOnline(WorkingSpreadsheet ws,
@@ -132,7 +133,10 @@ public final class PtmOnlineNeueMeldeliste {
             return Optional.of(I18n.get("ptmonline.fehler.nicht_konfiguriert"));
         }
         try {
-            PtmOnlineTrennung.online(ws, verbindung.spieltagNr(), config, verbindung.mapping());
+            // Bei verweigertem Zugriff ist online nichts zu ändern: lokal getrennt, die Meldeliste entsteht trotzdem.
+            PtmOnlineTrennung.online(ws, verbindung.spieltagNr(), config, verbindung.mapping())
+                    .ifPresent(fehler -> MessageBox.from(ws.getxContext(), MessageBoxTypeEnum.INFO_OK)
+                            .caption(I18n.get("ptmonline.menu.toplevel")).message(fehler.nurLokalGetrennt()).show());
             return Optional.empty();
         } catch (IOException e) {
             logger.warn("PTM-Online: Trennen vor neuer Meldeliste – Server nicht erreichbar", e);
