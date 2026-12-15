@@ -7,15 +7,23 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.io.IOException;
+import java.util.Locale;
 
+import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
+import de.petanqueturniermanager.helper.i18n.I18n;
 import de.petanqueturniermanager.ptmonline.auftrag.versand.VersandStopp;
 import de.petanqueturniermanager.ptmonline.status.Abhilfe;
 
 @DisplayName("Verweigerter Zugriff auf PTM-Online")
 class PtmOnlineZugriffsfehlerTest {
+
+    @BeforeAll
+    static void sprache() {
+        I18n.initFuerTest(Locale.GERMAN);
+    }
 
     @Test
     @DisplayName("401 heißt Schlüssel ungültig, 403 kein Zugriff auf das Turnier")

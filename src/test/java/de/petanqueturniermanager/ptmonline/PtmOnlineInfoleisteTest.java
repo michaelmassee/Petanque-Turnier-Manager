@@ -11,7 +11,9 @@ import java.time.Instant;
 import java.time.ZoneId;
 import java.time.ZoneOffset;
 import java.util.List;
+import java.util.Locale;
 
+import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
@@ -20,6 +22,7 @@ import com.sun.star.frame.InfobarType;
 import de.petanqueturniermanager.comp.ProtocolHandler;
 import de.petanqueturniermanager.helper.Infoleiste.Inhalt;
 import de.petanqueturniermanager.helper.Infoleiste.Knopf;
+import de.petanqueturniermanager.helper.i18n.I18n;
 import de.petanqueturniermanager.ptmonline.status.Halt;
 import de.petanqueturniermanager.ptmonline.status.Kanal;
 import de.petanqueturniermanager.ptmonline.status.PtmOnlineDokumentAktivitaet;
@@ -27,6 +30,11 @@ import de.petanqueturniermanager.ptmonline.status.PtmOnlineDokumentAktivitaet;
 /** Inhalt der PTM-Online-Infoleiste, ohne LibreOffice. */
 @DisplayName("PTM-Online-Infoleiste: Inhalt")
 class PtmOnlineInfoleisteTest {
+
+    @BeforeAll
+    static void sprache() {
+        I18n.initFuerTest(Locale.GERMAN);
+    }
 
     private static final Instant START = Instant.parse("2026-12-15T10:00:00Z");
 

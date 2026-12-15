@@ -3,29 +3,36 @@
  */
 package de.petanqueturniermanager.comp.kompatibilitaet;
 
+import java.util.List;
 import java.util.Optional;
 
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 
+import com.sun.star.frame.InfobarType;
 import com.sun.star.sheet.XSpreadsheetDocument;
 import com.sun.star.uno.XComponentContext;
 
 import de.petanqueturniermanager.basesheet.meldeliste.TurnierSystem;
+import de.petanqueturniermanager.comp.ProtocolHandler;
 import de.petanqueturniermanager.comp.WorkingSpreadsheet;
 import de.petanqueturniermanager.comp.adapter.IGlobalEventListener;
 import de.petanqueturniermanager.helper.DocumentPropertiesHelper;
+import de.petanqueturniermanager.helper.Infoleiste;
+import de.petanqueturniermanager.helper.Infoleiste.Inhalt;
+import de.petanqueturniermanager.helper.Infoleiste.Knopf;
 import de.petanqueturniermanager.helper.Lo;
 import de.petanqueturniermanager.helper.LoMainThread;
 import de.petanqueturniermanager.helper.i18n.I18n;
-import de.petanqueturniermanager.helper.msgbox.MessageBox;
-import de.petanqueturniermanager.helper.msgbox.MessageBoxTypeEnum;
 
 /**
- * Weist beim Öffnen eines Turnier-Dokuments einmal darauf hin, wenn es nicht zur installierten Plugin-Version passt
- * ({@link DokumentKompatibilitaet}). Das Dokument öffnet normal; was damit geschieht, entscheidet der Anwender.
+ * Weist beim Öffnen eines Turnier-Dokuments per Infoleiste darauf hin, wenn es nicht zur installierten Plugin-Version
+ * passt ({@link DokumentKompatibilitaet}). Das Dokument öffnet normal; die Leiste bleibt stehen, solange es offen ist.
+ * Wer trotzdem eine Turnierfunktion startet, erfährt den Grund aus deren Fehlermeldung.
  */
 public final class DokumentKompatibilitaetsHinweis implements IGlobalEventListener {
+
+	static final String ID = "DokumentKompatibilitaet";
 
 	private static final Logger logger = LogManager.getLogger(DokumentKompatibilitaetsHinweis.class);
 
@@ -42,29 +49,33 @@ public final class DokumentKompatibilitaetsHinweis implements IGlobalEventListen
 			return;
 		}
 		DokumentKompatibilitaet.Ergebnis ergebnis = DokumentKompatibilitaet.pruefe(new WorkingSpreadsheet(context, xDoc));
-		hinweisText(ergebnis).ifPresent(text -> {
+		inhalt(ergebnis).ifPresent(inhalt -> {
 			logger.warn("Turnier-Dokument nicht kompatibel: {}", ergebnis);
-			// Nach dem Lade-Event anzeigen: kein modaler Dialog mitten in der Event-Verteilung.
-			LoMainThread.post(context, new Anzeige(context, text)::zeigen);
+			// Nach dem Lade-Event anzeigen, wenn die Ansicht des Dokuments steht.
+			LoMainThread.post(context, new Anzeige(xDoc, inhalt)::zeigen);
 		});
 	}
 
-	static Optional<String> hinweisText(DokumentKompatibilitaet.Ergebnis ergebnis) {
+	/** Was die Infoleiste zeigt; leer, wenn das Dokument passt oder still migriert wird. */
+	static Optional<Inhalt> inhalt(DokumentKompatibilitaet.Ergebnis ergebnis) {
+		String titel = I18n.get("dokument.kompatibilitaet.titel");
 		String dokumentVersion = ergebnis.dokumentVersion().orElse(I18n.get("version.unbekannt"));
 		String pluginVersion = ergebnis.pluginVersion().orElse(I18n.get("version.unbekannt"));
 		return switch (ergebnis.status()) {
-		case ZU_ALT -> Optional.of(I18n.get("dokument.kompatibilitaet.zu_alt", dokumentVersion,
-				ergebnis.grenzVersion().orElse("")));
-		case NEUER_ALS_PLUGIN -> Optional.of(I18n.get("dokument.kompatibilitaet.neuer_als_plugin", dokumentVersion,
-				pluginVersion));
+		case ZU_ALT -> Optional.of(new Inhalt(titel, I18n.get("dokument.kompatibilitaet.zu_alt", dokumentVersion,
+				ergebnis.grenzVersion().orElse("")), InfobarType.DANGER));
+		case NEUER_ALS_PLUGIN -> Optional.of(new Inhalt(titel, I18n.get("dokument.kompatibilitaet.neuer_als_plugin",
+				dokumentVersion, pluginVersion), InfobarType.WARNING,
+				List.of(new Knopf(I18n.get("dokument.kompatibilitaet.knopf.aktualisieren"),
+						ProtocolHandler.PROTOCOL + ProtocolHandler.CMD_DIREKT_AKTUALISIEREN))));
 		case KOMPATIBEL, MIGRATION_NOETIG -> Optional.empty();
 		};
 	}
 
-	private record Anzeige(XComponentContext context, String text) {
+	/** Nur auf dem Main-Thread. */
+	private record Anzeige(XSpreadsheetDocument xDoc, Inhalt inhalt) {
 		void zeigen() {
-			MessageBox.from(context, MessageBoxTypeEnum.WARN_OK)
-					.caption(I18n.get("dokument.kompatibilitaet.titel")).message(text).show();
+			Infoleiste.aktualisiere(xDoc, ID, Optional.of(inhalt), null);
 		}
 	}
 }
