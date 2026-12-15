@@ -44,6 +44,7 @@ import de.petanqueturniermanager.basesheet.meldeliste.MeldelisteUuidIndex;
 import de.petanqueturniermanager.basesheet.meldeliste.TeamAnzeigeHelper;
 import de.petanqueturniermanager.basesheet.meldeliste.TurnierSystem;
 import de.petanqueturniermanager.basesheet.spielrunde.AnwurfSpalte;
+import de.petanqueturniermanager.basesheet.spielrunde.SpielpaarungTrennlinie;
 import de.petanqueturniermanager.basesheet.spielrunde.BahnBelegung;
 import de.petanqueturniermanager.basesheet.spielrunde.ErgebnisBlattLayout;
 import de.petanqueturniermanager.basesheet.spielrunde.IZeitplanSpielrundeSheet;
@@ -660,7 +661,8 @@ public abstract class SchweizerAbstractSpielrundeSheet extends SheetRunner imple
 	/**
 	 * Setzt Trennlinien:
 	 * <ul>
-	 *   <li>Doppelte Linie rechts von BAHN_NR_SPALTE (erste Spalte)</li>
+	 *   <li>Dünne Linie zwischen BAHN_NR_SPALTE und ANWURF_SPALTE, dicke Linie vor Team A
+	 *   ({@link SpielpaarungTrennlinie})</li>
 	 *   <li>Doppelte Linie rechts von TEAM_B_SPALTE (Trennlinie B/Ergebnis)</li>
 	 * </ul>
 	 * Muss nach allen anderen Formatierungen aufgerufen werden.
@@ -672,12 +674,6 @@ public abstract class SchweizerAbstractSpielrundeSheet extends SheetRunner imple
 			return;
 		}
 		int letzteZeile = letztePos.getZeile();
-
-		// Doppelte Linie rechts von BAHN_NR_SPALTE
-		RangePosition bahnNrRange = RangePosition.from(BAHN_NR_SPALTE, ERSTE_HEADER_ZEILE,
-				BAHN_NR_SPALTE, letzteZeile);
-		getSheetHelper().setPropertyInRange(sheet, bahnNrRange, TABLE_BORDER2,
-				BorderFactory.from().allThin().doubleLn().forRight().toBorder());
 
 		// Doppelte Trennlinie rechts von TEAM_B_SPALTE (zwischen B und Ergebnis)
 		RangePosition teamBRange = RangePosition.from(TEAM_B_SPALTE, ERSTE_HEADER_ZEILE,
@@ -701,6 +697,9 @@ public abstract class SchweizerAbstractSpielrundeSheet extends SheetRunner imple
 				ANWURF_SPALTE, ERSTE_HEADER_ZEILE);
 		getSheetHelper().setPropertyInRange(sheet, bahnNrHeaderAnker, TABLE_BORDER2,
 				BorderFactory.from().boldLn().forBottom().toBorder());
+
+		SpielpaarungTrennlinie.setzen(getSheetHelper(), sheet, BAHN_NR_SPALTE, TEAM_A_SPALTE, ERSTE_HEADER_ZEILE,
+				letzteZeile);
 	}
 
 	/**

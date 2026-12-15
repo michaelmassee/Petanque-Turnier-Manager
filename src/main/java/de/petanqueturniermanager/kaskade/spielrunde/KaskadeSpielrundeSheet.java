@@ -38,6 +38,7 @@ import de.petanqueturniermanager.basesheet.spielrunde.ErgebnisBlattLayout;
 import de.petanqueturniermanager.basesheet.spielrunde.ErgebnisPaarung;
 import de.petanqueturniermanager.basesheet.spielrunde.RundenErgebnisPruefung;
 import de.petanqueturniermanager.basesheet.spielrunde.SpielrundeFooterHelper;
+import de.petanqueturniermanager.basesheet.spielrunde.SpielpaarungTrennlinie;
 import de.petanqueturniermanager.basesheet.spielrunde.SpielrundeHelper;
 import de.petanqueturniermanager.comp.WorkingSpreadsheet;
 import de.petanqueturniermanager.exception.GenerateException;
@@ -520,7 +521,7 @@ public class KaskadeSpielrundeSheet extends SheetRunner implements ISheet, PtmOn
                 .setVertJustify(CellVertJustify2.CENTER)
                 .centerHoriJustify()
                 .setCellBackColor(headerFarbe)
-                .setBorder(BorderFactory.from().allThin().boldLn().forBottom().doubleLn().forRight().toBorder());
+                .setBorder(spaltenborderBold);
         getSheetHelper().setStringValueInCell(nrValue);
 
         var teamAValue = StringCellValue.from(sheet, Position.from(TEAM_A_SPALTE, ZWEITE_HEADER_ZEILE))
@@ -577,8 +578,8 @@ public class KaskadeSpielrundeSheet extends SheetRunner implements ISheet, PtmOn
 
         var nrRange = RangePosition.from(SPIEL_NR_SPALTE, ERSTE_DATEN_ZEILE, SPIEL_NR_SPALTE, letzteZeile);
         getSheetHelper().setPropertyInRange(sheet, nrRange, CHAR_HEIGHT, CHARHEIGHT_NR);
-        getSheetHelper().setPropertyInRange(sheet, nrRange, TABLE_BORDER2,
-                BorderFactory.from().allThin().doubleLn().forRight().toBorder());
+        SpielpaarungTrennlinie.setzen(getSheetHelper(), sheet, GRUPPE_SPALTE, TEAM_A_SPALTE, ZWEITE_HEADER_ZEILE,
+                letzteZeile);
 
         var teamBRange = RangePosition.from(TEAM_B_SPALTE, ERSTE_DATEN_ZEILE, TEAM_B_SPALTE, letzteZeile);
         getSheetHelper().setPropertyInRange(sheet, teamBRange, TABLE_BORDER2,

@@ -27,6 +27,7 @@ import com.sun.star.table.TableBorder2;
 import com.sun.star.util.CellProtection;
 
 import de.petanqueturniermanager.basesheet.spielrunde.AnwurfSpalte;
+import de.petanqueturniermanager.basesheet.spielrunde.SpielpaarungTrennlinie;
 import de.petanqueturniermanager.helper.sheet.rangedata.CellData;
 import de.petanqueturniermanager.SheetRunner;
 import de.petanqueturniermanager.algorithmen.supermelee.SuperMeleePaarungenV2;
@@ -796,6 +797,8 @@ class SpielrundeDelegate implements SpielrundeSheetKonstanten {
 				.from(Position.from(ERSTE_SPALTE_RUNDESPIELPLAN + 3, ERSTE_DATEN_ZEILE), datenEnd);
 		border = BorderFactory.from().allThin().boldLn().forTop().doubleLn().forLeft().toBorder();
 		sheet.getSheetHelper().setPropertyInRange(xsheet, datenRangeZweiteHaelfte, TABLE_BORDER2, border);
+		SpielpaarungTrennlinie.setzen(sheet.getSheetHelper(), xsheet, NUMMER_SPALTE_RUNDESPIELPLAN,
+				ERSTE_SPALTE_RUNDESPIELPLAN, ERSTE_HEADER_ZEILE, datenEnd.getZeile());
 
 		for (int zeileCntr = ERSTE_HEADER_ZEILE; zeileCntr <= datenEnd.getZeile(); zeileCntr++) {
 			sheet.getSheetHelper().setRowProperty(xsheet, zeileCntr, HEIGHT, 800);

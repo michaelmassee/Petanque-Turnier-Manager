@@ -42,6 +42,7 @@ import de.petanqueturniermanager.basesheet.meldeliste.MeldelisteUuidIndex;
 import de.petanqueturniermanager.basesheet.meldeliste.TurnierSystem;
 import de.petanqueturniermanager.basesheet.meldeliste.WertungsTeilnehmer;
 import de.petanqueturniermanager.basesheet.spielrunde.AnwurfSpalte;
+import de.petanqueturniermanager.basesheet.spielrunde.SpielpaarungTrennlinie;
 import de.petanqueturniermanager.basesheet.spielrunde.BahnBelegung;
 import de.petanqueturniermanager.basesheet.spielrunde.ErgebnisBlattLayout;
 import de.petanqueturniermanager.basesheet.spielrunde.IZeitplanSpielrundeSheet;
@@ -696,11 +697,6 @@ public abstract class FormuleXAbstractSpielrundeSheet extends SheetRunner implem
         }
         int letzteZeile = letztePos.getZeile();
 
-        RangePosition bahnNrRange = RangePosition.from(BAHN_NR_SPALTE, ERSTE_HEADER_ZEILE,
-                BAHN_NR_SPALTE, letzteZeile);
-        getSheetHelper().setPropertyInRange(sheet, bahnNrRange, TABLE_BORDER2,
-                BorderFactory.from().allThin().doubleLn().forRight().toBorder());
-
         RangePosition teamBRange = RangePosition.from(TEAM_B_SPALTE, ERSTE_HEADER_ZEILE,
                 TEAM_B_SPALTE, letzteZeile);
         getSheetHelper().setPropertyInRange(sheet, teamBRange, TABLE_BORDER2,
@@ -716,6 +712,9 @@ public abstract class FormuleXAbstractSpielrundeSheet extends SheetRunner implem
                 ERSTE_HEADER_ZEILE);
         getSheetHelper().setPropertyInRange(sheet, verbundeneKoepfe, TABLE_BORDER2,
                 BorderFactory.from().boldLn().forBottom().toBorder());
+
+        SpielpaarungTrennlinie.setzen(getSheetHelper(), sheet, BAHN_NR_SPALTE, TEAM_A_SPALTE, ERSTE_HEADER_ZEILE,
+                letzteZeile);
     }
 
     private void druckBereichSetzen() throws GenerateException {
