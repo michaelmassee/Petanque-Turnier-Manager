@@ -48,6 +48,10 @@ Der Baum wird einmal komplett erzeugt; die Teams späterer Runden stehen dann no
   Anwurf). Online zeigt den Anwurf des Dokuments nur an; eine eigene Option gibt es dort nicht.
 - Reine Online- und Schnellstart-Turniere haben eine eigene Option `anwurf_auslosen` (Default aus) und würfeln beim
   Erzeugen bzw. neuen Auslosen einer Runde selbst.
+- Umgesetzt im Online-Projekt (Migration 0181): Spalte `tournament_matches.anwurf`, Option
+  `tournament_options.anwurf_auslosen` in den Turnieroptionen (Spielverwaltung und Schnellstart, nicht bei verbundenem
+  Dokument), Würfeln in `drawAnwurf` (`src/lib/pairing/index.js`). Anzeige: Spalte `●` vor Team A in der
+  Rundentabelle, `●` am beginnenden Team in Spielverwaltung und Live-Ansicht.
 
 ## Umsetzungsstand
 
