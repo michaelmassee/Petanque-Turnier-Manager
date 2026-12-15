@@ -27,9 +27,11 @@ final class LibreOfficeKiOptionenSpeicher {
 
     private static final String NODE_PATH = "/org.openoffice.Office.Custom.PetanqueTurnierManager/KiAssistent";
     private static final String PROP_PROVIDER = "Provider";
-    /** @deprecated Legacy-Einzelfeld vor der Mehrfach-Anbieter-Unterstuetzung; nur noch als Lese-Fallback. */
-    @Deprecated
-    private static final String PROP_API_KEY = "ApiKey";
+    /**
+     * Gemeinsamer Key aus der Zeit vor der Mehrfach-Anbieter-Unterstuetzung. Wird nicht mehr gelesen,
+     * beim Speichern aber geleert, damit kein alter Klartext-Key in der Registry liegen bleibt.
+     */
+    private static final String PROP_ALTER_API_KEY = "ApiKey";
     private static final String PROP_API_KEY_OPENAI = "ApiKeyOpenAi";
     private static final String PROP_API_KEY_GEMINI = "ApiKeyGemini";
     private static final String PROP_API_KEY_CLAUDE = "ApiKeyClaude";
@@ -50,7 +52,7 @@ final class LibreOfficeKiOptionenSpeicher {
             props = konfiguration(false);
             return new KiOptionen(
                     anbieterWert(props),
-                    apiKeyOpenAiMitLegacyFallback(props),
+                    stringWert(props, PROP_API_KEY_OPENAI),
                     stringWert(props, PROP_API_KEY_GEMINI),
                     stringWert(props, PROP_API_KEY_CLAUDE),
                     stringWert(props, PROP_MODEL),
@@ -72,11 +74,11 @@ final class LibreOfficeKiOptionenSpeicher {
             props.setPropertyValue(PROP_API_KEY_OPENAI, optionen.apiKeyOpenAi());
             props.setPropertyValue(PROP_API_KEY_GEMINI, optionen.apiKeyGemini());
             props.setPropertyValue(PROP_API_KEY_CLAUDE, optionen.apiKeyClaude());
-            props.setPropertyValue(PROP_API_KEY, "");
+            props.setPropertyValue(PROP_ALTER_API_KEY, "");
             props.setPropertyValue(PROP_MODEL, optionen.model());
             props.setPropertyValue(PROP_BASE_URL, optionen.baseUrl());
             props.setPropertyValue(PROP_TIMEOUT, Integer.valueOf(optionen.timeoutSekunden()));
-            props.setPropertyValue(PROP_FULL_CONTEXT, Boolean.valueOf(optionen.vollstaendigenKontextSenden()));
+            props.setPropertyValue(PROP_FULL_CONTEXT, Boolean.valueOf(optionen.turnierdatenSenden()));
             commit(props);
         } catch (Exception e) {
             throw new IllegalStateException("LibreOffice KI-Optionen konnten nicht gespeichert werden", e);
@@ -146,16 +148,6 @@ final class LibreOfficeKiOptionenSpeicher {
             logger.debug("String-Property {} nicht lesbar", name, e);
             return "";
         }
-    }
-
-    /**
-     * Vor der Mehrfach-Anbieter-Unterstuetzung gab es nur einen gemeinsamen Key (immer für OpenAI, den
-     * einzigen damaligen Anbieter). Fehlt der neue anbieterspezifische Key, wird dieser Legacy-Wert
-     * einmalig als Fallback gelesen; {@link #speichern(KiOptionen)} leert ihn danach.
-     */
-    private static String apiKeyOpenAiMitLegacyFallback(XPropertySet props) {
-        String wert = stringWert(props, PROP_API_KEY_OPENAI);
-        return wert.isBlank() ? stringWert(props, PROP_API_KEY) : wert;
     }
 
     private static KiAnbieter anbieterWert(XPropertySet props) {

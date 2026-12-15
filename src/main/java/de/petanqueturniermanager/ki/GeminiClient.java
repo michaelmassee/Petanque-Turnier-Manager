@@ -44,18 +44,27 @@ public final class GeminiClient extends AbstractHttpKiClient {
     }
 
     @Override
-    String requestJson(String prompt) {
+    String requestJson(KiAnfrage anfrage) {
+        JsonArray contents = new JsonArray();
+        for (KiNachricht nachricht : anfrage.verlauf()) {
+            JsonObject content = textInhalt(nachricht.text());
+            content.addProperty("role", nachricht.rolle() == KiNachricht.Rolle.NUTZER ? "user" : "model");
+            contents.add(content);
+        }
+        JsonObject root = new JsonObject();
+        root.add("systemInstruction", textInhalt(anfrage.systemText()));
+        root.add("contents", contents);
+        return GSON.toJson(root);
+    }
+
+    private static JsonObject textInhalt(String text) {
         JsonObject part = new JsonObject();
-        part.addProperty("text", prompt);
+        part.addProperty("text", text);
         JsonArray parts = new JsonArray();
         parts.add(part);
         JsonObject content = new JsonObject();
         content.add("parts", parts);
-        JsonArray contents = new JsonArray();
-        contents.add(content);
-        JsonObject root = new JsonObject();
-        root.add("contents", contents);
-        return GSON.toJson(root);
+        return content;
     }
 
     @Override

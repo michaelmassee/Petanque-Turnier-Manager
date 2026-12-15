@@ -15,12 +15,12 @@ public record KiOptionen(
         String model,
         String baseUrl,
         int timeoutSekunden,
-        boolean vollstaendigenKontextSenden) {
+        boolean turnierdatenSenden) {
 
     public static final KiAnbieter DEFAULT_ANBIETER = KiAnbieter.OPENAI;
     public static final String DEFAULT_MODEL = DEFAULT_ANBIETER.defaultModel();
     public static final String DEFAULT_BASE_URL = DEFAULT_ANBIETER.defaultBaseUrl();
-    public static final int DEFAULT_TIMEOUT_SEKUNDEN = 60;
+    public static final int DEFAULT_TIMEOUT_SEKUNDEN = 30;
 
     public enum KonfigurationsFehler {
         API_KEY,
@@ -31,9 +31,9 @@ public record KiOptionen(
 
     public KiOptionen {
         anbieter = anbieter == null ? DEFAULT_ANBIETER : anbieter;
-        apiKeyOpenAi = trim(apiKeyOpenAi);
-        apiKeyGemini = trim(apiKeyGemini);
-        apiKeyClaude = trim(apiKeyClaude);
+        apiKeyOpenAi = ohneLeerraum(apiKeyOpenAi);
+        apiKeyGemini = ohneLeerraum(apiKeyGemini);
+        apiKeyClaude = ohneLeerraum(apiKeyClaude);
         model = normalisiere(model, anbieter.defaultModel());
         baseUrl = normalisiere(baseUrl, anbieter.defaultBaseUrl());
         timeoutSekunden = Math.clamp(timeoutSekunden, 5, 300);
@@ -41,6 +41,14 @@ public record KiOptionen(
 
     private static String trim(String wert) {
         return wert == null ? "" : wert.trim();
+    }
+
+    /**
+     * API-Keys enthalten nie Leerraum. Beim Einfügen aus Webseiten oder Mails rutschen aber leicht
+     * Leerzeichen oder Zeilenumbrüche mit hinein, die der Anbieter dann als ungültigen Key ablehnt.
+     */
+    private static String ohneLeerraum(String wert) {
+        return wert == null ? "" : wert.replaceAll("\\s+", "");
     }
 
     private static String normalisiere(String wert, String fallback) {
@@ -72,7 +80,7 @@ public record KiOptionen(
                 model,
                 baseUrl,
                 timeoutSekunden,
-                vollstaendigenKontextSenden);
+                turnierdatenSenden);
     }
 
     public boolean istApiVollstaendig() {

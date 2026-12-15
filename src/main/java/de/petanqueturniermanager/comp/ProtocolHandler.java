@@ -119,8 +119,8 @@ import de.petanqueturniermanager.konfigdialog.properties.ZeitplanDialog;
 import de.petanqueturniermanager.konfigdialog.properties.BahnenDialog;
 import de.petanqueturniermanager.konfigdialog.properties.TurnierDialog;
 import de.petanqueturniermanager.konfigdialog.properties.TurnierStartseiteDialog;
-import de.petanqueturniermanager.ki.KiNeuesTurnierDialog;
-import de.petanqueturniermanager.ki.KiFehlerMeldenService;
+import de.petanqueturniermanager.ki.KiHilfeDialog;
+import de.petanqueturniermanager.helper.fehlermelden.FehlerMeldenService;
 import de.petanqueturniermanager.helper.notebooklm.NotebookLmExporter;
 import de.petanqueturniermanager.helper.sheet.SheetMetadataHelper;
 import de.petanqueturniermanager.helper.upload.ExportFormat;
@@ -490,7 +490,7 @@ public class ProtocolHandler extends WeakBase implements XDispatchProvider, XDis
 	public static final String CMD_PROCESSBOX_ANZEIGEN   = "processboxAnzeigen";
 	public static final String CMD_PROJEKT_SEITE_OEFFNEN = "projekt_seite_oeffnen";
 	public static final String CMD_FEHLER_MELDEN         = "fehler_melden";
-	public static final String CMD_KI_NEUES_TURNIER      = "ki_neues_turnier";
+	public static final String CMD_KI_HILFE              = "ki_hilfe";
 
 	private static final String PROJEKT_SEITE_URL =
 			"https://michaelmassee.github.io/Petanque-Turnier-Manager/";
@@ -1456,7 +1456,7 @@ public class ProtocolHandler extends WeakBase implements XDispatchProvider, XDis
 				oeffneBrowserUrl(PROJEKT_SEITE_URL);
 				break;
 			case CMD_FEHLER_MELDEN:
-				KiFehlerMeldenService.melden(ws);
+				FehlerMeldenService.melden(ws);
 				break;
 			case CMD_SUPERMELEE_WIKI:
 			case CMD_LIGA_WIKI:
@@ -1585,8 +1585,8 @@ public class ProtocolHandler extends WeakBase implements XDispatchProvider, XDis
 			case CMD_TOOLBAR_START        -> oeffneTurnierStartDialog();
 			case CMD_TOOLBAR_NEU_IN_NEUER_DATEI ->
 					new TurnierSystemNeueDateiAuswahlDialog(erzeugeWorkingSpreadsheetFuerDispatch()).zeige();
-			case CMD_KI_NEUES_TURNIER ->
-					new KiNeuesTurnierDialog(erzeugeWorkingSpreadsheetFuerDispatch()).zeige();
+			case CMD_KI_HILFE ->
+					KiHilfeDialog.zeige(erzeugeWorkingSpreadsheetFuerDispatch());
 			case CMD_ANKUENDIGUNG -> AnkuendigungAktion.ausfuehren(erzeugeWorkingSpreadsheetFuerDispatch());
 			case CMD_TOOLBAR_OEFFNEN            -> erzeugeWorkingSpreadsheetFuerDispatch()
 					.executeDispatch(".uno:Open", "_self", 0, new PropertyValue[0]);
@@ -2642,7 +2642,7 @@ public class ProtocolHandler extends WeakBase implements XDispatchProvider, XDis
 				 CMD_TOOLBAR_DRUCKEN,
 				 CMD_TOOLBAR_DRUCKVORSCHAU,
 				 CMD_SIDEBAR_TOGGLE,
-				 CMD_KI_NEUES_TURNIER                       -> true;
+				 CMD_KI_HILFE                               -> true;
 			case CMD_TOOLBAR_WHATSAPP_TEILNEHMER_POSTEN,
 				 CMD_TOOLBAR_WHATSAPP_SPIELRUNDE_POSTEN,
 				 CMD_TOOLBAR_WHATSAPP_RANGLISTE_POSTEN,

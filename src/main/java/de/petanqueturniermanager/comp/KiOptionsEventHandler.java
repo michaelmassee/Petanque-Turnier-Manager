@@ -41,7 +41,7 @@ import de.petanqueturniermanager.helper.i18n.I18n;
 import de.petanqueturniermanager.helper.msgbox.MessageBox;
 import de.petanqueturniermanager.helper.msgbox.MessageBoxTypeEnum;
 import de.petanqueturniermanager.ki.KiAnbieter;
-import de.petanqueturniermanager.ki.KiAssistentService;
+import de.petanqueturniermanager.ki.KiHilfeService;
 import de.petanqueturniermanager.ki.KiOptionen;
 
 public final class KiOptionsEventHandler extends com.sun.star.lib.uno.helper.WeakBase
@@ -127,7 +127,7 @@ public final class KiOptionsEventHandler extends com.sun.star.lib.uno.helper.Wea
         setText(container, CTL_MODEL, optionen.model());
         setText(container, CTL_BASE_URL, optionen.baseUrl());
         setText(container, CTL_TIMEOUT, Integer.toString(optionen.timeoutSekunden()));
-        setCheckbox(container, CTL_FULL_CONTEXT, optionen.vollstaendigenKontextSenden());
+        setCheckbox(container, CTL_FULL_CONTEXT, optionen.turnierdatenSenden());
         aktualisiereStatus(container);
         registriereListener(container);
     }
@@ -257,7 +257,7 @@ public final class KiOptionsEventHandler extends com.sun.star.lib.uno.helper.Wea
         setLabel(container, CTL_STATUS, I18n.get("ki.options.modelle.lade"));
         Thread worker = new Thread(() -> {
             try {
-                List<String> modelle = KiAssistentService.ladeVerfuegbareModelle(optionen);
+                List<String> modelle = KiHilfeService.ladeVerfuegbareModelle(optionen);
                 LoMainThread.post(context, () -> modelleGeladen(container, angefragterAnbieter, optionen.model(), modelle, null));
             } catch (IOException | InterruptedException e) {
                 if (e instanceof InterruptedException) {

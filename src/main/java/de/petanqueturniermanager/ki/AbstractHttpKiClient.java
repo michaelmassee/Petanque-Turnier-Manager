@@ -10,12 +10,15 @@ import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.time.Duration;
 import java.util.List;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ExecutionException;
 
 import com.google.gson.Gson;
 
 /**
  * Gemeinsame HTTP-Orchestrierung (Request-Aufbau, Statuscode-Pruefung, Basis-URL-Normalisierung)
- * fuer alle KI-Anbieter-Clients. Anbieterspezifisch bleiben nur Endpunkte, Auth-Header und
+ * fuer alle KI-Anbieter-Clients. Ein Interrupt des aufrufenden Threads bricht die
+ * laufende HTTP-Anfrage ab – darueber beendet der Dialog eine Frage per „Abbrechen“. Anbieterspezifisch bleiben nur Endpunkte, Auth-Header und
  * JSON-Formate (Request-Body sowie Antwort-/Modell-Parsing) in den Subklassen.
  */
 abstract class AbstractHttpKiClient implements KiClient {
@@ -44,19 +47,19 @@ abstract class AbstractHttpKiClient implements KiClient {
 
     abstract HttpRequest.Builder authHeader(HttpRequest.Builder builder);
 
-    abstract String requestJson(String prompt);
+    abstract String requestJson(KiAnfrage anfrage);
 
     abstract String parseResponseText(String body);
 
     abstract List<String> parseModelIds(String body);
 
     @Override
-    public final String erstelleAntwort(String prompt) throws IOException, InterruptedException {
+    public final String erstelleAntwort(KiAnfrage anfrage) throws IOException, InterruptedException {
         pruefeKonfiguration();
         HttpRequest request = authHeader(HttpRequest.newBuilder(endpoint())
                 .timeout(Duration.ofSeconds(optionen.timeoutSekunden())))
                 .header("Content-Type", "application/json")
-                .POST(HttpRequest.BodyPublishers.ofString(requestJson(prompt)))
+                .POST(HttpRequest.BodyPublishers.ofString(requestJson(anfrage)))
                 .build();
         return parseResponseText(sende(request).body());
     }
@@ -78,11 +81,28 @@ abstract class AbstractHttpKiClient implements KiClient {
     }
 
     private HttpResponse<String> sende(HttpRequest request) throws IOException, InterruptedException {
-        HttpResponse<String> response = httpClient.send(request, HttpResponse.BodyHandlers.ofString());
+        HttpResponse<String> response = warteAufAntwort(
+                httpClient.sendAsync(request, HttpResponse.BodyHandlers.ofString()));
         if (response.statusCode() < 200 || response.statusCode() >= 300) {
-            throw new IOException(anbieterName() + " API Fehler " + response.statusCode() + ": " + response.body());
+            throw new KiApiException(anbieterName(), response.statusCode(), response.body());
         }
         return response;
+    }
+
+    private static HttpResponse<String> warteAufAntwort(CompletableFuture<HttpResponse<String>> abruf)
+            throws IOException, InterruptedException {
+        try {
+            return abruf.get();
+        } catch (InterruptedException e) {
+            abruf.cancel(true);
+            throw e;
+        } catch (ExecutionException e) {
+            Throwable ursache = e.getCause();
+            if (ursache instanceof IOException ioException) {
+                throw ioException;
+            }
+            throw new IOException(ursache);
+        }
     }
 
     final String basisUrl() {

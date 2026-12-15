@@ -28,14 +28,14 @@
 						<node oor:name="Submenu">
 							<node oor:name="X5X1" oor:op="replace">
 								<prop oor:name="Title">
-									<value xml:lang="de">Neues Turnier mit KI erstellen</value>
-									<value xml:lang="en">Create new tournament with AI</value>
-									<value xml:lang="es">Crear torneo nuevo con IA</value>
-									<value xml:lang="fr">Créer un tournoi avec l'IA</value>
-									<value xml:lang="nl">Nieuw toernooi met AI maken</value>
+									<value xml:lang="de">KI-Hilfe: Frage zu PTM</value>
+									<value xml:lang="en">AI help: ask about PTM</value>
+									<value xml:lang="es">Ayuda IA: preguntar sobre PTM</value>
+									<value xml:lang="fr">Aide IA : question sur PTM</value>
+									<value xml:lang="nl">AI-hulp: vraag over PTM</value>
 								</prop>
 								<prop oor:name="URL">
-									<value>ptm:ki_neues_turnier</value>
+									<value>ptm:ki_hilfe</value>
 								</prop>
 								<prop oor:name="Target" oor:type="xs:string">
 									<value>_self</value>

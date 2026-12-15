@@ -1,7 +1,7 @@
 /*
  * Erstellung 2026 / Michael Massee
  */
-package de.petanqueturniermanager.ki;
+package de.petanqueturniermanager.helper.fehlermelden;
 
 import java.io.File;
 import java.io.IOException;

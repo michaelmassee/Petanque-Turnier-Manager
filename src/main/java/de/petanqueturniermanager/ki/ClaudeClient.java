@@ -48,16 +48,32 @@ public final class ClaudeClient extends AbstractHttpKiClient {
                 .header("anthropic-version", ANTHROPIC_VERSION);
     }
 
+    /**
+     * Der System-Text (Anweisungen und Handbuchauszug) ist für alle Fragen eines Dialogs gleich und wird
+     * per {@code cache_control} zwischengespeichert – Folgefragen werden dadurch günstiger und schneller.
+     */
     @Override
-    String requestJson(String prompt) {
-        JsonObject message = new JsonObject();
-        message.addProperty("role", "user");
-        message.addProperty("content", prompt);
+    String requestJson(KiAnfrage anfrage) {
+        JsonObject cache = new JsonObject();
+        cache.addProperty("type", "ephemeral");
+        JsonObject systemBlock = new JsonObject();
+        systemBlock.addProperty("type", "text");
+        systemBlock.addProperty("text", anfrage.systemText());
+        systemBlock.add("cache_control", cache);
+        JsonArray system = new JsonArray();
+        system.add(systemBlock);
+
         JsonArray messages = new JsonArray();
-        messages.add(message);
+        for (KiNachricht nachricht : anfrage.verlauf()) {
+            JsonObject message = new JsonObject();
+            message.addProperty("role", nachricht.rolle() == KiNachricht.Rolle.NUTZER ? "user" : "assistant");
+            message.addProperty("content", nachricht.text());
+            messages.add(message);
+        }
         JsonObject root = new JsonObject();
         root.addProperty("model", optionen.model());
         root.addProperty("max_tokens", MAX_TOKENS);
+        root.add("system", system);
         root.add("messages", messages);
         return GSON.toJson(root);
     }

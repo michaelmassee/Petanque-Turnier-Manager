@@ -79,6 +79,7 @@ public abstract class AbstractUnoDialog {
 
         // Dialog ausführen – 1 = OK, 0 = Abbrechen/X
         short ergebnis = xDialog.execute();
+        nachDemSchliessen();
         if (ergebnis == 1) {
             try {
                 beiOkGeklickt();
@@ -131,6 +132,14 @@ public abstract class AbstractUnoDialog {
             XNameContainer cont, XToolkit xToolkit, XWindowPeer peer,
             XPropertySet dlgProps, XDialog xDialog
     ) throws com.sun.star.uno.Exception;
+
+    /**
+     * Wird nach jedem Schließen des Dialogs aufgerufen (OK, Abbrechen oder Fenster-X), noch vor
+     * {@link #beiOkGeklickt()}. Standard-Implementierung ist leer.
+     */
+    protected void nachDemSchliessen() {
+        // Standard: keine Aktion
+    }
 
     /**
      * Wird nach Klick auf OK aufgerufen. Standard-Implementierung ist leer.

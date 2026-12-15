@@ -8,7 +8,7 @@ public enum KiAnbieter {
     OPENAI("gpt-5.5", "https://api.openai.com/v1", "https://platform.openai.com/api-keys"),
     GEMINI("gemini-flash-latest", "https://generativelanguage.googleapis.com/v1beta",
             "https://aistudio.google.com/apikey"),
-    CLAUDE("claude-sonnet-5", "https://api.anthropic.com", "https://console.anthropic.com/settings/keys");
+    CLAUDE("claude-haiku-5-5", "https://api.anthropic.com", "https://console.anthropic.com/settings/keys");
 
     private final String defaultModel;
     private final String defaultBaseUrl;

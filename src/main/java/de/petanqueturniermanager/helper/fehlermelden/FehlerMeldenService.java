@@ -1,7 +1,7 @@
 /*
  * Erstellung 2026 / Michael Massee
  */
-package de.petanqueturniermanager.ki;
+package de.petanqueturniermanager.helper.fehlermelden;
 
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
@@ -13,17 +13,17 @@ import de.petanqueturniermanager.helper.i18n.I18n;
 import de.petanqueturniermanager.helper.msgbox.MessageBox;
 import de.petanqueturniermanager.helper.msgbox.MessageBoxTypeEnum;
 
-public final class KiFehlerMeldenService {
+public final class FehlerMeldenService {
 
     private static final String GITHUB_ISSUE_URL =
             "https://github.com/michaelmassee/Petanque-Turnier-Manager/issues/new";
     private static final int MAX_BODY_URL_ZEICHEN = 6_000;
 
-    private KiFehlerMeldenService() {
+    private FehlerMeldenService() {
     }
 
     public static void melden(WorkingSpreadsheet ws) {
-        Thread worker = new Thread(() -> bereiteIssueVorUndPoste(ws), "PTM-KI-FehlerMelden");
+        Thread worker = new Thread(() -> bereiteIssueVorUndPoste(ws), "PTM-FehlerMelden");
         worker.start();
     }
 
@@ -33,13 +33,13 @@ public final class KiFehlerMeldenService {
             String url = issueUrl(bericht);
             BrowserOeffner.oeffne(url);
             LoMainThread.post(ws.getxContext(), () -> MessageBox.from(ws, MessageBoxTypeEnum.INFO_OK)
-                    .caption(I18n.get("ki.fehler.melden.titel"))
-                    .message(I18n.get("ki.fehler.melden.vorbereitet"))
+                    .caption(I18n.get("fehler.melden.titel"))
+                    .message(I18n.get("fehler.melden.vorbereitet"))
                     .show());
         } catch (Exception e) {
             LoMainThread.post(ws.getxContext(), () -> MessageBox.from(ws, MessageBoxTypeEnum.ERROR_OK)
-                    .caption(I18n.get("ki.fehler.melden.titel"))
-                    .message(I18n.get("ki.fehler.melden.fehler", e.getMessage()))
+                    .caption(I18n.get("fehler.melden.titel"))
+                    .message(I18n.get("fehler.melden.fehler", e.getMessage()))
                     .show());
         }
     }

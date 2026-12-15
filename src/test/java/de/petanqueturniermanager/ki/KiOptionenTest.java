@@ -69,7 +69,16 @@ class KiOptionenTest {
         assertThat(geaendert.apiKeyFuer(KiAnbieter.CLAUDE)).isEqualTo("sk-ant-claude");
     }
 
-    private static KiOptionen openAi(String apiKey, String model, String baseUrl, int timeoutSekunden, boolean fullContext) {
-        return new KiOptionen(KiAnbieter.OPENAI, apiKey, "", "", model, baseUrl, timeoutSekunden, fullContext);
+    @Test
+    void apiKeysVerlierenLeerzeichenUndZeilenumbrueche() {
+        KiOptionen optionen = new KiOptionen(
+                KiAnbieter.GEMINI, " sk-a ", "AIza Sy\nAbc\t123 ", "", "model", "https://example.test", 30, true);
+
+        assertThat(optionen.apiKeyFuer(KiAnbieter.GEMINI)).isEqualTo("AIzaSyAbc123");
+        assertThat(optionen.apiKeyFuer(KiAnbieter.OPENAI)).isEqualTo("sk-a");
+    }
+
+    private static KiOptionen openAi(String apiKey, String model, String baseUrl, int timeoutSekunden, boolean turnierdatenSenden) {
+        return new KiOptionen(KiAnbieter.OPENAI, apiKey, "", "", model, baseUrl, timeoutSekunden, turnierdatenSenden);
     }
 }

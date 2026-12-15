@@ -1,14 +1,14 @@
-package de.petanqueturniermanager.ki;
+package de.petanqueturniermanager.helper.fehlermelden;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
 import org.junit.jupiter.api.Test;
 
-class KiFehlerMeldenServiceTest {
+class FehlerMeldenServiceTest {
 
     @Test
     void issueUrlBereitetGithubIssueMitTitelUndBodyVor() {
-        String url = KiFehlerMeldenService.issueUrl(new Fehlerbericht(
+        String url = FehlerMeldenService.issueUrl(new Fehlerbericht(
                 "Automatischer PTM Fehlerbericht",
                 "Systeminformationen\nLogfile-Auszug"));
 
@@ -20,7 +20,7 @@ class KiFehlerMeldenServiceTest {
 
     @Test
     void issueUrlKuerztZuLangenBodyFuerBrowserUrl() {
-        String url = KiFehlerMeldenService.issueUrl(new Fehlerbericht("Titel", "x".repeat(7000)));
+        String url = FehlerMeldenService.issueUrl(new Fehlerbericht("Titel", "x".repeat(7000)));
 
         assertThat(url).contains("Bericht+wegen+Browser-URL-Laenge+gekuerzt");
     }

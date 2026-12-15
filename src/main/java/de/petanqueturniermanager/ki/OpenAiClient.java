@@ -44,11 +44,19 @@ public final class OpenAiClient extends AbstractHttpKiClient {
     }
 
     @Override
-    String requestJson(String prompt) {
+    String requestJson(KiAnfrage anfrage) {
+        JsonArray input = new JsonArray();
+        for (KiNachricht nachricht : anfrage.verlauf()) {
+            JsonObject message = new JsonObject();
+            message.addProperty("role", nachricht.rolle() == KiNachricht.Rolle.NUTZER ? "user" : "assistant");
+            message.addProperty("content", nachricht.text());
+            input.add(message);
+        }
         JsonObject root = new JsonObject();
         root.addProperty("model", optionen.model());
         root.addProperty("store", false);
-        root.addProperty("input", prompt);
+        root.addProperty("instructions", anfrage.systemText());
+        root.add("input", input);
         JsonObject text = new JsonObject();
         JsonObject format = new JsonObject();
         format.addProperty("type", "text");

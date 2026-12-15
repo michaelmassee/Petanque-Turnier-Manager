@@ -65,9 +65,8 @@ public class GlobalProperties {
 	private static final String PROZESSBOX_AUTOMATISCH_SCHLIESSEN_PROP = "prozessbox.automatisch.schliessen";
 	private static final String PERFORMANCE_LOGGING_PROP = "performance.logging";
 	private static final String KI_PROVIDER_PROP = "ki.provider";
-	/** @deprecated Legacy-Einzelfeld vor der Mehrfach-Anbieter-Unterstuetzung; nur noch als Lese-Fallback. */
-	@Deprecated
-	private static final String KI_API_KEY_PROP = "ki.api.key";
+	/** Gemeinsamer Key vor der Mehrfach-Anbieter-Unterstuetzung: wird nicht mehr gelesen, nur noch entfernt. */
+	private static final String KI_ALTER_API_KEY_PROP = "ki.api.key";
 	private static final String KI_API_KEY_OPENAI_PROP = "ki.api.key.openai";
 	private static final String KI_API_KEY_GEMINI_PROP = "ki.api.key.gemini";
 	private static final String KI_API_KEY_CLAUDE_PROP = "ki.api.key.claude";
@@ -831,7 +830,7 @@ public class GlobalProperties {
 	private KiOptionen kiOptionenAusMap() {
 		return new KiOptionen(
 				parseKiAnbieter(propMap.get(KI_PROVIDER_PROP)),
-				kiApiKeyOpenAiAusMapMitLegacyFallback(),
+				propMap.getOrDefault(KI_API_KEY_OPENAI_PROP, ""),
 				propMap.getOrDefault(KI_API_KEY_GEMINI_PROP, ""),
 				propMap.getOrDefault(KI_API_KEY_CLAUDE_PROP, ""),
 				propMap.getOrDefault(KI_MODEL_PROP, KiOptionen.DEFAULT_MODEL),
@@ -840,26 +839,16 @@ public class GlobalProperties {
 				getBooleanMitDefault(KI_FULL_CONTEXT_PROP, true));
 	}
 
-	/**
-	 * Vor der Mehrfach-Anbieter-Unterstuetzung gab es nur einen gemeinsamen Key (immer für OpenAI, den
-	 * einzigen damaligen Anbieter). Fehlt der neue anbieterspezifische Key, wird dieser Legacy-Wert
-	 * einmalig als Fallback gelesen; {@link #kiOptionenInMap(KiOptionen)} entfernt ihn danach.
-	 */
-	private static String kiApiKeyOpenAiAusMapMitLegacyFallback() {
-		String wert = propMap.get(KI_API_KEY_OPENAI_PROP);
-		return wert != null ? wert : propMap.getOrDefault(KI_API_KEY_PROP, "");
-	}
-
 	private static void kiOptionenInMap(KiOptionen optionen) {
 		propMap.put(KI_PROVIDER_PROP, optionen.anbieter().name());
 		setKiApiKeyProp(KI_API_KEY_OPENAI_PROP, optionen.apiKeyOpenAi());
 		setKiApiKeyProp(KI_API_KEY_GEMINI_PROP, optionen.apiKeyGemini());
 		setKiApiKeyProp(KI_API_KEY_CLAUDE_PROP, optionen.apiKeyClaude());
-		propMap.remove(KI_API_KEY_PROP);
+		propMap.remove(KI_ALTER_API_KEY_PROP);
 		propMap.put(KI_MODEL_PROP, optionen.model());
 		propMap.put(KI_BASE_URL_PROP, optionen.baseUrl());
 		propMap.put(KI_TIMEOUT_SECONDS_PROP, Integer.toString(optionen.timeoutSekunden()));
-		setBooleanProp(KI_FULL_CONTEXT_PROP, optionen.vollstaendigenKontextSenden());
+		setBooleanProp(KI_FULL_CONTEXT_PROP, optionen.turnierdatenSenden());
 	}
 
 	private static void setKiApiKeyProp(String key, String wert) {
@@ -882,7 +871,7 @@ public class GlobalProperties {
 
 	private static boolean istKiOptionenLegacyKey(String key) {
 		return KI_PROVIDER_PROP.equals(key)
-				|| KI_API_KEY_PROP.equals(key)
+				|| KI_ALTER_API_KEY_PROP.equals(key)
 				|| KI_API_KEY_OPENAI_PROP.equals(key)
 				|| KI_API_KEY_GEMINI_PROP.equals(key)
 				|| KI_API_KEY_CLAUDE_PROP.equals(key)

@@ -178,7 +178,7 @@ class LibreOfficeOptionsPackagingTest {
 				.contains("oor:name=\"TimeoutSeconds\"")
 				.contains("oor:name=\"FullContext\"");
 		assertThat(data).contains("<node oor:name=\"KiAssistent\">");
-		assertThat(addons).contains("ptm:ki_neues_turnier");
+		assertThat(addons).contains("ptm:ki_hilfe");
 		assertThat(xdl)
 				.contains("dlg:id=\"KiSetupHint\"")
 				.contains("dlg:id=\"KiAnbieter\"")
