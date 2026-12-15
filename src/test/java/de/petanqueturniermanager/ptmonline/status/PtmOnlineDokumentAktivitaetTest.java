@@ -197,10 +197,10 @@ class PtmOnlineDokumentAktivitaetTest {
         aktivitaet.begonnen("Sende Rangliste …");
         aktivitaet.gestoert(Kanal.VERSAND, "Keine Verbindung", null, 0);
 
-        assertThat(aktivitaet.angehalten("Turnier gelöscht")).isTrue();
-        assertThat(aktivitaet.angehalten("Turnier gelöscht")).as("schon angehalten").isFalse();
+        assertThat(aktivitaet.angehalten(new Halt("Turnier gelöscht"))).isTrue();
+        assertThat(aktivitaet.angehalten(new Halt("Turnier gelöscht"))).as("schon angehalten").isFalse();
         Ansicht ansicht = aktivitaet.ansicht();
-        assertThat(ansicht.halt()).contains("Turnier gelöscht");
+        assertThat(ansicht.halt().map(Halt::grund)).contains("Turnier gelöscht");
         assertThat(ansicht.stoerung()).isEmpty();
         assertThat(ansicht.infoleiste()).isTrue();
         assertThat(aktivitaet.naechsteAenderung()).isEmpty();

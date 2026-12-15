@@ -85,7 +85,7 @@ class PtmOnlineAktivitaetenTest {
     @Test
     @DisplayName("Vergessen (Trennen, Schließen) verwirft den Stand und benachrichtigt die Anzeigen")
     void vergessen() {
-        PtmOnlineAktivitaeten.angehalten("dok-a", "Anderes Dokument hat übernommen");
+        PtmOnlineAktivitaeten.angehalten("dok-a", new Halt("Anderes Dokument hat übernommen"));
         List<String> gemeldet = new CopyOnWriteArrayList<>();
         lausche(gemeldet::add);
 

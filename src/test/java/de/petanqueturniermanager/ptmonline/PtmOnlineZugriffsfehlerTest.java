@@ -12,6 +12,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 import de.petanqueturniermanager.ptmonline.auftrag.versand.VersandStopp;
+import de.petanqueturniermanager.ptmonline.status.Abhilfe;
 
 @DisplayName("Verweigerter Zugriff auf PTM-Online")
 class PtmOnlineZugriffsfehlerTest {
@@ -58,10 +59,19 @@ class PtmOnlineZugriffsfehlerTest {
     }
 
     @Test
+    @DisplayName("Fremdes Turnier bietet Trennen und Zugangsdaten an, ungültiger Schlüssel nur die Zugangsdaten")
+    void haltBietetPassendeAbhilfen() {
+        assertThat(PtmOnlineZugriffsfehler.KEIN_TURNIERZUGRIFF.halt().abhilfen())
+                .containsExactly(Abhilfe.VERBINDUNG_TRENNEN, Abhilfe.ZUGANGSDATEN);
+        assertThat(PtmOnlineZugriffsfehler.SCHLUESSEL_UNGUELTIG.halt().abhilfen())
+                .containsExactly(Abhilfe.ZUGANGSDATEN);
+    }
+
+    @Test
     @DisplayName("Alle Texte sind vorhanden")
     void alleTexteVorhanden() {
         for (PtmOnlineZugriffsfehler fehler : PtmOnlineZugriffsfehler.values()) {
-            assertThat(fehler.haltText()).doesNotStartWith("!").doesNotContain("sidebar.");
+            assertThat(fehler.halt().grund()).doesNotStartWith("!").doesNotContain("sidebar.");
             assertThat(fehler.meldung()).doesNotStartWith("!").doesNotContain("ptmonline.fehler.");
             assertThat(fehler.nurLokalGetrennt()).contains(fehler.grund()).doesNotContain("{0}");
         }

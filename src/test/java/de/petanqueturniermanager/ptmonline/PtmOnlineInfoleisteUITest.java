@@ -17,7 +17,9 @@ import com.sun.star.sheet.XSpreadsheetDocument;
 
 import de.petanqueturniermanager.BaseCalcUITest;
 import de.petanqueturniermanager.comp.OfficeDocumentHelper;
+import de.petanqueturniermanager.helper.Infoleiste.Inhalt;
 import de.petanqueturniermanager.helper.Lo;
+import de.petanqueturniermanager.ptmonline.status.Halt;
 import de.petanqueturniermanager.ptmonline.status.PtmOnlineDokumentAktivitaet;
 import de.petanqueturniermanager.ptmonline.status.PtmOnlineDokumentAktivitaet.Ansicht;
 
@@ -50,14 +52,14 @@ class PtmOnlineInfoleisteUITest extends BaseCalcUITest {
         assertThat(leisten).as("Controller bietet Infoleisten").isNotNull();
         PtmOnlineDokumentAktivitaet aktivitaet = new PtmOnlineDokumentAktivitaet(Clock.systemUTC());
 
-        String gezeigt = PtmOnlineInfoleiste.aktualisiere(sichtbar, aktivitaet.ansicht(), null);
+        Inhalt gezeigt = PtmOnlineInfoleiste.aktualisiere(sichtbar, aktivitaet.ansicht(), null);
         assertThat(gezeigt).as("ohne Problem keine Infoleiste").isNull();
         assertThat(leisten.hasInfobar(PtmOnlineInfoleiste.ID)).isFalse();
 
-        aktivitaet.angehalten("Turnier gelöscht");
+        aktivitaet.angehalten(new Halt("Turnier gelöscht"));
         Ansicht angehalten = aktivitaet.ansicht();
         gezeigt = PtmOnlineInfoleiste.aktualisiere(sichtbar, angehalten, gezeigt);
-        assertThat(gezeigt).isEqualTo("Turnier gelöscht");
+        assertThat(gezeigt).extracting(Inhalt::text).isEqualTo("Turnier gelöscht");
         assertThat(leisten.hasInfobar(PtmOnlineInfoleiste.ID)).isTrue();
 
         leisten.removeInfobar(PtmOnlineInfoleiste.ID);
@@ -68,7 +70,7 @@ class PtmOnlineInfoleisteUITest extends BaseCalcUITest {
         gezeigt = PtmOnlineInfoleiste.aktualisiere(sichtbar, aktivitaet.ansicht(), gezeigt);
         assertThat(gezeigt).isNull();
 
-        aktivitaet.angehalten("Anderes Dokument hat übernommen");
+        aktivitaet.angehalten(new Halt("Anderes Dokument hat übernommen"));
         gezeigt = PtmOnlineInfoleiste.aktualisiere(sichtbar, aktivitaet.ansicht(), gezeigt);
         assertThat(leisten.hasInfobar(PtmOnlineInfoleiste.ID)).as("neues Problem zeigt sie wieder").isTrue();
 

@@ -1,7 +1,7 @@
 /*
  * Erstellung 2026 / Michael Massee
  */
-package de.petanqueturniermanager.ki;
+package de.petanqueturniermanager.helper;
 
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
@@ -14,45 +14,52 @@ import com.sun.star.uno.AnyConverter;
 import com.sun.star.uno.XComponentContext;
 
 import de.petanqueturniermanager.comp.WorkingSpreadsheet;
-import de.petanqueturniermanager.helper.Lo;
 
 /**
- * Öffnet Extras &gt; Optionen direkt auf der Seite „KI-Assistent“.
+ * Öffnet Extras &gt; Optionen direkt auf einer Seite des Plugins.
  * <p>
  * LibreOffice wählt die Seite über ihre URL aus ({@code OptionsPageURL}, siehe
  * {@code OfaTreeOptionsDialog::ActivateLastSelection} in {@code cui/source/options/treeopt.cxx}). Die URL
  * steht mit expandiertem {@code %origin%} in der Konfiguration und wird von dort gelesen. Fehlt sie,
  * öffnet sich der Optionsdialog ohne Vorauswahl.
  */
-final class KiOptionsSeiteOeffner {
+public final class OptionsSeiteOeffner {
 
-    private static final Logger logger = LogManager.getLogger(KiOptionsSeiteOeffner.class);
-    private static final String KNOTEN =
-            "/org.openoffice.Office.OptionsDialog/Nodes/PetanqueTurnierManager/Leaves/de.petanqueturniermanager.options.ki";
+    /** Seite „KI-Assistent“. */
+    public static final String SEITE_KI = "de.petanqueturniermanager.options.ki";
+    /** Seite „PTM-Online“ mit den Zugangsdaten. */
+    public static final String SEITE_PTMONLINE = "de.petanqueturniermanager.options.ptmonline";
 
-    private KiOptionsSeiteOeffner() {
+    private static final Logger logger = LogManager.getLogger(OptionsSeiteOeffner.class);
+    private static final String BLAETTER =
+            "/org.openoffice.Office.OptionsDialog/Nodes/PetanqueTurnierManager/Leaves/";
+
+    private OptionsSeiteOeffner() {
     }
 
-    static void oeffne(WorkingSpreadsheet ws) {
-        PropertyValue seite = new PropertyValue();
-        seite.Name = "OptionsPageURL";
-        seite.Value = seitenUrl(ws.getxContext());
-        ws.executeDispatch(".uno:OptionsTreeDialog", "", 0, new PropertyValue[] { seite });
+    /**
+     * @param seite Knotenname der Seite in {@code OptionsDialog.xcu}, z.&nbsp;B. {@link #SEITE_PTMONLINE}
+     */
+    public static void oeffne(WorkingSpreadsheet ws, String seite) {
+        PropertyValue url = new PropertyValue();
+        url.Name = "OptionsPageURL";
+        url.Value = seitenUrl(ws.getxContext(), seite);
+        ws.executeDispatch(".uno:OptionsTreeDialog", "", 0, new PropertyValue[] { url });
     }
 
-    private static String seitenUrl(XComponentContext context) {
+    private static String seitenUrl(XComponentContext context, String seite) {
         XPropertySet knoten = null;
         try {
             Object provider = context.getServiceManager()
                     .createInstanceWithContext("com.sun.star.configuration.ConfigurationProvider", context);
             PropertyValue pfad = new PropertyValue();
             pfad.Name = "nodepath";
-            pfad.Value = KNOTEN;
+            pfad.Value = BLAETTER + seite;
             knoten = Lo.qi(XPropertySet.class, Lo.qi(XMultiServiceFactory.class, provider)
                     .createInstanceWithArguments("com.sun.star.configuration.ConfigurationAccess", new Object[] { pfad }));
             return AnyConverter.toString(knoten.getPropertyValue("OptionsPage"));
         } catch (com.sun.star.uno.Exception | RuntimeException e) {
-            logger.warn("URL der KI-Optionsseite nicht lesbar, öffne Optionen ohne Vorauswahl", e);
+            logger.warn("URL der Optionsseite {} nicht lesbar, öffne Optionen ohne Vorauswahl", seite, e);
             return "";
         } finally {
             XComponent komponente = Lo.qi(XComponent.class, knoten);

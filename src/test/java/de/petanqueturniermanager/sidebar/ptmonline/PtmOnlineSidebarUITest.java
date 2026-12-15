@@ -28,6 +28,7 @@ import de.petanqueturniermanager.helper.i18n.I18n;
 import de.petanqueturniermanager.onlinesync.OnlineTournamentDto;
 import de.petanqueturniermanager.ptmonline.PtmOnlineRegistrationMapping;
 import de.petanqueturniermanager.ptmonline.dto.SyncBindingDto;
+import de.petanqueturniermanager.ptmonline.status.Halt;
 import de.petanqueturniermanager.ptmonline.status.PtmOnlineAktivitaeten;
 import de.petanqueturniermanager.schweizer.meldeliste.SchweizerMeldeListeSheetNew;
 import de.petanqueturniermanager.sidebar.PetanqueTurnierManagerPanelFactory;
@@ -127,7 +128,7 @@ class PtmOnlineSidebarUITest extends BaseCalcUITest {
         mapping.verbinden(turnier, new SyncBindingDto(true, "e9e9caec-e0b1-4fe0-8fee-a229279b9f73", 1),
                 "01234567890123456789012345678901");
         String oid = PtmOnlineAktivitaeten.oid(doc);
-        PtmOnlineAktivitaeten.angehalten(oid, I18n.get("sidebar.ptmonline.halt.bindung_abgeloest"));
+        PtmOnlineAktivitaeten.angehalten(oid, new Halt(I18n.get("sidebar.ptmonline.halt.bindung_abgeloest")));
         assertThat(content.zeilen().fehler()).as("Halt vor dem Trennen").isPresent();
 
         mapping.trennen();

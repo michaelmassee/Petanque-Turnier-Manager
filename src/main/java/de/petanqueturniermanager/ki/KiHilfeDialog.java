@@ -34,6 +34,7 @@ import de.petanqueturniermanager.comp.WorkingSpreadsheet;
 import de.petanqueturniermanager.comp.newrelease.ExtensionsHelper;
 import de.petanqueturniermanager.helper.Lo;
 import de.petanqueturniermanager.helper.LoMainThread;
+import de.petanqueturniermanager.helper.OptionsSeiteOeffner;
 import de.petanqueturniermanager.helper.i18n.I18n;
 import de.petanqueturniermanager.helper.msgbox.MessageBox;
 import de.petanqueturniermanager.helper.msgbox.MessageBoxResult;
@@ -87,7 +88,7 @@ public final class KiHilfeDialog extends AbstractUnoDialog {
                     .message(I18n.get("ki.hilfe.nicht.eingerichtet"))
                     .show();
             if (wahl == MessageBoxResult.YES) {
-                KiOptionsSeiteOeffner.oeffne(ws);
+                OptionsSeiteOeffner.oeffne(ws, OptionsSeiteOeffner.SEITE_KI);
             }
             return;
         }

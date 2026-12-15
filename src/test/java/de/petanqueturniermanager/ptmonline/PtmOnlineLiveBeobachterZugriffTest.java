@@ -61,7 +61,7 @@ class PtmOnlineLiveBeobachterZugriffTest {
 
         assertThat(offen(beobachtung)).as("kein neuer Durchlauf vorgemerkt").isFalse();
         assertThat(PtmOnlineAktivitaeten.ansicht("dok-a").halt())
-                .contains(PtmOnlineZugriffsfehler.KEIN_TURNIERZUGRIFF.haltText());
+                .contains(PtmOnlineZugriffsfehler.KEIN_TURNIERZUGRIFF.halt());
         verify(mainThread, times(1)).addCallback(any(), any());
     }
 
@@ -87,7 +87,7 @@ class PtmOnlineLiveBeobachterZugriffTest {
 
         verify(mainThread, times(1)).addCallback(any(), any());
         assertThat(PtmOnlineAktivitaeten.ansicht("dok-a").halt())
-                .contains(PtmOnlineZugriffsfehler.SCHLUESSEL_UNGUELTIG.haltText());
+                .contains(PtmOnlineZugriffsfehler.SCHLUESSEL_UNGUELTIG.halt());
     }
 
     @Test

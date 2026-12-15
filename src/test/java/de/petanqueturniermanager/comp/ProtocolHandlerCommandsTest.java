@@ -23,8 +23,10 @@ import org.junit.jupiter.api.Test;
 public class ProtocolHandlerCommandsTest {
 
 	private static final Pattern PTM_PATTERN = Pattern.compile("ptm:([\\w]+)");
+	/** Kommandos ohne Menüeintrag; die Zugangsdaten öffnet nur eine Schaltfläche der PTM-Online-Infoleiste. */
 	private static final Set<String> VERSTECKTE_COMMANDS_OHNE_XCU = Set.of(
-			ProtocolHandler.CMD_TRIPTETE_KONFIGURATION);
+			ProtocolHandler.CMD_TRIPTETE_KONFIGURATION,
+			ProtocolHandler.CMD_PTMONLINE_ZUGANGSDATEN);
 
 	/** Alle CMD_*-Konstanten aus ProtocolHandler per Reflection einlesen. */
 	private Set<String> constantValues() throws IllegalAccessException {

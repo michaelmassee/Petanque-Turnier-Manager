@@ -57,12 +57,12 @@ public final class PtmOnlineDokumentAktivitaet {
      * @param zuletzt            letzter nennenswerter Vorgang
      * @param letzteUebertragung letzter vollständig erfolgreicher Versand in dieser Sitzung
      * @param stoerung           vorübergehende Störung
-     * @param halt               Grund eines endgültigen Halts (Eingreifen der Turnierleitung nötig)
+     * @param halt               endgültiger Halt (Eingreifen der Turnierleitung nötig)
      * @param protokoll          jüngste Einträge, neuester zuerst
      * @param infoleiste         ob das Problem auch außerhalb der Sidebar sichtbar sein soll
      */
     public record Ansicht(Optional<String> aktivitaet, Optional<Vermerk> zuletzt, Optional<Instant> letzteUebertragung,
-            Optional<Stoerung> stoerung, Optional<String> halt, List<ProtokollEintrag> protokoll, boolean infoleiste) {
+            Optional<Stoerung> stoerung, Optional<Halt> halt, List<ProtokollEintrag> protokoll, boolean infoleiste) {
 
         public Ansicht {
             protokoll = List.copyOf(protokoll);
@@ -74,7 +74,7 @@ public final class PtmOnlineDokumentAktivitaet {
     private @Nullable Vermerk zuletzt;
     private @Nullable Instant letzteUebertragung;
     private @Nullable Stoerung stoerung;
-    private @Nullable String halt;
+    private @Nullable Halt halt;
     private final Deque<ProtokollEintrag> protokoll = new ArrayDeque<>();
 
     public PtmOnlineDokumentAktivitaet(Clock uhr) {
@@ -148,13 +148,13 @@ public final class PtmOnlineDokumentAktivitaet {
      *
      * @return ob der Halt neu ist
      */
-    public synchronized boolean angehalten(String grund) {
-        boolean neu = !grund.equals(halt);
-        halt = grund;
+    public synchronized boolean angehalten(Halt neuerHalt) {
+        boolean neu = !neuerHalt.equals(halt);
+        halt = neuerHalt;
         stoerung = null;
         laufend = null;
         if (neu) {
-            protokolliere(new ProtokollEintrag(uhr.instant(), grund, true));
+            protokolliere(new ProtokollEintrag(uhr.instant(), neuerHalt.grund(), true));
         }
         return neu;
     }

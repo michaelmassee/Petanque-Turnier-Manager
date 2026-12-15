@@ -5,10 +5,13 @@ package de.petanqueturniermanager.ptmonline;
 
 import java.io.IOException;
 import java.util.Arrays;
+import java.util.List;
 import java.util.Optional;
 
 import de.petanqueturniermanager.helper.i18n.I18n;
 import de.petanqueturniermanager.ptmonline.auftrag.versand.VersandStopp;
+import de.petanqueturniermanager.ptmonline.status.Abhilfe;
+import de.petanqueturniermanager.ptmonline.status.Halt;
 
 /**
  * PTM-Online verweigert den Zugriff dauerhaft: Ein erneuter Versuch hat ohne Eingreifen der Turnierleitung keinen Erfolg.
@@ -18,21 +21,24 @@ import de.petanqueturniermanager.ptmonline.auftrag.versand.VersandStopp;
 public enum PtmOnlineZugriffsfehler {
 
     /** 401: API-Schlüssel ungültig, gesperrt oder noch nicht freigeschaltet. */
-    SCHLUESSEL_UNGUELTIG(401, VersandStopp.SCHLUESSEL_UNGUELTIG, "schluessel_ungueltig"),
+    SCHLUESSEL_UNGUELTIG(401, VersandStopp.SCHLUESSEL_UNGUELTIG, "schluessel_ungueltig", List.of(Abhilfe.ZUGANGSDATEN)),
     /**
      * 403: Schlüssel gültig, aber das Online-Turnier gehört einem anderen Konto (Code {@code tournament_access_denied}).
      * Eine 403 ohne Code gilt ebenso – auf den Sync-Routen hat sie keine andere Ursache.
      */
-    KEIN_TURNIERZUGRIFF(403, VersandStopp.KEIN_TURNIERZUGRIFF, "kein_turnierzugriff");
+    KEIN_TURNIERZUGRIFF(403, VersandStopp.KEIN_TURNIERZUGRIFF, "kein_turnierzugriff",
+            List.of(Abhilfe.VERBINDUNG_TRENNEN, Abhilfe.ZUGANGSDATEN));
 
     private final int httpStatus;
     private final VersandStopp versandStopp;
     private final String schluessel;
+    private final List<Abhilfe> abhilfen;
 
-    PtmOnlineZugriffsfehler(int httpStatus, VersandStopp versandStopp, String schluessel) {
+    PtmOnlineZugriffsfehler(int httpStatus, VersandStopp versandStopp, String schluessel, List<Abhilfe> abhilfen) {
         this.httpStatus = httpStatus;
         this.versandStopp = versandStopp;
         this.schluessel = schluessel;
+        this.abhilfen = abhilfen;
     }
 
     public static Optional<PtmOnlineZugriffsfehler> aus(VersandStopp stopp) {
@@ -60,9 +66,9 @@ public enum PtmOnlineZugriffsfehler {
         return httpStatus;
     }
 
-    /** Kurzer Text für den Halt in der Sidebar. */
-    public String haltText() {
-        return I18n.get("sidebar.ptmonline.halt." + schluessel);
+    /** Halt mit kurzem Text für Sidebar und Infoleiste und den Abhilfen, die die Infoleiste anbietet. */
+    public Halt halt() {
+        return new Halt(I18n.get("sidebar.ptmonline.halt." + schluessel), abhilfen);
     }
 
     /** Kurzer Grund als Satzteil, z.&nbsp;B. in Hinweisen zum Trennen. */

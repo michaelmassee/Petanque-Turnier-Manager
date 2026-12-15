@@ -70,6 +70,7 @@ import de.petanqueturniermanager.helper.DocumentPropertiesHelper;
 import de.petanqueturniermanager.helper.BrowserOeffner;
 import de.petanqueturniermanager.helper.Lo;
 import de.petanqueturniermanager.helper.LoMainThread;
+import de.petanqueturniermanager.helper.OptionsSeiteOeffner;
 import de.petanqueturniermanager.helper.perflog.PerfLog;
 import de.petanqueturniermanager.helper.i18n.I18n;
 import de.petanqueturniermanager.helper.msgbox.MessageBox;
@@ -443,6 +444,8 @@ public class ProtocolHandler extends WeakBase implements XDispatchProvider, XDis
 	public static final String CMD_PTMONLINE_TURNIER_VERBINDEN       = "ptmonline_turnier_verbinden";
 	public static final String CMD_PTMONLINE_MENU = "ptmonline_menu";
 	public static final String CMD_PTMONLINE_VERBINDUNG_TRENNEN      = "ptmonline_verbindung_trennen";
+	/** Öffnet die Optionsseite mit den PTM-Online-Zugangsdaten; nur als Schaltfläche der PTM-Online-Infoleiste. */
+	public static final String CMD_PTMONLINE_ZUGANGSDATEN            = "ptmonline_zugangsdaten";
 	public static final String CMD_PTMONLINE_ANMELDUNGEN_IMPORTIEREN = "ptmonline_anmeldungen_importieren";
 	public static final String CMD_PTMONLINE_ZUORDNUNG_WIEDERHERSTELLEN = "ptmonline_zuordnung_wiederherstellen";
 	public static final String CMD_PTMONLINE_SYNC_PAUSIEREN          = "ptmonline_sync_pausieren";
@@ -1615,6 +1618,8 @@ public class ProtocolHandler extends WeakBase implements XDispatchProvider, XDis
 					.turnierVerbinden(erzeugeWorkingSpreadsheetFuerDispatch());
 			case CMD_PTMONLINE_VERBINDUNG_TRENNEN      -> de.petanqueturniermanager.ptmonline.ui.PtmOnlineDispatcher
 					.verbindungTrennen(erzeugeWorkingSpreadsheetFuerDispatch());
+			case CMD_PTMONLINE_ZUGANGSDATEN            -> OptionsSeiteOeffner.oeffne(erzeugeWorkingSpreadsheetFuerDispatch(),
+					OptionsSeiteOeffner.SEITE_PTMONLINE);
 			case CMD_PTMONLINE_ANMELDUNGEN_IMPORTIEREN -> de.petanqueturniermanager.ptmonline.ui.PtmOnlineDispatcher
 					.anmeldungenImportieren(erzeugeWorkingSpreadsheetFuerDispatch());
 			case CMD_PTMONLINE_ZUORDNUNG_WIEDERHERSTELLEN -> de.petanqueturniermanager.ptmonline.ui.PtmOnlineDispatcher
@@ -2608,7 +2613,8 @@ public class ProtocolHandler extends WeakBase implements XDispatchProvider, XDis
 					&& meleeAnmeldungAktiv(ws);
 			case CMD_ANKUENDIGUNG                           -> ts != TurnierSystem.KEIN;
 			// Ein leeres Dokument legt beim Verbinden die Meldeliste aus dem Online-Turnier an.
-			case CMD_PTMONLINE_TURNIER_VERBINDEN            -> true;
+			case CMD_PTMONLINE_TURNIER_VERBINDEN,
+				 CMD_PTMONLINE_ZUGANGSDATEN                 -> true;
 			case CMD_PTMONLINE_VERBINDUNG_TRENNEN,
 				 CMD_PTMONLINE_ANMELDUNGEN_IMPORTIEREN,
 				 CMD_PTMONLINE_ZUORDNUNG_WIEDERHERSTELLEN,

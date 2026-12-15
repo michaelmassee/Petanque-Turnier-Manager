@@ -127,11 +127,11 @@ public final class PtmOnlineAktivitaeten {
         });
     }
 
-    public static void angehalten(String oid, String grund) {
+    public static void angehalten(String oid, Halt halt) {
         aendere(oid, stand -> {
-            if (stand.angehalten(grund)) {
+            if (stand.angehalten(halt)) {
                 // Den Grund protokolliert der Auslöser mit seinen Einzelheiten.
-                logger.debug("PTM-Online: Versand angehalten – {}", grund);
+                logger.debug("PTM-Online: Versand angehalten – {}", halt.grund());
             }
         });
     }

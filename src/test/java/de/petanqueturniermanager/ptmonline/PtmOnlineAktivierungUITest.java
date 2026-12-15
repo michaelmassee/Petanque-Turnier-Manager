@@ -26,6 +26,7 @@ import de.petanqueturniermanager.helper.Lo;
 import de.petanqueturniermanager.helper.LoMainThread;
 import de.petanqueturniermanager.onlinesync.OnlineTournamentDto;
 import de.petanqueturniermanager.ptmonline.dto.SyncBindingDto;
+import de.petanqueturniermanager.ptmonline.status.Halt;
 import de.petanqueturniermanager.ptmonline.status.PtmOnlineAktivitaeten;
 import de.petanqueturniermanager.schweizer.meldeliste.SchweizerMeldeListeSheetNew;
 import de.petanqueturniermanager.comp.OfficeDocumentHelper;
@@ -113,7 +114,7 @@ class PtmOnlineAktivierungUITest extends BaseCalcUITest {
         String oid = PtmOnlineAktivitaeten.oid(sichtbaresDokument);
 
         konfiguriere(new LibreOfficePtmOnlineSpeicher.Zugangsdaten("test", "http://127.0.0.1", true));
-        PtmOnlineAktivitaeten.angehalten(oid, "Anderes Dokument hat übernommen");
+        PtmOnlineAktivitaeten.angehalten(oid, new Halt("Anderes Dokument hat übernommen"));
         aufMainThread(() -> { });
         assertThat(leisten.hasInfobar(PtmOnlineInfoleiste.ID)).as("Halt zeigt die Infoleiste").isTrue();
 

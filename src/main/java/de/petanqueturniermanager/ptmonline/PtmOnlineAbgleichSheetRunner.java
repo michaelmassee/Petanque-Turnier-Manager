@@ -28,6 +28,7 @@ import de.petanqueturniermanager.ptmonline.RegistrationImportTask.AbgleichErgebn
 import de.petanqueturniermanager.ptmonline.auftrag.AuftragsBestand;
 import de.petanqueturniermanager.ptmonline.dto.ErgebnismeldungenDto;
 import de.petanqueturniermanager.ptmonline.status.Bedeutung;
+import de.petanqueturniermanager.ptmonline.status.Halt;
 import de.petanqueturniermanager.ptmonline.status.Kanal;
 import de.petanqueturniermanager.ptmonline.status.PtmOnlineAktivitaeten;
 import de.petanqueturniermanager.spielerdb.MeldelisteZiel;
@@ -161,7 +162,7 @@ public final class PtmOnlineAbgleichSheetRunner extends SheetRunner implements P
             meldeAutomatischesErgebnis(oid, ergebnis);
         } catch (PtmOnlineDokumentGeforktException e) {
             getLogger().warn("PTM-Online: automatischer Abgleich angehalten, PTM-Online kennt neuere Aufträge", e);
-            PtmOnlineAktivitaeten.angehalten(oid, I18n.get("sidebar.ptmonline.halt.dokument_geforkt"));
+            PtmOnlineAktivitaeten.angehalten(oid, new Halt(I18n.get("sidebar.ptmonline.halt.dokument_geforkt")));
         } catch (InterruptedException e) {
             getLogger().debug("PTM-Online: automatischer Abgleich unterbrochen", e);
             throw verarbeitungAbgebrochen();

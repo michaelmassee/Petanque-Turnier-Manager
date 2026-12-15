@@ -259,7 +259,7 @@ public class PtmOnlineSidebarContent extends BaseSidebarContent {
     }
 
     private static Optional<String> fehler(Ansicht ansicht) {
-        return ansicht.halt().map(grund -> I18n.get("sidebar.ptmonline.fehler", grund));
+        return ansicht.halt().map(halt -> I18n.get("sidebar.ptmonline.fehler", halt.grund()));
     }
 
     private static String zuletzt(Vermerk vermerk) {
