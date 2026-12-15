@@ -24,6 +24,15 @@ class DokumentKompatibilitaetTest {
 	private static final DokumentMigration MIGRIERBAR = schritt("5.41.00", true);
 
 	@Test
+	void versionWirdNurOhneOffeneSchritteGeschrieben() {
+		assertThat(DokumentKompatibilitaet.darfVersionSchreiben(Status.KOMPATIBEL)).isTrue();
+		assertThat(DokumentKompatibilitaet.darfVersionSchreiben(Status.MIGRATION_NOETIG))
+				.as("eine vorab angehobene Version ließe die offene Migration für immer aus").isFalse();
+		assertThat(DokumentKompatibilitaet.darfVersionSchreiben(Status.ZU_ALT)).isFalse();
+		assertThat(DokumentKompatibilitaet.darfVersionSchreiben(Status.NEUER_ALS_PLUGIN)).isFalse();
+	}
+
+	@Test
 	void dokumentVorDerGrenzeIstZuAltUndNenntSie() {
 		Ergebnis ergebnis = bewerte(Optional.of("5.39.12"), List.of(NICHT_MIGRIERBAR), false);
 

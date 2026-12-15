@@ -91,7 +91,7 @@ public final class DokumentKompatibilitaet {
 				ergebnis.grenzVersion().orElse("")));
 		case MIGRATION_NOETIG -> {
 			migriere(ergebnis.offeneSchritte(), ws);
-			DocumentHelper.setDocErstelltMitVersion(ws);
+			DocumentHelper.setDocErstelltMitVersionNachMigration(ws);
 		}
 		case KOMPATIBEL, NEUER_ALS_PLUGIN -> {
 			// nichts umzustellen
@@ -107,12 +107,18 @@ public final class DokumentKompatibilitaet {
 	}
 
 	/**
-	 * Ob das installierte Plugin seine Version ins Dokument schreiben darf: nicht bei einem zu alten Dokument (es
-	 * wird nicht aktualisiert) und nie über eine neuere Version hinweg.
+	 * Ob das installierte Plugin seine Version ins Dokument schreiben darf: nur ohne offene Schritte. Nicht bei einem
+	 * zu alten Dokument (es wird nicht aktualisiert), nie über eine neuere Version hinweg und nie vor einer offenen
+	 * Migration – die angehobene Version ließe sie sonst für immer aus. Nach der Migration schreibt
+	 * {@link #stelleAktualisierbarSicher} die Version selbst.
 	 */
 	public static boolean darfVersionSchreiben(WorkingSpreadsheet ws) {
-		Status status = pruefe(ws).status();
-		return status != Status.ZU_ALT && status != Status.NEUER_ALS_PLUGIN;
+		return darfVersionSchreiben(pruefe(ws).status());
+	}
+
+	/** UNO-frei: siehe {@link #darfVersionSchreiben(WorkingSpreadsheet)}. */
+	static boolean darfVersionSchreiben(Status status) {
+		return status == Status.KOMPATIBEL;
 	}
 
 	/** UNO-frei: {@code noetigOhneVersion} wird nur für Dokumente ohne gespeicherte Version gefragt. */

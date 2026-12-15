@@ -188,15 +188,33 @@ public class DocumentHelper {
 
 	/**
 	 * Speichert die Plugin-Version im Turnier-Dokument. Nicht bei einem Dokument, das nicht mehr aktualisiert wird,
-	 * und nie über eine neuere Version hinweg ({@link DokumentKompatibilitaet#darfVersionSchreiben}). Steht die
-	 * Version bereits im Dokument, wird nichts geschrieben – sonst gälte das Dokument nach jedem Lauf als geändert.
+	 * nie über eine neuere Version hinweg und nie vor einer offenen Migration
+	 * ({@link DokumentKompatibilitaet#darfVersionSchreiben}). Steht die Version bereits im Dokument, wird nichts
+	 * geschrieben – sonst gälte das Dokument nach jedem Lauf als geändert.
 	 */
 	public static void setDocErstelltMitVersion(WorkingSpreadsheet workingSpreadsheet) throws GenerateException {
-		DocumentPropertiesHelper docPropHelper = new DocumentPropertiesHelper(workingSpreadsheet);
-		TurnierSystem spielsystem = docPropHelper.getTurnierSystemAusDocument();
-		if (spielsystem == TurnierSystem.KEIN || !DokumentKompatibilitaet.darfVersionSchreiben(workingSpreadsheet)) {
-			return;
+		if (istTurnierDokument(workingSpreadsheet) && DokumentKompatibilitaet.darfVersionSchreiben(workingSpreadsheet)) {
+			schreibePluginVersion(workingSpreadsheet);
 		}
+	}
+
+	/**
+	 * Speichert die Plugin-Version, nachdem {@link DokumentKompatibilitaet#stelleAktualisierbarSicher} alle offenen
+	 * Migrationsschritte ausgeführt hat. Nur von dort aufrufen: Die gespeicherte Version gilt danach als migriert.
+	 */
+	public static void setDocErstelltMitVersionNachMigration(WorkingSpreadsheet workingSpreadsheet)
+			throws GenerateException {
+		if (istTurnierDokument(workingSpreadsheet)) {
+			schreibePluginVersion(workingSpreadsheet);
+		}
+	}
+
+	private static boolean istTurnierDokument(WorkingSpreadsheet workingSpreadsheet) {
+		return new DocumentPropertiesHelper(workingSpreadsheet).getTurnierSystemAusDocument() != TurnierSystem.KEIN;
+	}
+
+	private static void schreibePluginVersion(WorkingSpreadsheet workingSpreadsheet) throws GenerateException {
+		DocumentPropertiesHelper docPropHelper = new DocumentPropertiesHelper(workingSpreadsheet);
 		String pluginVersionNummer = ExtensionsHelper.from(workingSpreadsheet.getxContext())
 				.versionNummerOptional().orElse(I18n.get("version.unbekannt"));
 		String dokumentVersion = docPropHelper.getStringProperty(BasePropertiesSpalte.KONFIG_PROP_ERSTELLT_MIT_VERSION,

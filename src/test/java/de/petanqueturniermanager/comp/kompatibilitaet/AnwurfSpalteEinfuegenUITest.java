@@ -18,11 +18,15 @@ import com.sun.star.table.XCell;
 import com.sun.star.table.XColumnRowRange;
 
 import de.petanqueturniermanager.BaseCalcUITest;
+import de.petanqueturniermanager.basesheet.konfiguration.BasePropertiesSpalte;
+import de.petanqueturniermanager.basesheet.meldeliste.TurnierSystem;
 import de.petanqueturniermanager.basesheet.spielrunde.AnwurfSpalte;
 import de.petanqueturniermanager.basesheet.spielrunde.ErgebnisseEintragen;
+import de.petanqueturniermanager.comp.newrelease.ExtensionsHelper;
 import de.petanqueturniermanager.formulex.meldeliste.FormuleXMeldeListeSheetTestDaten;
 import de.petanqueturniermanager.formulex.spielrunde.FormuleXAbstractSpielrundeSheet;
 import de.petanqueturniermanager.formulex.spielrunde.FormuleXSpielrundeSheetNaechste;
+import de.petanqueturniermanager.helper.DocumentPropertiesHelper;
 import de.petanqueturniermanager.helper.Lo;
 import de.petanqueturniermanager.helper.position.Position;
 import de.petanqueturniermanager.schweizer.meldeliste.SchweizerMeldeListeSheetTestDaten;
@@ -101,6 +105,26 @@ class AnwurfSpalteEinfuegenUITest extends BaseCalcUITest {
 				SCHWEIZER_ERSTE_ZEILE);
 		assertThat(regelFormeln(ergebnisA))
 				.contains("ADDRESS(ROW();" + (SchweizerAbstractSpielrundeSheet.ERG_TEAM_A_SPALTE + 1) + ")");
+	}
+
+	/**
+	 * Menüpunkt „Update Dokument Plugin-Version“: Er migriert zuerst und hebt erst danach die Version an. Ein direkter
+	 * Versionssprung ließe die Anwurf-Migration für immer aus – Paarungen würden dann als Freilose gelesen.
+	 */
+	@Test
+	void versionAktualisierenMigriertZuerst() throws Exception {
+		XSpreadsheet sheet = alteSchweizerSpielrunde();
+		String teamA = text(sheet, SCHWEIZER_ANWURF, SCHWEIZER_ERSTE_ZEILE);
+		DocumentPropertiesHelper eigenschaften = new DocumentPropertiesHelper(wkingSpreadsheet);
+		eigenschaften.setIntProperty(BasePropertiesSpalte.KONFIG_PROP_NAME_TURNIERSYSTEM, TurnierSystem.SCHWEIZER.getId());
+		eigenschaften.setStringProperty(BasePropertiesSpalte.KONFIG_PROP_ERSTELLT_MIT_VERSION, "5.40.55");
+
+		new PluginVersionAktualisieren(wkingSpreadsheet, TurnierSystem.SCHWEIZER).run();
+
+		pruefeUmgestellt(sheet, SCHWEIZER_ANWURF, SchweizerAbstractSpielrundeSheet.TEAM_A_SPALTE, SCHWEIZER_ERSTE_ZEILE,
+				teamA);
+		assertThat(eigenschaften.getStringProperty(BasePropertiesSpalte.KONFIG_PROP_ERSTELLT_MIT_VERSION, ""))
+				.isEqualTo(ExtensionsHelper.from(wkingSpreadsheet.getxContext()).versionNummerOptional().orElseThrow());
 	}
 
 	@Test

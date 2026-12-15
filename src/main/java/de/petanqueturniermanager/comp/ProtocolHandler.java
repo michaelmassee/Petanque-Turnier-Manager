@@ -60,6 +60,7 @@ import de.petanqueturniermanager.exception.GenerateException;
 import de.petanqueturniermanager.timer.TimerDialog;
 import de.petanqueturniermanager.timer.TimerManager;
 import de.petanqueturniermanager.webserver.WebServerManager;
+import de.petanqueturniermanager.comp.kompatibilitaet.PluginVersionAktualisieren;
 import de.petanqueturniermanager.comp.newrelease.DirectUpdate;
 import de.petanqueturniermanager.comp.newrelease.DownloadExtension;
 import de.petanqueturniermanager.comp.newrelease.ReleaseSeiteUrl;
@@ -2062,7 +2063,7 @@ public class ProtocolHandler extends WeakBase implements XDispatchProvider, XDis
 				new FarbenDialog(ws).createDialog();
 				break;
 			case CMD_KONFIGURATION_UPDATE_ERSTELLT_MIT_VERSION:
-				DocumentHelper.setDocErstelltMitVersion(ws);
+				new PluginVersionAktualisieren(ws, ts).start();
 				break;
 			case CMD_EXPORT_UPLOAD_KONFIGURATION:
 				new ExportUploadKonfigDialog(ws).createDialog();
@@ -2070,7 +2071,7 @@ public class ProtocolHandler extends WeakBase implements XDispatchProvider, XDis
 			default:
 				break;
 			}
-		} catch (GenerateException | com.sun.star.uno.Exception e) {
+		} catch (com.sun.star.uno.Exception e) {
 			logger.error(e.getMessage(), e);
 		}
 	}
