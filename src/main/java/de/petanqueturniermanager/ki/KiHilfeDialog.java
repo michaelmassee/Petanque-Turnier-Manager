@@ -143,8 +143,6 @@ public final class KiHilfeDialog extends AbstractUnoDialog {
         label(xMSF, cont, CTL_VERLAUF_LABEL, I18n.get("ki.hilfe.verlauf.label"), new Rahmen(6, 25, 308, 9), false);
         fett(cont, CTL_VERLAUF_LABEL);
         XPropertySet verlaufFeld = textfeld(xMSF, cont, CTL_VERLAUF, new Rahmen(6, 35, 308, 122), true);
-        // Ausgabe: nicht per Tab erreichbar, damit Fokus und Cursor im Eingabefeld landen
-        verlaufFeld.setPropertyValue("Tabstop", Boolean.FALSE);
         verlaufFeld.setPropertyValue("BackgroundColor", Integer.valueOf(VERLAUF_HINTERGRUND));
         verlaufFeld.setPropertyValue("TextColor", Integer.valueOf(VERLAUF_SCHRIFT));
         verlaufFeld.setPropertyValue("Text", I18n.get("ki.hilfe.verlauf.leer"));
@@ -153,8 +151,7 @@ public final class KiHilfeDialog extends AbstractUnoDialog {
 
         label(xMSF, cont, CTL_FRAGE_LABEL, I18n.get("ki.hilfe.frage.label"), new Rahmen(6, 174, 238, 9), false);
         fett(cont, CTL_FRAGE_LABEL);
-        textfeld(xMSF, cont, CTL_FRAGE, new Rahmen(6, 184, 238, 48), false).setPropertyValue("TabIndex",
-                Short.valueOf((short) 0));
+        textfeld(xMSF, cont, CTL_FRAGE, new Rahmen(6, 184, 238, 48), false);
         button(xMSF, cont, CTL_FRAGEN, I18n.get("ki.hilfe.fragen"), new Rahmen(250, 184, 64, 14),
                 (short) PushButtonType.STANDARD_value);
         button(xMSF, cont, CTL_STOPP, I18n.get("ki.hilfe.abbrechen"), new Rahmen(250, 201, 64, 14),
@@ -162,10 +159,26 @@ public final class KiHilfeDialog extends AbstractUnoDialog {
         button(xMSF, cont, CTL_SCHLIESSEN, I18n.get("ki.hilfe.schliessen"), new Rahmen(250, 218, 64, 14),
                 (short) PushButtonType.CANCEL_value);
 
+        legeTabReihenfolgeFest(cont);
+
         controls = Lo.qi(XControlContainer.class, xDialog);
         setzeEnabled(CTL_STOPP, false);
         beiKlick(CTL_FRAGEN, this::stelleFrage);
         beiKlick(CTL_STOPP, this::brichAb);
+        // Läuft erst in der Modal-Schleife von execute(), also nach dem Anzeigen des Dialogs
+        LoMainThread.post(ws.getxContext(), this::fokusAufFrage);
+    }
+
+    /**
+     * Eingabe zuerst, der Verlauf zuletzt: Er bleibt per Tab erreichbar, damit lange Antworten auch ohne Maus
+     * gescrollt, markiert und kopiert werden können.
+     */
+    private static void legeTabReihenfolgeFest(XNameContainer cont) throws com.sun.star.uno.Exception {
+        String[] reihenfolge = { CTL_FRAGE, CTL_FRAGEN, CTL_STOPP, CTL_SCHLIESSEN, CTL_VERLAUF };
+        for (short index = 0; index < reihenfolge.length; index++) {
+            XPropertySet props = Lo.qi(XPropertySet.class, cont.getByName(reihenfolge[index]));
+            props.setPropertyValue("TabIndex", Short.valueOf(index));
+        }
     }
 
     /** Läuft nach dem Schließen des Dialogs – eine noch laufende Anfrage wird abgebrochen. */
