@@ -174,6 +174,7 @@ import de.petanqueturniermanager.schweizer.spielrunde.SchweizerTurnierTestDaten;
 import de.petanqueturniermanager.schweizer.spielrunde.SchweizerSpielrundeSheetUpdate;
 import de.petanqueturniermanager.schweizer.spielrunde.SchweizerSpielrundeWertungUmschalten;
 import de.petanqueturniermanager.planungsrechner.PlanungsrechnerSheet;
+import de.petanqueturniermanager.training.TrainingBefehle;
 import de.petanqueturniermanager.siegergeld.SiegergeldSheet;
 import de.petanqueturniermanager.formulex.export.FormuleXExportInVerzeichnis;
 import de.petanqueturniermanager.formulex.export.FormuleXFtpUpload;
@@ -253,6 +254,11 @@ public class ProtocolHandler extends WeakBase implements XDispatchProvider, XDis
 	public static final String CMD_EXPORT_FTP_UPLOAD  = "export_ftp_upload";
 	public static final String CMD_SIEGERGELD_BERECHNEN = "siegergeld_berechnen";
 	public static final String CMD_PLANUNGSRECHNER_BERECHNEN = "planungsrechner_berechnen";
+	// Training
+	public static final String CMD_TRAINING_STAMMSPIELER = "training_stammspieler";
+	public static final String CMD_TRAINING_DATEIEN_ERSTELLEN = "training_spielfuehrer_dateien_erstellen";
+	public static final String CMD_TRAINING_DATEIEN_EINLESEN = "training_spielfuehrer_dateien_einlesen";
+	public static final String CMD_TRAINING_AUSLOSEN = "training_auslosen";
 	// SuperMelee
 	public static final String CMD_NEUE_MELDELISTE = "neue_meldeliste";
 	public static final String CMD_UPDATE_MELDELISTE = "update_meldeliste";
@@ -1011,6 +1017,20 @@ public class ProtocolHandler extends WeakBase implements XDispatchProvider, XDis
 				break;
 			case CMD_PLANUNGSRECHNER_BERECHNEN:
 				new PlanungsrechnerSheet(ws).backUpDocument().start();
+				break;
+			// ------------------------------
+			// Training
+			case CMD_TRAINING_STAMMSPIELER:
+				TrainingBefehle.stammspielerAnlegen(ws);
+				break;
+			case CMD_TRAINING_DATEIEN_ERSTELLEN:
+				TrainingBefehle.spielfuehrerDateienErstellen(ws);
+				break;
+			case CMD_TRAINING_DATEIEN_EINLESEN:
+				TrainingBefehle.spielfuehrerDateienEinlesen(ws);
+				break;
+			case CMD_TRAINING_AUSLOSEN:
+				TrainingBefehle.auslosen(ws);
 				break;
 			// ------------------------------
 			// SuperMelee
@@ -2400,6 +2420,10 @@ public class ProtocolHandler extends WeakBase implements XDispatchProvider, XDis
 			case CMD_SIEGERGELD_BERECHNEN                 -> true;
 			// Planungsrechner: eigenständig, unabhängig vom aktiven Turniersystem immer aktiv
 			case CMD_PLANUNGSRECHNER_BERECHNEN              -> true;
+			// Training: Stammspieler nur in leerem oder Trainings-Dokument, Rest nur im Training
+			case CMD_TRAINING_STAMMSPIELER                  -> ts == TurnierSystem.KEIN || ts == TurnierSystem.TRAINING;
+			case CMD_TRAINING_DATEIEN_ERSTELLEN, CMD_TRAINING_DATEIEN_EINLESEN,
+				 CMD_TRAINING_AUSLOSEN                      -> ts == TurnierSystem.TRAINING;
 			// SuperMelee: neues Turnier nur wenn keins aktiv
 			case CMD_NEUE_MELDELISTE                        -> ts == TurnierSystem.KEIN;
 			// SuperMelee-Aktionen: nur wenn SuperMelee aktiv

@@ -81,7 +81,7 @@ public final class MeldelisteZielFactory {
                 case KASKADE -> new KaskadeMeldeListeSheetUpdate(ws).testTurnierSystem(TurnierSystem.KASKADE).backUpDocument();
                 case POULE -> new PouleMeldeListeSheetUpdate(ws).testTurnierSystem(TurnierSystem.POULE).backUpDocument();
                 case TRIPTETE -> new TripTeteMeldeListeSheetUpdate(ws).testTurnierSystem(TurnierSystem.TRIPTETE).backUpDocument();
-                case LIGA, KEIN -> null;
+                case LIGA, KEIN, TRAINING -> null;
             };
             if (runner != null) {
                 runner.start();
@@ -309,7 +309,7 @@ public final class MeldelisteZielFactory {
                     yield Optional.of(MeldelisteLayout.tripTete(
                             k.isMeldeListeTeamnameAnzeigen(), k.isMeldeListeVereinsnameAnzeigen()));
                 }
-                case LIGA, KEIN -> Optional.empty();
+                case LIGA, KEIN, TRAINING -> Optional.empty();
             };
         } catch (RuntimeException e) {
             logger.warn("Konfig-Layout für {} konnte nicht gelesen werden", ts, e);

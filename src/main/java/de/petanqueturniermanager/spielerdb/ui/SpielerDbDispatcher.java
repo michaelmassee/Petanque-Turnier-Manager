@@ -152,7 +152,7 @@ public final class SpielerDbDispatcher {
                 case KASKADE -> new KaskadeMeldeListeSheetUpdate(ws).testTurnierSystem(TurnierSystem.KASKADE).backUpDocument();
                 case POULE -> new PouleMeldeListeSheetUpdate(ws).testTurnierSystem(TurnierSystem.POULE).backUpDocument();
                 case TRIPTETE -> new de.petanqueturniermanager.triptete.meldeliste.TripTeteMeldeListeSheetUpdate(ws).testTurnierSystem(TurnierSystem.TRIPTETE).backUpDocument();
-                case LIGA, KEIN -> null;
+                case LIGA, KEIN, TRAINING -> null;
             };
             if (runner != null) {
                 runner.start();

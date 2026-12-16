@@ -58,6 +58,11 @@ public class SheetMetadataHelper {
     public static final String SCHLUESSEL_SIEGERGELD = "__PTM_SIEGERGELD__";
     public static final String SCHLUESSEL_PLANUNGSRECHNER = "__PTM_PLANUNGSRECHNER__";
 
+    // ── Konstanten: Training ──────────────────────────────────────────────────
+
+    public static final String SCHLUESSEL_TRAINING_STAMMSPIELER = "__PTM_TRAINING_STAMMSPIELER__";
+    public static final String SCHLUESSEL_TRAINING_AUSLOSUNG = "__PTM_TRAINING_AUSLOSUNG__";
+
     // ── Konstanten: bereits vorhanden ────────────────────────────────────────
 
     public static final String SCHLUESSEL_SPIELTAG_RANGLISTE_PREFIX = "__PTM_SPIELTAG_";

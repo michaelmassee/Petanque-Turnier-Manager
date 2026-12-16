@@ -1,0 +1,84 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<oor:component-data oor:package="org.openoffice.Office" oor:name="Addons" xmlns:oor="http://openoffice.org/2001/registry" xmlns:xs="http://www.w3.org/2001/XMLSchema">
+	<node oor:name="AddonUI">
+		<node oor:name="OfficeMenuBar">
+			<!-- Eigenes Top-Menü "PTM-Training" neben "PétTurnMngr" (Issue #47).
+			     Ein Top-Knoten braucht Title + Submenu; die URL erzeugt LO für Popup-Menüs selbst
+			     (framework/source/fwe/classes/addonsoptions.cxx, ReadMenuItem). -->
+			<node oor:name="de.petanqueturniermanager.training" oor:op="fuse">
+				<prop oor:name="Title" oor:type="xs:string">
+					<value xml:lang="de">PTM-Training</value>
+					<value xml:lang="en">PTM-Training</value>
+					<value xml:lang="es">PTM-Training</value>
+					<value xml:lang="fr">PTM-Training</value>
+					<value xml:lang="nl">PTM-Training</value>
+				</prop>
+				<prop oor:name="Context" oor:type="xs:string">
+					<value>com.sun.star.sheet.SpreadsheetDocument</value>
+				</prop>
+				<node oor:name="Submenu">
+					<node oor:name="A1" oor:op="replace">
+						<prop oor:name="Title">
+							<value xml:lang="de">Stammspieler anlegen</value>
+							<value xml:lang="en">Create regular players</value>
+							<value xml:lang="es">Crear jugadores habituales</value>
+							<value xml:lang="fr">Créer les joueurs habituels</value>
+							<value xml:lang="nl">Vaste spelers aanmaken</value>
+						</prop>
+						<prop oor:name="URL">
+							<value>ptm:training_stammspieler</value>
+						</prop>
+						<prop oor:name="Target" oor:type="xs:string">
+							<value>_self</value>
+						</prop>
+					</node>
+					<node oor:name="A2" oor:op="replace">
+						<prop oor:name="Title">
+							<value xml:lang="de">Spielführer-Dateien erstellen</value>
+							<value xml:lang="en">Create captain files</value>
+							<value xml:lang="es">Crear archivos de capitanes</value>
+							<value xml:lang="fr">Créer les fichiers des capitaines</value>
+							<value xml:lang="nl">Aanvoerdersbestanden aanmaken</value>
+						</prop>
+						<prop oor:name="URL">
+							<value>ptm:training_spielfuehrer_dateien_erstellen</value>
+						</prop>
+						<prop oor:name="Target" oor:type="xs:string">
+							<value>_self</value>
+						</prop>
+					</node>
+					<node oor:name="A3" oor:op="replace">
+						<prop oor:name="Title">
+							<value xml:lang="de">Spielführer-Dateien einlesen</value>
+							<value xml:lang="en">Import captain files</value>
+							<value xml:lang="es">Importar archivos de capitanes</value>
+							<value xml:lang="fr">Importer les fichiers des capitaines</value>
+							<value xml:lang="nl">Aanvoerdersbestanden inlezen</value>
+						</prop>
+						<prop oor:name="URL">
+							<value>ptm:training_spielfuehrer_dateien_einlesen</value>
+						</prop>
+						<prop oor:name="Target" oor:type="xs:string">
+							<value>_self</value>
+						</prop>
+					</node>
+					<node oor:name="A4" oor:op="replace">
+						<prop oor:name="Title">
+							<value xml:lang="de">Auslosen</value>
+							<value xml:lang="en">Draw</value>
+							<value xml:lang="es">Sortear</value>
+							<value xml:lang="fr">Tirer au sort</value>
+							<value xml:lang="nl">Loten</value>
+						</prop>
+						<prop oor:name="URL">
+							<value>ptm:training_auslosen</value>
+						</prop>
+						<prop oor:name="Target" oor:type="xs:string">
+							<value>_self</value>
+						</prop>
+					</node>
+				</node>
+			</node>
+		</node>
+	</node>
+</oor:component-data>

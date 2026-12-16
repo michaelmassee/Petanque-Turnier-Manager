@@ -1221,7 +1221,7 @@ public final class WebServerManager implements TimerListener {
                 case KASKADE -> new KaskadeKonfigurationSheet(ws).getTurnierlogoUrl();
                 case POULE -> new PouleKonfigurationSheet(ws).getTurnierlogoUrl();
                 case LIGA -> new LigaKonfigurationSheet(ws).getTurnierlogoUrl();
-                case KEIN -> "";
+                case KEIN, TRAINING -> "";
             };
             return logo == null ? "" : logo.trim();
         } catch (RuntimeException e) {

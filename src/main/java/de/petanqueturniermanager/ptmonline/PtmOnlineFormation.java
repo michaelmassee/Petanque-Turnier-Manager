@@ -66,7 +66,7 @@ public final class PtmOnlineFormation {
             case JGJ -> new JGJKonfigurationSheet(ws);
             case POULE -> new PouleKonfigurationSheet(ws);
             case KASKADE -> new KaskadeKonfigurationSheet(ws);
-            case SUPERMELEE, TRIPTETE, LIGA, KEIN -> null;
+            case SUPERMELEE, TRIPTETE, LIGA, KEIN, TRAINING -> null;
         });
     }
 

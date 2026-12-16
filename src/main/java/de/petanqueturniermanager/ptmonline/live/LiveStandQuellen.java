@@ -81,7 +81,7 @@ public final class LiveStandQuellen {
             case POULE -> new PouleLiveQuelle(ws);
             case KASKADE -> new KaskadeLiveQuelle(ws);
             case KO -> () -> ko(ws);
-            case LIGA, KEIN -> null;
+            case LIGA, KEIN, TRAINING -> null;
         });
     }
 

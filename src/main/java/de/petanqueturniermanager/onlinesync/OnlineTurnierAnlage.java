@@ -45,7 +45,7 @@ public record OnlineTurnierAnlage(TurnierSystem turnierSystem, Optional<Formatio
 			case TRIPTETE -> online.filter(f -> f == Formation.TRIPLETTE).filter(f -> nurTeamAnmeldung(turnier))
 					.map(f -> new OnlineTurnierAnlage(ts, Optional.of(f), Optional.empty(), name, teamnameZusatz));
 			case SCHWEIZER, MAASTRICHTER, JGJ, KO, POULE, KASKADE, FORMULEX -> mitAnmeldeart(ts, online, turnier, name);
-			case KEIN -> Optional.empty();
+			case KEIN, TRAINING -> Optional.empty();
 		};
 	}
 

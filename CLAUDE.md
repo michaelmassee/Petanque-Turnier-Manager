@@ -97,6 +97,7 @@ Each tournament system typically has sheet classes for: Meldeliste (entry list),
   | `algorithmen/formulex/` | `FormuleX`, `FormuleXErgebnis` |
   | `algorithmen/triptete/` | `TripTeteRangliste`, `TripTeteTeamErgebnis`, `TripTeteBegegnungErgebnis`, `TripTetePaarungen`, `TripTeteAufstellung`, `TripTetePartie` |
   | `algorithmen/supermelee/` | `SuperMeleePaarungenV2` |
+  | `algorithmen/training/` | `TrainingsAuslosung`, `TrainingTeilnehmer`, `TrainingFormation`, `TrainingSpiel`, `TrainingAuslosungErgebnis` |
 - **`addin/`** — Generated Java interface (`XGlobal`) from IDL; **`addins/`** contains the implementations (`GlobalImpl`, `AbstractAddInImpl`)
 - **`konfigdialog/`** — Configuration UI dialogs
 - **`sidebar/`** — Sidebar info panels (zeigt Plugin-Version als Label)
@@ -336,6 +337,7 @@ Regeln für jedes Turniersystem sind in `turniersysteme/` dokumentiert:
 | Trip-Tête / Trio | `09_TripTete.md` |
 | Poule-AB | `02_Poule-AB.md` |
 | Formule_X | `08_Formule_X.md` |
+| Training (PTM-Training, kein Turnier) | `18_Training.md` |
 | Anwurf auslosen (systemübergreifend) | `ANWURF.md` |
 
 ### UNO API Strict Rules

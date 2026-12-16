@@ -36,7 +36,7 @@ public final class TurnierSystemOnlineTypMapping {
 			case KASKADE -> "kaskaden";
 			case FORMULEX -> "formule_x";
 			case TRIPTETE -> "trip_tete";
-			case KEIN -> null;
+			case KEIN, TRAINING -> null;
 		};
 		return Optional.ofNullable(typ);
 	}

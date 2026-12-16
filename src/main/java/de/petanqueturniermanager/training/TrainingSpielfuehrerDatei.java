@@ -1,0 +1,294 @@
+/*
+ * Erstellung 2026 / Michael Massee
+ */
+package de.petanqueturniermanager.training;
+
+import java.net.MalformedURLException;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Optional;
+import java.util.regex.Pattern;
+
+import org.apache.logging.log4j.LogManager;
+import org.apache.logging.log4j.Logger;
+
+import com.sun.star.awt.FontWeight;
+import com.sun.star.beans.PropertyAttribute;
+import com.sun.star.beans.PropertyValue;
+import com.sun.star.beans.XPropertyContainer;
+import com.sun.star.beans.XPropertySet;
+import com.sun.star.container.XIndexAccess;
+import com.sun.star.container.XNamed;
+import com.sun.star.document.XDocumentPropertiesSupplier;
+import com.sun.star.frame.XComponentLoader;
+import com.sun.star.frame.XStorable;
+import com.sun.star.lang.XComponent;
+import com.sun.star.sheet.XSpreadsheet;
+import com.sun.star.sheet.XSpreadsheetDocument;
+import com.sun.star.table.XColumnRowRange;
+import com.sun.star.uno.XComponentContext;
+
+import de.petanqueturniermanager.comp.OfficeDocumentHelper;
+import de.petanqueturniermanager.exception.GenerateException;
+import de.petanqueturniermanager.helper.Lo;
+import de.petanqueturniermanager.helper.cellvalue.properties.RangeProperties;
+import de.petanqueturniermanager.helper.i18n.I18n;
+import de.petanqueturniermanager.helper.position.RangePosition;
+import de.petanqueturniermanager.helper.sheet.RangeHelper;
+import de.petanqueturniermanager.helper.sheet.rangedata.RangeData;
+import de.petanqueturniermanager.helper.sheet.rangedata.RowData;
+
+/**
+ * Spielführer-Datei einer Mannschaft: ein einfaches Calc-Dokument ohne Makros und ohne PTM-Abhängigkeit.
+ * <pre>
+ * Zeile 1: Mannschaft: | &lt;Name der Mannschaft&gt;
+ * Zeile 2: Bedienhinweis
+ * Zeile 4: Name | Anwesend | Formation
+ * ab Zeile 5: Spieler
+ * </pre>
+ * Die Mannschaft steht zusätzlich als Dokument-Property in der Datei. Beim Einlesen gilt die
+ * Property, sonst die Kopfzelle; der Dateiname spielt keine Rolle.
+ */
+final class TrainingSpielfuehrerDatei {
+
+	private static final Logger logger = LogManager.getLogger(TrainingSpielfuehrerDatei.class);
+
+	static final String PROPERTY_MANNSCHAFT = "PTM Training Mannschaft";
+	static final String ENDUNG = ".ods";
+
+	private static final String FILTER_ODS = "calc8";
+	private static final int SPALTE_NAME = 0;
+	private static final int SPALTE_ANWESEND = 1;
+	private static final int SPALTE_FORMATION = 2;
+	private static final int SPALTE_MANNSCHAFT_WERT = 1;
+	private static final int ZEILE_MANNSCHAFT = 0;
+	private static final int ZEILE_HINWEIS = 1;
+	private static final int ZEILE_KOPF = 3;
+	private static final int ERSTE_DATENZEILE = 4;
+	private static final int MAX_DATENZEILEN = TrainingStammspielerBlatt.MAX_DATENZEILEN;
+	/** Spaltenbreiten in 1/100 mm. */
+	private static final int[] SPALTENBREITEN = { 6000, 2800, 2800 };
+	/** In Dateinamen nicht erlaubte Zeichen (Windows ist am strengsten). */
+	private static final Pattern UNERLAUBT_IM_DATEINAMEN = Pattern.compile("[\\\\/:*?\"<>|]");
+
+	/**
+	 * Inhalt einer eingelesenen Datei.
+	 *
+	 * @param mannschaft Mannschaft laut Property bzw. Kopfzelle; leer, wenn keine erkennbar
+	 * @param zeilen     Spielerzeilen mit Namen
+	 */
+	record Inhalt(String mannschaft, List<TrainingDateiZeile> zeilen) {
+	}
+
+	private TrainingSpielfuehrerDatei() {
+	}
+
+	static String dateiname(String mannschaft) {
+		String name = I18n.get("training.dateien.dateiname", mannschaft);
+		return UNERLAUBT_IM_DATEINAMEN.matcher(name).replaceAll("_") + ENDUNG;
+	}
+
+	/** Erzeugt die Datei mit leerer Anwesenheit und leerer Formation. */
+	static void schreibe(XComponentContext xContext, Path datei, String mannschaft, List<String> namen)
+			throws GenerateException {
+		XSpreadsheetDocument dokument = OfficeDocumentHelper.from(loader(xContext)).createCalc();
+		if (dokument == null) {
+			throw new GenerateException(I18n.get("training.dateien.fehler.schreiben", datei.getFileName()));
+		}
+		try {
+			XSpreadsheet blatt = erstesBlatt(dokument);
+			Lo.qi(XNamed.class, blatt).setName(I18n.get("training.dateien.blattname"));
+			schreibeInhalt(blatt, dokument, mannschaft, namen);
+			setzeMannschaftProperty(dokument, mannschaft);
+			speichere(dokument, datei);
+		} finally {
+			OfficeDocumentHelper.closeDoc(dokument);
+		}
+	}
+
+	/**
+	 * @return Inhalt der Datei; leer, wenn sie sich nicht als Tabellendokument öffnen lässt
+	 */
+	static Optional<Inhalt> lese(XComponentContext xContext, Path datei) {
+		XSpreadsheetDocument dokument = oeffneVersteckt(xContext, datei);
+		if (dokument == null) {
+			return Optional.empty();
+		}
+		try {
+			XSpreadsheet blatt = erstesBlatt(dokument);
+			String mannschaft = leseMannschaftProperty(dokument)
+					.orElseGet(() -> text(bereich(blatt, dokument, SPALTE_MANNSCHAFT_WERT, ZEILE_MANNSCHAFT,
+							SPALTE_MANNSCHAFT_WERT, ZEILE_MANNSCHAFT), 0, 0));
+			return Optional.of(new Inhalt(mannschaft, leseZeilen(blatt, dokument)));
+		} catch (GenerateException | RuntimeException e) {
+			logger.error("Spielführer-Datei nicht lesbar: {}", datei, e);
+			return Optional.empty();
+		} finally {
+			OfficeDocumentHelper.closeDoc(dokument);
+		}
+	}
+
+	// ── Schreiben ───────────────────────────────────────────────────────────────────────────
+
+	private static void schreibeInhalt(XSpreadsheet blatt, XSpreadsheetDocument dokument, String mannschaft,
+			List<String> namen) throws GenerateException {
+		RangeData kopf = new RangeData();
+		RowData mannschaftsZeile = kopf.addNewRow();
+		mannschaftsZeile.newString(I18n.get("training.dateien.kopf.mannschaft"));
+		mannschaftsZeile.newString(mannschaft);
+		mannschaftsZeile.newEmpty();
+		RowData hinweis = kopf.addNewRow();
+		hinweis.newString(I18n.get("training.dateien.hinweis"));
+		hinweis.newEmpty();
+		hinweis.newEmpty();
+		RowData leerzeile = kopf.addNewRow();
+		leerzeile.newEmpty();
+		leerzeile.newEmpty();
+		leerzeile.newEmpty();
+		RowData spalten = kopf.addNewRow();
+		spalten.newString(I18n.get("training.spalte.name"));
+		spalten.newString(I18n.get("training.spalte.anwesend"));
+		spalten.newString(I18n.get("training.spalte.formation"));
+		RangeHelper.from(blatt, dokument, RangePosition.from(SPALTE_NAME, ZEILE_MANNSCHAFT, SPALTE_FORMATION, ZEILE_KOPF))
+				.setDataInRange(kopf);
+		RangeHelper.from(blatt, dokument, RangePosition.from(SPALTE_NAME, ZEILE_MANNSCHAFT, SPALTE_MANNSCHAFT_WERT,
+				ZEILE_MANNSCHAFT)).setRangeProperties(RangeProperties.from().setCharWeight(FontWeight.BOLD));
+		RangeHelper.from(blatt, dokument, RangePosition.from(SPALTE_NAME, ZEILE_KOPF, SPALTE_FORMATION, ZEILE_KOPF))
+				.setRangeProperties(RangeProperties.from().setCharWeight(FontWeight.BOLD)
+						.setCellBackColor(TrainingStammspielerBlatt.KOPF_FARBE).setAllThinBorder());
+
+		if (!namen.isEmpty()) {
+			RangeData daten = new RangeData();
+			for (String name : namen) {
+				RowData zeile = daten.addNewRow();
+				zeile.newString(name);
+				zeile.newEmpty();
+				zeile.newEmpty();
+			}
+			RangeHelper.from(blatt, dokument, RangePosition.from(SPALTE_NAME, ERSTE_DATENZEILE, SPALTE_FORMATION,
+					ERSTE_DATENZEILE + namen.size() - 1)).setDataInRange(daten)
+					.setRangeProperties(RangeProperties.from().setAllThinBorder());
+		}
+		setzeSpaltenbreiten(blatt);
+	}
+
+	private static void setzeSpaltenbreiten(XSpreadsheet blatt) {
+		XIndexAccess spalten = Lo.qi(XIndexAccess.class, Lo.qi(XColumnRowRange.class, blatt).getColumns());
+		for (int spalte = 0; spalte < SPALTENBREITEN.length; spalte++) {
+			try {
+				Lo.qi(XPropertySet.class, spalten.getByIndex(spalte)).setPropertyValue("Width", SPALTENBREITEN[spalte]);
+			} catch (com.sun.star.uno.Exception e) {
+				// Breite ist Kosmetik, die Datei bleibt nutzbar
+				logger.warn("Spaltenbreite nicht gesetzt: {}", e.getMessage(), e);
+			}
+		}
+	}
+
+	private static void setzeMannschaftProperty(XSpreadsheetDocument dokument, String mannschaft)
+			throws GenerateException {
+		XPropertyContainer eigene = Lo.qi(XDocumentPropertiesSupplier.class, dokument).getDocumentProperties()
+				.getUserDefinedProperties();
+		try {
+			eigene.addProperty(PROPERTY_MANNSCHAFT, PropertyAttribute.REMOVABLE, mannschaft);
+		} catch (com.sun.star.uno.Exception e) {
+			throw new GenerateException(e.getMessage());
+		}
+	}
+
+	private static void speichere(XSpreadsheetDocument dokument, Path datei) throws GenerateException {
+		PropertyValue[] optionen = { property("FilterName", FILTER_ODS), property("Overwrite", Boolean.TRUE) };
+		try {
+			Lo.qi(XStorable.class, dokument).storeToURL(alsUrl(datei), optionen);
+		} catch (com.sun.star.io.IOException | MalformedURLException e) {
+			logger.error("Spielführer-Datei nicht gespeichert: {}", datei, e);
+			throw new GenerateException(I18n.get("training.dateien.fehler.schreiben", datei.getFileName()));
+		}
+	}
+
+	// ── Lesen ───────────────────────────────────────────────────────────────────────────────
+
+	private static XSpreadsheetDocument oeffneVersteckt(XComponentContext xContext, Path datei) {
+		try {
+			PropertyValue[] optionen = { property("Hidden", Boolean.TRUE), property("ReadOnly", Boolean.TRUE) };
+			XComponent komponente = loader(xContext).loadComponentFromURL(alsUrl(datei), "_blank", 0, optionen);
+			return Lo.qi(XSpreadsheetDocument.class, komponente);
+		} catch (com.sun.star.uno.Exception | MalformedURLException | GenerateException e) {
+			logger.error("Spielführer-Datei nicht geöffnet: {}", datei, e);
+			return null;
+		}
+	}
+
+	private static Optional<String> leseMannschaftProperty(XSpreadsheetDocument dokument) {
+		XPropertySet eigene = Lo.qi(XPropertySet.class, Lo.qi(XDocumentPropertiesSupplier.class, dokument)
+				.getDocumentProperties().getUserDefinedProperties());
+		if (!eigene.getPropertySetInfo().hasPropertyByName(PROPERTY_MANNSCHAFT)) {
+			return Optional.empty();
+		}
+		try {
+			return Optional.of(String.valueOf(eigene.getPropertyValue(PROPERTY_MANNSCHAFT)).strip())
+					.filter(m -> !m.isEmpty());
+		} catch (com.sun.star.uno.Exception e) {
+			logger.warn("Property {} nicht lesbar", PROPERTY_MANNSCHAFT, e);
+			return Optional.empty();
+		}
+	}
+
+	private static List<TrainingDateiZeile> leseZeilen(XSpreadsheet blatt, XSpreadsheetDocument dokument) {
+		RangeData daten = bereich(blatt, dokument, SPALTE_NAME, ERSTE_DATENZEILE, SPALTE_FORMATION,
+				ERSTE_DATENZEILE + MAX_DATENZEILEN - 1);
+		List<TrainingDateiZeile> zeilen = new ArrayList<>();
+		for (int i = 0; i < daten.size(); i++) {
+			String name = text(daten, i, SPALTE_NAME);
+			if (!name.isEmpty()) {
+				zeilen.add(new TrainingDateiZeile(name, !text(daten, i, SPALTE_ANWESEND).isEmpty(),
+						text(daten, i, SPALTE_FORMATION)));
+			}
+		}
+		return zeilen;
+	}
+
+	private static RangeData bereich(XSpreadsheet blatt, XSpreadsheetDocument dokument, int ersteSpalte,
+			int ersteZeile, int letzteSpalte, int letzteZeile) {
+		return RangeHelper.from(blatt, dokument,
+				RangePosition.from(ersteSpalte, ersteZeile, letzteSpalte, letzteZeile)).getDataFromRange();
+	}
+
+	private static String text(RangeData daten, int zeile, int spalte) {
+		if (zeile >= daten.size() || spalte >= daten.get(zeile).size()) {
+			return "";
+		}
+		String wert = daten.get(zeile).get(spalte).getStringVal();
+		return wert == null ? "" : wert.strip();
+	}
+
+	// ── UNO-Hilfen ──────────────────────────────────────────────────────────────────────────
+
+	private static XComponentLoader loader(XComponentContext xContext) throws GenerateException {
+		try {
+			return Lo.qi(XComponentLoader.class, xContext.getServiceManager()
+					.createInstanceWithContext("com.sun.star.frame.Desktop", xContext));
+		} catch (com.sun.star.uno.Exception e) {
+			throw new GenerateException(e.getMessage());
+		}
+	}
+
+	private static XSpreadsheet erstesBlatt(XSpreadsheetDocument dokument) throws GenerateException {
+		try {
+			return Lo.qi(XSpreadsheet.class, Lo.qi(XIndexAccess.class, dokument.getSheets()).getByIndex(0));
+		} catch (com.sun.star.uno.Exception e) {
+			throw new GenerateException(e.getMessage());
+		}
+	}
+
+	private static String alsUrl(Path datei) throws MalformedURLException {
+		return datei.toAbsolutePath().toUri().toURL().toExternalForm();
+	}
+
+	private static PropertyValue property(String name, Object wert) {
+		PropertyValue property = new PropertyValue();
+		property.Name = name;
+		property.Value = wert;
+		return property;
+	}
+}

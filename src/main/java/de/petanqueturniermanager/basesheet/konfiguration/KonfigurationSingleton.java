@@ -63,6 +63,9 @@ public final class KonfigurationSingleton {
 					return FormuleXPropertiesSpalte.KONFIG_PROPERTIES;
 				case TRIPTETE:
 					return TripTetePropertiesSpalte.KONFIG_PROPERTIES;
+				case TRAINING:
+					// Training hat bewusst kein Konfigurationsblatt
+					return null;
 				default:
 					logger.error("TurnierSystem ungültig " + turnierSystem.getBezeichnung());
 					break;

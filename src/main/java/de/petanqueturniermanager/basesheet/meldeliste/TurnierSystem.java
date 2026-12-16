@@ -15,7 +15,8 @@ public enum TurnierSystem {
 	POULE(7, "enum.turniersystem.poule"),
 	KASKADE(8, "enum.turniersystem.kaskade"),
 	FORMULEX(9, "enum.turniersystem.formulex"),
-	TRIPTETE(10, "enum.turniersystem.triptete");
+	TRIPTETE(10, "enum.turniersystem.triptete"),
+	TRAINING(11, "enum.turniersystem.training");
 
 	private final String i18nKey;
 	private final int id;

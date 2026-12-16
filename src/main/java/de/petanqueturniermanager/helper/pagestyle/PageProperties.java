@@ -25,6 +25,14 @@ public class PageProperties extends HashMap<String, Object> {
 	public static final String FOOTER_TEXT = "FooterText";
 	public static final String RIGHTPAGE_FOOTER_CONTENT = "RightPageFooterContent";
 
+	public static final String IS_LANDSCAPE = "IsLandscape";
+	public static final String WIDTH = "Width";
+	public static final String HEIGHT = "Height";
+
+	/** DIN A4 in 1/100 mm. */
+	private static final int A4_LANGE_SEITE = 29700;
+	private static final int A4_KURZE_SEITE = 21000;
+
 	private String headerLeft = null;
 	private String headerCenter = null;
 	private String headerRight = null;
@@ -32,6 +40,14 @@ public class PageProperties extends HashMap<String, Object> {
 	private String footerLeft = null;
 	private String footerCenter = null;
 	private String footerRight = null;
+
+	/** Setzt DIN A4 im Querformat. */
+	public PageProperties querformatA4() {
+		put(IS_LANDSCAPE, Boolean.TRUE);
+		put(WIDTH, A4_LANGE_SEITE);
+		put(HEIGHT, A4_KURZE_SEITE);
+		return this;
+	}
 
 	// -----------------------------------------------------
 	public PageProperties setHeaderLeft(String text) {

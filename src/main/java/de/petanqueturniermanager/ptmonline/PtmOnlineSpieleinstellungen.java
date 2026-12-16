@@ -92,7 +92,7 @@ final class PtmOnlineSpieleinstellungen {
             }
             case JGJ, POULE, KASKADE, SUPERMELEE, TRIPTETE ->
                 nurFormation(PtmOnlineFormation.ausDokument(ws, turnierSystem).orElseThrow());
-            case LIGA, KEIN -> SpieleinstellungenDto.KEINE;
+            case LIGA, KEIN, TRAINING -> SpieleinstellungenDto.KEINE;
         };
     }
 
