@@ -312,6 +312,7 @@ Zentrale Stelle: `comp/kompatibilitaet/DokumentKompatibilitaet`. Sie vergleicht 
 2. Bei migrierbaren Schritten `migriere(ws)` implementieren. Muss **idempotent** sein (die Version wird erst nach allen Schritten angehoben) und läuft noch ohne Blattschutz-Scope → selbst über `BlattschutzManager` absichern; blockweise schreiben (`RangeHelper`).
 3. In `DokumentKompatibilitaet.SCHRITTE` eintragen.
 4. Unit-Test in `DokumentKompatibilitaetTest` (UNO-frei über `bewerte(...)`), bei Bedarf UITest nach dem Muster `AltesDokumentUITest`.
+5. Zeile in der Wiki-Tabelle „Wann wird eine Turnierdatei umgestellt?“ (`../Petanque-Turnier-Manager.wiki/Update-und-Version-zuruecksetzen.md`) ergänzen – wird zusätzlich bei jedem Release geprüft (`RELEASE.md`, Schritt 1).
 
 **Versionsvergleich:** ausschließlich über `VersionVergleicher` bzw. `io.github.g00fy2.versioncompare.Version` (`alsVersion`, `istAelterAls` = `isAtLeast(v, ignoreSuffix=true)`, Sortierung über `Version` als `Comparable`). Vorabversionen (`-dev`, `-rc1`) zählen wie ihr Release. Keine eigenen Parser/Comparatoren bauen.
 

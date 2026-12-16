@@ -37,6 +37,16 @@ git log "$(git describe --tags --abbrev=0)"..HEAD --oneline
 
 - Neue Version (SemVer) festlegen.
 - `description.xml` (Zeile 3) auf die neue Version setzen: `<version value="X.Y.Z"/>`.
+- **Pflicht: Wiki-Liste der Dateiumstellungen abgleichen.** Die Tabelle „Wann wird eine
+  Turnierdatei umgestellt?“ auf der Wiki-Seite
+  [Update und Version zurücksetzen](https://github.com/michaelmassee/Petanque-Turnier-Manager/wiki/Update-und-Version-zuruecksetzen)
+  (`../Petanque-Turnier-Manager.wiki/Update-und-Version-zuruecksetzen.md`) muss genau die
+  migrierbaren Schritte aus `DokumentKompatibilitaet.SCHRITTE` enthalten (je Zeile `abVersion()`
+  und eine anwenderverständliche Beschreibung, neueste oben). Ist seit dem letzten Tag ein Schritt
+  dazugekommen oder geändert worden, Zeile ergänzen, im Wiki-Repo committen und pushen:
+  ```bash
+  git log "$(git describe --tags --abbrev=0)"..HEAD --oneline -- src/main/java/de/petanqueturniermanager/comp/kompatibilitaet/
+  ```
 - Optional (Boy-Scout): i18n-Vollständigkeit prüfen – alle fünf Dateien synchron
   (`messages.properties`, `messages_en.properties`, `messages_fr.properties`,
   `messages_nl.properties`, `messages_es.properties` unter
@@ -172,4 +182,6 @@ gh release view vX.Y.Z --repo michaelmassee/Petanque-Turnier-Manager
 - **Kein Auto-Build auf Tags:** `ci.yml` läuft nicht auf Tags – Schritte 3 + 6 sind manuell Pflicht.
 - **Installer-Version:** `gradle.properties` (`ptmVersion`) muss synchron sein, sonst Fehler
   „Zuerst das Hauptprojekt … releasen".
+- **Wiki-Liste der Dateiumstellungen:** Neuer Migrationsschritt ohne Wiki-Zeile → Anwender legen
+  vor dem Update keine Kopie an und kommen nicht mehr zur alten Version zurück (Schritt 1).
 - **Build-Plattform:** OXT-Build muss auf Linux mit LO-SDK laufen (`unoidl-write`).
