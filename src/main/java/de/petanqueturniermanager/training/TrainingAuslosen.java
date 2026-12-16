@@ -71,7 +71,7 @@ public class TrainingAuslosen extends AbstractTrainingSheetRunner {
 	@Override
 	protected void doRun() throws GenerateException {
 		List<TrainingStammspieler> stammspieler = abgleichen().stammspieler();
-		TrainingStammspielerBlatt.pruefeDoppelteNamen(stammspieler);
+		TrainingStammspielerBlatt.pruefeDoppelteNamen(stammspielerBlatt(), dokument());
 		List<TrainingTeilnehmer> anwesende = stammspieler.stream().filter(TrainingStammspieler::anwesend)
 				.map(TrainingStammspieler::alsTeilnehmer).toList();
 		TrainingAuslosungErgebnis ergebnis = auslosen(anwesende);
@@ -130,7 +130,7 @@ public class TrainingAuslosen extends AbstractTrainingSheetRunner {
 		daten.add(kopf);
 		RangeHelper.from(this, RangePosition.from(SPALTE_SPIEL, ZEILE_KOPF, LETZTE_SPALTE, ZEILE_KOPF))
 				.setDataInRange(daten).setRangeProperties(RangeProperties.from().setCharWeight(FontWeight.BOLD)
-						.setCellBackColor(TrainingStammspielerBlatt.KOPF_FARBE).setAllThinBorder());
+						.setCellBackColor(TrainingFormat.KOPF_FARBE).setAllThinBorder());
 	}
 
 	static String bilanz(TrainingAuslosungErgebnis ergebnis) {
@@ -178,8 +178,8 @@ public class TrainingAuslosen extends AbstractTrainingSheetRunner {
 		RangeHelper.from(this, bereich).setDataInRange(daten).setRangeProperties(RangeProperties.from().setAllThinBorder());
 		RangeHelper.from(this, RangePosition.from(SPALTE_GEGEN, ERSTE_SPIELZEILE, SPALTE_GEGEN, bereich.getEndeZeile()))
 				.setRangeProperties(RangeProperties.from().centerJustify());
-		SheetHelper.faerbeZeilenAbwechselnd(this, bereich, TrainingStammspielerBlatt.ZEBRA_GERADE,
-				TrainingStammspielerBlatt.ZEBRA_UNGERADE);
+		SheetHelper.faerbeZeilenAbwechselnd(this, bereich, TrainingFormat.ZEBRA_GERADE,
+				TrainingFormat.ZEBRA_UNGERADE);
 	}
 
 	private static void schreibeFormation(RowData zeile, TrainingFormation formation) {

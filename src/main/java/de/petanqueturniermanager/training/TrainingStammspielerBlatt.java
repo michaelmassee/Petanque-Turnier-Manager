@@ -40,10 +40,6 @@ final class TrainingStammspielerBlatt {
 	/** Obergrenze der gelesenen Datenzeilen. */
 	static final int MAX_DATENZEILEN = 2000;
 
-	static final int KOPF_FARBE = 0xD9EAF7;
-	static final int ZEBRA_GERADE = 0xF2F2F2;
-	static final int ZEBRA_UNGERADE = 0xFFFFFF;
-
 	/** Markierung für „anwesend“ beim Zurückschreiben und einziger Wert der Auswahl. */
 	static final String ANWESEND_MARKE = "x";
 
@@ -83,14 +79,18 @@ final class TrainingStammspielerBlatt {
 
 	/**
 	 * Bricht ab, wenn ein Name mehrfach vorkommt; die Auslosung und das Einlesen könnten die Spieler
-	 * sonst nicht unterscheiden.
+	 * sonst nicht unterscheiden. Liest die Namensspalte samt Leerzeilen, damit die Meldung die Zeile nennt.
 	 */
-	static void pruefeDoppelteNamen(List<TrainingStammspieler> stammspieler) throws GenerateException {
-		Optional<String> doppelt = TrainingNamenspruefung
-				.ersterDoppelterName(stammspieler.stream().map(TrainingStammspieler::name).toList());
-		if (doppelt.isPresent()) {
-			throw new GenerateException(I18n.get("training.fehler.doppelter.name", doppelt.get(),
-					SheetNamen.trainingStammspieler()), true);
+	static void pruefeDoppelteNamen(XSpreadsheet blatt, XSpreadsheetDocument dokument) throws GenerateException {
+		RangeData daten = RangeHelper.from(blatt, dokument, spalte(SPALTE_NAME)).getDataFromRange();
+		List<String> namen = new ArrayList<>();
+		for (RowData zeile : daten) {
+			namen.add(text(zeile, 0));
+		}
+		Optional<TrainingNamenspruefung.Dublette> dublette = TrainingNamenspruefung.ersteDublette(namen);
+		if (dublette.isPresent()) {
+			throw new GenerateException(I18n.get("training.fehler.doppelter.name", dublette.get().name(),
+					SheetNamen.trainingStammspieler(), ERSTE_DATENZEILE + dublette.get().index() + 1), true);
 		}
 	}
 
@@ -104,7 +104,19 @@ final class TrainingStammspielerBlatt {
 		daten.add(kopf);
 		RangeHelper.from(sheet, RangePosition.from(SPALTE_MANNSCHAFT, ZEILE_KOPF, SPALTE_FORMATION, ZEILE_KOPF))
 				.setDataInRange(daten).setRangeProperties(RangeProperties.from().setCharWeight(FontWeight.BOLD)
-						.setCellBackColor(KOPF_FARBE).setAllThinBorder());
+						.setCellBackColor(TrainingFormat.KOPF_FARBE).setAllThinBorder());
+	}
+
+	/**
+	 * Bedingte Formate und Zellschutz wie in der Meldeliste: doppelte Namen rot, alle Spalten editierbar. Muss nach
+	 * jedem {@code clearRange} neu gesetzt werden, das die harten Attribute samt bedingter Formate löscht.
+	 */
+	static void formatiereSpalten(ISheet sheet) throws GenerateException {
+		TrainingFormat.markiereDoppelteNamen(sheet, spalte(SPALTE_NAME));
+		TrainingFormat.editierbar(sheet, spalte(SPALTE_NAME));
+		for (int spalte : new int[] { SPALTE_MANNSCHAFT, SPALTE_ANWESEND, SPALTE_FORMATION }) {
+			TrainingFormat.editierbarOhneFehlerregel(sheet, spalte(spalte));
+		}
 	}
 
 	/**
@@ -118,11 +130,12 @@ final class TrainingStammspielerBlatt {
 				ANWESEND_MELDUNGEN);
 	}
 
-	/** Ersetzt alle Datenzeilen, färbt sie abwechselnd und setzt die Auswahllisten neu. */
+	/** Ersetzt alle Datenzeilen, färbt sie abwechselnd und setzt Auswahllisten und Formate neu. */
 	static void schreibeDaten(ISheet sheet, List<TrainingStammspieler> stammspieler) throws GenerateException {
-		// clearRange löscht mit den harten Attributen auch die Gültigkeitsprüfungen
+		// clearRange löscht mit den harten Attributen auch Gültigkeitsprüfungen und bedingte Formate
 		RangeHelper.from(sheet, datenBereich(MAX_DATENZEILEN)).clearRange();
 		setzeAuswahllisten(sheet);
+		formatiereSpalten(sheet);
 		if (stammspieler.isEmpty()) {
 			return;
 		}
@@ -137,7 +150,7 @@ final class TrainingStammspielerBlatt {
 		RangePosition bereich = datenBereich(stammspieler.size());
 		RangeHelper.from(sheet, bereich).setDataInRange(daten)
 				.setRangeProperties(RangeProperties.from().setAllThinBorder());
-		SheetHelper.faerbeZeilenAbwechselnd(sheet, bereich, ZEBRA_GERADE, ZEBRA_UNGERADE);
+		SheetHelper.faerbeZeilenAbwechselnd(sheet, bereich, TrainingFormat.ZEBRA_GERADE, TrainingFormat.ZEBRA_UNGERADE);
 	}
 
 	private static RangePosition spalte(int spalte) {

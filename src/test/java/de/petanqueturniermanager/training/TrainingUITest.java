@@ -74,7 +74,7 @@ public class TrainingUITest extends BaseCalcUITest {
 
 	@Test
 	public void stammspielerAnlegenMarkiertDokumentUndLegtKopfAn() throws Exception {
-		new TrainingStammspielerAnlegen(wkingSpreadsheet).doRun();
+		anlegen();
 
 		assertThat(docPropHelper.getTurnierSystemAusDocument()).isEqualTo(TurnierSystem.TRAINING);
 		XSpreadsheet blatt = stammspielerBlatt();
@@ -90,10 +90,10 @@ public class TrainingUITest extends BaseCalcUITest {
 
 	@Test
 	public void neueMannschaftBekommtNummerUndUuidWieInDerMeldeliste() throws Exception {
-		new TrainingStammspielerAnlegen(wkingSpreadsheet).doRun();
+		anlegen();
 		schreibeMannschaften(MANNSCHAFT_1, MANNSCHAFT_2);
 
-		new TrainingStammspielerAnlegen(wkingSpreadsheet).doRun();
+		anlegen();
 
 		String[][] nrFormeln = sheetHlp.getFormulaArrayFromRange(mannschaftenBlatt(), RangePosition.from(0, 2, 0, 3));
 		assertThat(Arrays.stream(nrFormeln).map(zeile -> TeamUuidFormel.findeUuid(zeile[0])))
@@ -103,7 +103,7 @@ public class TrainingUITest extends BaseCalcUITest {
 
 	@Test
 	public void umbenannteMannschaftWirdNachgezogenUndDateiUeberUuidErkannt() throws Exception {
-		new TrainingStammspielerAnlegen(wkingSpreadsheet).doRun();
+		anlegen();
 		schreibeMannschaften(MANNSCHAFT_1);
 		TrainingStammspielerBlatt.schreibeDaten(new TrainingStammspielerAnlegen(wkingSpreadsheet),
 				List.of(new TrainingStammspieler(MANNSCHAFT_1, "Hans", false, ""),
@@ -125,7 +125,7 @@ public class TrainingUITest extends BaseCalcUITest {
 
 	@Test
 	public void spielfuehrerDateiAusfuellenEinlesenUndAuslosen() throws Exception {
-		new TrainingStammspielerAnlegen(wkingSpreadsheet).doRun();
+		anlegen();
 		List<TrainingStammspieler> stammspieler = new ArrayList<>();
 		for (int i = 1; i <= 6; i++) {
 			stammspieler.add(new TrainingStammspieler(MANNSCHAFT_1, "Eins " + i, false, ""));
@@ -180,7 +180,16 @@ public class TrainingUITest extends BaseCalcUITest {
 		assertThat(mannschaftsZellen).contains(TrainingAuslosen.FEST_SYMBOL + " " + MANNSCHAFT_1);
 	}
 
-	private XSpreadsheet stammspielerBlatt() {
+	/**
+	 * „Stammspieler anlegen“ aktiviert ein Blatt; die installierte Extension gleicht dabei im LibreOffice-Prozess ab.
+	 * Erst danach weiterarbeiten, sonst schreiben Test und Extension gleichzeitig.
+	 */
+	private void anlegen() throws Exception {
+		new TrainingStammspielerAnlegen(wkingSpreadsheet).doRun();
+		warteBisLoHintergrundFertig();
+	}
+
+		private XSpreadsheet stammspielerBlatt() {
 		return TrainingStammspielerBlatt.finde(doc).orElseThrow();
 	}
 

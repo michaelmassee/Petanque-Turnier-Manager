@@ -70,4 +70,10 @@ class TrainingAbgleichTest {
 		assertThat(TrainingNamenspruefung.ersterDoppelterName(List.of("Hans", "Petra", " hans "))).contains(" hans ");
 		assertThat(TrainingNamenspruefung.ersterDoppelterName(List.of("Hans", "Petra"))).isEmpty();
 	}
+
+	@Test
+	void dubletteNenntDiePositionUndUebergehtLeereNamen() {
+		assertThat(TrainingNamenspruefung.ersteDublette(List.of("", "Hans", " ", "", "HANS")))
+				.contains(new TrainingNamenspruefung.Dublette("HANS", 4));
+	}
 }

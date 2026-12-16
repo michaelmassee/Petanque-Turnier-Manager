@@ -971,7 +971,19 @@ public class SheetHelper {
 	 */
 	public static void faerbeZeilenAbwechselnd(ISheet iSheet, RangePosition range,
 			int geradeFarbe, int ungeradeFarbe) throws GenerateException {
-		for (ZebraTeil teil : zebraTeile(iSheet, range, geradeFarbe, ungeradeFarbe)) {
+		faerbeZeilenAbwechselnd(iSheet.getXSpreadSheet(), iSheet.getWorkingSpreadsheet().getWorkingSpreadsheetDocument(),
+				range, geradeFarbe, ungeradeFarbe);
+	}
+
+	/**
+	 * Wie {@link #faerbeZeilenAbwechselnd(ISheet, RangePosition, int, int)}, für Blätter ohne {@link ISheet}, etwa in
+	 * einem selbst erzeugten Dokument.
+	 *
+	 * @param doc Dokument, zu dem {@code xSheet} gehört
+	 */
+	public static void faerbeZeilenAbwechselnd(XSpreadsheet xSheet, XSpreadsheetDocument doc, RangePosition range,
+			int geradeFarbe, int ungeradeFarbe) {
+		for (ZebraTeil teil : zebraTeile(xSheet, doc, range, geradeFarbe, ungeradeFarbe)) {
 			if (!hatHintergrund(teil)) {
 				setzeHintergrund(teil);
 			}
@@ -990,7 +1002,8 @@ public class SheetHelper {
 	public static boolean brauchtZebraReparatur(ISheet iSheet, RangePosition range,
 			int geradeFarbe, int ungeradeFarbe) throws GenerateException {
 		try {
-			return zebraTeile(iSheet, range, geradeFarbe, ungeradeFarbe).stream()
+			return zebraTeile(iSheet.getXSpreadSheet(), iSheet.getWorkingSpreadsheet().getWorkingSpreadsheetDocument(),
+					range, geradeFarbe, ungeradeFarbe).stream()
 					.anyMatch(teil -> !hatHintergrund(teil));
 		} catch (DisposedException e) {
 			logger.debug("Zebra-Prüfung übersprungen: Dokument bereits geschlossen", e);
@@ -1008,8 +1021,8 @@ public class SheetHelper {
 	 *
 	 * @return nicht-leere Zeilengruppen; leer, wenn der Bereich nicht nutzbar ist
 	 */
-	private static List<ZebraTeil> zebraTeile(ISheet iSheet, RangePosition range,
-			int geradeFarbe, int ungeradeFarbe) throws GenerateException {
+	private static List<ZebraTeil> zebraTeile(XSpreadsheet xSheet, XSpreadsheetDocument doc, RangePosition range,
+			int geradeFarbe, int ungeradeFarbe) {
 		int startSpalte = range.getStartSpalte();
 		int endSpalte = range.getEndeSpalte();
 		int startZeile = range.getStartZeile();
@@ -1018,7 +1031,6 @@ public class SheetHelper {
 			return List.of();
 		}
 
-		var xSheet = iSheet.getXSpreadSheet();
 		short sheetIdx;
 		try {
 			XCellRange fullRange = xSheet.getCellRangeByPosition(startSpalte, startZeile, endSpalte, endZeile);
@@ -1034,7 +1046,6 @@ public class SheetHelper {
 			return List.of();
 		}
 
-		XSpreadsheetDocument doc = iSheet.getWorkingSpreadsheet().getWorkingSpreadsheetDocument();
 		XMultiServiceFactory factory = Lo.qi(XMultiServiceFactory.class, doc);
 		if (factory == null) {
 			logger.error("XMultiServiceFactory==null bei der Zebra-Formatierung");

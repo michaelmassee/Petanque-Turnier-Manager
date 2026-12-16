@@ -40,7 +40,7 @@ public class TrainingSpielfuehrerDateienEinlesen extends AbstractTrainingSheetRu
 	protected void doRun() throws GenerateException {
 		Stand stand = abgleichen();
 		List<TrainingStammspieler> stammspieler = stand.stammspieler();
-		TrainingStammspielerBlatt.pruefeDoppelteNamen(stammspieler);
+		TrainingStammspielerBlatt.pruefeDoppelteNamen(stammspielerBlatt(), dokument());
 		TrainingMannschaften mannschaften = new TrainingMannschaften(stand.mannschaften(), stammspieler);
 
 		List<String> uebersprungen = new ArrayList<>();

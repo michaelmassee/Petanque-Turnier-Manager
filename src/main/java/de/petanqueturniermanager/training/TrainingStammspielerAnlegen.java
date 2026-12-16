@@ -18,11 +18,11 @@ import de.petanqueturniermanager.helper.sheet.SheetMetadataHelper;
 /**
  * Menü „Stammspieler anlegen“: markiert das Dokument als Training und legt die Blätter „Mannschaften“ und
  * „Stammspieler“ an. Vorhandene Blätter werden nie überschrieben; fehlende Teile (Gast-Zeile, Nummern,
- * Auswahllisten) werden ergänzt.
+ * Auswahllisten, Formate) werden ergänzt.
  */
 public class TrainingStammspielerAnlegen extends AbstractTrainingSheetRunner {
 
-	private static final int TAB_FARBE = TrainingStammspielerBlatt.KOPF_FARBE;
+	private static final int TAB_FARBE = 0xD9EAF7;
 	/** Spaltenbreiten in 1/100 mm. */
 	private static final int BREITE_MANNSCHAFT = 4500;
 	private static final int BREITE_NAME = 6000;
@@ -55,8 +55,10 @@ public class TrainingStammspielerAnlegen extends AbstractTrainingSheetRunner {
 		if (stammspieler.isDidCreate()) {
 			schreibeStammspielerKopf();
 		}
+		TrainingMannschaftenBlatt.formatiereSpalten(blatt(mannschaften.getSheet()));
 		abgleichen();
 		TrainingStammspielerBlatt.setzeAuswahllisten(this);
+		TrainingStammspielerBlatt.formatiereSpalten(this);
 	}
 
 	private void schreibeStammspielerKopf() throws GenerateException {

@@ -40,7 +40,7 @@ public class TrainingSpielfuehrerDateienErstellen extends AbstractTrainingSheetR
 	@Override
 	protected void doRun() throws GenerateException {
 		Stand stand = abgleichen();
-		TrainingStammspielerBlatt.pruefeDoppelteNamen(stand.stammspieler());
+		TrainingStammspielerBlatt.pruefeDoppelteNamen(stammspielerBlatt(), dokument());
 		TrainingMannschaften mannschaften = new TrainingMannschaften(stand.mannschaften(), stand.stammspieler());
 		if (mannschaften.istLeer()) {
 			throw new GenerateException(

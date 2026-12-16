@@ -114,6 +114,25 @@ public final class SheetSyncListener implements SheetAktivierungsHandler, ITurni
     }
 
     /**
+     * Erzeugt einen Listener, der ein Eingabe-Blatt nachzieht, sobald ein <b>anderes</b> Blatt aktiviert wird –
+     * also beim Verlassen des Eingabe-Blatts. Für Blätter, deren Abgleich das Blatt selbst ändert (Nummern
+     * vergeben): Während der Eingabe darin läuft nichts. Persistenz-Schlüssel ist der Schlüssel des Eingabe-Blatts.
+     */
+    public static SheetSyncListener beimVerlassen(
+            XComponentContext xContext,
+            String eingabeBlattSchluessel,
+            TurnierSystem erwartesTurnierSystem,
+            EingabeSignatur signatur,
+            BiFunction<WorkingSpreadsheet, XSpreadsheet, SheetRunner> runnerFactory) {
+        return new SheetSyncListener(xContext,
+                (xDoc, sheet) -> !SheetMetadataHelper.istRegistriertesSheet(xDoc, sheet, eingabeBlattSchluessel),
+                erwartesTurnierSystem,
+                (xDoc, sheet) -> signatur,
+                (xDoc, sheet) -> eingabeBlattSchluessel,
+                runnerFactory);
+    }
+
+    /**
      * Erzeugt einen Listener für dynamisch nummerierte Sheets mit gemeinsamem
      * Persistenz-Schlüssel. Alle passenden Sheets teilen sich denselben Hash, weil ein
      * Rebuild die komplette Sheet-Gruppe aktualisiert.

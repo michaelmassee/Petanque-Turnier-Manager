@@ -36,7 +36,9 @@ import de.petanqueturniermanager.helper.cellvalue.properties.RangeProperties;
 import de.petanqueturniermanager.helper.i18n.I18n;
 import de.petanqueturniermanager.helper.position.RangePosition;
 import de.petanqueturniermanager.helper.sheet.DatengueltigkeitHelper;
+import de.petanqueturniermanager.helper.sheet.EditierbaresZelleFormatHelper;
 import de.petanqueturniermanager.helper.sheet.RangeHelper;
+import de.petanqueturniermanager.helper.sheet.SheetHelper;
 import de.petanqueturniermanager.helper.sheet.rangedata.RangeData;
 import de.petanqueturniermanager.helper.sheet.rangedata.RowData;
 
@@ -70,6 +72,8 @@ final class TrainingSpielfuehrerDatei {
 	private static final int ZEILE_KOPF = 3;
 	private static final int ERSTE_DATENZEILE = 4;
 	private static final int MAX_DATENZEILEN = TrainingStammspielerBlatt.MAX_DATENZEILEN;
+	/** Vorbereitete Leerzeilen unter den Spielern, für Spieler, die der Spielführer neu einträgt. */
+	private static final int RESERVE_ZEILEN = 10;
 	/** Spaltenbreiten in 1/100 mm. */
 	private static final int[] SPALTENBREITEN = { 6000, 2800, 2800 };
 	/** In Dateinamen nicht erlaubte Zeichen (Windows ist am strengsten). */
@@ -162,7 +166,7 @@ final class TrainingSpielfuehrerDatei {
 				ZEILE_MANNSCHAFT)).setRangeProperties(RangeProperties.from().setCharWeight(FontWeight.BOLD));
 		RangeHelper.from(blatt, dokument, RangePosition.from(SPALTE_NAME, ZEILE_KOPF, SPALTE_FORMATION, ZEILE_KOPF))
 				.setRangeProperties(RangeProperties.from().setCharWeight(FontWeight.BOLD)
-						.setCellBackColor(TrainingStammspielerBlatt.KOPF_FARBE).setAllThinBorder());
+						.setCellBackColor(TrainingFormat.KOPF_FARBE).setAllThinBorder());
 
 		DatengueltigkeitHelper.setzeTextListe(blatt, RangePosition.from(SPALTE_ANWESEND, ERSTE_DATENZEILE,
 				SPALTE_ANWESEND, ERSTE_DATENZEILE + MAX_DATENZEILEN - 1),
@@ -176,10 +180,27 @@ final class TrainingSpielfuehrerDatei {
 				zeile.newEmpty();
 			}
 			RangeHelper.from(blatt, dokument, RangePosition.from(SPALTE_NAME, ERSTE_DATENZEILE, SPALTE_FORMATION,
-					ERSTE_DATENZEILE + namen.size() - 1)).setDataInRange(daten)
-					.setRangeProperties(RangeProperties.from().setAllThinBorder());
+					ERSTE_DATENZEILE + namen.size() - 1)).setDataInRange(daten);
 		}
+		formatiereFormular(blatt, dokument, namen.size() + RESERVE_ZEILEN);
 		setzeSpaltenbreiten(blatt);
+	}
+
+	/**
+	 * Rahmen und Zebra wie in der Meldeliste, Anwesend und Formation in der Editierfarbe. Die Datei läuft auch ohne
+	 * PTM, deshalb stehen alle Farben direkt in den Zellen statt als bedingtes Format.
+	 */
+	private static void formatiereFormular(XSpreadsheet blatt, XSpreadsheetDocument dokument, int anzahlZeilen) {
+		int letzteZeile = ERSTE_DATENZEILE + anzahlZeilen - 1;
+		RangeHelper.from(blatt, dokument, RangePosition.from(SPALTE_NAME, ERSTE_DATENZEILE, SPALTE_FORMATION,
+				letzteZeile)).setRangeProperties(RangeProperties.from().setAllThinBorder());
+		SheetHelper.faerbeZeilenAbwechselnd(blatt, dokument,
+				RangePosition.from(SPALTE_NAME, ERSTE_DATENZEILE, SPALTE_NAME, letzteZeile),
+				TrainingFormat.ZEBRA_GERADE, TrainingFormat.ZEBRA_UNGERADE);
+		SheetHelper.faerbeZeilenAbwechselnd(blatt, dokument,
+				RangePosition.from(SPALTE_ANWESEND, ERSTE_DATENZEILE, SPALTE_FORMATION, letzteZeile),
+				EditierbaresZelleFormatHelper.EDITIERBAR_GERADE_FARBE,
+				EditierbaresZelleFormatHelper.EDITIERBAR_UNGERADE_FARBE);
 	}
 
 	private static void setzeSpaltenbreiten(XSpreadsheet blatt) {

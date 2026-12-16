@@ -71,7 +71,16 @@ abstract class AbstractTrainingSheetRunner extends SheetRunner implements ISheet
 	protected Stand abgleichen() throws GenerateException {
 		List<TrainingMannschaft> mannschaften = TrainingMannschaftenBlatt
 				.abgleichen(blatt(TrainingMannschaftenBlatt.findeOderFehler(dokument())));
-		XSpreadsheet stammspielerBlatt = stammspielerBlatt();
+		return new Stand(mannschaften, zieheUmbenennungNach(mannschaften, stammspielerBlatt()));
+	}
+
+	/**
+	 * Stellt Spieler umbenannter Mannschaften auf den neuen Namen um und merkt sich die aktuellen Namen.
+	 *
+	 * @return alle Stammspieler nach der Umstellung
+	 */
+	protected List<TrainingStammspieler> zieheUmbenennungNach(List<TrainingMannschaft> mannschaften,
+			XSpreadsheet stammspielerBlatt) throws GenerateException {
 		List<TrainingStammspieler> stammspieler = TrainingStammspielerBlatt.lese(stammspielerBlatt, dokument());
 
 		DocumentPropertiesHelper eigenschaften = new DocumentPropertiesHelper(getWorkingSpreadsheet());
@@ -85,6 +94,6 @@ abstract class AbstractTrainingSheetRunner extends SheetRunner implements ISheet
 		if (!aktuell.equals(bisher)) {
 			eigenschaften.setStringProperty(TrainingUmbenennung.PROPERTY, aktuell);
 		}
-		return new Stand(mannschaften, umbenannt.stammspieler());
+		return umbenannt.stammspieler();
 	}
 }

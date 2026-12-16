@@ -20,6 +20,7 @@ class TrainingMannschaftenPlanTest {
 	private static final String GAST = "Gast";
 	private static final String UUID_A = "aaaaaaaa-0000-0000-0000-000000000001";
 	private static final String UUID_B = "bbbbbbbb-0000-0000-0000-000000000002";
+	private static final String UUID_C = "cccccccc-0000-0000-0000-000000000003";
 	private static final String ERSTE_NEUE_UUID = "00000000-0000-0000-0000-000000000001";
 	private static final Zeile GAST_ZEILE = new Zeile("", 0, GAST);
 
@@ -81,7 +82,7 @@ class TrainingMannschaftenPlanTest {
 
 		var ergebnis = berechne(gelesen);
 
-		assertThat(ergebnis.doppelterName()).contains("herren");
+		assertThat(ergebnis.dublette()).contains(new TrainingNamenspruefung.Dublette("herren", 2));
 		assertThat(ergebnis.geaendert()).isFalse();
 	}
 
@@ -89,7 +90,32 @@ class TrainingMannschaftenPlanTest {
 	void gastInWeitererZeileIstDoppelt() {
 		var ergebnis = berechne(List.of(GAST_ZEILE, new Zeile("", 0, "gast")));
 
-		assertThat(ergebnis.doppelterName()).contains("gast");
+		assertThat(ergebnis.dublette()).contains(new TrainingNamenspruefung.Dublette("gast", 1));
+	}
+
+	@Test
+	void dubletteNenntDieZeileImGelesenenStandAuchWennDieGastRegelVerschiebt() {
+		var ergebnis = berechne(List.of(zeile(UUID_A, 1, "Herren"), new Zeile("", 0, ""), new Zeile("", 0, "herren")));
+
+		assertThat(ergebnis.dublette()).hasValueSatisfying(
+				dublette -> assertThat(dublette.index()).as("Position von „herren“ im gelesenen Stand").isEqualTo(2));
+	}
+
+	@Test
+	void doppelteNummerBekommtDieNaechsteNummerUndBehaeltIhreUuid() {
+		var ergebnis = berechne(List.of(GAST_ZEILE, zeile(UUID_A, 1, "A"), zeile(UUID_B, 1, "B"), zeile(UUID_C, 2, "C")));
+
+		assertThat(ergebnis.mannschaften()).extracting(TrainingMannschaft::uuid, TrainingMannschaft::nr)
+				.containsExactly(tuple(UUID_A, 1), tuple(UUID_B, 3), tuple(UUID_C, 2));
+		assertThat(ergebnis.geaendert()).isTrue();
+	}
+
+	@Test
+	void kopierteZeileBekommtNeueUuidUndNeueNummer() {
+		var ergebnis = berechne(List.of(GAST_ZEILE, zeile(UUID_A, 1, "A"), zeile(UUID_A, 1, "B")));
+
+		assertThat(ergebnis.mannschaften()).extracting(TrainingMannschaft::uuid, TrainingMannschaft::nr)
+				.containsExactly(tuple(UUID_A, 1), tuple(ERSTE_NEUE_UUID, 2));
 	}
 
 	private static TrainingMannschaftenPlan.Ergebnis berechne(List<Zeile> gelesen) {

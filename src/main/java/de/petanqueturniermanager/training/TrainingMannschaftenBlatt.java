@@ -38,7 +38,6 @@ final class TrainingMannschaftenBlatt {
 	/** Letzte gelesene Datenzeile (0-basiert); entspricht der Grenze der Nr-Spalten in der Meldeliste. */
 	static final int LETZTE_DATENZEILE = 999;
 
-	private static final int GAST_FARBE = 0xD9D9D9;
 	/** Spaltenbreiten in 1/100 mm. */
 	private static final int BREITE_NR = 1500;
 	private static final int BREITE_NAME = 6000;
@@ -71,30 +70,56 @@ final class TrainingMannschaftenBlatt {
 		daten.add(kopf);
 		RangeHelper.from(blatt, RangePosition.from(SPALTE_NR, ZEILE_KOPF, SPALTE_NAME, ZEILE_KOPF))
 				.setDataInRange(daten).setRangeProperties(RangeProperties.from().setCharWeight(FontWeight.BOLD)
-						.setCellBackColor(TrainingStammspielerBlatt.KOPF_FARBE).setAllThinBorder());
+						.setCellBackColor(TrainingFormat.KOPF_FARBE).setAllThinBorder());
 		SheetHelper helper = blatt.getSheetHelper();
 		helper.setColumnWidth(blatt.getXSpreadSheet(), SPALTE_NR, BREITE_NR);
 		helper.setColumnWidth(blatt.getXSpreadSheet(), SPALTE_NAME, BREITE_NAME);
 	}
 
 	/**
-	 * Vergibt fehlende Nummern und UUIDs, stellt die Gast-Zeile sicher und schreibt nur bei Änderungen.
+	 * Bedingte Formate und Zellschutz der Daten wie in der Meldeliste: doppelte Namen rot, Namen editierbar, Nr und
+	 * Gast-Zeile gesperrt. Gilt für alle Datenzeilen, unabhängig davon, wie viele belegt sind.
+	 */
+	static void formatiereSpalten(ISheet blatt) throws GenerateException {
+		RangePosition namen = RangePosition.from(SPALTE_NAME, GAST_ZEILE, SPALTE_NAME, LETZTE_DATENZEILE);
+		TrainingFormat.markiereDoppelteNamen(blatt, namen);
+		TrainingFormat.editierbar(blatt,
+				RangePosition.from(SPALTE_NAME, GAST_ZEILE + 1, SPALTE_NAME, LETZTE_DATENZEILE));
+		TrainingFormat.gesperrt(blatt, RangePosition.from(SPALTE_NR, GAST_ZEILE, SPALTE_NR, LETZTE_DATENZEILE));
+		TrainingFormat.gesperrt(blatt, RangePosition.from(SPALTE_NAME, GAST_ZEILE, SPALTE_NAME, GAST_ZEILE));
+		RangeHelper.from(blatt, RangePosition.from(SPALTE_NR, GAST_ZEILE, SPALTE_NR, LETZTE_DATENZEILE))
+				.setRangeProperties(RangeProperties.from().centerHoriJustify());
+	}
+
+	/**
+	 * Für Training-Befehle: vergibt fehlende Nummern und UUIDs, stellt die Gast-Zeile sicher und schreibt nur bei
+	 * Änderungen.
 	 *
 	 * @return die Mannschaften ohne Gast
-	 * @throws GenerateException bei einem doppelten Mannschaftsnamen
+	 * @throws GenerateException bei einem doppelten Mannschaftsnamen, mit Zeilenangabe
 	 */
 	static List<TrainingMannschaft> abgleichen(ISheet blatt) throws GenerateException {
+		TrainingMannschaftenPlan.Ergebnis plan = abgleichenSoweitMoeglich(blatt);
+		if (plan.dublette().isPresent()) {
+			TrainingNamenspruefung.Dublette dublette = plan.dublette().get();
+			throw new GenerateException(I18n.get("training.fehler.doppelte.mannschaft", dublette.name(),
+					SheetNamen.trainingMannschaften(), GAST_ZEILE + dublette.index() + 1), true);
+		}
+		return plan.mannschaften();
+	}
+
+	/**
+	 * Wie {@link #abgleichen}, ohne Meldung: Bei einem doppelten Namen bleibt das Blatt unverändert, die rote
+	 * Markierung zeigt den Fehler. Für den automatischen Abgleich beim Blattwechsel.
+	 */
+	static TrainingMannschaftenPlan.Ergebnis abgleichenSoweitMoeglich(ISheet blatt) throws GenerateException {
 		List<TrainingMannschaftenPlan.Zeile> gelesen = lese(blatt);
 		TrainingMannschaftenPlan.Ergebnis plan = TrainingMannschaftenPlan.berechne(gelesen,
 				TrainingStammspieler.gastBezeichnung(), () -> UUID.randomUUID().toString());
-		if (plan.doppelterName().isPresent()) {
-			throw new GenerateException(I18n.get("training.fehler.doppelte.mannschaft", plan.doppelterName().get(),
-					SheetNamen.trainingMannschaften()), true);
-		}
 		if (plan.geaendert()) {
 			schreibe(blatt, plan.zeilen(), Math.max(gelesen.size(), plan.zeilen().size()));
 		}
-		return plan.mannschaften();
+		return plan;
 	}
 
 	private static List<TrainingMannschaftenPlan.Zeile> lese(ISheet blatt) throws GenerateException {
@@ -143,11 +168,10 @@ final class TrainingMannschaftenBlatt {
 		RangeHelper.from(blatt, RangePosition.from(SPALTE_NR, GAST_ZEILE, SPALTE_NAME, GAST_ZEILE + anzahlZeilen - 1))
 				.setRangeProperties(RangeProperties.from().setAllThinBorder());
 		RangeHelper.from(blatt, RangePosition.from(SPALTE_NR, GAST_ZEILE, SPALTE_NAME, GAST_ZEILE))
-				.setRangeProperties(RangeProperties.from().setCellBackColor(GAST_FARBE));
+				.setRangeProperties(RangeProperties.from().setCellBackColor(TrainingFormat.GAST_FARBE));
 		if (anzahlZeilen > 1) {
 			SheetHelper.faerbeZeilenAbwechselnd(blatt, RangePosition.from(SPALTE_NR, GAST_ZEILE + 1, SPALTE_NAME,
-					GAST_ZEILE + anzahlZeilen - 1), TrainingStammspielerBlatt.ZEBRA_GERADE,
-					TrainingStammspielerBlatt.ZEBRA_UNGERADE);
+					GAST_ZEILE + anzahlZeilen - 1), TrainingFormat.ZEBRA_GERADE, TrainingFormat.ZEBRA_UNGERADE);
 		}
 	}
 

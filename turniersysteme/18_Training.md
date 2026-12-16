@@ -15,17 +15,37 @@ Spalten Nr | Mannschaft (`TrainingMannschaftenBlatt`), ganz links vor „Stammsp
 (grau, ohne Nummer). Nr und UUID wie in der Meldeliste: Die Nr-Zelle trägt `PTM.ALG.TNRUUID(nr;"uuid")`,
 vergeben über `TeamNummernPlan` (HOCHZAEHLEN). Regeln des Abgleichs (`TrainingMannschaftenPlan`, UNO-frei):
 neue Zeile → UUID + nächste Nummer, nie umnummerieren oder sortieren, kopierte UUID wird neu vergeben,
-Nr-Zelle ohne Namen wird geleert, eine Mannschaft in der Gast-Zeile rückt mit Nr/UUID ans Ende, doppelter Name
-(auch „Gast“) bricht ab.
+eine doppelte Nr (andere UUID) bekommt die nächste Nummer und behält ihre UUID, Nr-Zelle ohne Namen wird
+geleert, eine Mannschaft in der Gast-Zeile rückt mit Nr/UUID ans Ende, doppelter Name (auch „Gast“) ändert
+nichts.
 
-Der Abgleich läuft zu Beginn **jedes Training-Befehls** (`AbstractTrainingSheetRunner.abgleichen()`), nicht
-beim Blattwechsel. Dabei werden umbenannte Mannschaften in den Spielerzeilen nachgezogen
-(`TrainingUmbenennung`): Die Dokument-Property `PTM Training Mannschaftsnamen` hält je UUID den Namen vom
-letzten Lauf als JSON.
+Der Abgleich läuft
+- zu Beginn **jedes Training-Befehls** (`AbstractTrainingSheetRunner.abgleichen()`): ein doppelter Name bricht
+  mit Meldung und Zeilenangabe ab;
+- **beim Verlassen des Blatts** (`SheetSyncKatalog.training()`, `SheetSyncListener.beimVerlassen`,
+  `TrainingMannschaftenSheetUpdate`): sobald ein anderes Blatt aktiv wird und sich Nr/Name geändert haben,
+  eingabeschonend und ohne Rückgängig-Eintrag. Ein doppelter Name bricht hier still ab (nur Log), die rote
+  Markierung zeigt ihn.
+
+Beide ziehen umbenannte Mannschaften in den Spielerzeilen nach (`TrainingUmbenennung`): Die Dokument-Property
+`PTM Training Mannschaftsnamen` hält je UUID den Namen vom letzten Lauf als JSON.
 
 Im Blatt „Stammspieler“ ist „Mannschaft“ eine Auswahlliste aus `$'Mannschaften'.$B$2:$B$1000`, „Anwesend“
-eine Auswahl „x“; andere Werte lehnt Calc ab, leer bleibt erlaubt. `clearRange` löscht die Gültigkeit mit,
-daher setzt `TrainingStammspielerBlatt.schreibeDaten` sie bei jedem Schreiben neu.
+eine Auswahl „x“; andere Werte lehnt Calc ab, leer bleibt erlaubt. `clearRange` löscht Gültigkeit und bedingte
+Formate mit, daher setzt `TrainingStammspielerBlatt.schreibeDaten` beides bei jedem Schreiben neu.
+
+## Aussehen wie die Meldeliste
+
+`TrainingFormat`: Kopf- und Zebrafarben sind die Standardfarben der Meldeliste (`BasePropertiesSpalte.DEFAULT_*`),
+Training hat kein Konfigurationsblatt. Zebra direkt in den Zellen, Gast-Zeile grau.
+- Doppelte Namen („Mannschaften“ und „Stammspieler“) per bedingter Formatierung rot (`COUNTIF`, ohne
+  Groß-/Kleinschreibung), danach die Editierfarbe.
+- Editierfarbe und entsperrt: Mannschaftsname; in „Stammspieler“ alle Spalten. Nr-Spalte und Gast-Zeile gesperrt
+  und ohne Editierfarbe. Training hat keinen Blattschutz – die Sperre wirkt erst, wenn ihn jemand von Hand
+  einschaltet.
+- Spielführer-Datei (läuft ohne PTM): alle Farben direkt in den Zellen, Anwesend und Formation in der
+  Editierfarbe, 10 vorbereitete Leerzeilen für neue Spieler.
+- „Stammspieler anlegen“ setzt Formate und Zellschutz beider Blätter neu (ergänzt auch ältere Dokumente).
 
 ## Ablauf
 
