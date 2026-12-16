@@ -70,7 +70,7 @@ public class TrainingAuslosen extends AbstractTrainingSheetRunner {
 
 	@Override
 	protected void doRun() throws GenerateException {
-		List<TrainingStammspieler> stammspieler = TrainingStammspielerBlatt.lese(stammspielerBlatt(), dokument());
+		List<TrainingStammspieler> stammspieler = abgleichen().stammspieler();
 		TrainingStammspielerBlatt.pruefeDoppelteNamen(stammspieler);
 		List<TrainingTeilnehmer> anwesende = stammspieler.stream().filter(TrainingStammspieler::anwesend)
 				.map(TrainingStammspieler::alsTeilnehmer).toList();

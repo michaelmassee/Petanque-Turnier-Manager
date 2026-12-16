@@ -16,8 +16,9 @@ import de.petanqueturniermanager.helper.sheet.NewSheet;
 import de.petanqueturniermanager.helper.sheet.SheetMetadataHelper;
 
 /**
- * Menü „Stammspieler anlegen“: markiert das Dokument als Training und legt das Blatt „Stammspieler“
- * an. Ein vorhandenes Blatt wird nur aktiviert, nie überschrieben.
+ * Menü „Stammspieler anlegen“: markiert das Dokument als Training und legt die Blätter „Mannschaften“ und
+ * „Stammspieler“ an. Vorhandene Blätter werden nie überschrieben; fehlende Teile (Gast-Zeile, Nummern,
+ * Auswahllisten) werden ergänzt.
  */
 public class TrainingStammspielerAnlegen extends AbstractTrainingSheetRunner {
 
@@ -42,12 +43,23 @@ public class TrainingStammspielerAnlegen extends AbstractTrainingSheetRunner {
 		new DocumentPropertiesHelper(getWorkingSpreadsheet())
 				.setIntProperty(BasePropertiesSpalte.KONFIG_PROP_NAME_TURNIERSYSTEM, TurnierSystem.TRAINING.getId());
 
-		NewSheet blatt = NewSheet.from(this, SheetNamen.trainingStammspieler(),
-				SheetMetadataHelper.SCHLUESSEL_TRAINING_STAMMSPIELER).pos(DefaultSheetPos.TRAINING_STAMMSPIELER)
-				.tabColor(TAB_FARBE).showGrid().useIfExist().setDocVersionWhenNew().setActiv().create();
-		if (!blatt.isDidCreate()) {
-			return;
+		NewSheet mannschaften = NewSheet.from(this, SheetNamen.trainingMannschaften(),
+				SheetMetadataHelper.SCHLUESSEL_TRAINING_MANNSCHAFTEN).pos(DefaultSheetPos.TRAINING_MANNSCHAFTEN)
+				.tabColor(TAB_FARBE).showGrid().useIfExist().setDocVersionWhenNew().create();
+		if (mannschaften.isDidCreate()) {
+			TrainingMannschaftenBlatt.schreibeKopf(blatt(mannschaften.getSheet()));
 		}
+		NewSheet stammspieler = NewSheet.from(this, SheetNamen.trainingStammspieler(),
+				SheetMetadataHelper.SCHLUESSEL_TRAINING_STAMMSPIELER).pos(DefaultSheetPos.TRAINING_STAMMSPIELER)
+				.tabColor(TAB_FARBE).showGrid().useIfExist().setActiv().create();
+		if (stammspieler.isDidCreate()) {
+			schreibeStammspielerKopf();
+		}
+		abgleichen();
+		TrainingStammspielerBlatt.setzeAuswahllisten(this);
+	}
+
+	private void schreibeStammspielerKopf() throws GenerateException {
 		TrainingStammspielerBlatt.schreibeKopf(this);
 		XSpreadsheet sheet = getXSpreadSheet();
 		getSheetHelper().setColumnWidth(sheet, TrainingStammspielerBlatt.SPALTE_MANNSCHAFT, BREITE_MANNSCHAFT);

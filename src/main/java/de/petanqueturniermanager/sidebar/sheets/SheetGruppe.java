@@ -110,6 +110,7 @@ public enum SheetGruppe {
     )),
 
     TRAINING("enum.turniersystem.training", List.of(
+            "__PTM_TRAINING_MANNSCHAFTEN__",
             "__PTM_TRAINING_STAMMSPIELER__",
             "__PTM_TRAINING_AUSLOSUNG__"
     )),

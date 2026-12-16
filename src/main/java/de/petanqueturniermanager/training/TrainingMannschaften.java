@@ -3,46 +3,46 @@
  */
 package de.petanqueturniermanager.training;
 
-import java.util.ArrayList;
-import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Map;
+import java.util.Locale;
 import java.util.Optional;
 
 /**
- * Mannschaften des Blatts „Stammspieler“ (ohne Gäste) in der Reihenfolge ihres ersten Auftretens.
- * Schreibweisen, die sich nur in Groß-/Kleinschreibung oder Randleerzeichen unterscheiden, gelten als
- * dieselbe Mannschaft; maßgeblich ist die erste Schreibweise.
+ * Die Mannschaften des Blatts „Mannschaften“ zusammen mit den Stammspielern. Eine Mannschaft wird zuerst über ihre
+ * UUID gefunden, sonst über den Namen (ohne Groß-/Kleinschreibung und Randleerzeichen).
  */
 final class TrainingMannschaften {
 
-	private final Map<String, String> nachSchluessel = new LinkedHashMap<>();
-	private final Map<String, List<String>> namen = new LinkedHashMap<>();
+	private final List<TrainingMannschaft> mannschaften;
+	private final List<TrainingStammspieler> stammspieler;
 
-	TrainingMannschaften(List<TrainingStammspieler> stammspieler) {
-		for (TrainingStammspieler spieler : stammspieler) {
-			if (!spieler.istGast()) {
-				String schluessel = TrainingStammspieler.namensSchluessel(spieler.mannschaft());
-				nachSchluessel.putIfAbsent(schluessel, spieler.mannschaft());
-				namen.computeIfAbsent(schluessel, s -> new ArrayList<>()).add(spieler.name());
-			}
-		}
+	TrainingMannschaften(List<TrainingMannschaft> mannschaften, List<TrainingStammspieler> stammspieler) {
+		this.mannschaften = List.copyOf(mannschaften);
+		this.stammspieler = List.copyOf(stammspieler);
 	}
 
 	boolean istLeer() {
-		return nachSchluessel.isEmpty();
+		return mannschaften.isEmpty();
 	}
 
-	List<String> mannschaften() {
-		return List.copyOf(nachSchluessel.values());
+	List<TrainingMannschaft> mannschaften() {
+		return mannschaften;
 	}
 
-	/** @return die Schreibweise des Stammspieler-Blatts, falls die Mannschaft dort vorkommt */
-	Optional<String> finde(String mannschaft) {
-		return Optional.ofNullable(nachSchluessel.get(TrainingStammspieler.namensSchluessel(mannschaft)));
+	/**
+	 * @param uuid UUID aus der Spielführer-Datei, leer wenn sie keine trägt
+	 * @param name Mannschaftsname aus der Spielführer-Datei
+	 */
+	Optional<TrainingMannschaft> finde(String uuid, String name) {
+		String gesuchteUuid = uuid.strip().toLowerCase(Locale.ROOT);
+		Optional<TrainingMannschaft> ueberUuid = gesuchteUuid.isEmpty() ? Optional.empty()
+				: mannschaften.stream().filter(m -> m.uuid().equalsIgnoreCase(gesuchteUuid)).findFirst();
+		return ueberUuid.or(() -> mannschaften.stream().filter(m -> TrainingStammspieler.namensSchluessel(m.name())
+				.equals(TrainingStammspieler.namensSchluessel(name))).findFirst());
 	}
 
-	List<String> spielerVon(String mannschaft) {
-		return List.copyOf(namen.getOrDefault(TrainingStammspieler.namensSchluessel(mannschaft), List.of()));
+	List<String> spielerVon(TrainingMannschaft mannschaft) {
+		return stammspieler.stream().filter(s -> s.gehoertZu(mannschaft.name())).map(TrainingStammspieler::name)
+				.toList();
 	}
 }

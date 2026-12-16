@@ -17,6 +17,7 @@ import de.petanqueturniermanager.helper.cellvalue.properties.RangeProperties;
 import de.petanqueturniermanager.helper.i18n.I18n;
 import de.petanqueturniermanager.helper.i18n.SheetNamen;
 import de.petanqueturniermanager.helper.position.RangePosition;
+import de.petanqueturniermanager.helper.sheet.DatengueltigkeitHelper;
 import de.petanqueturniermanager.helper.sheet.RangeHelper;
 import de.petanqueturniermanager.helper.sheet.SheetHelper;
 import de.petanqueturniermanager.helper.sheet.SheetMetadataHelper;
@@ -43,8 +44,17 @@ final class TrainingStammspielerBlatt {
 	static final int ZEBRA_GERADE = 0xF2F2F2;
 	static final int ZEBRA_UNGERADE = 0xFFFFFF;
 
-	/** Markierung für „anwesend“ beim Zurückschreiben. */
+	/** Markierung für „anwesend“ beim Zurückschreiben und einziger Wert der Auswahl. */
 	static final String ANWESEND_MARKE = "x";
+
+	static final DatengueltigkeitHelper.Meldungen MANNSCHAFT_MELDUNGEN = new DatengueltigkeitHelper.Meldungen(
+			"training.gueltigkeit.mannschaft.eingabe.titel", "training.gueltigkeit.mannschaft.eingabe",
+			"training.gueltigkeit.mannschaft.fehler.titel", "training.gueltigkeit.mannschaft.fehler",
+			"training.spalte.mannschaft");
+	static final DatengueltigkeitHelper.Meldungen ANWESEND_MELDUNGEN = new DatengueltigkeitHelper.Meldungen(
+			"training.gueltigkeit.anwesend.eingabe.titel", "training.gueltigkeit.anwesend.eingabe",
+			"training.gueltigkeit.anwesend.fehler.titel", "training.gueltigkeit.anwesend.fehler",
+			"training.spalte.anwesend");
 
 	private TrainingStammspielerBlatt() {
 	}
@@ -97,9 +107,22 @@ final class TrainingStammspielerBlatt {
 						.setCellBackColor(KOPF_FARBE).setAllThinBorder());
 	}
 
-	/** Ersetzt alle Datenzeilen und färbt sie abwechselnd. */
+	/**
+	 * Auswahllisten für Mannschaft (Namen aus dem Blatt „Mannschaften“) und Anwesend („x“). Andere Werte lehnt Calc
+	 * ab, leer bleibt erlaubt.
+	 */
+	static void setzeAuswahllisten(ISheet sheet) throws GenerateException {
+		DatengueltigkeitHelper.setzeListeAusBereich(sheet, spalte(SPALTE_MANNSCHAFT),
+				TrainingMannschaftenBlatt.namensBereichAlsFormel(), MANNSCHAFT_MELDUNGEN);
+		DatengueltigkeitHelper.setzeTextListe(sheet, spalte(SPALTE_ANWESEND), List.of(ANWESEND_MARKE),
+				ANWESEND_MELDUNGEN);
+	}
+
+	/** Ersetzt alle Datenzeilen, färbt sie abwechselnd und setzt die Auswahllisten neu. */
 	static void schreibeDaten(ISheet sheet, List<TrainingStammspieler> stammspieler) throws GenerateException {
+		// clearRange löscht mit den harten Attributen auch die Gültigkeitsprüfungen
 		RangeHelper.from(sheet, datenBereich(MAX_DATENZEILEN)).clearRange();
+		setzeAuswahllisten(sheet);
 		if (stammspieler.isEmpty()) {
 			return;
 		}
@@ -115,6 +138,10 @@ final class TrainingStammspielerBlatt {
 		RangeHelper.from(sheet, bereich).setDataInRange(daten)
 				.setRangeProperties(RangeProperties.from().setAllThinBorder());
 		SheetHelper.faerbeZeilenAbwechselnd(sheet, bereich, ZEBRA_GERADE, ZEBRA_UNGERADE);
+	}
+
+	private static RangePosition spalte(int spalte) {
+		return RangePosition.from(spalte, ERSTE_DATENZEILE, spalte, ERSTE_DATENZEILE + MAX_DATENZEILEN - 1);
 	}
 
 	private static RangePosition datenBereich(int anzahlZeilen) {

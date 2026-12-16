@@ -35,6 +35,7 @@ import de.petanqueturniermanager.helper.Lo;
 import de.petanqueturniermanager.helper.cellvalue.properties.RangeProperties;
 import de.petanqueturniermanager.helper.i18n.I18n;
 import de.petanqueturniermanager.helper.position.RangePosition;
+import de.petanqueturniermanager.helper.sheet.DatengueltigkeitHelper;
 import de.petanqueturniermanager.helper.sheet.RangeHelper;
 import de.petanqueturniermanager.helper.sheet.rangedata.RangeData;
 import de.petanqueturniermanager.helper.sheet.rangedata.RowData;
@@ -47,14 +48,16 @@ import de.petanqueturniermanager.helper.sheet.rangedata.RowData;
  * Zeile 4: Name | Anwesend | Formation
  * ab Zeile 5: Spieler
  * </pre>
- * Die Mannschaft steht zusätzlich als Dokument-Property in der Datei. Beim Einlesen gilt die
- * Property, sonst die Kopfzelle; der Dateiname spielt keine Rolle.
+ * Name und UUID der Mannschaft stehen zusätzlich als Dokument-Properties in der Datei. Beim Einlesen wird
+ * die Mannschaft zuerst über die UUID erkannt, sonst über den Namen (Property, sonst Kopfzelle); der
+ * Dateiname spielt keine Rolle. „Anwesend“ ist eine Auswahl mit „x“.
  */
 final class TrainingSpielfuehrerDatei {
 
 	private static final Logger logger = LogManager.getLogger(TrainingSpielfuehrerDatei.class);
 
 	static final String PROPERTY_MANNSCHAFT = "PTM Training Mannschaft";
+	static final String PROPERTY_MANNSCHAFT_ID = "PTM Training Mannschaft-ID";
 	static final String ENDUNG = ".ods";
 
 	private static final String FILTER_ODS = "calc8";
@@ -75,10 +78,11 @@ final class TrainingSpielfuehrerDatei {
 	/**
 	 * Inhalt einer eingelesenen Datei.
 	 *
+	 * @param uuid       UUID der Mannschaft laut Property; leer bei Dateien ohne UUID
 	 * @param mannschaft Mannschaft laut Property bzw. Kopfzelle; leer, wenn keine erkennbar
 	 * @param zeilen     Spielerzeilen mit Namen
 	 */
-	record Inhalt(String mannschaft, List<TrainingDateiZeile> zeilen) {
+	record Inhalt(String uuid, String mannschaft, List<TrainingDateiZeile> zeilen) {
 	}
 
 	private TrainingSpielfuehrerDatei() {
@@ -90,7 +94,7 @@ final class TrainingSpielfuehrerDatei {
 	}
 
 	/** Erzeugt die Datei mit leerer Anwesenheit und leerer Formation. */
-	static void schreibe(XComponentContext xContext, Path datei, String mannschaft, List<String> namen)
+	static void schreibe(XComponentContext xContext, Path datei, TrainingMannschaft mannschaft, List<String> namen)
 			throws GenerateException {
 		XSpreadsheetDocument dokument = OfficeDocumentHelper.from(loader(xContext)).createCalc();
 		if (dokument == null) {
@@ -99,8 +103,9 @@ final class TrainingSpielfuehrerDatei {
 		try {
 			XSpreadsheet blatt = erstesBlatt(dokument);
 			Lo.qi(XNamed.class, blatt).setName(I18n.get("training.dateien.blattname"));
-			schreibeInhalt(blatt, dokument, mannschaft, namen);
-			setzeMannschaftProperty(dokument, mannschaft);
+			schreibeInhalt(blatt, dokument, mannschaft.name(), namen);
+			setzeProperty(dokument, PROPERTY_MANNSCHAFT, mannschaft.name());
+			setzeProperty(dokument, PROPERTY_MANNSCHAFT_ID, mannschaft.uuid());
 			speichere(dokument, datei);
 		} finally {
 			OfficeDocumentHelper.closeDoc(dokument);
@@ -117,10 +122,11 @@ final class TrainingSpielfuehrerDatei {
 		}
 		try {
 			XSpreadsheet blatt = erstesBlatt(dokument);
-			String mannschaft = leseMannschaftProperty(dokument)
+			String mannschaft = leseProperty(dokument, PROPERTY_MANNSCHAFT)
 					.orElseGet(() -> text(bereich(blatt, dokument, SPALTE_MANNSCHAFT_WERT, ZEILE_MANNSCHAFT,
 							SPALTE_MANNSCHAFT_WERT, ZEILE_MANNSCHAFT), 0, 0));
-			return Optional.of(new Inhalt(mannschaft, leseZeilen(blatt, dokument)));
+			String uuid = leseProperty(dokument, PROPERTY_MANNSCHAFT_ID).orElse("");
+			return Optional.of(new Inhalt(uuid, mannschaft, leseZeilen(blatt, dokument)));
 		} catch (GenerateException | RuntimeException e) {
 			logger.error("Spielführer-Datei nicht lesbar: {}", datei, e);
 			return Optional.empty();
@@ -158,6 +164,9 @@ final class TrainingSpielfuehrerDatei {
 				.setRangeProperties(RangeProperties.from().setCharWeight(FontWeight.BOLD)
 						.setCellBackColor(TrainingStammspielerBlatt.KOPF_FARBE).setAllThinBorder());
 
+		DatengueltigkeitHelper.setzeTextListe(blatt, RangePosition.from(SPALTE_ANWESEND, ERSTE_DATENZEILE,
+				SPALTE_ANWESEND, ERSTE_DATENZEILE + MAX_DATENZEILEN - 1),
+				List.of(TrainingStammspielerBlatt.ANWESEND_MARKE), TrainingStammspielerBlatt.ANWESEND_MELDUNGEN);
 		if (!namen.isEmpty()) {
 			RangeData daten = new RangeData();
 			for (String name : namen) {
@@ -185,12 +194,12 @@ final class TrainingSpielfuehrerDatei {
 		}
 	}
 
-	private static void setzeMannschaftProperty(XSpreadsheetDocument dokument, String mannschaft)
+	private static void setzeProperty(XSpreadsheetDocument dokument, String name, String wert)
 			throws GenerateException {
 		XPropertyContainer eigene = Lo.qi(XDocumentPropertiesSupplier.class, dokument).getDocumentProperties()
 				.getUserDefinedProperties();
 		try {
-			eigene.addProperty(PROPERTY_MANNSCHAFT, PropertyAttribute.REMOVABLE, mannschaft);
+			eigene.addProperty(name, PropertyAttribute.REMOVABLE, wert);
 		} catch (com.sun.star.uno.Exception e) {
 			throw new GenerateException(e.getMessage());
 		}
@@ -219,17 +228,16 @@ final class TrainingSpielfuehrerDatei {
 		}
 	}
 
-	private static Optional<String> leseMannschaftProperty(XSpreadsheetDocument dokument) {
+	private static Optional<String> leseProperty(XSpreadsheetDocument dokument, String name) {
 		XPropertySet eigene = Lo.qi(XPropertySet.class, Lo.qi(XDocumentPropertiesSupplier.class, dokument)
 				.getDocumentProperties().getUserDefinedProperties());
-		if (!eigene.getPropertySetInfo().hasPropertyByName(PROPERTY_MANNSCHAFT)) {
+		if (!eigene.getPropertySetInfo().hasPropertyByName(name)) {
 			return Optional.empty();
 		}
 		try {
-			return Optional.of(String.valueOf(eigene.getPropertyValue(PROPERTY_MANNSCHAFT)).strip())
-					.filter(m -> !m.isEmpty());
+			return Optional.of(String.valueOf(eigene.getPropertyValue(name)).strip()).filter(m -> !m.isEmpty());
 		} catch (com.sun.star.uno.Exception e) {
-			logger.warn("Property {} nicht lesbar", PROPERTY_MANNSCHAFT, e);
+			logger.warn("Property {} nicht lesbar", name, e);
 			return Optional.empty();
 		}
 	}

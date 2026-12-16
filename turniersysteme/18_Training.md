@@ -9,18 +9,38 @@ Anwender-Doku: Wiki-Seite [Training](https://github.com/michaelmassee/Petanque-T
 im Menü verlinkt über „PTM-Training → Anleitung“ (`ptm:training_wiki`).
 Die Option „Turniermodus automatisch aktivieren“ greift beim Training nicht (`TurnierSystem.istTurnier()`).
 
+## Blatt „Mannschaften“
+
+Spalten Nr | Mannschaft (`TrainingMannschaftenBlatt`), ganz links vor „Stammspieler“. Zeile 2 ist fest „Gast“
+(grau, ohne Nummer). Nr und UUID wie in der Meldeliste: Die Nr-Zelle trägt `PTM.ALG.TNRUUID(nr;"uuid")`,
+vergeben über `TeamNummernPlan` (HOCHZAEHLEN). Regeln des Abgleichs (`TrainingMannschaftenPlan`, UNO-frei):
+neue Zeile → UUID + nächste Nummer, nie umnummerieren oder sortieren, kopierte UUID wird neu vergeben,
+Nr-Zelle ohne Namen wird geleert, eine Mannschaft in der Gast-Zeile rückt mit Nr/UUID ans Ende, doppelter Name
+(auch „Gast“) bricht ab.
+
+Der Abgleich läuft zu Beginn **jedes Training-Befehls** (`AbstractTrainingSheetRunner.abgleichen()`), nicht
+beim Blattwechsel. Dabei werden umbenannte Mannschaften in den Spielerzeilen nachgezogen
+(`TrainingUmbenennung`): Die Dokument-Property `PTM Training Mannschaftsnamen` hält je UUID den Namen vom
+letzten Lauf als JSON.
+
+Im Blatt „Stammspieler“ ist „Mannschaft“ eine Auswahlliste aus `$'Mannschaften'.$B$2:$B$1000`, „Anwesend“
+eine Auswahl „x“; andere Werte lehnt Calc ab, leer bleibt erlaubt. `clearRange` löscht die Gültigkeit mit,
+daher setzt `TrainingStammspielerBlatt.schreibeDaten` sie bei jedem Schreiben neu.
+
 ## Ablauf
 
-1. **Stammspieler anlegen**: setzt im leeren Dokument `TRAINING` und legt das Blatt „Stammspieler“ an
-   (Mannschaft | Name | Anwesend | Formation). Ein vorhandenes Blatt wird nur aktiviert. In Dokumenten
-   anderer Turniersysteme Abbruch mit Meldung.
-2. **Spielführer-Dateien erstellen**: Ordnerdialog, pro Mannschaft eine vorbefüllte ODS
+1. **Stammspieler anlegen**: setzt im leeren Dokument `TRAINING` und legt die Blätter „Mannschaften“ und
+   „Stammspieler“ (Mannschaft | Name | Anwesend | Formation) an. Vorhandene Blätter werden nie überschrieben,
+   fehlende Teile (Gast-Zeile, Nummern, Auswahllisten) ergänzt. In Dokumenten anderer Turniersysteme Abbruch
+   mit Meldung.
+2. **Spielführer-Dateien erstellen**: Ordnerdialog, für jede Mannschaft des Blatts „Mannschaften“ (auch ohne
+   Spieler) eine vorbefüllte ODS
    („Training – &lt;Mannschaft&gt;.ods“). Einfaches Calc-Dokument ohne Makros/PTM: Kopfzelle „Mannschaft:“
-   plus Dokument-Property `PTM Training Mannschaft`, Hinweiszeile, Spalten Name | Anwesend | Formation,
+   plus Dokument-Properties `PTM Training Mannschaft` und `PTM Training Mannschaft-ID` (UUID), Hinweiszeile, Spalten Name | Anwesend | Formation,
    Anwesend/Formation leer. Gäste bekommen keine Datei. Vorhandene Dateien: eine Sammelrückfrage, „Nein“
    schreibt nichts.
-3. **Spielführer-Dateien einlesen**: Mehrfachauswahl (ODS, XLSX), versteckt geladen. Mannschaft aus der
-   Property, sonst aus der Kopfzelle (Dateiname egal). Die Datei bestimmt Anwesend und Formation ihrer
+3. **Spielführer-Dateien einlesen**: Mehrfachauswahl (ODS, XLSX), versteckt geladen. Mannschaft zuerst über
+   die UUID (auch nach Umbenennung), sonst über den Namen aus Property bzw. Kopfzelle (Dateiname egal). Die Datei bestimmt Anwesend und Formation ihrer
    Mannschaft; neue Namen werden angehängt; fehlende Namen gelten als nicht anwesend, werden nicht gelöscht.
    Erneutes Einlesen ändert nichts. Unbekannte/fehlende Mannschaft oder doppelter Name: Datei übersprungen,
    steht in der Bilanz.

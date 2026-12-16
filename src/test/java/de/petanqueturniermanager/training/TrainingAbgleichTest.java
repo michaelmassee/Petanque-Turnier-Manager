@@ -53,13 +53,16 @@ class TrainingAbgleichTest {
 	}
 
 	@Test
-	void mannschaftWirdOhneGrossKleinschreibungErkannt() {
-		var mannschaften = new TrainingMannschaften(BESTAND);
+	void mannschaftWirdZuerstUeberUuidDannUeberNamenGefunden() {
+		var eins = new TrainingMannschaft("aaaaaaaa-0000-0000-0000-000000000001", 1, "1. Mannschaft");
+		var zwei = new TrainingMannschaft("bbbbbbbb-0000-0000-0000-000000000002", 2, "2. Mannschaft");
+		var mannschaften = new TrainingMannschaften(List.of(eins, zwei), BESTAND);
 
-		assertThat(mannschaften.finde(" 1. MANNSCHAFT ")).contains("1. Mannschaft");
-		assertThat(mannschaften.finde("3. Mannschaft")).isEmpty();
-		assertThat(mannschaften.mannschaften()).containsExactly("1. Mannschaft", "2. Mannschaft");
-		assertThat(mannschaften.spielerVon("1. mannschaft")).containsExactly("Hans Müller", "Petra Klein");
+		assertThat(mannschaften.finde("BBBBBBBB-0000-0000-0000-000000000002", "1. Mannschaft")).contains(zwei);
+		assertThat(mannschaften.finde("", " 1. MANNSCHAFT ")).contains(eins);
+		assertThat(mannschaften.finde("cccccccc-0000-0000-0000-000000000003", "1. Mannschaft")).contains(eins);
+		assertThat(mannschaften.finde("", "3. Mannschaft")).isEmpty();
+		assertThat(mannschaften.spielerVon(eins)).containsExactly("Hans Müller", "Petra Klein");
 	}
 
 	@Test

@@ -45,6 +45,7 @@ public final class SheetNamen {
     public static final String KEY_TEILNEHMER                       = "sheet.name.teilnehmer";
     public static final String KEY_SIEGERGELD                       = "sheet.name.siegergeld";
     public static final String KEY_PLANUNGSRECHNER                  = "sheet.name.planungsrechner";
+    public static final String KEY_TRAINING_MANNSCHAFTEN           = "sheet.name.training.mannschaften";
     public static final String KEY_TRAINING_STAMMSPIELER           = "sheet.name.training.stammspieler";
     public static final String KEY_TRAINING_AUSLOSUNG              = "sheet.name.training.auslosung";
     public static final String KEY_POULE_VORRUNDE                   = "sheet.name.poule.vorrunde";
@@ -130,6 +131,7 @@ public final class SheetNamen {
     public static final String LEGACY_TEILNEHMER                    = "Teilnehmer";
     public static final String LEGACY_SIEGERGELD                    = "Siegergeld";
     public static final String LEGACY_PLANUNGSRECHNER               = "Planungsrechner";
+    public static final String LEGACY_TRAINING_MANNSCHAFTEN        = "Mannschaften";
     public static final String LEGACY_TRAINING_STAMMSPIELER        = "Stammspieler";
     public static final String LEGACY_TRAINING_AUSLOSUNG           = "Training Auslosung";
     public static final String LEGACY_KO_TURNIERBAUM_EINZEL         = "KO Turnierbaum";
@@ -198,6 +200,10 @@ public final class SheetNamen {
 
     public static String planungsrechner() {
         return getOderFallback(KEY_PLANUNGSRECHNER, LEGACY_PLANUNGSRECHNER);
+    }
+
+    public static String trainingMannschaften() {
+        return getOderFallback(KEY_TRAINING_MANNSCHAFTEN, LEGACY_TRAINING_MANNSCHAFTEN);
     }
 
     public static String trainingStammspieler() {

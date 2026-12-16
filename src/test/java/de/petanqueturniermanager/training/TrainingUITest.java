@@ -8,7 +8,9 @@ import static org.assertj.core.api.Assertions.assertThat;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
+import java.util.Optional;
 import java.util.stream.Stream;
 
 import org.junit.jupiter.api.AfterEach;
@@ -16,13 +18,16 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 import com.sun.star.beans.PropertyValue;
+import com.sun.star.beans.XPropertySet;
 import com.sun.star.container.XIndexAccess;
 import com.sun.star.frame.XStorable;
 import com.sun.star.lang.XComponent;
 import com.sun.star.sheet.XSpreadsheet;
+import com.sun.star.sheet.ValidationType;
 import com.sun.star.sheet.XSpreadsheetDocument;
 
 import de.petanqueturniermanager.BaseCalcUITest;
+import de.petanqueturniermanager.basesheet.meldeliste.TeamUuidFormel;
 import de.petanqueturniermanager.basesheet.meldeliste.TurnierSystem;
 import de.petanqueturniermanager.comp.OfficeDocumentHelper;
 import de.petanqueturniermanager.helper.Lo;
@@ -76,6 +81,46 @@ public class TrainingUITest extends BaseCalcUITest {
 		assertThat(sheetHlp.getTextFromCell(blatt, Position.from(0, 0)))
 				.isEqualTo("Mannschaft");
 		assertThat(TrainingStammspielerBlatt.lese(blatt, doc)).isEmpty();
+
+		XSpreadsheet mannschaften = mannschaftenBlatt();
+		assertThat(sheetHlp.getTextFromCell(mannschaften, Position.from(1, 1))).isEqualTo("Gast");
+		assertThat(gueltigkeitsTyp(blatt, TrainingStammspielerBlatt.SPALTE_MANNSCHAFT)).isEqualTo(ValidationType.LIST);
+		assertThat(gueltigkeitsTyp(blatt, TrainingStammspielerBlatt.SPALTE_ANWESEND)).isEqualTo(ValidationType.LIST);
+	}
+
+	@Test
+	public void neueMannschaftBekommtNummerUndUuidWieInDerMeldeliste() throws Exception {
+		new TrainingStammspielerAnlegen(wkingSpreadsheet).doRun();
+		schreibeMannschaften(MANNSCHAFT_1, MANNSCHAFT_2);
+
+		new TrainingStammspielerAnlegen(wkingSpreadsheet).doRun();
+
+		String[][] nrFormeln = sheetHlp.getFormulaArrayFromRange(mannschaftenBlatt(), RangePosition.from(0, 2, 0, 3));
+		assertThat(Arrays.stream(nrFormeln).map(zeile -> TeamUuidFormel.findeUuid(zeile[0])))
+				.hasSize(2).allMatch(Optional::isPresent);
+		assertThat(sheetHlp.getIntFromCell(mannschaftenBlatt(), Position.from(0, 3))).isEqualTo(2);
+	}
+
+	@Test
+	public void umbenannteMannschaftWirdNachgezogenUndDateiUeberUuidErkannt() throws Exception {
+		new TrainingStammspielerAnlegen(wkingSpreadsheet).doRun();
+		schreibeMannschaften(MANNSCHAFT_1);
+		TrainingStammspielerBlatt.schreibeDaten(new TrainingStammspielerAnlegen(wkingSpreadsheet),
+				List.of(new TrainingStammspieler(MANNSCHAFT_1, "Hans", false, ""),
+						new TrainingStammspieler(MANNSCHAFT_1, "Petra", false, "")));
+		ordner = Files.createTempDirectory("ptm-training");
+		new TrainingSpielfuehrerDateienErstellen(wkingSpreadsheet, ordner).doRun();
+		Path datei = ordner.resolve(TrainingSpielfuehrerDatei.dateiname(MANNSCHAFT_1));
+		assertThat(TrainingSpielfuehrerDatei.lese(starter.getxComponentContext(), datei)).hasValueSatisfying(
+				inhalt -> assertThat(inhalt.uuid()).isNotEmpty());
+
+		schreibeMannschaften("Herren");
+		fuelleDateiAus(datei, new String[][] { { "Hans", "x", "" }, { "Petra", "x", "" } });
+		new TrainingSpielfuehrerDateienEinlesen(wkingSpreadsheet, List.of(datei)).doRun();
+
+		assertThat(TrainingStammspielerBlatt.lese(stammspielerBlatt(), doc)).containsExactly(
+				new TrainingStammspieler("Herren", "Hans", true, ""),
+				new TrainingStammspieler("Herren", "Petra", true, ""));
 	}
 
 	@Test
@@ -87,6 +132,7 @@ public class TrainingUITest extends BaseCalcUITest {
 			stammspieler.add(new TrainingStammspieler(MANNSCHAFT_2, "Zwei " + i, true, ""));
 		}
 		stammspieler.add(new TrainingStammspieler("Gast", "Gast A", true, ""));
+		schreibeMannschaften(MANNSCHAFT_1, MANNSCHAFT_2);
 		TrainingStammspielerBlatt.schreibeDaten(new TrainingStammspielerAnlegen(wkingSpreadsheet), stammspieler);
 
 		ordner = Files.createTempDirectory("ptm-training");
@@ -136,6 +182,26 @@ public class TrainingUITest extends BaseCalcUITest {
 
 	private XSpreadsheet stammspielerBlatt() {
 		return TrainingStammspielerBlatt.finde(doc).orElseThrow();
+	}
+
+	private XSpreadsheet mannschaftenBlatt() {
+		return TrainingMannschaftenBlatt.finde(doc).orElseThrow();
+	}
+
+	/** Trägt Mannschaftsnamen ab der Zeile unter „Gast“ ein, wie es der Admin von Hand tut. */
+	private void schreibeMannschaften(String... namen) throws Exception {
+		RangeData daten = new RangeData();
+		for (String name : namen) {
+			daten.addNewRow().newString(name);
+		}
+		int ersteZeile = TrainingMannschaftenBlatt.GAST_ZEILE + 1;
+		RangeHelper.from(mannschaftenBlatt(), doc, RangePosition.from(TrainingMannschaftenBlatt.SPALTE_NAME,
+				ersteZeile, TrainingMannschaftenBlatt.SPALTE_NAME, ersteZeile + namen.length - 1)).setDataInRange(daten);
+	}
+
+	private static ValidationType gueltigkeitsTyp(XSpreadsheet blatt, int spalte) throws Exception {
+		XPropertySet zelle = Lo.qi(XPropertySet.class, blatt.getCellByPosition(spalte, 1));
+		return (ValidationType) Lo.qi(XPropertySet.class, zelle.getPropertyValue("Validation")).getPropertyValue("Type");
 	}
 
 	/** Simuliert den Spielführer: Datei öffnen, Spalten Name | Anwesend | Formation füllen, speichern. */

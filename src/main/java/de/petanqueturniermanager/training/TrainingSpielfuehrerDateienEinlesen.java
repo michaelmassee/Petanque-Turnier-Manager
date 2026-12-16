@@ -18,8 +18,9 @@ import de.petanqueturniermanager.helper.msgbox.MessageBoxTypeEnum;
 
 /**
  * Menü „Spielführer-Dateien einlesen“: übernimmt Anwesenheit und Formation aus den gewählten Dateien
- * in das Blatt „Stammspieler“ (siehe {@link TrainingAbgleich}). Dateien ohne erkennbare oder mit
- * unbekannter Mannschaft und Dateien mit doppelten Namen werden übersprungen und in der Bilanz genannt.
+ * in das Blatt „Stammspieler“ (siehe {@link TrainingAbgleich}). Die Mannschaft wird zuerst über die UUID
+ * erkannt, sonst über den Namen. Dateien ohne erkennbare oder mit unbekannter Mannschaft und Dateien mit
+ * doppelten Namen werden übersprungen und in der Bilanz genannt.
  */
 public class TrainingSpielfuehrerDateienEinlesen extends AbstractTrainingSheetRunner {
 
@@ -37,9 +38,10 @@ public class TrainingSpielfuehrerDateienEinlesen extends AbstractTrainingSheetRu
 
 	@Override
 	protected void doRun() throws GenerateException {
-		List<TrainingStammspieler> stammspieler = TrainingStammspielerBlatt.lese(stammspielerBlatt(), dokument());
+		Stand stand = abgleichen();
+		List<TrainingStammspieler> stammspieler = stand.stammspieler();
 		TrainingStammspielerBlatt.pruefeDoppelteNamen(stammspieler);
-		TrainingMannschaften mannschaften = new TrainingMannschaften(stammspieler);
+		TrainingMannschaften mannschaften = new TrainingMannschaften(stand.mannschaften(), stammspieler);
 
 		List<String> uebersprungen = new ArrayList<>();
 		int eingelesen = 0;
@@ -53,8 +55,9 @@ public class TrainingSpielfuehrerDateienEinlesen extends AbstractTrainingSheetRu
 				uebersprungen.add(grund.get());
 				continue;
 			}
-			String mannschaft = mannschaften.finde(inhalt.get().mannschaft()).orElseThrow();
-			TrainingAbgleich.Ergebnis ergebnis = TrainingAbgleich.uebernehme(stammspieler, mannschaft,
+			TrainingMannschaft mannschaft = mannschaften.finde(inhalt.get().uuid(), inhalt.get().mannschaft())
+					.orElseThrow();
+			TrainingAbgleich.Ergebnis ergebnis = TrainingAbgleich.uebernehme(stammspieler, mannschaft.name(),
 					inhalt.get().zeilen());
 			stammspieler = ergebnis.stammspieler();
 			neueSpieler += ergebnis.neueSpieler();
@@ -70,10 +73,10 @@ public class TrainingSpielfuehrerDateienEinlesen extends AbstractTrainingSheetRu
 	private static Optional<String> pruefe(Path datei, TrainingSpielfuehrerDatei.Inhalt inhalt,
 			TrainingMannschaften mannschaften) {
 		Object dateiname = datei.getFileName();
-		if (inhalt.mannschaft().isEmpty()) {
+		if (inhalt.mannschaft().isEmpty() && inhalt.uuid().isEmpty()) {
 			return Optional.of(I18n.get("training.einlesen.uebersprungen.keine.mannschaft", dateiname));
 		}
-		if (mannschaften.finde(inhalt.mannschaft()).isEmpty()) {
+		if (mannschaften.finde(inhalt.uuid(), inhalt.mannschaft()).isEmpty()) {
 			return Optional.of(I18n.get("training.einlesen.uebersprungen.unbekannt", dateiname, inhalt.mannschaft()));
 		}
 		return TrainingNamenspruefung.ersterDoppelterName(inhalt.zeilen().stream().map(TrainingDateiZeile::name).toList())

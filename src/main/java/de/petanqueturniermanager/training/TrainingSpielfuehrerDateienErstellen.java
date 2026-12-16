@@ -6,7 +6,6 @@ package de.petanqueturniermanager.training;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.LinkedHashMap;
-import java.util.List;
 import java.util.Map;
 
 import com.sun.star.sheet.XSpreadsheet;
@@ -20,9 +19,9 @@ import de.petanqueturniermanager.helper.msgbox.MessageBoxResult;
 import de.petanqueturniermanager.helper.msgbox.MessageBoxTypeEnum;
 
 /**
- * Menü „Spielführer-Dateien erstellen“: schreibt pro Mannschaft eine vorbefüllte Datei in den
- * gewählten Ordner. Gäste bekommen keine Datei. Vorhandene Dateien werden erst nach einer
- * gemeinsamen Rückfrage überschrieben; bei „Nein“ wird nichts geschrieben.
+ * Menü „Spielführer-Dateien erstellen“: schreibt für jede Mannschaft des Blatts „Mannschaften“ eine
+ * vorbefüllte Datei in den gewählten Ordner, auch für Mannschaften ohne Spieler. Gäste bekommen keine Datei.
+ * Vorhandene Dateien werden erst nach einer gemeinsamen Rückfrage überschrieben; bei „Nein“ wird nichts geschrieben.
  */
 public class TrainingSpielfuehrerDateienErstellen extends AbstractTrainingSheetRunner {
 
@@ -40,22 +39,22 @@ public class TrainingSpielfuehrerDateienErstellen extends AbstractTrainingSheetR
 
 	@Override
 	protected void doRun() throws GenerateException {
-		List<TrainingStammspieler> stammspieler = TrainingStammspielerBlatt.lese(stammspielerBlatt(), dokument());
-		TrainingStammspielerBlatt.pruefeDoppelteNamen(stammspieler);
-		TrainingMannschaften mannschaften = new TrainingMannschaften(stammspieler);
+		Stand stand = abgleichen();
+		TrainingStammspielerBlatt.pruefeDoppelteNamen(stand.stammspieler());
+		TrainingMannschaften mannschaften = new TrainingMannschaften(stand.mannschaften(), stand.stammspieler());
 		if (mannschaften.istLeer()) {
 			throw new GenerateException(
-					I18n.get("training.fehler.keine.mannschaften", SheetNamen.trainingStammspieler()), true);
+					I18n.get("training.fehler.keine.mannschaften", SheetNamen.trainingMannschaften()), true);
 		}
 
-		Map<String, Path> dateien = new LinkedHashMap<>();
+		Map<TrainingMannschaft, Path> dateien = new LinkedHashMap<>();
 		mannschaften.mannschaften()
-				.forEach(m -> dateien.put(m, ordner.resolve(TrainingSpielfuehrerDatei.dateiname(m))));
+				.forEach(m -> dateien.put(m, ordner.resolve(TrainingSpielfuehrerDatei.dateiname(m.name()))));
 		if (!ueberschreibenErlaubt(dateien.values().stream().filter(Files::exists).count())) {
 			processBoxinfo("msg.text.verarbeitung.abgebrochen");
 			return;
 		}
-		for (Map.Entry<String, Path> datei : dateien.entrySet()) {
+		for (Map.Entry<TrainingMannschaft, Path> datei : dateien.entrySet()) {
 			processBoxinfo("training.processbox.datei", datei.getValue().getFileName());
 			TrainingSpielfuehrerDatei.schreibe(getxContext(), datei.getValue(), datei.getKey(),
 					mannschaften.spielerVon(datei.getKey()));

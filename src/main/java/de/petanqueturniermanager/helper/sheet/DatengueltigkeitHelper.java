@@ -115,11 +115,34 @@ public final class DatengueltigkeitHelper {
 	/** Auswahlliste aus Texten, z.B. die Check-in-Markierung. */
 	public static void setzeTextListe(ISheet sheet, RangePosition range, List<String> werte, Meldungen meldungen)
 			throws GenerateException {
+		setzeTextListe(sheet.getXSpreadSheet(), range, werte, meldungen);
+	}
+
+	/** Wie {@link #setzeTextListe(ISheet, RangePosition, List, Meldungen)}, für Blätter fremder Dokumente. */
+	public static void setzeTextListe(XSpreadsheet sheet, RangePosition range, List<String> werte,
+			Meldungen meldungen) throws GenerateException {
 		setzeListe(sheet, range, werte.stream().map(wert -> "\"" + wert.replace("\"", "\"\"") + "\"")
 				.collect(Collectors.joining(";")), meldungen);
 	}
 
+	/**
+	 * Auswahlliste aus einem Zellbereich, auch auf einem anderen Blatt. Leere Zellen des Bereichs erscheinen nicht in
+	 * der Auswahl; neue Einträge im Bereich sind sofort wählbar.
+	 *
+	 * @param quellBereich Bereich in Formel-Notation, z.&nbsp;B. {@code $'Mannschaften'.$B$2:$B$1000}
+	 */
+	public static void setzeListeAusBereich(ISheet sheet, RangePosition range, String quellBereich,
+			Meldungen meldungen) throws GenerateException {
+		setze(sheet.getXSpreadSheet(), range, new Regel(ValidationType.LIST, ConditionOperator.EQUAL, quellBereich, "",
+				ValidationAlertStyle.STOP, true, meldungen));
+	}
+
 	private static void setzeListe(ISheet sheet, RangePosition range, String eintraege, Meldungen meldungen)
+			throws GenerateException {
+		setzeListe(sheet.getXSpreadSheet(), range, eintraege, meldungen);
+	}
+
+	private static void setzeListe(XSpreadsheet sheet, RangePosition range, String eintraege, Meldungen meldungen)
 			throws GenerateException {
 		// Eine Listen-Gültigkeit erwartet eine Calc-Formel, die eine Liste/Matrix liefert. "1;2" bzw.
 		// "X" allein wird als unvollständige Formel gelesen (Err:509); die geschweiften Klammern
@@ -129,6 +152,10 @@ public final class DatengueltigkeitHelper {
 	}
 
 	private static void setze(ISheet sheet, RangePosition range, Regel regel) throws GenerateException {
+		setze(sheet.getXSpreadSheet(), range, regel);
+	}
+
+	private static void setze(XSpreadsheet sheet, RangePosition range, Regel regel) throws GenerateException {
 		XPropertySet rangeProperties = rangeProperties(sheet, range);
 		try {
 			XPropertySet validation = Lo.qi(XPropertySet.class, rangeProperties.getPropertyValue("Validation"));
@@ -162,7 +189,10 @@ public final class DatengueltigkeitHelper {
 	}
 
 	private static XPropertySet rangeProperties(ISheet sheet, RangePosition range) throws GenerateException {
-		XSpreadsheet xSheet = sheet.getXSpreadSheet();
+		return rangeProperties(sheet.getXSpreadSheet(), range);
+	}
+
+	private static XPropertySet rangeProperties(XSpreadsheet xSheet, RangePosition range) throws GenerateException {
 		try {
 			XCellRange xRange = xSheet.getCellRangeByPosition(range.getStartSpalte(), range.getStartZeile(),
 					range.getEndeSpalte(), range.getEndeZeile());

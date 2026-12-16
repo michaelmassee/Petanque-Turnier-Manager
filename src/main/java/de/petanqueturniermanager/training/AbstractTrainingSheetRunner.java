@@ -3,6 +3,8 @@
  */
 package de.petanqueturniermanager.training;
 
+import java.util.List;
+
 import com.sun.star.sheet.XSpreadsheet;
 import com.sun.star.sheet.XSpreadsheetDocument;
 
@@ -11,6 +13,7 @@ import de.petanqueturniermanager.basesheet.konfiguration.IKonfigurationSheet;
 import de.petanqueturniermanager.basesheet.meldeliste.TurnierSystem;
 import de.petanqueturniermanager.comp.WorkingSpreadsheet;
 import de.petanqueturniermanager.exception.GenerateException;
+import de.petanqueturniermanager.helper.DocumentPropertiesHelper;
 import de.petanqueturniermanager.helper.ISheet;
 import de.petanqueturniermanager.helper.sheet.TurnierSheet;
 
@@ -45,5 +48,43 @@ abstract class AbstractTrainingSheetRunner extends SheetRunner implements ISheet
 
 	protected XSpreadsheet stammspielerBlatt() throws GenerateException {
 		return TrainingStammspielerBlatt.findeOderFehler(dokument());
+	}
+
+	/** Das Blatt im Namen dieses Befehls, für Helfer, die ein {@link ISheet} erwarten. */
+	protected ISheet blatt(XSpreadsheet sheet) {
+		return new TrainingBlatt(this, sheet);
+	}
+
+	/**
+	 * Stand von Mannschaften und Stammspielern zu Beginn eines Training-Befehls.
+	 *
+	 * @param mannschaften Mannschaften ohne Gast
+	 * @param stammspieler alle Stammspieler, umbenannte Mannschaften bereits nachgezogen
+	 */
+	protected record Stand(List<TrainingMannschaft> mannschaften, List<TrainingStammspieler> stammspieler) {
+	}
+
+	/**
+	 * Gleicht das Blatt „Mannschaften“ ab (Gast-Zeile, Nummern, UUIDs) und zieht umbenannte Mannschaften in den
+	 * Spielerzeilen nach. Läuft zu Beginn jedes Training-Befehls.
+	 */
+	protected Stand abgleichen() throws GenerateException {
+		List<TrainingMannschaft> mannschaften = TrainingMannschaftenBlatt
+				.abgleichen(blatt(TrainingMannschaftenBlatt.findeOderFehler(dokument())));
+		XSpreadsheet stammspielerBlatt = stammspielerBlatt();
+		List<TrainingStammspieler> stammspieler = TrainingStammspielerBlatt.lese(stammspielerBlatt, dokument());
+
+		DocumentPropertiesHelper eigenschaften = new DocumentPropertiesHelper(getWorkingSpreadsheet());
+		String bisher = eigenschaften.getStringProperty(TrainingUmbenennung.PROPERTY, "");
+		TrainingUmbenennung.Ergebnis umbenannt = TrainingUmbenennung.wendeAn(stammspieler,
+				TrainingUmbenennung.leseNamen(bisher), mannschaften);
+		if (umbenannt.umgestellt() > 0) {
+			TrainingStammspielerBlatt.schreibeDaten(blatt(stammspielerBlatt), umbenannt.stammspieler());
+		}
+		String aktuell = TrainingUmbenennung.alsJson(mannschaften);
+		if (!aktuell.equals(bisher)) {
+			eigenschaften.setStringProperty(TrainingUmbenennung.PROPERTY, aktuell);
+		}
+		return new Stand(mannschaften, umbenannt.stammspieler());
 	}
 }
