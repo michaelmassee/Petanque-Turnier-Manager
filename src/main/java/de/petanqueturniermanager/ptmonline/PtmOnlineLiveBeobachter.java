@@ -52,6 +52,7 @@ import de.petanqueturniermanager.helper.msgbox.MessageBox;
 import de.petanqueturniermanager.helper.msgbox.MessageBoxTypeEnum;
 import de.petanqueturniermanager.ptmonline.auftrag.AuftragsBestand;
 import de.petanqueturniermanager.ptmonline.auftrag.SyncAuftrag;
+import de.petanqueturniermanager.ptmonline.auftrag.versand.AuftragsSender;
 import de.petanqueturniermanager.ptmonline.auftrag.versand.ErgebnismeldungsStand;
 import de.petanqueturniermanager.ptmonline.auftrag.versand.VersandErgebnis;
 import de.petanqueturniermanager.ptmonline.auftrag.versand.VersandStopp;
@@ -827,7 +828,14 @@ public final class PtmOnlineLiveBeobachter implements IGlobalEventListener {
             }
         }
 
-        private VersandStopp sende(AuftragsBestand bestand, TournamentSyncClient client, boolean pausiert)
+        /**
+         * Sendet die offenen Aufträge. Vor jedem Auftrag wird geprüft, ob das Dokument noch beobachtet wird: Wird es
+         * währenddessen schreibgeschützt oder getrennt ({@link #beenden()}), geht kein weiterer Auftrag hinaus; die
+         * übrigen bleiben offen.
+         *
+         * @throws InterruptedException auch, wenn die Beobachtung während des Versands endet
+         */
+        VersandStopp sende(AuftragsBestand bestand, AuftragsSender client, boolean pausiert)
                 throws InterruptedException {
             bestand.versandSperre().lockInterruptibly();
             try {
@@ -837,14 +845,14 @@ public final class PtmOnlineLiveBeobachter implements IGlobalEventListener {
                 PtmOnlineVersandBericht bericht = PtmOnlineVersandBericht.beginne(oid, auftraege);
                 VersandStopp stopp;
                 try {
-                    stopp = PtmOnlineAuftraege.sendeMitEndstandSperre(auftraege, bestand.mitVersandVermerk(client),
-                            ergebnis -> {
-                                bestand.gesendet(ergebnis);
-                                bericht.gesendet(ergebnis);
-                                beachteAblehnung(ergebnis);
-                                beachteHuckepack(ergebnis.antwort().ergebnismeldungen());
-                                beachteTurnierStatus(ergebnis.antwort().turnierStatus());
-                            });
+                    AuftragsSender sender = bestand.mitVersandVermerk(nurSolangeBeobachtet(client));
+                    stopp = PtmOnlineAuftraege.sendeMitEndstandSperre(auftraege, sender, ergebnis -> {
+                        bestand.gesendet(ergebnis);
+                        bericht.gesendet(ergebnis);
+                        beachteAblehnung(ergebnis);
+                        beachteHuckepack(ergebnis.antwort().ergebnismeldungen());
+                        beachteTurnierStatus(ergebnis.antwort().turnierStatus());
+                    });
                 } finally {
                     PtmOnlineAktivitaeten.beendet(oid);
                 }
@@ -853,6 +861,14 @@ public final class PtmOnlineLiveBeobachter implements IGlobalEventListener {
             } finally {
                 bestand.versandSperre().unlock();
             }
+        }
+
+        /** Prüft vor dem Senden – und damit vor dem Versandvermerk – jedes Auftrags, ob noch beobachtet wird. */
+        private AuftragsSender nurSolangeBeobachtet(AuftragsSender sender) {
+            return auftrag -> {
+                pruefeNichtBeendet();
+                return sender.sende(auftrag);
+            };
         }
 
         /** Eine Ablehnung wegen Konflikt (409) kann auf einen online geänderten Zustand zurückgehen. */
@@ -1215,8 +1231,9 @@ public final class PtmOnlineLiveBeobachter implements IGlobalEventListener {
             naechsteWiederholungMs.updateAndGet(abstand -> Math.min(abstand * 2, MAX_WIEDERHOLUNG_MS));
         }
 
+        /** Bricht ab, wenn der Beobachter oder diese Beobachtung beendet ist (getrennt, schreibgeschützt, geschlossen). */
         private void pruefeNichtBeendet() throws InterruptedException {
-            if (beendet || !PtmOnlineAktivierung.istAktiv() || Thread.currentThread().isInterrupted()) {
+            if (beendet || geschlossen || !PtmOnlineAktivierung.istAktiv() || Thread.currentThread().isInterrupted()) {
                 throw new InterruptedException("PTM-Online-Live-Beobachter wurde beendet");
             }
         }
