@@ -5,6 +5,8 @@ Anlass: Issue #47 (mehrere Ligamannschaften, Gastbouler, Spielführer testen For
 
 Eigenes Top-Menü **„PTM-Training“** (`Addons_T1_Training.xcu`), Turniersystem `TurnierSystem.TRAINING`
 ohne Konfigurationsblatt und ohne Blattschutz. Code: `training/`, Algorithmus `algorithmen/training/`.
+Anwender-Doku: Wiki-Seite [Training](https://github.com/michaelmassee/Petanque-Turnier-Manager/wiki/Training),
+im Menü verlinkt über „PTM-Training → Anleitung“ (`ptm:training_wiki`).
 
 ## Ablauf
 

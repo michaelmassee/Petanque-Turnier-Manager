@@ -510,6 +510,7 @@ public class ProtocolHandler extends WeakBase implements XDispatchProvider, XDis
 	public static final String CMD_KASKADE_WIKI       = "kaskade_wiki";
 	public static final String CMD_FORMULEX_WIKI      = "formulex_wiki";
 	public static final String CMD_TRIPTETE_WIKI      = "triptete_wiki";
+	public static final String CMD_TRAINING_WIKI      = "training_wiki";
 
 	private static final String WIKI_BASIS_URL =
 			"https://github.com/michaelmassee/Petanque-Turnier-Manager/wiki/";
@@ -525,7 +526,8 @@ public class ProtocolHandler extends WeakBase implements XDispatchProvider, XDis
 			Map.entry(CMD_POULE_WIKI, "Poule-AB"),
 			Map.entry(CMD_KASKADE_WIKI, "Kaskaden-KO"),
 			Map.entry(CMD_FORMULEX_WIKI, "Formule-X"),
-			Map.entry(CMD_TRIPTETE_WIKI, "Trip-Tete"));
+			Map.entry(CMD_TRIPTETE_WIKI, "Trip-Tete"),
+			Map.entry(CMD_TRAINING_WIKI, "Training"));
 
 	/** Ordnet jedem Wiki-Kommando das zugehörige Turniersystem zu. */
 	private static final Map<String, TurnierSystem> WIKI_TURNIERSYSTEM = Map.ofEntries(
@@ -538,7 +540,8 @@ public class ProtocolHandler extends WeakBase implements XDispatchProvider, XDis
 			Map.entry(CMD_POULE_WIKI,        TurnierSystem.POULE),
 			Map.entry(CMD_KASKADE_WIKI,      TurnierSystem.KASKADE),
 			Map.entry(CMD_FORMULEX_WIKI,     TurnierSystem.FORMULEX),
-			Map.entry(CMD_TRIPTETE_WIKI,     TurnierSystem.TRIPTETE));
+			Map.entry(CMD_TRIPTETE_WIKI,     TurnierSystem.TRIPTETE),
+			Map.entry(CMD_TRAINING_WIKI,     TurnierSystem.TRAINING));
 	// Symbolleiste
 	public static final String CMD_TOOLBAR_START                 = "toolbar_start";
 	public static final String CMD_TOOLBAR_WEITER                = "toolbar_weiter";
@@ -1487,6 +1490,7 @@ public class ProtocolHandler extends WeakBase implements XDispatchProvider, XDis
 			case CMD_KASKADE_WIKI:
 			case CMD_FORMULEX_WIKI:
 			case CMD_TRIPTETE_WIKI:
+			case CMD_TRAINING_WIKI:
 				oeffneBrowserUrl(WIKI_BASIS_URL + WIKI_SLUGS.get(command));
 				break;
 			case CMD_ABBRUCH:
@@ -2667,7 +2671,8 @@ public class ProtocolHandler extends WeakBase implements XDispatchProvider, XDis
 				 CMD_POULE_WIKI,
 				 CMD_KASKADE_WIKI,
 				 CMD_FORMULEX_WIKI,
-				 CMD_TRIPTETE_WIKI -> ts == TurnierSystem.KEIN || WIKI_TURNIERSYSTEM.get(command) == ts;
+				 CMD_TRIPTETE_WIKI,
+				 CMD_TRAINING_WIKI -> ts == TurnierSystem.KEIN || WIKI_TURNIERSYSTEM.get(command) == ts;
 			default -> false;
 			};
 		} catch (Exception e) {

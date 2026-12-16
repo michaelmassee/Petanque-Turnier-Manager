@@ -77,6 +77,26 @@
 							<value>_self</value>
 						</prop>
 					</node>
+					<node oor:name="A5" oor:op="replace">
+						<prop oor:name="URL" oor:type="xs:string">
+							<value>private:separator</value>
+						</prop>
+					</node>
+					<node oor:name="A6" oor:op="replace">
+						<prop oor:name="Title">
+							<value xml:lang="de">Anleitung</value>
+							<value xml:lang="en">Instructions</value>
+							<value xml:lang="es">Instrucciones</value>
+							<value xml:lang="fr">Mode d'emploi</value>
+							<value xml:lang="nl">Handleiding</value>
+						</prop>
+						<prop oor:name="URL">
+							<value>ptm:training_wiki</value>
+						</prop>
+						<prop oor:name="Target" oor:type="xs:string">
+							<value>_self</value>
+						</prop>
+					</node>
 				</node>
 			</node>
 		</node>
