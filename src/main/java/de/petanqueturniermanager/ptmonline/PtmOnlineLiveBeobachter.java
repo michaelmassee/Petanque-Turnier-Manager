@@ -845,7 +845,7 @@ public final class PtmOnlineLiveBeobachter implements IGlobalEventListener {
                 PtmOnlineVersandBericht bericht = PtmOnlineVersandBericht.beginne(oid, auftraege);
                 VersandStopp stopp;
                 try {
-                    AuftragsSender sender = bestand.mitVersandVermerk(nurSolangeBeobachtet(client));
+                    AuftragsSender sender = nurSolangeBeobachtet(bestand.mitVersandVermerk(client));
                     stopp = PtmOnlineAuftraege.sendeMitEndstandSperre(auftraege, sender, ergebnis -> {
                         bestand.gesendet(ergebnis);
                         bericht.gesendet(ergebnis);
@@ -863,7 +863,11 @@ public final class PtmOnlineLiveBeobachter implements IGlobalEventListener {
             }
         }
 
-        /** Prüft vor dem Senden – und damit vor dem Versandvermerk – jedes Auftrags, ob noch beobachtet wird. */
+        /**
+         * Prüft vor jedem Auftrag, ob noch beobachtet wird. Muss den Versandvermerk umschließen: Ein abgebrochener
+         * Auftrag darf nicht als möglicherweise angekommen gelten, sonst ließe er sich (z.&nbsp;B. ein Storno einer
+         * wiederhergestellten Meldung) nicht mehr zurücknehmen.
+         */
         private AuftragsSender nurSolangeBeobachtet(AuftragsSender sender) {
             return auftrag -> {
                 pruefeNichtBeendet();

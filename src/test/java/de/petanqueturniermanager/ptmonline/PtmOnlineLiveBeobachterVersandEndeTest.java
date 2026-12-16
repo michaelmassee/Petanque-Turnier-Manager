@@ -77,6 +77,7 @@ class PtmOnlineLiveBeobachterVersandEndeTest {
 
         assertThat(gesendet).containsExactly(erster);
         assertThat(bestand.zuSenden(false)).containsExactly(zweiter);
+        assertThat(bestand.nieGesendete()).as("abgebrochener Auftrag bleibt zurücknehmbar").containsExactly(zweiter);
     }
 
     private static void setzeAktiv(boolean aktiv) throws ReflectiveOperationException {
