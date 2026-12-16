@@ -13,6 +13,7 @@ import org.apache.logging.log4j.Logger;
 import org.jspecify.annotations.Nullable;
 
 import com.sun.star.awt.ActionEvent;
+import com.sun.star.awt.FontWeight;
 import com.sun.star.awt.PushButtonType;
 import com.sun.star.awt.Selection;
 import com.sun.star.awt.XActionListener;
@@ -22,6 +23,7 @@ import com.sun.star.awt.XControlContainer;
 import com.sun.star.awt.XDialog;
 import com.sun.star.awt.XTextComponent;
 import com.sun.star.awt.XToolkit;
+import com.sun.star.awt.XWindow;
 import com.sun.star.awt.XWindowPeer;
 import com.sun.star.beans.XPropertySet;
 import com.sun.star.container.XNameContainer;
@@ -53,11 +55,19 @@ public final class KiHilfeDialog extends AbstractUnoDialog {
     private static final Logger logger = LogManager.getLogger(KiHilfeDialog.class);
 
     private static final String CTL_VERLAUF = "KiVerlauf";
+    private static final String CTL_VERLAUF_LABEL = "KiVerlaufLabel";
+    private static final String CTL_FRAGE_LABEL = "KiFrageLabel";
     private static final String CTL_FRAGE = "KiFrage";
     private static final String CTL_STATUS = "KiStatus";
     private static final String CTL_FRAGEN = "btnFragen";
     private static final String CTL_STOPP = "btnStopp";
+    private static final String CTL_SCHLIESSEN = "btnSchliessen";
     private static final String UNBEKANNTE_VERSION = "?";
+    /** Gesprächsverlauf als Ausgabe abgesetzt: heller Grund, feste dunkle Schrift (auch bei dunklem Thema lesbar). */
+    private static final int VERLAUF_HINTERGRUND = 0xF1F4F8;
+    private static final int VERLAUF_SCHRIFT = 0x1F1F1F;
+    private static final String SPRECHER_MARKE = "► ";
+    private static final String TRENNLINIE = "─".repeat(40);
 
     private final WorkingSpreadsheet ws;
     private final KiOptionen optionen;
@@ -121,7 +131,7 @@ public final class KiHilfeDialog extends AbstractUnoDialog {
 
     @Override
     protected int getHoehe() {
-        return 236;
+        return 238;
     }
 
     @Override
@@ -129,14 +139,27 @@ public final class KiHilfeDialog extends AbstractUnoDialog {
             XToolkit xToolkit, XWindowPeer peer, XPropertySet dlgProps, XDialog xDialog)
             throws com.sun.star.uno.Exception {
         label(xMSF, cont, "KiHinweis", I18n.get("ki.hilfe.hinweis"), new Rahmen(6, 4, 308, 18), true);
-        textfeld(xMSF, cont, CTL_VERLAUF, new Rahmen(6, 24, 308, 142), true);
-        label(xMSF, cont, CTL_STATUS, "", new Rahmen(6, 169, 308, 10), false);
-        textfeld(xMSF, cont, CTL_FRAGE, new Rahmen(6, 182, 238, 48), false);
-        button(xMSF, cont, CTL_FRAGEN, I18n.get("ki.hilfe.fragen"), new Rahmen(250, 182, 64, 14),
+
+        label(xMSF, cont, CTL_VERLAUF_LABEL, I18n.get("ki.hilfe.verlauf.label"), new Rahmen(6, 25, 308, 9), false);
+        fett(cont, CTL_VERLAUF_LABEL);
+        XPropertySet verlaufFeld = textfeld(xMSF, cont, CTL_VERLAUF, new Rahmen(6, 35, 308, 122), true);
+        // Ausgabe: nicht per Tab erreichbar, damit Fokus und Cursor im Eingabefeld landen
+        verlaufFeld.setPropertyValue("Tabstop", Boolean.FALSE);
+        verlaufFeld.setPropertyValue("BackgroundColor", Integer.valueOf(VERLAUF_HINTERGRUND));
+        verlaufFeld.setPropertyValue("TextColor", Integer.valueOf(VERLAUF_SCHRIFT));
+        verlaufFeld.setPropertyValue("Text", I18n.get("ki.hilfe.verlauf.leer"));
+
+        label(xMSF, cont, CTL_STATUS, "", new Rahmen(6, 160, 308, 10), false);
+
+        label(xMSF, cont, CTL_FRAGE_LABEL, I18n.get("ki.hilfe.frage.label"), new Rahmen(6, 174, 238, 9), false);
+        fett(cont, CTL_FRAGE_LABEL);
+        textfeld(xMSF, cont, CTL_FRAGE, new Rahmen(6, 184, 238, 48), false).setPropertyValue("TabIndex",
+                Short.valueOf((short) 0));
+        button(xMSF, cont, CTL_FRAGEN, I18n.get("ki.hilfe.fragen"), new Rahmen(250, 184, 64, 14),
                 (short) PushButtonType.STANDARD_value);
-        button(xMSF, cont, CTL_STOPP, I18n.get("ki.hilfe.abbrechen"), new Rahmen(250, 199, 64, 14),
+        button(xMSF, cont, CTL_STOPP, I18n.get("ki.hilfe.abbrechen"), new Rahmen(250, 201, 64, 14),
                 (short) PushButtonType.STANDARD_value);
-        button(xMSF, cont, "btnSchliessen", I18n.get("ki.hilfe.schliessen"), new Rahmen(250, 216, 64, 14),
+        button(xMSF, cont, CTL_SCHLIESSEN, I18n.get("ki.hilfe.schliessen"), new Rahmen(250, 218, 64, 14),
                 (short) PushButtonType.CANCEL_value);
 
         controls = Lo.qi(XControlContainer.class, xDialog);
@@ -166,6 +189,7 @@ public final class KiHilfeDialog extends AbstractUnoDialog {
         List<KiNachricht> anfrageVerlauf = List.copyOf(verlauf);
         laufendeAnfrage = Thread.ofPlatform().name("PTM-KI-Hilfe").daemon()
                 .start(() -> beantworte(anfrageVerlauf));
+        fokusAufFrage();
     }
 
     /** Hintergrund-Thread: keine UI, nur Ergebnis merken und auf den Main-Thread posten. */
@@ -217,6 +241,7 @@ public final class KiHilfeDialog extends AbstractUnoDialog {
         }
         setzeEnabled(CTL_FRAGEN, true);
         setzeEnabled(CTL_STOPP, false);
+        fokusAufFrage();
     }
 
     /**
@@ -248,26 +273,50 @@ public final class KiHilfeDialog extends AbstractUnoDialog {
             setzeStatus(I18n.get("ki.hilfe.abgebrochen"));
             setzeEnabled(CTL_FRAGEN, true);
             setzeEnabled(CTL_STOPP, false);
+            fokusAufFrage();
         }
     }
 
     /** Zeigt den Verlauf, optional gefolgt von einem Hinweis (z. B. einer Fehlermeldung), und scrollt ans Ende. */
     private void zeigeVerlauf(@Nullable String hinweis) {
-        StringBuilder out = new StringBuilder();
-        for (KiNachricht nachricht : verlauf) {
-            String sprecher = nachricht.rolle() == KiNachricht.Rolle.NUTZER
-                    ? I18n.get("ki.hilfe.sprecher.nutzer")
-                    : I18n.get("ki.hilfe.sprecher.ki");
-            out.append(sprecher).append(":\n").append(nachricht.text()).append("\n\n");
-        }
-        if (hinweis != null) {
-            out.append(hinweis).append('\n');
-        }
-        String text = out.toString();
+        String text = verlaufAlsText(verlauf, hinweis, I18n.get("ki.hilfe.sprecher.nutzer"),
+                I18n.get("ki.hilfe.sprecher.ki"), I18n.get("ki.hilfe.verlauf.leer"));
         setzeText(CTL_VERLAUF, text);
         XTextComponent feld = textKomponente(CTL_VERLAUF);
         if (feld != null) {
             feld.setSelection(new Selection(text.length(), text.length()));
+        }
+    }
+
+    /**
+     * Verlauf als Text: Jeder Beitrag beginnt mit einer markierten Sprecherzeile, jede neue Frage wird durch
+     * eine Trennlinie vom vorherigen Austausch abgesetzt. Ohne Beiträge und Hinweis erscheint {@code leer}.
+     */
+    static String verlaufAlsText(List<KiNachricht> nachrichten, @Nullable String hinweis, String nutzer, String ki,
+            String leer) {
+        if (nachrichten.isEmpty() && hinweis == null) {
+            return leer;
+        }
+        StringBuilder out = new StringBuilder();
+        for (KiNachricht nachricht : nachrichten) {
+            boolean istFrage = nachricht.rolle() == KiNachricht.Rolle.NUTZER;
+            if (istFrage && !out.isEmpty()) {
+                out.append(TRENNLINIE).append("\n\n");
+            }
+            out.append(SPRECHER_MARKE).append(istFrage ? nutzer : ki).append('\n')
+                    .append(nachricht.text().strip()).append("\n\n");
+        }
+        if (hinweis != null) {
+            out.append(hinweis).append('\n');
+        }
+        return out.toString();
+    }
+
+    /** Cursor ins Eingabefeld – nach dem Senden, einer Antwort oder einem Abbruch geht es dort weiter. */
+    private void fokusAufFrage() {
+        XWindow feld = control(CTL_FRAGE, XWindow.class);
+        if (feld != null) {
+            feld.setFocus();
         }
     }
 
@@ -337,7 +386,11 @@ public final class KiHilfeDialog extends AbstractUnoDialog {
         return control == null ? null : Lo.qi(typ, control);
     }
 
-    private static void textfeld(XMultiServiceFactory xMSF, XNameContainer cont, String name, Rahmen rahmen,
+    private static void fett(XNameContainer cont, String name) throws com.sun.star.uno.Exception {
+        Lo.qi(XPropertySet.class, cont.getByName(name)).setPropertyValue("FontWeight", Float.valueOf(FontWeight.BOLD));
+    }
+
+    private static XPropertySet textfeld(XMultiServiceFactory xMSF, XNameContainer cont, String name, Rahmen rahmen,
             boolean nurLesen) throws com.sun.star.uno.Exception {
         XPropertySet props = Lo.qi(XPropertySet.class, xMSF.createInstance("com.sun.star.awt.UnoControlEditModel"));
         props.setPropertyValue("PositionX", rahmen.x());
@@ -348,5 +401,6 @@ public final class KiHilfeDialog extends AbstractUnoDialog {
         props.setPropertyValue("VScroll", Boolean.TRUE);
         props.setPropertyValue("ReadOnly", Boolean.valueOf(nurLesen));
         cont.insertByName(name, props);
+        return props;
     }
 }
