@@ -43,6 +43,14 @@ public enum TurnierSystem {
 		return this == SUPERMELEE;
 	}
 
+	/**
+	 * @return {@code true} für echte Turniere; {@code false} für kein Turnier und für das Training,
+	 *         das weder Turniermodus noch Blattschutz kennt
+	 */
+	public boolean istTurnier() {
+		return this != KEIN && this != TRAINING;
+	}
+
 	public static TurnierSystem findById(int id) {
 		for (TurnierSystem spielsystem : values()) {
 			if (spielsystem.getId() == id) {
