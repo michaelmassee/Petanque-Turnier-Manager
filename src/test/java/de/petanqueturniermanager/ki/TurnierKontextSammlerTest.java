@@ -7,16 +7,46 @@ import java.util.Map;
 
 import org.junit.jupiter.api.Test;
 
+import de.petanqueturniermanager.konfigdialog.AuswahlConfigProperty;
+import de.petanqueturniermanager.konfigdialog.ConfigProperty;
+import de.petanqueturniermanager.konfigdialog.ConfigPropertyType;
+import de.petanqueturniermanager.konfigdialog.HeaderFooterConfigProperty;
+
 class TurnierKontextSammlerTest {
 
     @Test
-    void zugangsdatenUndInterneKennungenWerdenNichtGesendet() {
-        assertThat(TurnierKontextSammler.istSendbar("Anzahl Bahnen")).isTrue();
-        assertThat(TurnierKontextSammler.istSendbar("Spielrunde")).isTrue();
-        assertThat(TurnierKontextSammler.istSendbar("PTM-Online Token")).isFalse();
-        assertThat(TurnierKontextSammler.istSendbar("Upload Passwort")).isFalse();
-        assertThat(TurnierKontextSammler.istSendbar("Rangliste Signatur")).isFalse();
-        assertThat(TurnierKontextSammler.istSendbar("__intern")).isFalse();
+    void nurDefinierteEinstellungenMitFestemWertebereichSindSendbar() {
+        assertThat(TurnierKontextSammler.istSendbar(ConfigProperty.from(ConfigPropertyType.INTEGER, "Anzahl Bahnen")))
+                .isTrue();
+        assertThat(TurnierKontextSammler.istSendbar(ConfigProperty.from(ConfigPropertyType.BOOLEAN, "Anwurf")))
+                .isTrue();
+        assertThat(TurnierKontextSammler.istSendbar(AuswahlConfigProperty.from("Meldeliste Sortierung"))).isTrue();
+        assertThat(TurnierKontextSammler.istSendbar(
+                ConfigProperty.from(ConfigPropertyType.STRING, "Startzeit").kompaktesTextfeld())).isTrue();
+
+        assertThat(TurnierKontextSammler.istSendbar(ConfigProperty.from(ConfigPropertyType.STRING, "Gruppe")))
+                .as("Freitext").isFalse();
+        assertThat(TurnierKontextSammler.istSendbar(HeaderFooterConfigProperty.from("Fußzeile links")))
+                .as("Kopf-/Fußzeile").isFalse();
+        assertThat(TurnierKontextSammler.istSendbar(ConfigProperty.from(ConfigPropertyType.COLOR, "Farbe")))
+                .as("Farbe").isFalse();
+        assertThat(TurnierKontextSammler.istSendbar(
+                ConfigProperty.from(ConfigPropertyType.INTEGER, "Rangliste Signatur").intern()))
+                .as("interner Zustand").isFalse();
+    }
+
+    @Test
+    void nichtDefinierteDokumenteigenschaftenWieWhatsAppChatsWerdenNieGelesen() {
+        Map<String, String> dokument = Map.of(
+                "Anzahl Bahnen", "12",
+                "WhatsApp Chat", "4915112345678@s.whatsapp.net",
+                "Kontakt Telefon", "0151 12345678");
+        List<ConfigProperty<?>> definiert = List.of(ConfigProperty.from(ConfigPropertyType.INTEGER, "Anzahl Bahnen"));
+
+        Map<String, String> einstellungen = TurnierKontextSammler.waehleEinstellungen(definiert,
+                name -> dokument.getOrDefault(name, ""));
+
+        assertThat(einstellungen).containsExactly(Map.entry("Anzahl Bahnen", "12"));
     }
 
     @Test

@@ -219,9 +219,20 @@ public final class KiHilfeDialog extends AbstractUnoDialog {
         setzeEnabled(CTL_STOPP, false);
     }
 
-    /** Die unbeantwortete Frage verlässt den Verlauf und steht wieder im Eingabefeld – zum erneuten Senden. */
+    /**
+     * Die unbeantwortete Frage verlässt den Verlauf und steht wieder im Eingabefeld – zum erneuten Senden.
+     * Ein inzwischen getippter Entwurf bleibt erhalten.
+     */
     private void nimmFrageZurueck() {
-        setzeText(CTL_FRAGE, verlauf.removeLast().text());
+        setzeText(CTL_FRAGE, eingabeNachRuecknahme(verlauf.removeLast().text(), text(CTL_FRAGE)));
+    }
+
+    /**
+     * Inhalt des Eingabefelds, wenn eine unbeantwortete Frage zurückkommt: Das Feld bleibt während der
+     * Anfrage bearbeitbar, ein dort begonnener Entwurf darf nicht verloren gehen – er folgt der Frage.
+     */
+    static String eingabeNachRuecknahme(String frage, String entwurf) {
+        return entwurf.isBlank() ? frage : frage + "\n\n" + entwurf.strip();
     }
 
     private void brichAb() {
