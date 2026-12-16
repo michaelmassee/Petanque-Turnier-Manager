@@ -737,6 +737,8 @@ tasks.withType(Test).configureEach {
 test {
     if (mitUiTests) {
         dependsOn 'reinstallExtension'
+        // reinstallExtension hat schon installiert – BaseCalcUITest installiert dann nicht je Testklasse erneut
+        systemProperty 'uitest.extensionInstalliert', 'true'
         // UITests nie aus dem Build-Cache laden – LibreOffice-Zustand kann sich geändert haben
         outputs.upToDateWhen { false }
     }
@@ -759,6 +761,8 @@ tasks.register('uiTests', Test) {
     group = 'verification'
     description = 'Führt alle normalen UI-Tests durch (ohne Beispielturnier-Tests). Benötigt reinstallExtension.'
     dependsOn 'reinstallExtension'
+    // reinstallExtension hat schon installiert – BaseCalcUITest installiert dann nicht je Testklasse erneut
+    systemProperty 'uitest.extensionInstalliert', 'true'
     testClassesDirs = sourceSets.test.output.classesDirs
     classpath = sourceSets.test.runtimeClasspath
     outputs.upToDateWhen { false }
@@ -795,6 +799,8 @@ tasks.register('beispielturnierTests', Test) {
     group = 'LibreOffice'
     description = 'Führt alle Beispielturnier-UITests durch. Locale wählbar: -Plocale=de|en|nl|fr|es'
     dependsOn 'reinstallExtension'
+    // reinstallExtension hat schon installiert – BaseCalcUITest installiert dann nicht je Testklasse erneut
+    systemProperty 'uitest.extensionInstalliert', 'true'
     // Test-Quelldateien und Classpath aus dem test-SourceSet laden
     testClassesDirs = sourceSets.test.output.classesDirs
     classpath = sourceSets.test.runtimeClasspath
@@ -824,6 +830,8 @@ tasks.register('druckvorschauNative', Test) {
     group = 'LibreOffice'
     description = 'Führt DruckvorschauUITest mit sichtbarem LO-Fenster durch (kein --headless). Benötigt Display.'
     dependsOn 'reinstallExtension'
+    // reinstallExtension hat schon installiert – BaseCalcUITest installiert dann nicht je Testklasse erneut
+    systemProperty 'uitest.extensionInstalliert', 'true'
     testClassesDirs = sourceSets.test.output.classesDirs
     classpath = sourceSets.test.runtimeClasspath
     outputs.upToDateWhen { false }
@@ -973,6 +981,8 @@ tasks.register('ptmOnlineTests', Test) {
     group = 'verification'
     description = 'PTM-Online-Zusammenspiel gegen einen lokal gestarteten PTM-Online-Worker (nur lokal, eigene D1).'
     dependsOn 'reinstallExtension'
+    // reinstallExtension hat schon installiert – BaseCalcUITest installiert dann nicht je Testklasse erneut
+    systemProperty 'uitest.extensionInstalliert', 'true'
     testClassesDirs = sourceSets.ptmOnlineTest.output.classesDirs
     classpath = sourceSets.ptmOnlineTest.runtimeClasspath
     outputs.upToDateWhen { false }

@@ -77,6 +77,13 @@ public abstract class BaseCalcUITest {
 	private static final String OPERATION_AKTIV_FUNKTION = "de.petanqueturniermanager.addin.GlobalAddIn.ptmoperationaktiv";
 	private static final Duration LO_HINTERGRUND_WARTEZEIT = Duration.ofSeconds(60);
 	private static final long LO_HINTERGRUND_POLL_MS = 100;
+	/**
+	 * Von Gradle gesetzt, wenn die Test-Task bereits über {@code reinstallExtension} installiert hat. Dann installiert
+	 * keine Testklasse erneut.
+	 */
+	private static final String EXTENSION_INSTALLIERT_PROPERTY = "uitest.extensionInstalliert";
+	/** Installation einmal pro Test-JVM statt in jeder Testklasse ({@code @BeforeAll} läuft je Klasse). */
+	private static boolean extensionBereitgestellt;
 
 	/**
 	 * Default-LibreOffice-Userprofil relativ zu user.home, OS-abhängig.<br>
@@ -116,7 +123,8 @@ public abstract class BaseCalcUITest {
 	public static void startup() {
 		try {
 			AsyncLogErrorCollector.install();
-			installExtension();
+			entferneVeralteteLockDatei();
+			stelleExtensionBereit();
 			BaseCalcUITest.loader = starter.loadOffice().getComponentLoader();
 		} catch (RuntimeException e) {
 			// Im CI (uitest.requireOffice=true) ist ein nicht startbares LibreOffice ein harter
@@ -131,18 +139,39 @@ public abstract class BaseCalcUITest {
 	}
 
 	/**
-	 * Deinstalliert die alte Extension-Version und installiert die aktuelle OXT.<br>
-	 * Wird automatisch von Gradle via reinstallExtension gebaut (test dependsOn reinstallExtension).<br>
-	 * Für IDE-Starts: OXT muss vorher mit './gradlew buildOXT' gebaut worden sein.
+	 * Eine abgestürzte LibreOffice-Instanz hinterlässt die Lock-Datei des Profils; sie würde den Start blockieren.
 	 */
-	private static synchronized void installExtension() {
-		// Veraltete Lock-Datei entfernen, falls vorhanden
+	private static void entferneVeralteteLockDatei() {
 		File lockFile = new File(new File(System.getProperty("user.home")), standardProfilVerzeichnis() + "/.lock");
 		if (lockFile.exists()) {
 			logger.warn("Veraltete Lock-Datei gefunden, wird entfernt: " + lockFile.getAbsolutePath());
-			lockFile.delete();
+			if (!lockFile.delete()) {
+				logger.warn("Lock-Datei konnte nicht gelöscht werden: " + lockFile.getAbsolutePath());
+			}
 		}
+	}
 
+	/**
+	 * Stellt sicher, dass die aktuelle OXT installiert ist – höchstens einmal pro Test-JVM.<br>
+	 * Unter Gradle hat {@code reinstallExtension} das schon erledigt ({@value #EXTENSION_INSTALLIERT_PROPERTY}).
+	 * IDE-Starts installieren selbst; die OXT muss vorher mit './gradlew buildOXT' gebaut worden sein.
+	 */
+	private static synchronized void stelleExtensionBereit() {
+		if (extensionBereitgestellt) {
+			return;
+		}
+		if (Boolean.getBoolean(EXTENSION_INSTALLIERT_PROPERTY)) {
+			logger.info("Extension wurde von Gradle installiert, ueberspringe Installation");
+		} else {
+			installExtension();
+		}
+		extensionBereitgestellt = true;
+	}
+
+	/**
+	 * Deinstalliert die alte Extension-Version und installiert die aktuelle OXT.
+	 */
+	private static void installExtension() {
 		// OXT-Datei suchen
 		File projectDir = new File(System.getProperty("user.dir"));
 		File distDir = new File(projectDir, "build/distributions");
