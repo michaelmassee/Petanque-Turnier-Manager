@@ -356,6 +356,14 @@ final class UnoControlsHelper {
         }
     }
 
+    /** Wählt den Eintrag {@code index} einer Single-Select-ListBox aus. */
+    void waehleIndex(String name, short index) {
+        XListBox lb = listBox(name);
+        if (lb != null && index >= 0 && index < lb.getItemCount()) {
+            lb.selectItemPos(index, true);
+        }
+    }
+
     /** Selektierten Index oder -1. */
     short ausgewaehlterIndex(String name) {
         XListBox lb = listBox(name);

@@ -315,6 +315,8 @@ public final class SpielerDbImportDialog extends AbstractUnoDialog {
         zeilen.add(I18n.get("spielerdb.import.fertig.labels",
                 erg.labelsEingefuegt(), erg.labelsAktualisiert(), erg.labelsUebersprungen()));
         zeilen.add(I18n.get("spielerdb.import.fertig.junction", erg.junctionEingefuegt()));
+        zeilen.add(I18n.get("spielerdb.import.fertig.mannschaften",
+                erg.mannschaftenEingefuegt(), erg.mannschaftenUebersprungen(), erg.mannschaftZuordnungen()));
         if (!erg.warnungen().isEmpty()) {
             zeilen.add("");
             zeilen.add(I18n.get("spielerdb.import.fertig.warnungen", erg.warnungen().size()));

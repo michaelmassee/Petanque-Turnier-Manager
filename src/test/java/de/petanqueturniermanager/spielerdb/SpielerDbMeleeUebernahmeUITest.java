@@ -59,7 +59,7 @@ class SpielerDbMeleeUebernahmeUITest extends BaseCalcUITest {
 		MeleeAnmeldungKonfiguration.einschalten(wkingSpreadsheet, MeleeAnmeldungModus.EINFACH);
 		assertThat(MeldelisteZielFactory.meleeAnmeldungsBlatt(wkingSpreadsheet)).as("Vorbedingung: Blatt fehlt")
 				.isEmpty();
-		MeldelisteZiel melee = MeldelisteZielFactory.fuerSpielerDb(wkingSpreadsheet).getFirst().ziel();
+		SpielerUebernahmeZiel melee = MeldelisteZielFactory.fuerSpielerDb(wkingSpreadsheet).getFirst().ziel();
 
 		MeldelisteZielFactory.stelleMeleeAnmeldungBereit(wkingSpreadsheet);
 		melee.schreibeBlock(List.of(spieler("Hans", "Müller")));
@@ -104,7 +104,7 @@ class SpielerDbMeleeUebernahmeUITest extends BaseCalcUITest {
 	void abgleichLiestDieSpielerDerMeleeAnmeldung() throws Exception {
 		MeleeAnmeldungKonfiguration.einschalten(wkingSpreadsheet, MeleeAnmeldungModus.EINFACH);
 		MeldelisteZielFactory.stelleMeleeAnmeldungBereit(wkingSpreadsheet);
-		MeldelisteZiel melee = MeldelisteZielFactory.fuerSpielerDb(wkingSpreadsheet).getFirst().ziel();
+		SpielerUebernahmeZiel melee = MeldelisteZielFactory.fuerSpielerDb(wkingSpreadsheet).getFirst().ziel();
 		melee.schreibeBlock(List.of(spieler("Hans", "Müller")));
 
 		assertThat(melee.leseAlleSpielerRoh()).extracting(MeldelisteSpielerDaten::vorname,

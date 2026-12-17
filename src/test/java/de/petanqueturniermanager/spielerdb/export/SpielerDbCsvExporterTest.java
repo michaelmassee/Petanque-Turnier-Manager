@@ -100,7 +100,7 @@ class SpielerDbCsvExporterTest {
     private static SpielerDbExportData baueDaten(List<SpielerMitVerein> spieler) {
         return new SpielerDbExportData(
                 new ExportMeta(1, Instant.parse("2026-05-08T00:00:00Z"), null),
-                spieler, List.of(), List.of(), List.of());
+                spieler, List.of(), List.of(), List.of(), List.of());
     }
 
     private static SpielerMitVerein spieler(int nr, String vorname, String nachname,

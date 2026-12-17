@@ -118,7 +118,7 @@ class SpielerRepositoryTest {
         VereinDatensatz v = vereinRepo.insert("Verein");
         SpielerDatensatz d = repo.insert(SpielerDatensatz.neu("Max", "Alt", null, null, null));
 
-        repo.update(new SpielerDatensatz(d.nr(), "Max", "Neu", v.nr(), null, "L-1"));
+        repo.update(new SpielerDatensatz(d.nr(), "Max", "Neu", v.nr(), null, "L-1", null));
         SpielerMitVerein nach = repo.findById(d.nr()).orElseThrow();
         assertThat(nach.nachname()).isEqualTo("Neu");
         assertThat(nach.vereinNr()).isEqualTo(v.nr());
@@ -219,13 +219,13 @@ class SpielerRepositoryTest {
     @Test
     void update_pflichtfelderLeer_wirft() throws Exception {
         SpielerDatensatz d = repo.insert(SpielerDatensatz.neu("Max", "Mustermann", null, null, null));
-        assertThatThrownBy(() -> repo.update(new SpielerDatensatz(d.nr(), "  ", "Mustermann", null, null, null)))
+        assertThatThrownBy(() -> repo.update(new SpielerDatensatz(d.nr(), "  ", "Mustermann", null, null, null, null)))
                 .isInstanceOf(SpielerDbException.class);
     }
 
     @Test
     void update_unbekannteNr_wirft() {
-        assertThatThrownBy(() -> repo.update(new SpielerDatensatz(999, "Max", "Mustermann", null, null, null)))
+        assertThatThrownBy(() -> repo.update(new SpielerDatensatz(999, "Max", "Mustermann", null, null, null, null)))
                 .isInstanceOf(SpielerDbException.class);
     }
 
@@ -234,14 +234,14 @@ class SpielerRepositoryTest {
         repo.insert(SpielerDatensatz.neu("A", "X", null, null, "L-1"));
         SpielerDatensatz d = repo.insert(SpielerDatensatz.neu("B", "Y", null, null, null));
 
-        assertThatThrownBy(() -> repo.update(new SpielerDatensatz(d.nr(), "B", "Y", null, null, "L-1")))
+        assertThatThrownBy(() -> repo.update(new SpielerDatensatz(d.nr(), "B", "Y", null, null, "L-1", null)))
                 .isInstanceOf(LizenzDuplikatException.class);
     }
 
     @Test
     void update_ungueltigeVereinReferenz_wirft() throws Exception {
         SpielerDatensatz d = repo.insert(SpielerDatensatz.neu("Max", "Mustermann", null, null, null));
-        assertThatThrownBy(() -> repo.update(new SpielerDatensatz(d.nr(), "Max", "Mustermann", 99999, null, null)))
+        assertThatThrownBy(() -> repo.update(new SpielerDatensatz(d.nr(), "Max", "Mustermann", 99999, null, null, null)))
                 .isInstanceOf(SpielerDbException.class);
     }
 

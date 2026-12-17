@@ -20,6 +20,7 @@ import de.petanqueturniermanager.spielerdb.SpielerDbConnection;
 import de.petanqueturniermanager.spielerdb.SpielerDbException;
 import de.petanqueturniermanager.spielerdb.SpielerRepository;
 import de.petanqueturniermanager.spielerdb.VereinRepository;
+import de.petanqueturniermanager.spielerdb.VereinsmannschaftRepository;
 
 /**
  * Lifecycle-Singleton für den read-only Spieler-DB-Web-Viewer. Bindet stets an
@@ -101,7 +102,7 @@ public final class SpielerDbWebViewServer {
         LabelRepository labelRepo = new LabelRepository(conn);
 
         SpielerDbApiHandler apiHandler = new SpielerDbApiHandler(
-                spielerRepo, vereinRepo, labelRepo, conn.getJdbcUrl());
+                spielerRepo, vereinRepo, labelRepo, new VereinsmannschaftRepository(conn), conn.getJdbcUrl());
         StaticAssetsHandler assetsHandler = new StaticAssetsHandler();
 
         server.createContext("/api", apiHandler);

@@ -21,15 +21,19 @@ import com.google.gson.JsonSyntaxException;
 import de.petanqueturniermanager.spielerdb.SpielerDbException;
 import de.petanqueturniermanager.spielerdb.export.ExportEntity;
 import de.petanqueturniermanager.spielerdb.importer.ImportRohdaten.RohLabel;
+import de.petanqueturniermanager.spielerdb.importer.ImportRohdaten.RohMannschaft;
 import de.petanqueturniermanager.spielerdb.importer.ImportRohdaten.RohSpieler;
 import de.petanqueturniermanager.spielerdb.importer.ImportRohdaten.RohSpielerLabel;
+import de.petanqueturniermanager.spielerdb.importer.ImportRohdaten.RohSpielerMannschaft;
 import de.petanqueturniermanager.spielerdb.importer.ImportRohdaten.RohVerein;
 
 /**
  * Liest eine JSON-Datei mit Top-Level-Struktur
- * {@code {meta, spieler, vereine, labels, spielerLabels}}. Symmetrisch zu
- * {@code SpielerDbJsonExporter}. Fehlt eine Sektion für eine Scope-Entity,
- * schlägt der Reader hart fehl.
+ * {@code {meta, spieler, vereine, vereinsmannschaften, labels, spielerLabels}}.
+ * Symmetrisch zu {@code SpielerDbJsonExporter}. Fehlt eine Sektion für eine
+ * Scope-Entity, schlägt der Reader hart fehl. Ausnahme: Vereinsmannschaften und
+ * die {@code mannschaftNr} der Spieler sind optional, damit Dateien älterer
+ * Versionen ohne Mannschaften weiter lesbar bleiben.
  */
 public final class SpielerDbJsonImportReader implements SpielerDbImportReader {
 
@@ -43,9 +47,10 @@ public final class SpielerDbJsonImportReader implements SpielerDbImportReader {
 
         JsonObject root = leseRoot(datei);
 
-        List<RohSpieler> spieler = entities.contains(ExportEntity.SPIELER)
-                ? leseSpieler(datei, holeArrayPflicht(datei, root, "spieler"))
-                : List.of();
+        JsonArray spielerArray = entities.contains(ExportEntity.SPIELER)
+                ? holeArrayPflicht(datei, root, "spieler")
+                : new JsonArray();
+        List<RohSpieler> spieler = leseSpieler(datei, spielerArray);
         List<RohVerein> vereine = entities.contains(ExportEntity.VEREINE)
                 ? leseVereine(datei, holeArrayPflicht(datei, root, "vereine"))
                 : List.of();
@@ -57,7 +62,15 @@ public final class SpielerDbJsonImportReader implements SpielerDbImportReader {
                         ? leseJunction(datei, holeArrayPflicht(datei, root, "spielerLabels"))
                         : List.of();
 
-        return new ImportRohdaten(spieler, vereine, labels, junction);
+        boolean mitMannschaften = entities.contains(ExportEntity.VEREINE);
+        List<RohMannschaft> mannschaften = mitMannschaften
+                ? leseMannschaften(datei, holeArrayOptional(datei, root, "vereinsmannschaften"))
+                : List.of();
+        List<RohSpielerMannschaft> spielerMannschaften = mitMannschaften
+                ? leseSpielerMannschaften(spielerArray)
+                : List.of();
+
+        return new ImportRohdaten(spieler, vereine, labels, junction, mannschaften, spielerMannschaften);
     }
 
     private static JsonObject leseRoot(Path datei) throws SpielerDbException {
@@ -82,6 +95,39 @@ public final class SpielerDbJsonImportReader implements SpielerDbImportReader {
             throw new SpielerDbException("JSON-Sektion '" + key + "' in " + datei + " ist kein Array");
         }
         return el.getAsJsonArray();
+    }
+
+    private static JsonArray holeArrayOptional(Path datei, JsonObject root, String key)
+            throws SpielerDbException {
+        JsonElement el = root.get(key);
+        return el == null || el.isJsonNull() ? new JsonArray() : holeArrayPflicht(datei, root, key);
+    }
+
+    private static List<RohMannschaft> leseMannschaften(Path datei, JsonArray arr)
+            throws SpielerDbException {
+        List<RohMannschaft> erg = new ArrayList<>(arr.size());
+        for (int i = 0; i < arr.size(); i++) {
+            JsonObject o = pflichtObjekt(datei, arr, i, "vereinsmannschaften");
+            erg.add(new RohMannschaft(nullableInt(o, "nr"), nullableInt(o, "vereinNr"),
+                    pflichtString(datei, o, "name")));
+        }
+        return erg;
+    }
+
+    /** Zuordnungen aus {@code spieler[].mannschaftNr}; Spieler ohne NR oder ohne Mannschaft fehlen. */
+    private static List<RohSpielerMannschaft> leseSpielerMannschaften(JsonArray spieler) {
+        List<RohSpielerMannschaft> erg = new ArrayList<>();
+        for (JsonElement el : spieler) {
+            if (!el.isJsonObject()) {
+                continue;
+            }
+            Integer spielerNr = nullableInt(el.getAsJsonObject(), "nr");
+            Integer mannschaftNr = nullableInt(el.getAsJsonObject(), "mannschaftNr");
+            if (spielerNr != null && mannschaftNr != null) {
+                erg.add(new RohSpielerMannschaft(spielerNr, mannschaftNr));
+            }
+        }
+        return erg;
     }
 
     private static List<RohSpieler> leseSpieler(Path datei, JsonArray arr)

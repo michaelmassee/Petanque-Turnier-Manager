@@ -87,7 +87,7 @@ public final class VereinRepository {
                 throw new SpielerDbException("Insert lieferte keinen Schlüssel");
             }
         } catch (SQLException e) {
-            if (istUniqueVerletzung(e)) {
+            if (SqliteFehler.istUniqueVerletzung(e)) {
                 throw new DuplikatException("Verein existiert bereits: " + norm, e);
             }
             throw new SpielerDbException("Verein-Insert fehlgeschlagen: " + norm, e);
@@ -108,7 +108,7 @@ public final class VereinRepository {
                 throw new SpielerDbException("Verein nicht gefunden: nr=" + nr);
             }
         } catch (SQLException e) {
-            if (istUniqueVerletzung(e)) {
+            if (SqliteFehler.istUniqueVerletzung(e)) {
                 throw new DuplikatException("Verein existiert bereits: " + norm, e);
             }
             throw new SpielerDbException("Verein-Update fehlgeschlagen: nr=" + nr, e);
@@ -117,7 +117,7 @@ public final class VereinRepository {
 
     /**
      * Löscht einen Verein. Schlägt mit {@link InBenutzungException} fehl,
-     * wenn noch Spieler zugeordnet sind (FK ON DELETE RESTRICT).
+     * wenn noch Spieler oder Vereinsmannschaften zugeordnet sind (FK ON DELETE RESTRICT).
      */
     public void delete(int nr) throws SpielerDbException {
         String sql = "DELETE FROM VEREIN WHERE NR = ?";
@@ -128,8 +128,8 @@ public final class VereinRepository {
                 throw new SpielerDbException("Verein nicht gefunden: nr=" + nr);
             }
         } catch (SQLException e) {
-            if (istFkVerletzung(e)) {
-                throw new InBenutzungException("Verein wird noch von Spielern verwendet: nr=" + nr, e);
+            if (SqliteFehler.istFkVerletzung(e)) {
+                throw new InBenutzungException("Verein wird noch von Spielern oder Mannschaften verwendet: nr=" + nr, e);
             }
             throw new SpielerDbException("Verein-Delete fehlgeschlagen: nr=" + nr, e);
         }
@@ -137,47 +137,23 @@ public final class VereinRepository {
 
     /** Anzahl Spieler, die diesem Verein zugeordnet sind. */
     public int countSpieler(int vereinNr) throws SpielerDbException {
-        String sql = "SELECT COUNT(*) FROM SPIELER WHERE VEREIN_NR = ?";
+        return zaehle("SELECT COUNT(*) FROM SPIELER WHERE VEREIN_NR = ?", vereinNr, "Spieler");
+    }
+
+    /** Anzahl Vereinsmannschaften dieses Vereins. */
+    public int countMannschaften(int vereinNr) throws SpielerDbException {
+        return zaehle("SELECT COUNT(*) FROM VEREINSMANNSCHAFT WHERE VEREIN_NR = ?", vereinNr, "Mannschaften");
+    }
+
+    private int zaehle(String sql, int vereinNr, String was) throws SpielerDbException {
         try (PreparedStatement ps = connection.prepareStatement(sql)) {
             ps.setInt(1, vereinNr);
             try (ResultSet rs = ps.executeQuery()) {
-                if (rs.next()) {
-                    return rs.getInt(1);
-                }
-                return 0;
+                return rs.next() ? rs.getInt(1) : 0;
             }
         } catch (SQLException e) {
-            throw new SpielerDbException("Spieler-Count fehlgeschlagen: vereinNr=" + vereinNr, e);
+            throw new SpielerDbException(was + "-Count fehlgeschlagen: vereinNr=" + vereinNr, e);
         }
-    }
-
-    private static boolean istUniqueVerletzung(SQLException e) {
-        String raw = e.getMessage();
-        if (raw == null) {
-            return false;
-        }
-        String msg = raw.toLowerCase(java.util.Locale.ROOT);
-        // SQLite: "[SQLITE_CONSTRAINT_UNIQUE] ... UNIQUE constraint failed: ..."
-        if (msg.contains("unique constraint failed") || msg.contains("sqlite_constraint_unique")) {
-            return true;
-        }
-        // Generischer 23xxx-Constraint-State (HSQLDB / sonstige) als Fallback.
-        String state = e.getSQLState();
-        return state != null && state.startsWith("23");
-    }
-
-    private static boolean istFkVerletzung(SQLException e) {
-        String raw = e.getMessage();
-        if (raw == null) {
-            return false;
-        }
-        String msg = raw.toLowerCase(java.util.Locale.ROOT);
-        if (msg.contains("foreign key constraint failed") || msg.contains("sqlite_constraint_foreignkey")) {
-            return true;
-        }
-        String state = e.getSQLState();
-        return state != null && state.startsWith("23")
-                && (msg.contains("foreign") || msg.contains("integrity"));
     }
 
     /** Name (case-insensitiv) ist bereits vergeben. */
@@ -188,7 +164,7 @@ public final class VereinRepository {
         }
     }
 
-    /** Verein hat noch zugeordnete Spieler (RESTRICT). */
+    /** Verein hat noch zugeordnete Spieler oder Mannschaften (RESTRICT). */
     public static final class InBenutzungException extends SpielerDbException {
         private static final long serialVersionUID = 1L;
         public InBenutzungException(String message, Throwable cause) {

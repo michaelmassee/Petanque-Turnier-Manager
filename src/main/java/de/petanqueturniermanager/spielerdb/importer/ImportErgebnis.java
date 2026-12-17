@@ -17,6 +17,9 @@ public record ImportErgebnis(
         int labelsAktualisiert,
         int labelsUebersprungen,
         int junctionEingefuegt,
+        int mannschaftenEingefuegt,
+        int mannschaftenUebersprungen,
+        int mannschaftZuordnungen,
         boolean dryRun,
         List<ImportWarnung> warnungen) {
 

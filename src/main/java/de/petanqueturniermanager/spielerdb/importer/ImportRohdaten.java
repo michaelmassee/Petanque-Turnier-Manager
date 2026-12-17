@@ -19,13 +19,23 @@ public record ImportRohdaten(
         List<RohSpieler> spieler,
         List<RohVerein> vereine,
         List<RohLabel> labels,
-        List<RohSpielerLabel> spielerLabels) {
+        List<RohSpielerLabel> spielerLabels,
+        List<RohMannschaft> mannschaften,
+        List<RohSpielerMannschaft> spielerMannschaften) {
 
     public ImportRohdaten {
         spieler = List.copyOf(spieler);
         vereine = List.copyOf(vereine);
         labels = List.copyOf(labels);
         spielerLabels = List.copyOf(spielerLabels);
+        mannschaften = List.copyOf(mannschaften);
+        spielerMannschaften = List.copyOf(spielerMannschaften);
+    }
+
+    /** Quellen ohne Vereinsmannschaften (CSV, Calc, JSON älterer Versionen). */
+    public ImportRohdaten(List<RohSpieler> spieler, List<RohVerein> vereine, List<RohLabel> labels,
+            List<RohSpielerLabel> spielerLabels) {
+        this(spieler, vereine, labels, spielerLabels, List.of(), List.of());
     }
 
     /**
@@ -63,4 +73,13 @@ public record ImportRohdaten(
             String name) { }
 
     public record RohSpielerLabel(int spielerNr, int labelNr) { }
+
+    /** Vereinsmannschaft; {@code vereinNr} ist die alte NR des Vereins in derselben Datei. */
+    public record RohMannschaft(
+            @Nullable Integer nr,
+            @Nullable Integer vereinNr,
+            String name) { }
+
+    /** Zuordnung Spieler → Vereinsmannschaft, beide als alte NRs der Datei. */
+    public record RohSpielerMannschaft(int spielerNr, int mannschaftNr) { }
 }

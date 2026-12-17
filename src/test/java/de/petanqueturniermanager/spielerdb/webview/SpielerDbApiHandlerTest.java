@@ -11,6 +11,7 @@ import de.petanqueturniermanager.spielerdb.SpielerDatensatz;
 import de.petanqueturniermanager.spielerdb.SpielerDbConnection;
 import de.petanqueturniermanager.spielerdb.SpielerRepository;
 import de.petanqueturniermanager.spielerdb.VereinRepository;
+import de.petanqueturniermanager.spielerdb.VereinsmannschaftRepository;
 
 class SpielerDbApiHandlerTest {
 
@@ -30,7 +31,8 @@ class SpielerDbApiHandlerTest {
         spielerRepo.insert(SpielerDatensatz.neu("Anna", "Müller", clubA.nr(), null, "L-100"));
         spielerRepo.insert(SpielerDatensatz.neu("Bert", "Schulz", null, null, null));
 
-        handler = new SpielerDbApiHandler(spielerRepo, vereinRepo, labelRepo, conn.getJdbcUrl());
+        handler = new SpielerDbApiHandler(spielerRepo, vereinRepo, labelRepo,
+                new VereinsmannschaftRepository(conn), conn.getJdbcUrl());
     }
 
     @AfterEach

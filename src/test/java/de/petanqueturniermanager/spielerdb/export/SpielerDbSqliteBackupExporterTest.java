@@ -28,7 +28,8 @@ import de.petanqueturniermanager.spielerdb.SpielerDbException;
 class SpielerDbSqliteBackupExporterTest {
 
     private static final SpielerDbExportData KEINE_DATEN = new SpielerDbExportData(
-            new ExportMeta(1, Instant.parse("2026-11-26T00:00:00Z"), null), List.of(), List.of(), List.of(), List.of());
+            new ExportMeta(1, Instant.parse("2026-11-26T00:00:00Z"), null), List.of(), List.of(), List.of(), List.of(),
+            List.of());
 
     @TempDir
     Path tempDir;

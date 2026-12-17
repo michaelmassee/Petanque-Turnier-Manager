@@ -25,6 +25,7 @@ import de.petanqueturniermanager.spielerdb.SpielerDbException;
 import de.petanqueturniermanager.spielerdb.SpielerMitVerein;
 import de.petanqueturniermanager.spielerdb.SpielerRepository;
 import de.petanqueturniermanager.spielerdb.VereinRepository;
+import de.petanqueturniermanager.spielerdb.VereinsmannschaftRepository;
 
 /**
  * JSON-API für den read-only Web-Viewer der Spieler-DB. Antworten:
@@ -32,7 +33,8 @@ import de.petanqueturniermanager.spielerdb.VereinRepository;
  *   <li>{@code GET /api/spieler?q=&limit=&offset=} → paginiertes
  *       {@code {items, total, limit, offset}}.</li>
  *   <li>{@code GET /api/spieler/{nr}} → einzelner Spieler oder 404.</li>
- *   <li>{@code GET /api/vereine}, {@code /api/labels}, {@code /api/stats}.</li>
+ *   <li>{@code GET /api/vereine}, {@code /api/mannschaften}, {@code /api/labels},
+ *       {@code /api/stats}.</li>
  * </ul>
  * Kein CORS, da same-origin localhost.
  */
@@ -47,14 +49,16 @@ final class SpielerDbApiHandler implements HttpHandler {
     private final SpielerRepository spielerRepo;
     private final VereinRepository vereinRepo;
     private final LabelRepository labelRepo;
+    private final VereinsmannschaftRepository mannschaftRepo;
     private final String dbPfad;
     private final Gson gson;
 
     SpielerDbApiHandler(SpielerRepository spielerRepo, VereinRepository vereinRepo,
-            LabelRepository labelRepo, String dbPfad) {
+            LabelRepository labelRepo, VereinsmannschaftRepository mannschaftRepo, String dbPfad) {
         this.spielerRepo = spielerRepo;
         this.vereinRepo = vereinRepo;
         this.labelRepo = labelRepo;
+        this.mannschaftRepo = mannschaftRepo;
         this.dbPfad = dbPfad;
         this.gson = new GsonBuilder().disableHtmlEscaping().create();
     }
@@ -72,6 +76,8 @@ final class SpielerDbApiHandler implements HttpHandler {
                     sendeJson(exchange, 200, baueStats());
                 } else if ("/api/vereine".equals(path)) {
                     sendeJson(exchange, 200, vereinRepo.findAll());
+                } else if ("/api/mannschaften".equals(path)) {
+                    sendeJson(exchange, 200, mannschaftRepo.findAll());
                 } else if ("/api/labels".equals(path)) {
                     sendeJson(exchange, 200, labelRepo.findAll());
                 } else if ("/api/spieler".equals(path)) {
@@ -135,6 +141,7 @@ final class SpielerDbApiHandler implements HttpHandler {
         stats.put("spielerCount", spielerRepo.anzahl());
         stats.put("vereineCount", vereinRepo.findAll().size());
         stats.put("labelsCount", labelRepo.findAll().size());
+        stats.put("mannschaftenCount", mannschaftRepo.findAll().size());
         stats.put("dbPath", dbPfad);
         return stats;
     }

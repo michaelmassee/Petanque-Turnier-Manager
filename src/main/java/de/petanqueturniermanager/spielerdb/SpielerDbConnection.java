@@ -42,6 +42,9 @@ public final class SpielerDbConnection implements AutoCloseable {
     private static final String DB_FILENAME = "spieler.sqlite3";
     private static final String DRIVER_CLASS = "org.sqlite.JDBC";
 
+    /** Fehlertext des Triggers {@code TRG_SM_EIGENER_VEREIN}; daran erkennen die Repositories die Ablehnung. */
+    public static final String FEHLER_MANNSCHAFT_FREMDER_VEREIN = "MANNSCHAFT_FREMDER_VEREIN";
+
     /**
      * Erkennungs-Substrings in JDBC-Fehlermeldungen, die auf einen
      * Multi-Prozess-Lock hindeuten. Bleiben als Schutzschicht dabei, falls SQLite
@@ -214,7 +217,60 @@ public final class SpielerDbConnection implements AutoCloseable {
                 logger.warn("UQ_SPIELER_NAME_VEREIN konnte nicht angelegt werden "
                         + "(vermutlich vorhandene Duplikate): {}", e.getMessage());
             }
+            vereinsmannschaftenAnlegen(st);
         }
+    }
+
+    /**
+     * Vereinsmannschaften: jede Mannschaft gehört zu genau einem Verein, ein Spieler zu höchstens einer Mannschaft
+     * (Primärschlüssel {@code SPIELER_NR} der Zuordnungstabelle). Die Zuordnung liegt bewusst in einer eigenen Tabelle,
+     * damit ältere Datenbanken ohne {@code ALTER TABLE} weiterlaufen.
+     *
+     * <p>Zwei Trigger halten die Regel „Mannschaft nur aus dem eigenen Verein“ für jeden Schreibpfad (Dialog, Import,
+     * Abgleich): Eine Zuordnung zu einer fremden Mannschaft wird abgelehnt, ein Vereinswechsel löst die bisherige
+     * Zuordnung.
+     */
+    private static void vereinsmannschaftenAnlegen(Statement st) throws SQLException {
+        st.execute("""
+                CREATE TABLE IF NOT EXISTS VEREINSMANNSCHAFT (
+                  NR INTEGER PRIMARY KEY AUTOINCREMENT,
+                  VEREIN_NR INTEGER NOT NULL,
+                  NAME VARCHAR(150) NOT NULL,
+                  CONSTRAINT FK_VM_VEREIN FOREIGN KEY (VEREIN_NR)
+                    REFERENCES VEREIN(NR) ON DELETE RESTRICT
+                )
+                """);
+        st.execute("CREATE UNIQUE INDEX IF NOT EXISTS UQ_VM_VEREIN_NAME "
+                + "ON VEREINSMANNSCHAFT(VEREIN_NR, JAVA_LOWER(TRIM(NAME)))");
+        st.execute("""
+                CREATE TABLE IF NOT EXISTS SPIELER_MANNSCHAFT (
+                  SPIELER_NR INTEGER PRIMARY KEY,
+                  MANNSCHAFT_NR INTEGER NOT NULL,
+                  CONSTRAINT FK_SM_SPIELER FOREIGN KEY (SPIELER_NR)
+                    REFERENCES SPIELER(NR) ON DELETE CASCADE,
+                  CONSTRAINT FK_SM_MANNSCHAFT FOREIGN KEY (MANNSCHAFT_NR)
+                    REFERENCES VEREINSMANNSCHAFT(NR) ON DELETE CASCADE
+                )
+                """);
+        st.execute("CREATE INDEX IF NOT EXISTS IDX_SM_MANNSCHAFT ON SPIELER_MANNSCHAFT(MANNSCHAFT_NR)");
+        st.execute("""
+                CREATE TRIGGER IF NOT EXISTS TRG_SM_EIGENER_VEREIN
+                BEFORE INSERT ON SPIELER_MANNSCHAFT
+                WHEN (SELECT VEREIN_NR FROM SPIELER WHERE NR = NEW.SPIELER_NR)
+                     IS NOT (SELECT VEREIN_NR FROM VEREINSMANNSCHAFT WHERE NR = NEW.MANNSCHAFT_NR)
+                BEGIN
+                  SELECT RAISE(ABORT, '""" + FEHLER_MANNSCHAFT_FREMDER_VEREIN + """
+                ');
+                END
+                """);
+        st.execute("""
+                CREATE TRIGGER IF NOT EXISTS TRG_SM_VEREINSWECHSEL
+                AFTER UPDATE OF VEREIN_NR ON SPIELER
+                WHEN NEW.VEREIN_NR IS NOT OLD.VEREIN_NR
+                BEGIN
+                  DELETE FROM SPIELER_MANNSCHAFT WHERE SPIELER_NR = NEW.NR;
+                END
+                """);
     }
 
     private static boolean istLockFehler(SQLException e) {

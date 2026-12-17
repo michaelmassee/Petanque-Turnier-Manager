@@ -20,6 +20,7 @@ public final class ImportIdMapping {
     private final Map<Integer, Integer> vereineAltZuNeu = new HashMap<>();
     private final Map<Integer, Integer> labelsAltZuNeu = new HashMap<>();
     private final Map<Integer, Integer> spielerAltZuNeu = new HashMap<>();
+    private final Map<Integer, Integer> mannschaftenAltZuNeu = new HashMap<>();
 
     public void merkeVerein(@Nullable Integer altNr, int neueNr) {
         if (altNr != null) {
@@ -37,6 +38,17 @@ public final class ImportIdMapping {
         if (altNr != null) {
             spielerAltZuNeu.put(altNr, neueNr);
         }
+    }
+
+    public void merkeMannschaft(@Nullable Integer altNr, int neueNr) {
+        if (altNr != null) {
+            mannschaftenAltZuNeu.put(altNr, neueNr);
+        }
+    }
+
+    @Nullable
+    public Integer neueMannschaftNr(int altNr) {
+        return mannschaftenAltZuNeu.get(altNr);
     }
 
     @Nullable

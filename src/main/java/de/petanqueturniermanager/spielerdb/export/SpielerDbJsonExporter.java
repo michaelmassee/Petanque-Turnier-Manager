@@ -18,11 +18,13 @@ import de.petanqueturniermanager.spielerdb.LabelDatensatz;
 import de.petanqueturniermanager.spielerdb.SpielerDbException;
 import de.petanqueturniermanager.spielerdb.SpielerMitVerein;
 import de.petanqueturniermanager.spielerdb.VereinDatensatz;
+import de.petanqueturniermanager.spielerdb.VereinsmannschaftDatensatz;
 
 /**
  * Schreibt einen JSON-Export mit Top-Level-Struktur
- * {@code {meta, spieler, vereine, labels, spielerLabels}}. Nur die im Scope
- * gewählten Arrays werden geschrieben (leere Arrays für nicht gewählte
+ * {@code {meta, spieler, vereine, vereinsmannschaften, labels, spielerLabels}}.
+ * Nur die im Scope gewählten Arrays werden geschrieben; Vereinsmannschaften und
+ * die {@code mannschaftNr} der Spieler gehören zu den Vereinen (leere Arrays für nicht gewählte
  * Entities würden Re-Importer in die Irre führen).
  *
  * <p>Feldnamen werden bewusst explizit gesetzt (kein automatisches Mapping
@@ -37,11 +39,13 @@ public final class SpielerDbJsonExporter implements SpielerDbExporter {
         JsonObject root = new JsonObject();
         root.add("meta", baueMeta(data.meta()));
 
+        boolean mitVereinen = entities.contains(ExportEntity.VEREINE);
         if (entities.contains(ExportEntity.SPIELER)) {
-            root.add("spieler", baueSpielerArray(data));
+            root.add("spieler", baueSpielerArray(data, mitVereinen));
         }
-        if (entities.contains(ExportEntity.VEREINE)) {
+        if (mitVereinen) {
             root.add("vereine", baueVereineArray(data));
+            root.add("vereinsmannschaften", baueMannschaftenArray(data));
         }
         if (entities.contains(ExportEntity.LABELS)) {
             root.add("labels", baueLabelsArray(data));
@@ -75,7 +79,7 @@ public final class SpielerDbJsonExporter implements SpielerDbExporter {
         return o;
     }
 
-    private static JsonArray baueSpielerArray(SpielerDbExportData data) {
+    private static JsonArray baueSpielerArray(SpielerDbExportData data, boolean mitMannschaft) {
         JsonArray arr = new JsonArray();
         for (SpielerMitVerein s : data.spieler()) {
             JsonObject o = new JsonObject();
@@ -84,6 +88,9 @@ public final class SpielerDbJsonExporter implements SpielerDbExporter {
             o.addProperty("nachname", s.nachname());
             addNullableInt(o, "vereinNr", s.vereinNr());
             addNullableString(o, "lizenznr", s.lizenznr());
+            if (mitMannschaft) {
+                addNullableInt(o, "mannschaftNr", s.mannschaftNr());
+            }
             arr.add(o);
         }
         return arr;
@@ -95,6 +102,18 @@ public final class SpielerDbJsonExporter implements SpielerDbExporter {
             JsonObject o = new JsonObject();
             addNullableInt(o, "nr", v.nr());
             o.addProperty("name", v.name());
+            arr.add(o);
+        }
+        return arr;
+    }
+
+    private static JsonArray baueMannschaftenArray(SpielerDbExportData data) {
+        JsonArray arr = new JsonArray();
+        for (VereinsmannschaftDatensatz m : data.mannschaften()) {
+            JsonObject o = new JsonObject();
+            addNullableInt(o, "nr", m.nr());
+            o.addProperty("vereinNr", m.vereinNr());
+            o.addProperty("name", m.name());
             arr.add(o);
         }
         return arr;

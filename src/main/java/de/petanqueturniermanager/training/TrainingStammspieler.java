@@ -52,6 +52,14 @@ public record TrainingStammspieler(String mannschaft, String name, boolean anwes
 		return new TrainingStammspieler(mannschaft, name, neuAnwesend, neueFormation);
 	}
 
+	/**
+	 * Derselbe Spieler in einer anderen Mannschaft. Die Formation entfällt, weil Formationen nur innerhalb einer
+	 * Mannschaft gelten; die Anwesenheit bleibt.
+	 */
+	public TrainingStammspieler inMannschaft(String neueMannschaft) {
+		return new TrainingStammspieler(neueMannschaft, name, anwesend, "");
+	}
+
 	TrainingTeilnehmer alsTeilnehmer() {
 		return istGast() ? TrainingTeilnehmer.gast(name, gastBezeichnung(), formation)
 				: TrainingTeilnehmer.stammspieler(name, mannschaft, formation);

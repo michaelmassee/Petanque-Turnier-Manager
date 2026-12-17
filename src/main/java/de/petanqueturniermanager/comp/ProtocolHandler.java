@@ -430,6 +430,7 @@ public class ProtocolHandler extends WeakBase implements XDispatchProvider, XDis
 	public static final String CMD_SPIELERDB_IN_MELDELISTE = "spielerdb_in_meldeliste";
 	public static final String CMD_SPIELERDB_VEREINE       = "spielerdb_vereine";
 	public static final String CMD_SPIELERDB_LABELS        = "spielerdb_labels";
+	public static final String CMD_SPIELERDB_MANNSCHAFTEN  = "spielerdb_mannschaften";
 	public static final String CMD_SPIELERDB_ABGLEICH      = "spielerdb_abgleich";
 	public static final String CMD_SPIELERDB_VORLAGE_ERSTELLEN = "spielerdb_vorlage_erstellen";
 	public static final String CMD_SPIELERDB_VORLAGE_ABGLEICH  = "spielerdb_vorlage_abgleich";
@@ -1626,6 +1627,8 @@ public class ProtocolHandler extends WeakBase implements XDispatchProvider, XDis
 					.oeffneVereinsVerwaltung(erzeugeWorkingSpreadsheetFuerDispatch());
 			case CMD_SPIELERDB_LABELS           -> de.petanqueturniermanager.spielerdb.ui.SpielerDbDispatcher
 					.oeffneLabelVerwaltung(erzeugeWorkingSpreadsheetFuerDispatch());
+			case CMD_SPIELERDB_MANNSCHAFTEN     -> de.petanqueturniermanager.spielerdb.ui.SpielerDbDispatcher
+					.oeffneMannschaftsVerwaltung(erzeugeWorkingSpreadsheetFuerDispatch());
 			case CMD_SPIELERDB_ABGLEICH         -> de.petanqueturniermanager.spielerdb.ui.SpielerDbDispatcher
 					.abgleichMitMeldeliste(erzeugeWorkingSpreadsheetFuerDispatch());
 			case CMD_SPIELERDB_VORLAGE_ERSTELLEN -> de.petanqueturniermanager.spielerdb.ui.SpielerDbDispatcher
@@ -2623,6 +2626,7 @@ public class ProtocolHandler extends WeakBase implements XDispatchProvider, XDis
 			case CMD_SPIELERDB_OEFFNEN,
 				 CMD_SPIELERDB_VEREINE,
 				 CMD_SPIELERDB_LABELS,
+				 CMD_SPIELERDB_MANNSCHAFTEN,
 				 CMD_SPIELERDB_ABGLEICH,
 				 CMD_SPIELERDB_VORLAGE_ERSTELLEN,
 				 CMD_SPIELERDB_VORLAGE_ABGLEICH,

@@ -12,12 +12,16 @@ import org.jspecify.annotations.Nullable;
 
 import de.petanqueturniermanager.spielerdb.SpielerDbException;
 import de.petanqueturniermanager.spielerdb.importer.ImportRohdaten.RohLabel;
+import de.petanqueturniermanager.spielerdb.importer.ImportRohdaten.RohMannschaft;
 import de.petanqueturniermanager.spielerdb.importer.ImportRohdaten.RohSpieler;
 import de.petanqueturniermanager.spielerdb.importer.ImportRohdaten.RohSpielerLabel;
+import de.petanqueturniermanager.spielerdb.importer.ImportRohdaten.RohSpielerMannschaft;
 import de.petanqueturniermanager.spielerdb.importer.ImportRohdaten.RohVerein;
 import de.petanqueturniermanager.spielerdb.importer.ValidierteDaten.ValLabel;
+import de.petanqueturniermanager.spielerdb.importer.ValidierteDaten.ValMannschaft;
 import de.petanqueturniermanager.spielerdb.importer.ValidierteDaten.ValSpieler;
 import de.petanqueturniermanager.spielerdb.importer.ValidierteDaten.ValSpielerLabel;
+import de.petanqueturniermanager.spielerdb.importer.ValidierteDaten.ValSpielerMannschaft;
 import de.petanqueturniermanager.spielerdb.importer.ValidierteDaten.ValVerein;
 import de.petanqueturniermanager.spielerdb.matching.SpielerMatchKeyNormalizer;
 
@@ -36,6 +40,9 @@ import de.petanqueturniermanager.spielerdb.matching.SpielerMatchKeyNormalizer;
  * Sentinel-Negativ-NR angelegt. Der Importer legt diesen Verein dann beim
  * Apply automatisch an. Sentinel-NRs sind ausschließlich validator-intern;
  * nach dem Verein-Insert führt das Mapping zur echten DB-NR.
+ *
+ * <p>Vereinsmannschaften ohne bekannten Verein und Zuordnungen auf unbekannte
+ * Spieler oder Mannschaften werden mit Warnung übersprungen.
  */
 public final class SpielerDbImportValidator {
 
@@ -52,11 +59,71 @@ public final class SpielerDbImportValidator {
         List<ValSpieler> spieler = validiereSpieler(roh.spieler(), vereinNameZuAltNr,
                 fehler, warnungen);
         List<ValSpielerLabel> junction = validiereJunction(roh, warnungen);
+        List<ValMannschaft> mannschaften = validiereMannschaften(roh.mannschaften(), vereine, fehler, warnungen);
+        List<ValSpielerMannschaft> spielerMannschaften = validiereSpielerMannschaften(roh, mannschaften, warnungen);
 
         if (!fehler.isEmpty()) {
             throw new SpielerDbValidationException(fehler);
         }
-        return new ValidierteDaten(spieler, vereine, labels, junction, warnungen);
+        return new ValidierteDaten(spieler, vereine, labels, junction, mannschaften, spielerMannschaften,
+                warnungen);
+    }
+
+    private static List<ValMannschaft> validiereMannschaften(List<RohMannschaft> roh, List<ValVerein> vereine,
+            List<String> fehler, List<ImportWarnung> warnungen) {
+        Set<Integer> bekannteVereine = new HashSet<>();
+        vereine.forEach(v -> {
+            if (v.altNr() != null) {
+                bekannteVereine.add(v.altNr());
+            }
+        });
+        LinkedHashMap<String, ValMannschaft> dedup = new LinkedHashMap<>();
+        for (int i = 0; i < roh.size(); i++) {
+            RohMannschaft m = roh.get(i);
+            String name = m.name() == null ? "" : m.name().strip();
+            if (name.isEmpty()) {
+                fehler.add("Mannschaft-Eintrag " + (i + 1) + ": Name fehlt");
+                continue;
+            }
+            Integer vereinNr = m.vereinNr();
+            if (vereinNr == null || !bekannteVereine.contains(vereinNr)) {
+                warnungen.add(new ImportWarnung("Mannschaft '" + name + "' verweist auf unbekannte vereinNr="
+                        + vereinNr + " — übersprungen"));
+                continue;
+            }
+            String key = vereinNr + "|" + SpielerMatchKeyNormalizer.labelSchluessel(name);
+            if (dedup.put(key, new ValMannschaft(m.nr(), vereinNr, name)) != null) {
+                warnungen.add(new ImportWarnung(
+                        "Mannschaft '" + name + "' kommt mehrfach in der Datei vor — letzter Eintrag gewinnt"));
+            }
+        }
+        return new ArrayList<>(dedup.values());
+    }
+
+    private static List<ValSpielerMannschaft> validiereSpielerMannschaften(ImportRohdaten roh,
+            List<ValMannschaft> mannschaften, List<ImportWarnung> warnungen) {
+        Set<Integer> bekannteSpieler = new HashSet<>();
+        for (RohSpieler s : roh.spieler()) {
+            if (s.nr() != null) {
+                bekannteSpieler.add(s.nr());
+            }
+        }
+        Set<Integer> bekannteMannschaften = new HashSet<>();
+        mannschaften.forEach(m -> {
+            if (m.altNr() != null) {
+                bekannteMannschaften.add(m.altNr());
+            }
+        });
+        List<ValSpielerMannschaft> erg = new ArrayList<>(roh.spielerMannschaften().size());
+        for (RohSpielerMannschaft z : roh.spielerMannschaften()) {
+            if (!bekannteSpieler.contains(z.spielerNr()) || !bekannteMannschaften.contains(z.mannschaftNr())) {
+                warnungen.add(new ImportWarnung("Mannschafts-Zuordnung spielerNr=" + z.spielerNr()
+                        + ", mannschaftNr=" + z.mannschaftNr() + " verweist auf Unbekanntes — übersprungen"));
+                continue;
+            }
+            erg.add(new ValSpielerMannschaft(z.spielerNr(), z.mannschaftNr()));
+        }
+        return erg;
     }
 
     private static List<ValVerein> validiereVereine(List<RohVerein> roh, List<String> fehler,

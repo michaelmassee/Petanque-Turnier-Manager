@@ -34,6 +34,9 @@ import de.petanqueturniermanager.spielerdb.SpielerDbConnection;
 import de.petanqueturniermanager.spielerdb.SpielerDbException;
 import de.petanqueturniermanager.spielerdb.SpielerRepository;
 import de.petanqueturniermanager.spielerdb.VereinRepository;
+import de.petanqueturniermanager.spielerdb.VereinsmannschaftRepository;
+import de.petanqueturniermanager.training.TrainingBefehle;
+import de.petanqueturniermanager.training.TrainingStammspielerZiel;
 import de.petanqueturniermanager.spielerdb.export.SpielerDbExportLoader;
 import de.petanqueturniermanager.spielerdb.vorlage.SheetVorlageAdapter;
 import de.petanqueturniermanager.basesheet.meldeliste.TurnierSystem;
@@ -71,7 +74,8 @@ public final class SpielerDbDispatcher {
             new SpielerSucheDialog(ws.getxContext(),
                     new SpielerRepository(conn.get()),
                     new VereinRepository(conn.get()),
-                    new LabelRepository(conn.get())).zeigen();
+                    new LabelRepository(conn.get()),
+                    new VereinsmannschaftRepository(conn.get())).zeigen();
         } catch (com.sun.star.uno.Exception | RuntimeException e) {
             logger.error("Spieler-Suche-Dialog fehlgeschlagen", e);
         } finally {
@@ -83,9 +87,13 @@ public final class SpielerDbDispatcher {
 
     /**
      * Übernahme aus der Spieler-DB. Bei eingeschalteter Mêlée-Anmeldung wählt der Dialog zwischen Mêlée-Anmeldung
-     * (vorbelegt, wird bei Bedarf angelegt) und Meldeliste.
+     * (vorbelegt, wird bei Bedarf angelegt) und Meldeliste; im Training ist das Ziel das Blatt „Stammspieler“.
      */
     public static void uebernehmenInMeldeliste(WorkingSpreadsheet ws) {
+        if (aktivesTurnierSystem(ws) == TurnierSystem.TRAINING) {
+            uebernehmenInTraining(ws);
+            return;
+        }
         XComponentContext ctx = ws.getxContext();
         List<SpielerDbUebernahmeZiel> ziele = MeldelisteZielFactory.fuerSpielerDb(ws);
         if (ziele.isEmpty()) {
@@ -106,6 +114,7 @@ public final class SpielerDbDispatcher {
                 new SpielerRepository(conn.get()),
                 new VereinRepository(conn.get()),
                 new LabelRepository(conn.get()),
+                new VereinsmannschaftRepository(conn.get()),
                 ziele, neu -> aktiviereZielSheet(ws, neu));
         try (var _ = BlattschutzManager.get().scopeFuer(ts, ws)) {
             if (ziele.stream().anyMatch(SpielerDbUebernahmeZiel::istMeleeAnmeldung)) {
@@ -130,6 +139,50 @@ public final class SpielerDbDispatcher {
         // wurden Spieler in die Meldeliste übernommen, vergibt der Aktualisieren-Lauf die Team-Nr.
         if (dialog.getArtenMitUebernahme().contains(SpielerDbUebernahmeZiel.Art.MELDELISTE)) {
             starteMeldelisteUpdate(ws, ts);
+        }
+    }
+
+    /**
+     * Training: Der Dialog merkt Spieler nur vor (einzeln oder als ganze Mannschaft); nach dem Schließen trägt ein
+     * Training-SheetRunner sie in einem Rutsch in die Stammspieler ein.
+     */
+    private static void uebernehmenInTraining(WorkingSpreadsheet ws) {
+        XComponentContext ctx = ws.getxContext();
+        Optional<SpielerDbConnection> conn = oeffneOderMelde(ctx);
+        if (conn.isEmpty()) {
+            return;
+        }
+        TrainingStammspielerZiel ziel = TrainingStammspielerZiel.fuer(ws);
+        ProcessBox pb = ProcessBox.from();
+        boolean warSichtbar = pb.istSichtbar();
+        if (warSichtbar) {
+            pb.hide();
+        }
+        try {
+            new SpielerSucheDialog(ctx,
+                    new SpielerRepository(conn.get()),
+                    new VereinRepository(conn.get()),
+                    new LabelRepository(conn.get()),
+                    new VereinsmannschaftRepository(conn.get()),
+                    List.of(new SpielerDbUebernahmeZiel(SpielerDbUebernahmeZiel.Art.TRAINING_STAMMSPIELER, ziel)),
+                    neu -> { /* nur ein Ziel */ }).zeigen();
+        } catch (com.sun.star.uno.Exception e) {
+            logger.error("Spieler-Suche-Dialog (Training) fehlgeschlagen", e);
+            zeigeFehler(ctx, e);
+            return;
+        } finally {
+            if (warSichtbar) {
+                pb.visibleWennAutomatisch();
+            }
+        }
+        if (ziel.vorgemerkt().isEmpty()) {
+            return;
+        }
+        try {
+            TrainingBefehle.spielerDbUebernehmen(ws, ziel.vorgemerkt());
+        } catch (GenerateException e) {
+            logger.error("Übernahme in die Stammspieler fehlgeschlagen", e);
+            zeigeFehler(ctx, e);
         }
     }
 
@@ -260,6 +313,20 @@ public final class SpielerDbDispatcher {
         }
     }
 
+    public static void oeffneMannschaftsVerwaltung(WorkingSpreadsheet ws) {
+        Optional<SpielerDbConnection> conn = oeffneOderMelde(ws.getxContext());
+        if (conn.isEmpty()) {
+            return;
+        }
+        try {
+            new VereinsmannschaftVerwaltenDialog(ws.getxContext(),
+                    new VereinRepository(conn.get()),
+                    new VereinsmannschaftRepository(conn.get())).zeigen();
+        } catch (com.sun.star.uno.Exception e) {
+            logger.error("Vereinsmannschaft-Verwalten-Dialog fehlgeschlagen", e);
+        }
+    }
+
     public static void exportSpielerDb(WorkingSpreadsheet ws) {
         Optional<SpielerDbConnection> conn = oeffneOderMelde(ws.getxContext());
         if (conn.isEmpty()) {
@@ -269,7 +336,8 @@ public final class SpielerDbDispatcher {
             SpielerDbExportLoader exportLoader = new SpielerDbExportLoader(
                     new SpielerRepository(conn.get()),
                     new VereinRepository(conn.get()),
-                    new LabelRepository(conn.get()));
+                    new LabelRepository(conn.get()),
+                    new VereinsmannschaftRepository(conn.get()));
             new SpielerDbExportDialog(ws.getxContext(), exportLoader, conn.get()).zeigen();
         } catch (com.sun.star.uno.Exception | RuntimeException e) {
             logger.error("Spieler-DB-Export-Dialog fehlgeschlagen", e);

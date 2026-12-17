@@ -122,6 +122,20 @@ final class TrainingMannschaftenBlatt {
 		return plan;
 	}
 
+	/**
+	 * Hängt Mannschaften hinter die letzte belegte Zeile an und gleicht danach ab (Nummern, UUIDs).
+	 *
+	 * @return alle Mannschaften ohne Gast
+	 */
+	static List<TrainingMannschaft> haengeAn(ISheet blatt, List<String> namen) throws GenerateException {
+		int ersteFreie = GAST_ZEILE + lese(blatt).size();
+		RangeData daten = new RangeData();
+		namen.forEach(name -> daten.addNewRow().newString(name));
+		RangeHelper.from(blatt, RangePosition.from(SPALTE_NAME, ersteFreie, SPALTE_NAME, ersteFreie + namen.size() - 1))
+				.setDataInRange(daten);
+		return abgleichen(blatt);
+	}
+
 	private static List<TrainingMannschaftenPlan.Zeile> lese(ISheet blatt) throws GenerateException {
 		RangePosition bereich = RangePosition.from(SPALTE_NR, GAST_ZEILE, SPALTE_NAME, LETZTE_DATENZEILE);
 		String[][] formeln = blatt.getSheetHelper().getFormulaArrayFromRange(blatt.getXSpreadSheet(), bereich);

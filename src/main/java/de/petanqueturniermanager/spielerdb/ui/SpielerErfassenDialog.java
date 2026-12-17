@@ -34,21 +34,26 @@ import de.petanqueturniermanager.spielerdb.SpielerDbException;
 import de.petanqueturniermanager.spielerdb.SpielerMitVerein;
 import de.petanqueturniermanager.spielerdb.SpielerRepository;
 import de.petanqueturniermanager.spielerdb.SpielerRepository.LizenzDuplikatException;
+import de.petanqueturniermanager.spielerdb.SpielerRepository.MannschaftFremderVereinException;
 import de.petanqueturniermanager.spielerdb.SpielerRepository.NameDuplikatException;
 import de.petanqueturniermanager.spielerdb.VereinDatensatz;
 import de.petanqueturniermanager.spielerdb.VereinRepository;
 import de.petanqueturniermanager.spielerdb.VereinRepository.DuplikatException;
+import de.petanqueturniermanager.spielerdb.VereinsmannschaftDatensatz;
+import de.petanqueturniermanager.spielerdb.VereinsmannschaftRepository;
 
 /**
  * Erfasst oder bearbeitet einen Spieler. Verein wird per Autocomplete-ComboBox
- * gewählt; Freitext löst beim OK eine Rückfrage „Verein anlegen?" aus.
+ * gewählt; Freitext löst beim OK eine Rückfrage „Verein anlegen?" aus. Die
+ * Auswahl „Mannschaft“ zeigt nur die Mannschaften des eingegebenen Vereins;
+ * wechselt der Verein, entfällt die bisherige Mannschaft (mit Hinweis).
  */
-public final class  SpielerErfassenDialog extends AbstractUnoDialog {
+public final class SpielerErfassenDialog extends AbstractUnoDialog {
 
     private static final Logger logger = LogManager.getLogger(SpielerErfassenDialog.class);
 
     private static final int B = 240;
-    private static final int H = 210;
+    private static final int H = 240;
     private static final int LBL_X = 8, LBL_W = 60, LBL_H = 10;
     private static final int FELD_X = 75, FELD_W = 155, FELD_H = 12;
     private static final int LABEL_LIST_H = 46;
@@ -57,6 +62,7 @@ public final class  SpielerErfassenDialog extends AbstractUnoDialog {
     private final SpielerRepository spielerRepo;
     private final VereinRepository vereinRepo;
     private final LabelRepository labelRepo;
+    private final VereinsmannschaftRepository mannschaftRepo;
     @Nullable private final SpielerMitVerein bearbeiten;
 
     @Nullable private SpielerDatensatz ergebnis;
@@ -67,13 +73,17 @@ public final class  SpielerErfassenDialog extends AbstractUnoDialog {
     /** Reihenfolge entspricht Items in der Label-Listbox; Index → ID. */
     private List<LabelDatensatz> alleLabels = List.of();
 
+    /** Mannschaften des eingegebenen Vereins; Index i entspricht Listeneintrag i + 1 (Eintrag 0 = keine). */
+    private List<VereinsmannschaftDatensatz> mannschaftenDesVereins = List.of();
+
     public SpielerErfassenDialog(XComponentContext xContext, SpielerRepository spielerRepo,
-            VereinRepository vereinRepo, LabelRepository labelRepo,
+            VereinRepository vereinRepo, LabelRepository labelRepo, VereinsmannschaftRepository mannschaftRepo,
             @Nullable SpielerMitVerein bearbeiten) {
         super(xContext);
         this.spielerRepo = spielerRepo;
         this.vereinRepo = vereinRepo;
         this.labelRepo = labelRepo;
+        this.mannschaftRepo = mannschaftRepo;
         this.bearbeiten = bearbeiten;
     }
 
@@ -111,6 +121,10 @@ public final class  SpielerErfassenDialog extends AbstractUnoDialog {
                 ? bearbeiten.vereinName() : "";
         controls.comboBox("cbxVerein", vereine, selektierterVerein, FELD_X, y - 2, FELD_W, FELD_H);
         y += 18;
+        controls.fixedText("lblMannschaft", I18n.get("spielerdb.erfassen.mannschaft"), LBL_X, y, LBL_W, LBL_H);
+        controls.dropdownListBox("lstMannschaft", new String[0], FELD_X, y - 2, FELD_W, FELD_H);
+        controls.fixedText("lblMannschaftHinweis", "", FELD_X, y + FELD_H, FELD_W, LABEL_HINT_H);
+        y += 18 + LABEL_HINT_H;
         controls.fixedText("lblLabel", I18n.get("spielerdb.erfassen.label"), LBL_X, y, LBL_W, LBL_H);
         ladeAlleLabels();
         controls.multiSelectListBox("lstLabels",
@@ -134,6 +148,69 @@ public final class  SpielerErfassenDialog extends AbstractUnoDialog {
         controls.button("btnAbbrechen", I18n.get("spielerdb.erfassen.btn.abbrechen"),
                 B - 56, H - 22, 50, 14, (short) PushButtonType.CANCEL_value);
         controls.registriereActionListener("btnOk", this::beimOkKlick);
+
+        aktualisiereMannschaften(bearbeiten == null ? null : bearbeiten.mannschaftName());
+        controls.registriereTextListener("cbxVerein", this::beimVereinGeaendert);
+    }
+
+    /**
+     * Verein geändert: Die Auswahl zeigt die Mannschaften des neuen Vereins. Gibt es die bisher gewählte Mannschaft
+     * dort nicht, fällt die Auswahl auf „keine“ und ein Hinweis erklärt das.
+     */
+    private void beimVereinGeaendert() {
+        UnoControlsHelper c = this.controls;
+        if (c == null) {
+            return;
+        }
+        Optional<VereinsmannschaftDatensatz> bisher = gewaehlteMannschaft(c);
+        boolean behalten = aktualisiereMannschaften(bisher.map(VereinsmannschaftDatensatz::name).orElse(null));
+        c.label("lblMannschaftHinweis",
+                bisher.isPresent() && !behalten ? I18n.get("spielerdb.erfassen.mannschaft.entfaellt") : "");
+    }
+
+    /**
+     * Lädt die Mannschaften des im Feld „Verein“ stehenden Vereins und wählt {@code vorauswahl} aus.
+     *
+     * @return ob {@code vorauswahl} in der neuen Liste vorkommt und ausgewählt ist
+     */
+    private boolean aktualisiereMannschaften(@Nullable String vorauswahl) {
+        UnoControlsHelper c = this.controls;
+        if (c == null) {
+            return false;
+        }
+        mannschaftenDesVereins = ladeMannschaften(c.leseText("cbxVerein").strip());
+        List<String> eintraege = new ArrayList<>(mannschaftenDesVereins.size() + 1);
+        eintraege.add(I18n.get("spielerdb.erfassen.mannschaft.keine"));
+        short auswahl = 0;
+        for (VereinsmannschaftDatensatz m : mannschaftenDesVereins) {
+            if (m.name().equalsIgnoreCase(vorauswahl)) {
+                auswahl = (short) eintraege.size();
+            }
+            eintraege.add(m.name());
+        }
+        c.setzeListItems("lstMannschaft", eintraege.toArray(String[]::new));
+        c.waehleIndex("lstMannschaft", auswahl);
+        return auswahl > 0;
+    }
+
+    private List<VereinsmannschaftDatensatz> ladeMannschaften(String vereinName) {
+        if (vereinName.isEmpty()) {
+            return List.of();
+        }
+        try {
+            Optional<Integer> vereinNr = vereinRepo.findByName(vereinName).map(VereinDatensatz::nr);
+            return vereinNr.isEmpty() ? List.of() : mannschaftRepo.findByVerein(vereinNr.get());
+        } catch (SpielerDbException e) {
+            logger.error("Mannschaften laden fehlgeschlagen", e);
+            return List.of();
+        }
+    }
+
+    private Optional<VereinsmannschaftDatensatz> gewaehlteMannschaft(UnoControlsHelper c) {
+        int idx = c.ausgewaehlterIndex("lstMannschaft") - 1;
+        return idx >= 0 && idx < mannschaftenDesVereins.size()
+                ? Optional.of(mannschaftenDesVereins.get(idx))
+                : Optional.empty();
     }
 
     private String[] ladeVereinsnamen() {
@@ -211,10 +288,14 @@ public final class  SpielerErfassenDialog extends AbstractUnoDialog {
                 return;
             }
 
+            Integer mannschaftNr = gewaehlteMannschaft(c)
+                    .filter(m -> vereinNr != null && m.vereinNr() == vereinNr)
+                    .map(VereinsmannschaftDatensatz::nr)
+                    .orElse(null);
             SpielerDatensatz neu = new SpielerDatensatz(
                     bearbeiten == null ? null : bearbeiten.nr(),
                     vorname, nachname, vereinNr, labelNrs,
-                    lizenz.isEmpty() ? null : lizenz);
+                    lizenz.isEmpty() ? null : lizenz, mannschaftNr);
 
             if (bearbeiten == null) {
                 ergebnis = spielerRepo.insert(neu);
@@ -228,6 +309,9 @@ public final class  SpielerErfassenDialog extends AbstractUnoDialog {
                     vorname, nachname, vereinEing));
         } catch (LizenzDuplikatException e) {
             zeigeFehler(I18n.get("spielerdb.fehler.lizenz_doppelt", lizenz));
+        } catch (MannschaftFremderVereinException e) {
+            logger.warn("Mannschaft passt nicht zum Verein", e);
+            zeigeFehler(I18n.get("spielerdb.fehler.mannschaft_fremder_verein", vereinEing));
         } catch (SpielerDbException e) {
             logger.error("Spieler speichern fehlgeschlagen", e);
             zeigeFehler(I18n.get("spielerdb.fehler.dbinit", e.getMessage()));

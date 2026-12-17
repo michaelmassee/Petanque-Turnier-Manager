@@ -14,8 +14,9 @@ import java.util.Optional;
 import org.jspecify.annotations.Nullable;
 
 /**
- * CRUD für {@link SpielerDatensatz} mit JOIN auf VEREIN für Anzeige
- * ({@link SpielerMitVerein}). Suche als indexfreundlicher Prefix-Match.
+ * CRUD für {@link SpielerDatensatz} mit JOIN auf VEREIN und Vereinsmannschaft für Anzeige
+ * ({@link SpielerMitVerein}). Suche als indexfreundlicher Prefix-Match. Die Mannschafts-Zuordnung wird in derselben
+ * Transaktion wie der Spieler geschrieben.
  */
 public final class SpielerRepository {
 
@@ -27,7 +28,7 @@ public final class SpielerRepository {
 
     private static final String SELECT_JOIN =
             "SELECT s.NR, s.VORNAME, s.NACHNAME, s.VEREIN_NR, s.LIZENZNR, "
-                    + "v.NAME AS VEREIN_NAME, "
+                    + "v.NAME AS VEREIN_NAME, sm.MANNSCHAFT_NR, m.NAME AS MANNSCHAFT_NAME, "
                     + "(SELECT group_concat(l.NR, '" + LABEL_SEP + "') "
                     + "   FROM SPIELER_LABEL sl JOIN LABEL l ON l.NR = sl.LABEL_NR "
                     + "   WHERE sl.SPIELER_NR = s.NR ORDER BY JAVA_LOWER(l.NAME)) AS LABEL_NRS, "
@@ -35,7 +36,9 @@ public final class SpielerRepository {
                     + "   FROM SPIELER_LABEL sl JOIN LABEL l ON l.NR = sl.LABEL_NR "
                     + "   WHERE sl.SPIELER_NR = s.NR ORDER BY JAVA_LOWER(l.NAME)) AS LABEL_NAMES "
                     + "FROM SPIELER s "
-                    + "LEFT JOIN VEREIN v ON s.VEREIN_NR = v.NR ";
+                    + "LEFT JOIN VEREIN v ON s.VEREIN_NR = v.NR "
+                    + "LEFT JOIN SPIELER_MANNSCHAFT sm ON sm.SPIELER_NR = s.NR "
+                    + "LEFT JOIN VEREINSMANNSCHAFT m ON m.NR = sm.MANNSCHAFT_NR ";
 
     private final Connection connection;
 
@@ -114,6 +117,20 @@ public final class SpielerRepository {
             }
         } catch (SQLException e) {
             throw new SpielerDbException("Spieler-Suche fehlgeschlagen: " + praefix, e);
+        }
+    }
+
+    /** Alle Spieler einer Vereinsmannschaft, alphabetisch nach Nachname und Vorname. */
+    public List<SpielerMitVerein> findByMannschaft(int mannschaftNr) throws SpielerDbException {
+        String sql = SELECT_JOIN + "WHERE sm.MANNSCHAFT_NR = ? "
+                + "ORDER BY JAVA_LOWER(s.NACHNAME), JAVA_LOWER(s.VORNAME)";
+        try (PreparedStatement ps = connection.prepareStatement(sql)) {
+            ps.setInt(1, mannschaftNr);
+            try (ResultSet rs = ps.executeQuery()) {
+                return mapList(rs);
+            }
+        } catch (SQLException e) {
+            throw new SpielerDbException("Spieler der Mannschaft laden fehlgeschlagen: nr=" + mannschaftNr, e);
         }
     }
 
@@ -226,11 +243,16 @@ public final class SpielerRepository {
                 }
             }
             schreibeLabelZuweisungen(neueNr, neu.labelNrs());
+            ersetzeMannschaftZuweisung(neueNr, neu.mannschaftNr());
             connection.commit();
             return new SpielerDatensatz(neueNr, vorname, nachname,
-                    neu.vereinNr(), neu.labelNrs(), lizenz);
+                    neu.vereinNr(), neu.labelNrs(), lizenz, neu.mannschaftNr());
         } catch (SQLException e) {
             rollbackLeise();
+            if (SqliteFehler.istMannschaftAusFremdemVerein(e)) {
+                throw new MannschaftFremderVereinException("Mannschaft gehört nicht zum Verein des Spielers: "
+                        + vorname + " " + nachname, e);
+            }
             if (istNameDuplikat(e)) {
                 throw new NameDuplikatException("Spieler mit gleichem Vor-/Nachnamen "
                         + "und Verein existiert bereits: " + vorname + " " + nachname, e);
@@ -240,7 +262,7 @@ public final class SpielerRepository {
             }
             if (istFkVerletzung(e)) {
                 throw new SpielerDbException(
-                        "Verein-/Label-Referenz ungültig: vereinNr=" + neu.vereinNr()
+                        "Verein-/Label-/Mannschaft-Referenz ungültig: vereinNr=" + neu.vereinNr()
                                 + ", labelNrs=" + neu.labelNrs(), e);
             }
             throw new SpielerDbException("Spieler-Insert fehlgeschlagen", e);
@@ -278,9 +300,14 @@ public final class SpielerRepository {
                 }
             }
             ersetzeLabelZuweisungen(nr, datensatz.labelNrs());
+            ersetzeMannschaftZuweisung(nr, datensatz.mannschaftNr());
             connection.commit();
         } catch (SQLException e) {
             rollbackLeise();
+            if (SqliteFehler.istMannschaftAusFremdemVerein(e)) {
+                throw new MannschaftFremderVereinException("Mannschaft gehört nicht zum Verein des Spielers: "
+                        + vorname + " " + nachname, e);
+            }
             if (istNameDuplikat(e)) {
                 throw new NameDuplikatException("Spieler mit gleichem Vor-/Nachnamen "
                         + "und Verein existiert bereits: " + vorname + " " + nachname, e);
@@ -290,7 +317,7 @@ public final class SpielerRepository {
             }
             if (istFkVerletzung(e)) {
                 throw new SpielerDbException(
-                        "Verein-/Label-Referenz ungültig: vereinNr=" + datensatz.vereinNr()
+                        "Verein-/Label-/Mannschaft-Referenz ungültig: vereinNr=" + datensatz.vereinNr()
                                 + ", labelNrs=" + datensatz.labelNrs(), e);
             }
             throw new SpielerDbException("Spieler-Update fehlgeschlagen: nr=" + nr, e);
@@ -330,8 +357,11 @@ public final class SpielerRepository {
         List<Integer> labelNrs = parseIntList(rs.getString("LABEL_NRS"));
         List<String> labelNamen = parseStringList(rs.getString("LABEL_NAMES"));
         String lizenznr = rs.getString("LIZENZNR");
+        int mannschaftNrRaw = rs.getInt("MANNSCHAFT_NR");
+        Integer mannschaftNr = rs.wasNull() ? null : Integer.valueOf(mannschaftNrRaw);
+        String mannschaftName = rs.getString("MANNSCHAFT_NAME");
         return new SpielerMitVerein(nr, vorname, nachname,
-                vereinNr, vereinName, labelNrs, labelNamen, lizenznr);
+                vereinNr, vereinName, labelNrs, labelNamen, lizenznr, mannschaftNr, mannschaftName);
     }
 
     private static List<Integer> parseIntList(@Nullable String konkateniert) {
@@ -377,6 +407,27 @@ public final class SpielerRepository {
             del.executeUpdate();
         }
         schreibeLabelZuweisungen(spielerNr, labelNrs);
+    }
+
+    /**
+     * Ersetzt die Mannschafts-Zuordnung — Aufruf innerhalb einer Transaktion, nach dem Schreiben des Vereins. Eine
+     * Mannschaft aus einem fremden Verein lehnt der Trigger {@code TRG_SM_EIGENER_VEREIN} ab.
+     */
+    private void ersetzeMannschaftZuweisung(int spielerNr, @Nullable Integer mannschaftNr) throws SQLException {
+        try (PreparedStatement del = connection.prepareStatement(
+                "DELETE FROM SPIELER_MANNSCHAFT WHERE SPIELER_NR = ?")) {
+            del.setInt(1, spielerNr);
+            del.executeUpdate();
+        }
+        if (mannschaftNr == null) {
+            return;
+        }
+        try (PreparedStatement ins = connection.prepareStatement(
+                "INSERT INTO SPIELER_MANNSCHAFT (SPIELER_NR, MANNSCHAFT_NR) VALUES (?, ?)")) {
+            ins.setInt(1, spielerNr);
+            ins.setInt(2, mannschaftNr);
+            ins.executeUpdate();
+        }
     }
 
     private void rollbackLeise() {
@@ -470,6 +521,14 @@ public final class SpielerRepository {
     public static final class NameDuplikatException extends SpielerDbException {
         private static final long serialVersionUID = 1L;
         public NameDuplikatException(String message, Throwable cause) {
+            super(message, cause);
+        }
+    }
+
+    /** Die gewählte Vereinsmannschaft gehört nicht zum Verein des Spielers. */
+    public static final class MannschaftFremderVereinException extends SpielerDbException {
+        private static final long serialVersionUID = 1L;
+        public MannschaftFremderVereinException(String message, Throwable cause) {
             super(message, cause);
         }
     }

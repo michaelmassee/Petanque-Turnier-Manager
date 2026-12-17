@@ -49,7 +49,7 @@ export function App() {
       <footer className="footer">
         <span>
           {stats && !stats.error
-            ? `${stats.spielerCount} Spieler · ${stats.vereineCount} Vereine · ${stats.labelsCount} Labels`
+            ? `${stats.spielerCount} Spieler · ${stats.vereineCount} Vereine · ${stats.mannschaftenCount} Mannschaften · ${stats.labelsCount} Labels`
             : 'Statistiken werden geladen…'}
         </span>
         <span className="db-path">

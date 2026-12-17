@@ -71,6 +71,27 @@ Namensvergleich überall ohne Randleerzeichen und ohne Groß-/Kleinschreibung. D
 Stammspieler-Blatt brechen ab. Leere Mannschaft oder „Gast“ = Gastbouler. Jeder nicht leere Eintrag in
 „Anwesend“ zählt.
 
+## Übernahme aus der Spieler-DB
+
+Spieler-DB: Tabelle `VEREINSMANNSCHAFT` (je Verein, Name eindeutig ohne Groß/Klein) und `SPIELER_MANNSCHAFT`
+(Spieler-Nr als Primärschlüssel → höchstens eine Mannschaft). Trigger `TRG_SM_EIGENER_VEREIN` lehnt eine
+Mannschaft aus einem fremden Verein ab, `TRG_SM_VEREINSWECHSEL` löst die Zuordnung bei einem Vereinswechsel –
+gilt für jeden Schreibpfad (Dialog, Import). Pflege: `VereinsmannschaftVerwaltenDialog`, Auswahl im
+`SpielerErfassenDialog`, Filter im `SpielerSucheDialog`. JSON-Export/-Import und Backup enthalten die
+Mannschaften (gehören zu `ExportEntity.VEREINE`, ältere JSON ohne Sektion bleiben lesbar); CSV/Calc nicht.
+
+Einstieg: Toolbar-Button `ptm:spielerdb_in_meldeliste` im TRAINING-Dokument → `SpielerDbDispatcher`
+öffnet den `SpielerSucheDialog` mit `TrainingStammspielerZiel` (`SpielerUebernahmeZiel` +
+`MannschaftsUebernahmeZiel`). Der Dialog merkt nur vor; nach dem Schließen trägt
+`TrainingSpielerDbUebernahme` (SheetRunner, legt fehlende Blätter an) alles in einem Rutsch ein. Regeln
+(`TrainingDbUebernahmePlan`, UNO-frei):
+
+- „Ganze Mannschaft übernehmen“ legt die Mannschaft im Blatt „Mannschaften“ an, falls sie fehlt.
+- Einzeln übernommen: DB-Mannschaft steht im Blatt → dorthin, sonst Gast (auch Spieler fremder Vereine
+  oder ohne Mannschaft).
+- Vorhandener Name: nur Mannschaft nachziehen (Formation leeren, Anwesend bleibt), nie zum Gast
+  herabstufen. Nicht übernommene Zeilen bleiben unverändert, idempotent. Kein Rückschreiben in die DB.
+
 ## Auslosungsregeln (`TrainingsAuslosung`)
 
 1. **Feste Formationen**: gleicher Eintrag in „Formation“ **innerhalb einer Mannschaft** (jeder Spielführer
@@ -97,4 +118,4 @@ Zufall über `RandomSource` (Seed im Test).
 
 Online-Zugang der Spielführer (PTM-Online, Freigabe, API-Abruf), Webserver-Anzeige, Bahnen/Lieblingsbahn,
 Spieler nach der Auslosung verschieben, VIP-Spiele, Gegner selbst wählen, Schalter „frei gemischt“,
-zweite Runde, „Neuer Trainingstag“, Import aus der Spieler-DB, Blattschutz, Datengültigkeit.
+zweite Runde, „Neuer Trainingstag“, Blattschutz, Datengültigkeit.

@@ -5,6 +5,7 @@ import java.util.List;
 import de.petanqueturniermanager.spielerdb.LabelDatensatz;
 import de.petanqueturniermanager.spielerdb.SpielerMitVerein;
 import de.petanqueturniermanager.spielerdb.VereinDatensatz;
+import de.petanqueturniermanager.spielerdb.VereinsmannschaftDatensatz;
 
 /**
  * In-Memory-Repräsentation aller Daten, die ein konkreter Export schreibt.
@@ -19,12 +20,14 @@ public record SpielerDbExportData(
         List<SpielerMitVerein> spieler,
         List<VereinDatensatz> vereine,
         List<LabelDatensatz> labels,
-        List<SpielerLabelZuordnung> spielerLabels) {
+        List<SpielerLabelZuordnung> spielerLabels,
+        List<VereinsmannschaftDatensatz> mannschaften) {
 
     public SpielerDbExportData {
         spieler = List.copyOf(spieler);
         vereine = List.copyOf(vereine);
         labels = List.copyOf(labels);
         spielerLabels = List.copyOf(spielerLabels);
+        mannschaften = List.copyOf(mannschaften);
     }
 }

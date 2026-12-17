@@ -191,7 +191,7 @@ public final class LabelVerwaltenDialog extends AbstractUnoDialog {
 
     private Optional<String> neuerNameDialog(@Nullable String vorbelegt) {
         try {
-            LabelNameEingabeDialog d = new LabelNameEingabeDialog(xContext, vorbelegt);
+            NameEingabeDialog d = new NameEingabeDialog(xContext, NameEingabeDialog.Texte.LABEL, vorbelegt);
             return d.zeigen().map(String::strip).filter(s -> !s.isEmpty());
         } catch (com.sun.star.uno.Exception e) {
             logger.error("Label-Name-Dialog fehlgeschlagen", e);

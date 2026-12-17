@@ -14,6 +14,8 @@ import de.petanqueturniermanager.spielerdb.SpielerMitVerein;
 import de.petanqueturniermanager.spielerdb.SpielerRepository;
 import de.petanqueturniermanager.spielerdb.VereinDatensatz;
 import de.petanqueturniermanager.spielerdb.VereinRepository;
+import de.petanqueturniermanager.spielerdb.VereinsmannschaftDatensatz;
+import de.petanqueturniermanager.spielerdb.VereinsmannschaftRepository;
 
 /**
  * Lädt einmalig alle für einen Export benötigten Daten aus den Repositories
@@ -21,18 +23,21 @@ import de.petanqueturniermanager.spielerdb.VereinRepository;
  * sobald sowohl Spieler als auch Labels exportiert werden sollen — die
  * Junction wird dabei aus den ohnehin in {@link SpielerMitVerein} hinterlegten
  * {@code labelNrs}-Listen rekonstruiert, ein zusätzlicher DB-Zugriff entfällt.
+ * Vereinsmannschaften werden mit den Vereinen geladen.
  */
 public final class SpielerDbExportLoader {
 
     private final SpielerRepository spielerRepo;
     private final VereinRepository vereinRepo;
     private final LabelRepository labelRepo;
+    private final VereinsmannschaftRepository mannschaftRepo;
 
     public SpielerDbExportLoader(SpielerRepository spielerRepo, VereinRepository vereinRepo,
-            LabelRepository labelRepo) {
+            LabelRepository labelRepo, VereinsmannschaftRepository mannschaftRepo) {
         this.spielerRepo = spielerRepo;
         this.vereinRepo = vereinRepo;
         this.labelRepo = labelRepo;
+        this.mannschaftRepo = mannschaftRepo;
     }
 
     /**
@@ -51,12 +56,13 @@ public final class SpielerDbExportLoader {
         List<SpielerMitVerein> spieler = ladeSpieler ? spielerRepo.findAll() : List.of();
         List<VereinDatensatz> vereine = ladeVereine ? vereinRepo.findAll() : List.of();
         List<LabelDatensatz> labels = ladeLabels ? labelRepo.findAll() : List.of();
+        List<VereinsmannschaftDatensatz> mannschaften = ladeVereine ? mannschaftRepo.findAll() : List.of();
         List<SpielerLabelZuordnung> junction = ladeJunction
                 ? extrahiereJunction(spieler)
                 : List.of();
 
         ExportMeta meta = new ExportMeta(ExportMeta.AKTUELLE_VERSION, Instant.now(), appVersion);
-        return new SpielerDbExportData(meta, spieler, vereine, labels, junction);
+        return new SpielerDbExportData(meta, spieler, vereine, labels, junction, mannschaften);
     }
 
     private static List<SpielerLabelZuordnung> extrahiereJunction(List<SpielerMitVerein> spieler) {

@@ -37,6 +37,13 @@ public final class TrainingBefehle {
 		new TrainingStammspielerAnlegen(ws).testKeinAnderesTurnierVorhanden().start();
 	}
 
+	/** Trägt die im Spieler-DB-Dialog vorgemerkten Spieler in die Stammspieler ein. */
+	public static void spielerDbUebernehmen(WorkingSpreadsheet ws, List<TrainingDbEintrag> eintraege)
+			throws GenerateException {
+		new TrainingSpielerDbUebernahme(ws, eintraege).testTurnierSystem(TurnierSystem.TRAINING).backUpDocument()
+				.start();
+	}
+
 	public static void auslosen(WorkingSpreadsheet ws) throws GenerateException {
 		new TrainingAuslosen(ws).testTurnierSystem(TurnierSystem.TRAINING).backUpDocument().start();
 	}

@@ -10,7 +10,6 @@ import java.util.Set;
 
 import com.sun.star.sheet.XSpreadsheet;
 
-import de.petanqueturniermanager.basesheet.meldeliste.Formation;
 import de.petanqueturniermanager.helper.i18n.I18n;
 
 /**
@@ -20,35 +19,20 @@ import de.petanqueturniermanager.helper.i18n.I18n;
  *
  * <p>Eine konkrete Implementierung (Schritt 3 der Spieler-DB-Integration) kennt
  * das Turniersystem und liefert hier die nötigen Werte; der Dialog selbst bleibt
- * frei von Sheet-/UNO-Abhängigkeiten oberhalb dieser Schnittstelle.
+ * frei von Sheet-/UNO-Abhängigkeiten oberhalb dieser Schnittstelle. Was der Dialog
+ * selbst braucht, steht in {@link SpielerUebernahmeZiel}; hier kommt hinzu, was der
+ * Abgleich mit PTM-Online an der Meldeliste ändert.
  */
-public interface MeldelisteZiel extends AbgleichQuelle {
-
-    /** Formation der Meldeliste (TETE/DOUBLETTE/TRIPLETTE/MELEE). */
-    Formation getFormation();
-
-    /** Aktuell in der Meldeliste eingetragene Spielernamen (case-insensitiv getrimmt). */
-    List<String> getVorhandeneSpielernamen();
+public interface MeldelisteZiel extends SpielerUebernahmeZiel {
 
     /** Aktuelle Team-Zahlen der Ziel-Meldeliste für den Übernahme-Dialog. */
     MeldelisteStatus getMeldelisteStatus();
 
-    /**
-     * Sucht einen Namen (case-insensitiv getrimmt) in der bestehenden Meldeliste.
-     *
-     * @return 1-basierte Spieler-Nr-Zeile oder {@code -1} wenn nicht vorhanden.
-     */
-    int findeZeileMitName(String spielerName);
-
-    /**
-     * Schreibt einen Block (1, 2 oder 3 Spieler — passend zu {@link #getFormation()})
-     * in die nächste freie Meldeliste-Zeile. Falls die Vereinsspalte für das System
-     * aktiv ist, wird der Vereinsname in derselben Zeile gesetzt.
-     *
-     * @return Anzahl tatsächlich geschriebener Zeilen.
-     * @throws MeldelisteSchreibException bei Sheet-Fehlern oder voller Liste.
-     */
-    int schreibeBlock(List<SpielerMitVerein> spieler) throws MeldelisteSchreibException;
+    @Override
+    default String getStatusText() {
+        MeldelisteStatus status = getMeldelisteStatus();
+        return I18n.get("spielerdb.suche.meldeliste_status", status.angemeldet(), status.checkin(), status.gesamt());
+    }
 
     /**
      * Schreibt einen Block und liefert die konkrete, 1-basierte Sheet-Zeile. Der Rückgabewert ist

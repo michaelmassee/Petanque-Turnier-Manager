@@ -20,18 +20,36 @@ import de.petanqueturniermanager.helper.i18n.I18n;
 import de.petanqueturniermanager.konfigdialog.AbstractUnoDialog;
 
 /**
- * Schmaler Eingabe-Dialog für einen einzelnen Vereinsnamen.
+ * Schmaler Eingabe-Dialog für einen einzelnen Namen (Verein, Label, Vereinsmannschaft).
  * Wird sowohl beim Anlegen als auch beim Umbenennen verwendet.
  */
-final class VereinNameEingabeDialog extends AbstractUnoDialog {
+final class NameEingabeDialog extends AbstractUnoDialog {
 
+    /**
+     * I18n-Schlüssel der Texte einer Stammdaten-Art.
+     *
+     * @param titelNeu        Titel beim Anlegen
+     * @param titelBearbeiten Titel beim Umbenennen
+     * @param feld            Beschriftung des Eingabefelds
+     */
+    record Texte(String titelNeu, String titelBearbeiten, String feld) {
+        static final Texte VEREIN = new Texte("spielerdb.verein.titel.neu", "spielerdb.verein.titel.bearbeiten",
+                "spielerdb.verein.name");
+        static final Texte LABEL = new Texte("spielerdb.label.titel.neu", "spielerdb.label.titel.bearbeiten",
+                "spielerdb.label.name");
+        static final Texte MANNSCHAFT = new Texte("spielerdb.mannschaft.titel.neu",
+                "spielerdb.mannschaft.titel.bearbeiten", "spielerdb.mannschaft.name");
+    }
+
+    private final Texte texte;
     @Nullable private final String vorbelegt;
     @Nullable private String ergebnis;
     @Nullable private UnoControlsHelper controls;
     @Nullable private XDialog xDialog;
 
-    VereinNameEingabeDialog(XComponentContext xContext, @Nullable String vorbelegt) {
+    NameEingabeDialog(XComponentContext xContext, Texte texte, @Nullable String vorbelegt) {
         super(xContext);
+        this.texte = texte;
         this.vorbelegt = vorbelegt;
     }
 
@@ -41,8 +59,7 @@ final class VereinNameEingabeDialog extends AbstractUnoDialog {
     }
 
     @Override protected String getTitel() {
-        return I18n.get(vorbelegt == null
-                ? "spielerdb.verein.titel.neu" : "spielerdb.verein.titel.bearbeiten");
+        return I18n.get(vorbelegt == null ? texte.titelNeu() : texte.titelBearbeiten());
     }
     @Override protected int getBreite() { return 220; }
     @Override protected int getHoehe() { return 70; }
@@ -56,7 +73,7 @@ final class VereinNameEingabeDialog extends AbstractUnoDialog {
         XControlContainer xcc = Lo.qi(XControlContainer.class, xDialog);
         this.controls = new UnoControlsHelper(xMSF, cont, xcc);
 
-        controls.fixedText("lblName", I18n.get("spielerdb.verein.name"), 8, 10, 60, 10);
+        controls.fixedText("lblName", I18n.get(texte.feld()), 8, 10, 60, 10);
         controls.edit("txtName", vorbelegt == null ? "" : vorbelegt, 75, 8, 135, 12);
 
         controls.button("btnOk", I18n.get("spielerdb.erfassen.btn.ok"),
