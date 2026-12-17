@@ -50,6 +50,33 @@ class BahnVerteilerTest {
 		assertThat(vergabe.bahnen()).containsExactly(1, 3, 5, 6, 8, 10);
 	}
 
+	/** Rückfrage aus Issue #46: 3 Partien auf Bahn 1–10, Bahn 3 gesperrt. */
+	@Test
+	void dreiPartienAufZehnBahnen_bahnDreiGesperrt_ergibtEinsFuenfZehn() {
+		var vergabe = BahnVerteiler.aufsteigend(BahnVorrat.von(10, "3"), 3);
+
+		assertThat(vergabe.bahnen()).containsExactly(1, 5, 10);
+	}
+
+	/** Rückfrage aus Issue #46: Erst eine gesperrte Bahn 1 verschiebt die erste Partie auf Bahn 2. */
+	@Test
+	void dreiPartienAufZehnBahnen_bahnEinsGesperrt_ergibtZweiFuenfZehn() {
+		var vergabe = BahnVerteiler.aufsteigend(BahnVorrat.von(10, "1"), 3);
+
+		assertThat(vergabe.bahnen()).containsExactly(2, 5, 10);
+	}
+
+	/** Rückfrage aus Issue #46: Im Zufallsmodus nutzt jede Runde dieselben Bahnen, nur anders verteilt. */
+	@Test
+	void zufaellig_dreiPartienAufZehnBahnen_jedeRundeDieselbenBahnen() {
+		RandomSource.setSeed(42L);
+		var vorrat = BahnVorrat.von(10, "3");
+
+		for (int runde = 1; runde <= 3; runde++) {
+			assertThat(BahnVerteiler.zufaellig(vorrat, 3).bahnen()).containsExactlyInAnyOrder(1, 5, 10);
+		}
+	}
+
 	@Test
 	void spreizung_umgehtGesperrteBahnen() {
 		var vergabe = BahnVerteiler.aufsteigend(BahnVorrat.von(10, "3, 8"), 6);
