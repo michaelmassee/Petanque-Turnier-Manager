@@ -143,11 +143,6 @@ public final class DatengueltigkeitHelper {
 				ValidationAlertStyle.STOP, true, meldungen));
 	}
 
-	private static void setzeListe(ISheet sheet, RangePosition range, String eintraege, Meldungen meldungen)
-			throws GenerateException {
-		setzeListe(sheet.getXSpreadSheet(), range, eintraege, meldungen);
-	}
-
 	private static void setzeListe(XSpreadsheet sheet, RangePosition range, String eintraege, Meldungen meldungen)
 			throws GenerateException {
 		// Eine Listen-Gültigkeit erwartet eine Calc-Formel, die eine Liste/Matrix liefert. "1;2" bzw.
