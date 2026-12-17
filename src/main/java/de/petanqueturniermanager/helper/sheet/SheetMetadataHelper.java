@@ -60,8 +60,7 @@ public class SheetMetadataHelper {
 
     // ── Konstanten: Training ──────────────────────────────────────────────────
 
-    public static final String SCHLUESSEL_TRAINING_MANNSCHAFTEN = "__PTM_TRAINING_MANNSCHAFTEN__";
-    public static final String SCHLUESSEL_TRAINING_STAMMSPIELER = "__PTM_TRAINING_STAMMSPIELER__";
+    public static final String SCHLUESSEL_TRAINING_TEILNEHMER = "__PTM_TRAINING_TEILNEHMER__";
     public static final String SCHLUESSEL_TRAINING_AUSLOSUNG = "__PTM_TRAINING_AUSLOSUNG__";
 
     // ── Konstanten: bereits vorhanden ────────────────────────────────────────

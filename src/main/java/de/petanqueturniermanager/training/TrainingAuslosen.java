@@ -39,8 +39,9 @@ import de.petanqueturniermanager.helper.sheet.rangedata.RangeData;
 import de.petanqueturniermanager.helper.sheet.rangedata.RowData;
 
 /**
- * Menü „Auslosen“: lost die Anwesenden des Blatts „Stammspieler“ aus und schreibt das Blatt
- * „Training Auslosung“. Eine vorhandene Auslosung wird nach Rückfrage überschrieben.
+ * Menü „Auslosen“: lost die Anwesenden des Blatts „Teilnehmer“ aus und schreibt das Blatt
+ * „Training Auslosung“. Eine vorhandene Auslosung wird nach Rückfrage überschrieben. Ein anwesender Spieler ohne
+ * Spieler-Nr (nicht aus der Spieler-DB) bricht mit Angabe der Zeile ab.
  */
 public class TrainingAuslosen extends AbstractTrainingSheetRunner {
 
@@ -69,11 +70,11 @@ public class TrainingAuslosen extends AbstractTrainingSheetRunner {
 	}
 
 	@Override
-	protected void doRun() throws GenerateException {
-		List<TrainingStammspieler> stammspieler = abgleichen().stammspieler();
-		TrainingStammspielerBlatt.pruefeDoppelteNamen(stammspielerBlatt(), dokument());
-		List<TrainingTeilnehmer> anwesende = stammspieler.stream().filter(TrainingStammspieler::anwesend)
-				.map(TrainingStammspieler::alsTeilnehmer).toList();
+	protected void fuehreAus() throws GenerateException {
+		List<TrainingTeilnehmerZeile> teilnehmer = TrainingTeilnehmerBlatt.lese(teilnehmerBlatt(), dokument());
+		pruefeHerkunftAusDb(teilnehmer);
+		List<TrainingTeilnehmer> anwesende = teilnehmer.stream().filter(TrainingTeilnehmerZeile::anwesend)
+				.map(TrainingTeilnehmerZeile::alsTeilnehmer).toList();
 		TrainingAuslosungErgebnis ergebnis = auslosen(anwesende);
 
 		processBoxinfo("processbox.erstelle.sheet", SheetNamen.trainingAuslosung());
@@ -86,6 +87,20 @@ public class TrainingAuslosen extends AbstractTrainingSheetRunner {
 		schreibeKopfbereich(ergebnis);
 		schreibeSpiele(ergebnis.spiele());
 		formatiereSeite();
+	}
+
+	/**
+	 * Spieler kommen nur aus der Spieler-DB. Die Zeilen werden lückenlos gelesen, der Index entspricht also der
+	 * Datenzeile.
+	 */
+	private static void pruefeHerkunftAusDb(List<TrainingTeilnehmerZeile> teilnehmer) throws GenerateException {
+		for (int index = 0; index < teilnehmer.size(); index++) {
+			TrainingTeilnehmerZeile zeile = teilnehmer.get(index);
+			if (zeile.anwesend() && !zeile.hatSpielerNr()) {
+				throw new GenerateException(I18n.get("training.fehler.nicht.aus.db", zeile.name(),
+						SheetNamen.trainingTeilnehmer(), TrainingTeilnehmerBlatt.zeileFuerMeldung(index)), true);
+			}
+		}
 	}
 
 	private static TrainingAuslosungErgebnis auslosen(List<TrainingTeilnehmer> anwesende) throws GenerateException {

@@ -19,14 +19,14 @@
 				<node oor:name="Submenu">
 					<node oor:name="A1" oor:op="replace">
 						<prop oor:name="Title">
-							<value xml:lang="de">Stammspieler anlegen</value>
-							<value xml:lang="en">Create regular players</value>
-							<value xml:lang="es">Crear jugadores habituales</value>
-							<value xml:lang="fr">Créer les joueurs habituels</value>
-							<value xml:lang="nl">Vaste spelers aanmaken</value>
+							<value xml:lang="de">Trainingstag vorbereiten</value>
+							<value xml:lang="en">Prepare training day</value>
+							<value xml:lang="es">Preparar día de entrenamiento</value>
+							<value xml:lang="fr">Préparer la séance d’entraînement</value>
+							<value xml:lang="nl">Trainingsdag voorbereiden</value>
 						</prop>
 						<prop oor:name="URL">
-							<value>ptm:training_stammspieler</value>
+							<value>ptm:training_vorbereiten</value>
 						</prop>
 						<prop oor:name="Target" oor:type="xs:string">
 							<value>_self</value>

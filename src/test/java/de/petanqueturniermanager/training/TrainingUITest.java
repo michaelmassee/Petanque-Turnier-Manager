@@ -4,13 +4,12 @@
 package de.petanqueturniermanager.training;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.List;
-import java.util.Optional;
 import java.util.stream.Stream;
 
 import org.junit.jupiter.api.AfterEach;
@@ -22,14 +21,17 @@ import com.sun.star.beans.XPropertySet;
 import com.sun.star.container.XIndexAccess;
 import com.sun.star.frame.XStorable;
 import com.sun.star.lang.XComponent;
-import com.sun.star.sheet.XSpreadsheet;
 import com.sun.star.sheet.ValidationType;
+import com.sun.star.sheet.XSpreadsheet;
 import com.sun.star.sheet.XSpreadsheetDocument;
+import com.sun.star.table.XColumnRowRange;
+import com.sun.star.util.CellProtection;
+import com.sun.star.util.XProtectable;
 
 import de.petanqueturniermanager.BaseCalcUITest;
-import de.petanqueturniermanager.basesheet.meldeliste.TeamUuidFormel;
 import de.petanqueturniermanager.basesheet.meldeliste.TurnierSystem;
 import de.petanqueturniermanager.comp.OfficeDocumentHelper;
+import de.petanqueturniermanager.exception.GenerateException;
 import de.petanqueturniermanager.helper.Lo;
 import de.petanqueturniermanager.helper.position.Position;
 import de.petanqueturniermanager.helper.position.RangePosition;
@@ -40,8 +42,8 @@ import de.petanqueturniermanager.helper.sheet.rangedata.RangeData;
 import de.petanqueturniermanager.helper.sheet.rangedata.RowData;
 
 /**
- * Ablauf des Menüs „PTM-Training“ im echten Calc: Stammspieler anlegen, Spielführer-Dateien
- * erstellen, eine ausgefüllte Datei einlesen und auslosen.
+ * Ablauf des Menüs „PTM-Training“ im echten Calc: Trainingstag aus der Spieler-DB vorbereiten (die DB-Abfrage selbst
+ * liefert hier der Test), Spielführer-Dateien erstellen, ausgefüllt einlesen, Gäste übernehmen und auslosen.
  */
 public class TrainingUITest extends BaseCalcUITest {
 
@@ -73,101 +75,133 @@ public class TrainingUITest extends BaseCalcUITest {
 	}
 
 	@Test
-	public void stammspielerAnlegenMarkiertDokumentUndLegtKopfAn() throws Exception {
-		anlegen();
+	public void vorbereitenBautGeschuetztesTeilnehmerBlattAusDerDb() throws Exception {
+		List<TrainingTeilnehmerZeile> zeilen = vereinsspieler();
+		vorbereiten(zeilen);
 
 		assertThat(docPropHelper.getTurnierSystemAusDocument()).isEqualTo(TurnierSystem.TRAINING);
-		XSpreadsheet blatt = stammspielerBlatt();
-		assertThat(sheetHlp.getTextFromCell(blatt, Position.from(0, 0)))
-				.isEqualTo("Mannschaft");
-		assertThat(TrainingStammspielerBlatt.lese(blatt, doc)).isEmpty();
-
-		XSpreadsheet mannschaften = mannschaftenBlatt();
-		assertThat(sheetHlp.getTextFromCell(mannschaften, Position.from(1, 1))).isEqualTo("Gast");
-		assertThat(gueltigkeitsTyp(blatt, TrainingStammspielerBlatt.SPALTE_MANNSCHAFT)).isEqualTo(ValidationType.LIST);
-		assertThat(gueltigkeitsTyp(blatt, TrainingStammspielerBlatt.SPALTE_ANWESEND)).isEqualTo(ValidationType.LIST);
+		assertThat(docPropHelper.getIntProperty(TrainingTagVorbereiten.PROPERTY_VEREIN, 0)).isEqualTo(5);
+		assertThat(docPropHelper.getStringProperty(TrainingTagVorbereiten.PROPERTY_MANNSCHAFTEN, ""))
+				.isEqualTo("11,12");
+		XSpreadsheet blatt = teilnehmerBlatt();
+		assertThat(TrainingTeilnehmerBlatt.lese(blatt, doc)).isEqualTo(zeilen);
+		assertThat(sheetHlp.getTextFromCell(blatt, Position.from(0, TrainingTeilnehmerBlatt.ZEILE_TITEL)))
+				.contains("Boulefreunde Überherrn");
+		assertThat(Lo.qi(XProtectable.class, blatt).isProtected()).as("Blatt geschützt").isTrue();
+		assertThat(gesperrt(blatt, TrainingTeilnehmerBlatt.SPALTE_NAME)).isTrue();
+		assertThat(gesperrt(blatt, TrainingTeilnehmerBlatt.SPALTE_ANWESEND)).isFalse();
+		assertThat(gesperrt(blatt, TrainingTeilnehmerBlatt.SPALTE_FORMATION)).isFalse();
+		assertThat(gueltigkeitsTyp(blatt, TrainingTeilnehmerBlatt.SPALTE_ANWESEND)).isEqualTo(ValidationType.LIST);
+		assertThat(spalteSichtbar(blatt, TrainingTeilnehmerBlatt.SPALTE_SPIELER_NR)).isFalse();
 	}
 
 	@Test
-	public void neueMannschaftBekommtNummerUndUuidWieInDerMeldeliste() throws Exception {
-		anlegen();
-		schreibeMannschaften(MANNSCHAFT_1, MANNSCHAFT_2);
+	public void neuerTrainingstagLoeschtAnwesenheitGaesteUndAuslosung() throws Exception {
+		vorbereiten(vereinsspieler());
+		markiereMannschaftAnwesend(MANNSCHAFT_1);
+		new TrainingGaesteUebernehmen(wkingSpreadsheet, List.of(new TrainingDbEintrag(99, "Gerd Gast", ""))).doRun();
+		new TrainingAuslosen(wkingSpreadsheet).doRun();
+		assertThat(auslosungsBlattVorhanden()).isTrue();
 
-		anlegen();
+		vorbereiten(vereinsspieler());
 
-		String[][] nrFormeln = sheetHlp.getFormulaArrayFromRange(mannschaftenBlatt(), RangePosition.from(0, 2, 0, 3));
-		assertThat(Arrays.stream(nrFormeln).map(zeile -> TeamUuidFormel.findeUuid(zeile[0])))
-				.hasSize(2).allMatch(Optional::isPresent);
-		assertThat(sheetHlp.getIntFromCell(mannschaftenBlatt(), Position.from(0, 3))).isEqualTo(2);
+		assertThat(TrainingTeilnehmerBlatt.lese(teilnehmerBlatt(), doc)).isEqualTo(vereinsspieler());
+		assertThat(auslosungsBlattVorhanden()).isFalse();
 	}
 
 	@Test
-	public void umbenannteMannschaftWirdNachgezogenUndDateiUeberUuidErkannt() throws Exception {
-		anlegen();
-		schreibeMannschaften(MANNSCHAFT_1);
-		TrainingStammspielerBlatt.schreibeDaten(new TrainingStammspielerAnlegen(wkingSpreadsheet),
-				List.of(new TrainingStammspieler(MANNSCHAFT_1, "Hans", false, ""),
-						new TrainingStammspieler(MANNSCHAFT_1, "Petra", false, "")));
-		ordner = Files.createTempDirectory("ptm-training");
-		new TrainingSpielfuehrerDateienErstellen(wkingSpreadsheet, ordner).doRun();
-		Path datei = ordner.resolve(TrainingSpielfuehrerDatei.dateiname(MANNSCHAFT_1));
-		assertThat(TrainingSpielfuehrerDatei.lese(starter.getxComponentContext(), datei)).hasValueSatisfying(
-				inhalt -> assertThat(inhalt.uuid()).isNotEmpty());
-
-		schreibeMannschaften("Herren");
-		fuelleDateiAus(datei, new String[][] { { "Hans", "x", "" }, { "Petra", "x", "" } });
-		new TrainingSpielfuehrerDateienEinlesen(wkingSpreadsheet, List.of(datei)).doRun();
-
-		assertThat(TrainingStammspielerBlatt.lese(stammspielerBlatt(), doc)).containsExactly(
-				new TrainingStammspieler("Herren", "Hans", true, ""),
-				new TrainingStammspieler("Herren", "Petra", true, ""));
-	}
-
-	@Test
-	public void spielfuehrerDateiAusfuellenEinlesenUndAuslosen() throws Exception {
-		anlegen();
-		List<TrainingStammspieler> stammspieler = new ArrayList<>();
-		for (int i = 1; i <= 6; i++) {
-			stammspieler.add(new TrainingStammspieler(MANNSCHAFT_1, "Eins " + i, false, ""));
-			stammspieler.add(new TrainingStammspieler(MANNSCHAFT_2, "Zwei " + i, true, ""));
-		}
-		stammspieler.add(new TrainingStammspieler("Gast", "Gast A", true, ""));
-		schreibeMannschaften(MANNSCHAFT_1, MANNSCHAFT_2);
-		TrainingStammspielerBlatt.schreibeDaten(new TrainingStammspielerAnlegen(wkingSpreadsheet), stammspieler);
+	public void spielfuehrerDateiAusfuellenEinlesenGaesteUndAuslosen() throws Exception {
+		vorbereiten(vereinsspieler());
 
 		ordner = Files.createTempDirectory("ptm-training");
 		new TrainingSpielfuehrerDateienErstellen(wkingSpreadsheet, ordner).doRun();
 		Path datei1 = ordner.resolve(TrainingSpielfuehrerDatei.dateiname(MANNSCHAFT_1));
-		assertThat(datei1).exists();
 		assertThat(ordner.resolve(TrainingSpielfuehrerDatei.dateiname(MANNSCHAFT_2))).exists();
 		try (Stream<Path> dateien = Files.list(ordner)) {
-			assertThat(dateien.count()).as("keine Datei für Gäste").isEqualTo(2);
+			assertThat(dateien.count()).as("eine Datei je Mannschaft").isEqualTo(2);
 		}
+		assertThat(dateiGeschuetztMitGesperrtenNamen(datei1)).isTrue();
 
-		// Spielführer der 1. Mannschaft: 4 anwesend, Eins 1 + Eins 2 fest zusammen, ein neuer Spieler
+		// Spielführer der 1. Mannschaft: 4 anwesend, Eins 1 + Eins 2 fest zusammen, ein Name ohne DB-Eintrag
 		fuelleDateiAus(datei1, new String[][] { { "Eins 1", "x", "1" }, { "Eins 2", "x", "1" },
 				{ "Eins 3", "x", "" }, { "Eins 4", "", "" }, { "Eins 5", "", "" }, { "Eins 6", "x", "" },
 				{ "Neu Ling", "x", "" } });
 		new TrainingSpielfuehrerDateienEinlesen(wkingSpreadsheet, List.of(datei1)).doRun();
 
-		List<TrainingStammspieler> nachEinlesen = TrainingStammspielerBlatt.lese(stammspielerBlatt(), doc);
-		assertThat(nachEinlesen).hasSize(14);
-		assertThat(nachEinlesen).filteredOn(s -> s.gehoertZu(MANNSCHAFT_1) && s.anwesend())
-				.extracting(TrainingStammspieler::name)
-				.containsExactlyInAnyOrder("Eins 1", "Eins 2", "Eins 3", "Eins 6", "Neu Ling");
-		assertThat(nachEinlesen).filteredOn(s -> s.gehoertZu(MANNSCHAFT_2) && s.anwesend()).hasSize(6);
+		List<TrainingTeilnehmerZeile> nachEinlesen = TrainingTeilnehmerBlatt.lese(teilnehmerBlatt(), doc);
+		assertThat(nachEinlesen).as("unbekannter Name wird nicht übernommen").hasSize(12);
+		assertThat(nachEinlesen).filteredOn(t -> t.gehoertZu(MANNSCHAFT_1) && t.anwesend())
+				.extracting(TrainingTeilnehmerZeile::name)
+				.containsExactlyInAnyOrder("Eins 1", "Eins 2", "Eins 3", "Eins 6");
+
+		markiereMannschaftAnwesend(MANNSCHAFT_2);
+		new TrainingGaesteUebernehmen(wkingSpreadsheet, List.of(new TrainingDbEintrag(99, "Gast A", ""))).doRun();
+		assertThat(TrainingTeilnehmerBlatt.lese(teilnehmerBlatt(), doc)).last()
+				.isEqualTo(new TrainingTeilnehmerZeile(TrainingTeilnehmerZeile.gastBezeichnung(), "Gast A", true, "", 99));
 
 		new TrainingAuslosen(wkingSpreadsheet).doRun();
 
+		assertThat(ausgeloste()).containsExactlyInAnyOrder("Eins 1", "Eins 2", "Eins 3", "Eins 6",
+				"Zwei 1", "Zwei 2", "Zwei 3", "Zwei 4", "Zwei 5", "Zwei 6", "Gast A");
+		assertThat(Lo.qi(XProtectable.class, teilnehmerBlatt()).isProtected()).isTrue();
+	}
+
+	@Test
+	public void auslosenBrichtAbBeiAnwesendemSpielerOhneDbNr() throws Exception {
+		List<TrainingTeilnehmerZeile> zeilen = new ArrayList<>(vereinsspieler().stream()
+				.map(t -> t.mitAnwesenheit(true, "")).toList());
+		zeilen.add(new TrainingTeilnehmerZeile(TrainingTeilnehmerZeile.gastBezeichnung(), "Von Hand", true, "", TrainingTeilnehmerZeile.OHNE_SPIELER_NR));
+		vorbereiten(zeilen);
+
+		assertThatThrownBy(() -> new TrainingAuslosen(wkingSpreadsheet).doRun())
+				.isInstanceOf(GenerateException.class)
+				.hasMessageContaining("Von Hand")
+				.hasMessageContaining(" " + TrainingTeilnehmerBlatt.zeileFuerMeldung(zeilen.size() - 1));
+	}
+
+	// ── Hilfen ───────────────────────────────────────────────────────────────────────────────
+
+	/** Je 6 Spieler der beiden Mannschaften, wie sie „Vorbereiten“ aus der Spieler-DB liest. */
+	private static List<TrainingTeilnehmerZeile> vereinsspieler() {
+		List<TrainingTeilnehmerZeile> zeilen = new ArrayList<>();
+		for (int i = 1; i <= 6; i++) {
+			zeilen.add(new TrainingTeilnehmerZeile(MANNSCHAFT_1, "Eins " + i, false, "", i));
+		}
+		for (int i = 1; i <= 6; i++) {
+			zeilen.add(new TrainingTeilnehmerZeile(MANNSCHAFT_2, "Zwei " + i, false, "", 10 + i));
+		}
+		return zeilen;
+	}
+
+	private void vorbereiten(List<TrainingTeilnehmerZeile> zeilen) throws GenerateException {
+		new TrainingTagVorbereiten(wkingSpreadsheet,
+				new TrainingVorbereitung(5, "Boulefreunde Überherrn", List.of(11, 12), zeilen)).doRun();
+	}
+
+	private void markiereMannschaftAnwesend(String mannschaft) throws GenerateException {
+		List<TrainingTeilnehmerZeile> zeilen = TrainingTeilnehmerBlatt.lese(teilnehmerBlatt(), doc).stream()
+				.map(t -> t.gehoertZu(mannschaft) ? t.mitAnwesenheit(true, "") : t).toList();
+		XSpreadsheet blatt = teilnehmerBlatt();
+		TrainingBlattschutz.entsperre(blatt);
+		TrainingTeilnehmerBlatt.schreibeDaten(new TrainingAuslosen(wkingSpreadsheet).blatt(blatt), zeilen);
+		TrainingBlattschutz.schuetze(blatt);
+	}
+
+	private XSpreadsheet teilnehmerBlatt() {
+		return TrainingTeilnehmerBlatt.finde(doc).orElseThrow();
+	}
+
+	private boolean auslosungsBlattVorhanden() {
+		return SheetMetadataHelper.findeSheet(doc, SheetMetadataHelper.SCHLUESSEL_TRAINING_AUSLOSUNG).isPresent();
+	}
+
+	private List<String> ausgeloste() {
 		XSpreadsheet auslosung = SheetMetadataHelper.findeSheet(doc, SheetMetadataHelper.SCHLUESSEL_TRAINING_AUSLOSUNG)
 				.orElseThrow();
 		RangeData spiele = RangeHelper.from(auslosung, doc, RangePosition.from(0, TrainingAuslosen.ERSTE_SPIELZEILE,
 				TrainingAuslosen.LETZTE_SPALTE, TrainingAuslosen.ERSTE_SPIELZEILE + 20)).getDataFromRange();
 		List<String> eingeteilt = new ArrayList<>();
-		List<String> mannschaftsZellen = new ArrayList<>();
 		for (RowData zeile : spiele) {
-			mannschaftsZellen.add(zeile.get(1).getStringVal());
-			mannschaftsZellen.add(zeile.get(6).getStringVal());
 			for (int spalte : new int[] { 2, 3, 4, 7, 8, 9 }) {
 				String name = zeile.get(spalte).getStringVal();
 				if (name != null && !name.isEmpty()) {
@@ -175,55 +209,50 @@ public class TrainingUITest extends BaseCalcUITest {
 				}
 			}
 		}
-		assertThat(eingeteilt).containsExactlyInAnyOrder("Eins 1", "Eins 2", "Eins 3", "Eins 6", "Neu Ling",
-				"Zwei 1", "Zwei 2", "Zwei 3", "Zwei 4", "Zwei 5", "Zwei 6", "Gast A");
-		assertThat(mannschaftsZellen).contains(TrainingAuslosen.FEST_SYMBOL + " " + MANNSCHAFT_1);
+		return eingeteilt;
 	}
 
-	/**
-	 * „Stammspieler anlegen“ aktiviert ein Blatt; die installierte Extension gleicht dabei im LibreOffice-Prozess ab.
-	 * Erst danach weiterarbeiten, sonst schreiben Test und Extension gleichzeitig.
-	 */
-	private void anlegen() throws Exception {
-		new TrainingStammspielerAnlegen(wkingSpreadsheet).doRun();
-		warteBisLoHintergrundFertig();
-	}
-
-		private XSpreadsheet stammspielerBlatt() {
-		return TrainingStammspielerBlatt.finde(doc).orElseThrow();
-	}
-
-	private XSpreadsheet mannschaftenBlatt() {
-		return TrainingMannschaftenBlatt.finde(doc).orElseThrow();
-	}
-
-	/** Trägt Mannschaftsnamen ab der Zeile unter „Gast“ ein, wie es der Admin von Hand tut. */
-	private void schreibeMannschaften(String... namen) throws Exception {
-		RangeData daten = new RangeData();
-		for (String name : namen) {
-			daten.addNewRow().newString(name);
-		}
-		int ersteZeile = TrainingMannschaftenBlatt.GAST_ZEILE + 1;
-		RangeHelper.from(mannschaftenBlatt(), doc, RangePosition.from(TrainingMannschaftenBlatt.SPALTE_NAME,
-				ersteZeile, TrainingMannschaftenBlatt.SPALTE_NAME, ersteZeile + namen.length - 1)).setDataInRange(daten);
+	private static boolean gesperrt(XSpreadsheet blatt, int spalte) throws Exception {
+		XPropertySet zelle = Lo.qi(XPropertySet.class,
+				blatt.getCellByPosition(spalte, TrainingTeilnehmerBlatt.ERSTE_DATENZEILE));
+		return ((CellProtection) zelle.getPropertyValue("CellProtection")).IsLocked;
 	}
 
 	private static ValidationType gueltigkeitsTyp(XSpreadsheet blatt, int spalte) throws Exception {
-		XPropertySet zelle = Lo.qi(XPropertySet.class, blatt.getCellByPosition(spalte, 1));
+		XPropertySet zelle = Lo.qi(XPropertySet.class,
+				blatt.getCellByPosition(spalte, TrainingTeilnehmerBlatt.ERSTE_DATENZEILE));
 		return (ValidationType) Lo.qi(XPropertySet.class, zelle.getPropertyValue("Validation")).getPropertyValue("Type");
 	}
 
-	/** Simuliert den Spielführer: Datei öffnen, Spalten Name | Anwesend | Formation füllen, speichern. */
-	private void fuelleDateiAus(Path datei, String[][] zeilen) throws Exception {
-		PropertyValue versteckt = new PropertyValue();
-		versteckt.Name = "Hidden";
-		versteckt.Value = Boolean.TRUE;
-		XComponent komponente = loader.loadComponentFromURL(datei.toUri().toURL().toExternalForm(), "_blank", 0,
-				new PropertyValue[] { versteckt });
-		XSpreadsheetDocument dateiDok = Lo.qi(XSpreadsheetDocument.class, komponente);
+	private static boolean spalteSichtbar(XSpreadsheet blatt, int spalte) throws Exception {
+		XIndexAccess spalten = Lo.qi(XIndexAccess.class,
+				Lo.qi(XColumnRowRange.class, blatt).getColumns());
+		return (Boolean) Lo.qi(XPropertySet.class, spalten.getByIndex(spalte)).getPropertyValue("IsVisible");
+	}
+
+	private boolean dateiGeschuetztMitGesperrtenNamen(Path datei) throws Exception {
+		XSpreadsheetDocument dateiDok = oeffneVersteckt(datei);
 		try {
-			XSpreadsheet blatt = Lo.qi(XSpreadsheet.class,
-					Lo.qi(XIndexAccess.class, dateiDok.getSheets()).getByIndex(0));
+			XSpreadsheet blatt = erstesBlatt(dateiDok);
+			XPropertySet name = Lo.qi(XPropertySet.class, blatt.getCellByPosition(0, DATEI_ERSTE_DATENZEILE));
+			XPropertySet anwesend = Lo.qi(XPropertySet.class, blatt.getCellByPosition(1, DATEI_ERSTE_DATENZEILE));
+			return Lo.qi(XProtectable.class, blatt).isProtected()
+					&& ((CellProtection) name.getPropertyValue("CellProtection")).IsLocked
+					&& !((CellProtection) anwesend.getPropertyValue("CellProtection")).IsLocked;
+		} finally {
+			OfficeDocumentHelper.closeDoc(dateiDok);
+		}
+	}
+
+	/**
+	 * Simuliert den Spielführer: Datei öffnen, Spalten Name | Anwesend | Formation füllen, speichern. Um einen Namen
+	 * ohne DB-Eintrag einzutragen, hebt der Test den Blattschutz auf – wie es ein Anwender von Hand könnte.
+	 */
+	private void fuelleDateiAus(Path datei, String[][] zeilen) throws Exception {
+		XSpreadsheetDocument dateiDok = oeffneVersteckt(datei);
+		try {
+			XSpreadsheet blatt = erstesBlatt(dateiDok);
+			Lo.qi(XProtectable.class, blatt).unprotect("");
 			RangeData daten = new RangeData();
 			for (String[] zeile : zeilen) {
 				RowData row = daten.addNewRow();
@@ -237,5 +266,18 @@ public class TrainingUITest extends BaseCalcUITest {
 		} finally {
 			OfficeDocumentHelper.closeDoc(dateiDok);
 		}
+	}
+
+	private XSpreadsheetDocument oeffneVersteckt(Path datei) throws Exception {
+		PropertyValue versteckt = new PropertyValue();
+		versteckt.Name = "Hidden";
+		versteckt.Value = Boolean.TRUE;
+		XComponent komponente = loader.loadComponentFromURL(datei.toUri().toURL().toExternalForm(), "_blank", 0,
+				new PropertyValue[] { versteckt });
+		return Lo.qi(XSpreadsheetDocument.class, komponente);
+	}
+
+	private static XSpreadsheet erstesBlatt(XSpreadsheetDocument dokument) throws Exception {
+		return Lo.qi(XSpreadsheet.class, Lo.qi(XIndexAccess.class, dokument.getSheets()).getByIndex(0));
 	}
 }

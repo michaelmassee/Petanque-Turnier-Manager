@@ -11,7 +11,7 @@ import de.petanqueturniermanager.spielerdb.MeldelisteZiel.MeldelisteSchreibExcep
 /**
  * Was der Übernahme-Dialog der Spieler-DB ({@link de.petanqueturniermanager.spielerdb.ui.SpielerSucheDialog}) von
  * seinem Ziel braucht: Formation, vorhandene Namen, Statuszeile und das Übernehmen selbst. Turnier-Meldelisten erweitern
- * das zu {@link MeldelisteZiel}; Ziele ohne Meldeliste (z.&nbsp;B. die Stammspieler im Training) implementieren nur
+ * das zu {@link MeldelisteZiel}; Ziele ohne Meldeliste (z.&nbsp;B. die Teilnehmer im Training) implementieren nur
  * diese Schnittstelle.
  */
 public interface SpielerUebernahmeZiel extends AbgleichQuelle {

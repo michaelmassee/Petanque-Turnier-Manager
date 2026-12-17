@@ -35,8 +35,6 @@ import de.petanqueturniermanager.spielerdb.SpielerDbException;
 import de.petanqueturniermanager.spielerdb.SpielerRepository;
 import de.petanqueturniermanager.spielerdb.VereinRepository;
 import de.petanqueturniermanager.spielerdb.VereinsmannschaftRepository;
-import de.petanqueturniermanager.training.TrainingBefehle;
-import de.petanqueturniermanager.training.TrainingStammspielerZiel;
 import de.petanqueturniermanager.spielerdb.export.SpielerDbExportLoader;
 import de.petanqueturniermanager.spielerdb.vorlage.SheetVorlageAdapter;
 import de.petanqueturniermanager.basesheet.meldeliste.TurnierSystem;
@@ -87,13 +85,10 @@ public final class SpielerDbDispatcher {
 
     /**
      * Übernahme aus der Spieler-DB. Bei eingeschalteter Mêlée-Anmeldung wählt der Dialog zwischen Mêlée-Anmeldung
-     * (vorbelegt, wird bei Bedarf angelegt) und Meldeliste; im Training ist das Ziel das Blatt „Stammspieler“.
+     * (vorbelegt, wird bei Bedarf angelegt) und Meldeliste. Training-Dokumente leitet der {@code ProtocolHandler} zu
+     * {@code TrainingBefehle} weiter.
      */
     public static void uebernehmenInMeldeliste(WorkingSpreadsheet ws) {
-        if (aktivesTurnierSystem(ws) == TurnierSystem.TRAINING) {
-            uebernehmenInTraining(ws);
-            return;
-        }
         XComponentContext ctx = ws.getxContext();
         List<SpielerDbUebernahmeZiel> ziele = MeldelisteZielFactory.fuerSpielerDb(ws);
         if (ziele.isEmpty()) {
@@ -139,50 +134,6 @@ public final class SpielerDbDispatcher {
         // wurden Spieler in die Meldeliste übernommen, vergibt der Aktualisieren-Lauf die Team-Nr.
         if (dialog.getArtenMitUebernahme().contains(SpielerDbUebernahmeZiel.Art.MELDELISTE)) {
             starteMeldelisteUpdate(ws, ts);
-        }
-    }
-
-    /**
-     * Training: Der Dialog merkt Spieler nur vor (einzeln oder als ganze Mannschaft); nach dem Schließen trägt ein
-     * Training-SheetRunner sie in einem Rutsch in die Stammspieler ein.
-     */
-    private static void uebernehmenInTraining(WorkingSpreadsheet ws) {
-        XComponentContext ctx = ws.getxContext();
-        Optional<SpielerDbConnection> conn = oeffneOderMelde(ctx);
-        if (conn.isEmpty()) {
-            return;
-        }
-        TrainingStammspielerZiel ziel = TrainingStammspielerZiel.fuer(ws);
-        ProcessBox pb = ProcessBox.from();
-        boolean warSichtbar = pb.istSichtbar();
-        if (warSichtbar) {
-            pb.hide();
-        }
-        try {
-            new SpielerSucheDialog(ctx,
-                    new SpielerRepository(conn.get()),
-                    new VereinRepository(conn.get()),
-                    new LabelRepository(conn.get()),
-                    new VereinsmannschaftRepository(conn.get()),
-                    List.of(new SpielerDbUebernahmeZiel(SpielerDbUebernahmeZiel.Art.TRAINING_STAMMSPIELER, ziel)),
-                    neu -> { /* nur ein Ziel */ }).zeigen();
-        } catch (com.sun.star.uno.Exception e) {
-            logger.error("Spieler-Suche-Dialog (Training) fehlgeschlagen", e);
-            zeigeFehler(ctx, e);
-            return;
-        } finally {
-            if (warSichtbar) {
-                pb.visibleWennAutomatisch();
-            }
-        }
-        if (ziel.vorgemerkt().isEmpty()) {
-            return;
-        }
-        try {
-            TrainingBefehle.spielerDbUebernehmen(ws, ziel.vorgemerkt());
-        } catch (GenerateException e) {
-            logger.error("Übernahme in die Stammspieler fehlgeschlagen", e);
-            zeigeFehler(ctx, e);
         }
     }
 
@@ -456,7 +407,12 @@ public final class SpielerDbDispatcher {
         return new DocumentPropertiesHelper(ws).getTurnierSystemAusDocument();
     }
 
-    private static Optional<SpielerDbConnection> oeffneOderMelde(XComponentContext ctx) {
+    /**
+     * Öffnet die Spieler-DB oder meldet dem Anwender, warum das nicht geht (gesperrt, nicht initialisierbar).
+     *
+     * @return die Verbindung; leer nach einer Fehlermeldung
+     */
+    public static Optional<SpielerDbConnection> oeffneOderMelde(XComponentContext ctx) {
         try {
             return Optional.of(SpielerDbConnection.getInstance());
         } catch (SpielerDbException e) {

@@ -11,16 +11,22 @@ import de.petanqueturniermanager.algorithmen.training.TrainingTeilnehmer;
 import de.petanqueturniermanager.helper.i18n.I18n;
 
 /**
- * Eine Zeile des Blatts „Stammspieler“.
+ * Eine Zeile des Blatts „Teilnehmer“.
  *
- * @param mannschaft Mannschaft; leer oder „Gast“ kennzeichnet einen Gastbouler
- * @param name       Name des Spielers
+ * @param mannschaft Vereinsmannschaft aus der Spieler-DB; „Gast“ kennzeichnet einen Gastbouler
+ * @param name       „Vorname Nachname“ aus der Spieler-DB
  * @param anwesend   am Trainingstag anwesend
  * @param formation  Eintrag der Spalte „Formation“, leer für automatische Einteilung
+ * @param spielerNr  Nr des Spielers in der Spieler-DB; {@link #OHNE_SPIELER_NR}, wenn die Zeile nicht aus der DB
+ *                   stammt (von Hand eingetragen)
  */
-public record TrainingStammspieler(String mannschaft, String name, boolean anwesend, String formation) {
+public record TrainingTeilnehmerZeile(String mannschaft, String name, boolean anwesend, String formation,
+		int spielerNr) {
 
-	public TrainingStammspieler {
+	/** Kennzeichnet eine Zeile ohne Spieler aus der DB; die DB vergibt Nummern ab 1. */
+	public static final int OHNE_SPIELER_NR = 0;
+
+	public TrainingTeilnehmerZeile {
 		mannschaft = requireNonNull(mannschaft).strip();
 		name = requireNonNull(name).strip();
 		formation = requireNonNull(formation).strip();
@@ -33,6 +39,10 @@ public record TrainingStammspieler(String mannschaft, String name, boolean anwes
 
 	public boolean istGast() {
 		return mannschaft.isEmpty() || mannschaft.equalsIgnoreCase(gastBezeichnung());
+	}
+
+	public boolean hatSpielerNr() {
+		return spielerNr != OHNE_SPIELER_NR;
 	}
 
 	/** Vergleichsschlüssel für Namen: ohne Randleerzeichen, Groß-/Kleinschreibung egal. */
@@ -48,16 +58,8 @@ public record TrainingStammspieler(String mannschaft, String name, boolean anwes
 		return !istGast() && namensSchluessel(mannschaft).equals(namensSchluessel(andereMannschaft));
 	}
 
-	public TrainingStammspieler mitAnwesenheit(boolean neuAnwesend, String neueFormation) {
-		return new TrainingStammspieler(mannschaft, name, neuAnwesend, neueFormation);
-	}
-
-	/**
-	 * Derselbe Spieler in einer anderen Mannschaft. Die Formation entfällt, weil Formationen nur innerhalb einer
-	 * Mannschaft gelten; die Anwesenheit bleibt.
-	 */
-	public TrainingStammspieler inMannschaft(String neueMannschaft) {
-		return new TrainingStammspieler(neueMannschaft, name, anwesend, "");
+	public TrainingTeilnehmerZeile mitAnwesenheit(boolean neuAnwesend, String neueFormation) {
+		return new TrainingTeilnehmerZeile(mannschaft, name, neuAnwesend, neueFormation, spielerNr);
 	}
 
 	TrainingTeilnehmer alsTeilnehmer() {

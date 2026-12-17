@@ -39,7 +39,6 @@ import de.petanqueturniermanager.helper.msgbox.MessageBoxResult;
 import de.petanqueturniermanager.helper.msgbox.MessageBoxTypeEnum;
 import de.petanqueturniermanager.konfigdialog.AbstractUnoDialog;
 import de.petanqueturniermanager.spielerdb.LabelRepository;
-import de.petanqueturniermanager.spielerdb.MannschaftsUebernahmeZiel;
 import de.petanqueturniermanager.spielerdb.MeldelisteZiel.MeldelisteSchreibException;
 import de.petanqueturniermanager.spielerdb.SpielerDatensatz;
 import de.petanqueturniermanager.spielerdb.SpielerDbException;
@@ -73,9 +72,7 @@ import de.petanqueturniermanager.spielerdb.VereinsmannschaftRepository;
  * (siehe {@link SpielerRepository#findByNamePart}). Doppelten-Schutz prüft
  * vor jeder Übernahme gegen die bestehenden Meldeliste-Namen. Ist im Filter
  * „Mannschaft“ eine Vereinsmannschaft gewählt und das Suchfeld leer, zeigt die
- * Liste alle ihre Spieler; ein Ziel, das ganze Mannschaften aufnimmt
- * ({@link MannschaftsUebernahmeZiel}), bekommt dazu den Button „Ganze Mannschaft
- * übernehmen“.
+ * Liste alle ihre Spieler.
  */
 public final class SpielerSucheDialog extends AbstractUnoDialog {
 
@@ -192,7 +189,7 @@ public final class SpielerSucheDialog extends AbstractUnoDialog {
         if (aktuell.istMeleeAnmeldung()) {
             return I18n.get("spielerdb.suche.titel_uebernahme_melee", aktuell.ziel().getSystemBezeichnung());
         }
-        if (aktuell.art() == SpielerDbUebernahmeZiel.Art.TRAINING_STAMMSPIELER) {
+        if (aktuell.art() == SpielerDbUebernahmeZiel.Art.TRAINING_TEILNEHMER) {
             return I18n.get("spielerdb.suche.titel_uebernahme_training");
         }
         return I18n.get("spielerdb.suche.titel_uebernahme",
@@ -214,10 +211,6 @@ public final class SpielerSucheDialog extends AbstractUnoDialog {
     }
     private boolean istBlockModus() { return ziel != null && spielerProBlock() > 1; }
     private int spielerProBlock() { return ziel == null ? 1 : ziel.getFormation().getAnzSpieler(); }
-    /** Ob eines der wählbaren Ziele ganze Mannschaften aufnimmt – dann wird der Button dafür angelegt. */
-    private boolean hatMannschaftsZiel() {
-        return ziele.stream().anyMatch(z -> z.ziel() instanceof MannschaftsUebernahmeZiel);
-    }
 
     @Override
     protected void erstelleFelder(XMultiComponentFactory mcf, XMultiServiceFactory xMSF,
@@ -286,13 +279,6 @@ public final class SpielerSucheDialog extends AbstractUnoDialog {
             controls.enabled("btnUebernehmen", false);
             by += 18;
         }
-        if (hatMannschaftsZiel()) {
-            controls.button("btnGanzeMannschaft", I18n.get("spielerdb.suche.btn.ganze_mannschaft"),
-                    BTN_X, by, BTN_W, BTN_H);
-            controls.enabled("btnGanzeMannschaft", false);
-            controls.registriereActionListener("btnGanzeMannschaft", this::beimGanzeMannschaft);
-            by += 18;
-        }
         controls.button("btnNeu", I18n.get("spielerdb.suche.btn.neu"), BTN_X, by, BTN_W, BTN_H);
         by += 18;
         controls.button("btnBearbeiten", I18n.get("spielerdb.suche.btn.bearbeiten"), BTN_X, by, BTN_W, BTN_H);
@@ -359,7 +345,7 @@ public final class SpielerSucheDialog extends AbstractUnoDialog {
         controls.registriereListBoxAuswahl("lstFilterLabel",
                 this::beimSuchTextGeaendert, () -> { /* Doppelklick ohne Aktion */ });
         controls.registriereListBoxAuswahl("lstFilterMannschaft",
-                this::beimMannschaftsFilterGeaendert, () -> { /* Doppelklick ohne Aktion */ });
+                this::beimSuchTextGeaendert, () -> { /* Doppelklick ohne Aktion */ });
 
         // Initial-Trefferliste
         ladeAlle();
@@ -377,14 +363,14 @@ public final class SpielerSucheDialog extends AbstractUnoDialog {
         }
         return switch (aktuell.art()) {
             case MELEE_ANMELDUNG -> I18n.get("spielerdb.suche.btn.uebernehmen_melee");
-            case TRAINING_STAMMSPIELER -> I18n.get("spielerdb.suche.btn.uebernehmen_training");
+            case TRAINING_TEILNEHMER -> I18n.get("spielerdb.suche.btn.uebernehmen_training");
             case MELDELISTE -> I18n.get("spielerdb.suche.btn.uebernehmen");
         };
     }
 
     private boolean istTrainingZiel() {
         SpielerDbUebernahmeZiel aktuell = aktuellesZiel;
-        return aktuell != null && aktuell.art() == SpielerDbUebernahmeZiel.Art.TRAINING_STAMMSPIELER;
+        return aktuell != null && aktuell.art() == SpielerDbUebernahmeZiel.Art.TRAINING_TEILNEHMER;
     }
 
     private String hinweisText() {
@@ -427,7 +413,6 @@ public final class SpielerSucheDialog extends AbstractUnoDialog {
         c.label("btnUebernehmen", uebernehmenLabel());
         c.enabled("btnUebernehmen", false);
         c.label("lblHinweis", hinweisText());
-        aktualisiereGanzeMannschaftButton(c);
         XDialog dialog = this.xDialog;
         if (dialog != null) {
             dialog.setTitle(getTitel());
@@ -966,44 +951,6 @@ public final class SpielerSucheDialog extends AbstractUnoDialog {
         }
     }
 
-    /**
-     * Ist im Filter eine Mannschaft gewählt, übernimmt das Ziel alle ihre Spieler auf einmal, unabhängig von Suchtext
-     * und den übrigen Filtern.
-     */
-    private void beimGanzeMannschaft() {
-        UnoControlsHelper c = this.controls;
-        if (c == null || !(ziel instanceof MannschaftsUebernahmeZiel mannschaftsZiel)) {
-            return;
-        }
-        Optional<VereinsmannschaftDatensatz> mannschaft = gefilterteMannschaft(c);
-        if (mannschaft.isEmpty() || mannschaft.get().nr() == null) {
-            return;
-        }
-        try {
-            List<SpielerMitVerein> spieler = spielerRepo.findByMannschaft(mannschaft.get().nr());
-            nachUebernahme(mannschaftsZiel.uebernehmeMannschaft(mannschaft.get().name(), spieler));
-        } catch (SpielerDbException e) {
-            logger.error("Spieler der Mannschaft laden fehlgeschlagen", e);
-            zeigeFehler(I18n.get("spielerdb.fehler.dbinit", e.getMessage()));
-        } catch (MeldelisteSchreibException e) {
-            logger.error("Mannschaft übernehmen fehlgeschlagen", e);
-            zeigeFehler(e.getMessage());
-        }
-    }
-
-    private void beimMannschaftsFilterGeaendert() {
-        UnoControlsHelper c = this.controls;
-        if (c == null) {
-            return;
-        }
-        aktualisiereGanzeMannschaftButton(c);
-        beimSuchTextGeaendert();
-    }
-
-    private void aktualisiereGanzeMannschaftButton(UnoControlsHelper c) {
-        c.enabled("btnGanzeMannschaft",
-                ziel instanceof MannschaftsUebernahmeZiel && gefilterteMannschaft(c).isPresent());
-    }
 
     private void nachUebernahme(int anzahl) {
         SpielerDbUebernahmeZiel aktuell = aktuellesZiel;

@@ -25,6 +25,7 @@ import com.sun.star.frame.XComponentLoader;
 import com.sun.star.frame.XStorable;
 import com.sun.star.lang.XComponent;
 import com.sun.star.sheet.XSpreadsheet;
+import com.sun.star.util.CellProtection;
 import com.sun.star.sheet.XSpreadsheetDocument;
 import com.sun.star.table.XColumnRowRange;
 import com.sun.star.uno.XComponentContext;
@@ -50,16 +51,16 @@ import de.petanqueturniermanager.helper.sheet.rangedata.RowData;
  * Zeile 4: Name | Anwesend | Formation
  * ab Zeile 5: Spieler
  * </pre>
- * Name und UUID der Mannschaft stehen zusätzlich als Dokument-Properties in der Datei. Beim Einlesen wird
- * die Mannschaft zuerst über die UUID erkannt, sonst über den Namen (Property, sonst Kopfzelle); der
- * Dateiname spielt keine Rolle. „Anwesend“ ist eine Auswahl mit „x“.
+ * Der Name der Mannschaft steht zusätzlich als Dokument-Property in der Datei. Beim Einlesen wird die
+ * Mannschaft über diesen Namen erkannt (Property, sonst Kopfzelle); der Dateiname spielt keine Rolle.
+ * Die Namen kommen aus der Spieler-DB und sind gesperrt (Blattschutz ohne Passwort), nur „Anwesend“ (Auswahl
+ * „x“) und „Formation“ sind auszufüllen.
  */
 final class TrainingSpielfuehrerDatei {
 
 	private static final Logger logger = LogManager.getLogger(TrainingSpielfuehrerDatei.class);
 
 	static final String PROPERTY_MANNSCHAFT = "PTM Training Mannschaft";
-	static final String PROPERTY_MANNSCHAFT_ID = "PTM Training Mannschaft-ID";
 	static final String ENDUNG = ".ods";
 
 	private static final String FILTER_ODS = "calc8";
@@ -71,9 +72,7 @@ final class TrainingSpielfuehrerDatei {
 	private static final int ZEILE_HINWEIS = 1;
 	private static final int ZEILE_KOPF = 3;
 	private static final int ERSTE_DATENZEILE = 4;
-	private static final int MAX_DATENZEILEN = TrainingStammspielerBlatt.MAX_DATENZEILEN;
-	/** Vorbereitete Leerzeilen unter den Spielern, für Spieler, die der Spielführer neu einträgt. */
-	private static final int RESERVE_ZEILEN = 10;
+	private static final int MAX_DATENZEILEN = TrainingTeilnehmerBlatt.MAX_DATENZEILEN;
 	/** Spaltenbreiten in 1/100 mm. */
 	private static final int[] SPALTENBREITEN = { 6000, 2800, 2800 };
 	/** In Dateinamen nicht erlaubte Zeichen (Windows ist am strengsten). */
@@ -82,11 +81,10 @@ final class TrainingSpielfuehrerDatei {
 	/**
 	 * Inhalt einer eingelesenen Datei.
 	 *
-	 * @param uuid       UUID der Mannschaft laut Property; leer bei Dateien ohne UUID
 	 * @param mannschaft Mannschaft laut Property bzw. Kopfzelle; leer, wenn keine erkennbar
 	 * @param zeilen     Spielerzeilen mit Namen
 	 */
-	record Inhalt(String uuid, String mannschaft, List<TrainingDateiZeile> zeilen) {
+	record Inhalt(String mannschaft, List<TrainingDateiZeile> zeilen) {
 	}
 
 	private TrainingSpielfuehrerDatei() {
@@ -97,8 +95,8 @@ final class TrainingSpielfuehrerDatei {
 		return UNERLAUBT_IM_DATEINAMEN.matcher(name).replaceAll("_") + ENDUNG;
 	}
 
-	/** Erzeugt die Datei mit leerer Anwesenheit und leerer Formation. */
-	static void schreibe(XComponentContext xContext, Path datei, TrainingMannschaft mannschaft, List<String> namen)
+	/** Erzeugt die Datei mit leerer Anwesenheit und leerer Formation, die Namen gesperrt. */
+	static void schreibe(XComponentContext xContext, Path datei, String mannschaft, List<String> namen)
 			throws GenerateException {
 		XSpreadsheetDocument dokument = OfficeDocumentHelper.from(loader(xContext)).createCalc();
 		if (dokument == null) {
@@ -107,9 +105,9 @@ final class TrainingSpielfuehrerDatei {
 		try {
 			XSpreadsheet blatt = erstesBlatt(dokument);
 			Lo.qi(XNamed.class, blatt).setName(I18n.get("training.dateien.blattname"));
-			schreibeInhalt(blatt, dokument, mannschaft.name(), namen);
-			setzeProperty(dokument, PROPERTY_MANNSCHAFT, mannschaft.name());
-			setzeProperty(dokument, PROPERTY_MANNSCHAFT_ID, mannschaft.uuid());
+			schreibeInhalt(blatt, dokument, mannschaft, namen);
+			TrainingBlattschutz.schuetze(blatt);
+			setzeProperty(dokument, PROPERTY_MANNSCHAFT, mannschaft);
 			speichere(dokument, datei);
 		} finally {
 			OfficeDocumentHelper.closeDoc(dokument);
@@ -129,8 +127,7 @@ final class TrainingSpielfuehrerDatei {
 			String mannschaft = leseProperty(dokument, PROPERTY_MANNSCHAFT)
 					.orElseGet(() -> text(bereich(blatt, dokument, SPALTE_MANNSCHAFT_WERT, ZEILE_MANNSCHAFT,
 							SPALTE_MANNSCHAFT_WERT, ZEILE_MANNSCHAFT), 0, 0));
-			String uuid = leseProperty(dokument, PROPERTY_MANNSCHAFT_ID).orElse("");
-			return Optional.of(new Inhalt(uuid, mannschaft, leseZeilen(blatt, dokument)));
+			return Optional.of(new Inhalt(mannschaft, leseZeilen(blatt, dokument)));
 		} catch (GenerateException | RuntimeException e) {
 			logger.error("Spielführer-Datei nicht lesbar: {}", datei, e);
 			return Optional.empty();
@@ -170,7 +167,7 @@ final class TrainingSpielfuehrerDatei {
 
 		DatengueltigkeitHelper.setzeTextListe(blatt, RangePosition.from(SPALTE_ANWESEND, ERSTE_DATENZEILE,
 				SPALTE_ANWESEND, ERSTE_DATENZEILE + MAX_DATENZEILEN - 1),
-				List.of(TrainingStammspielerBlatt.ANWESEND_MARKE), TrainingStammspielerBlatt.ANWESEND_MELDUNGEN);
+				List.of(TrainingTeilnehmerBlatt.ANWESEND_MARKE), TrainingTeilnehmerBlatt.ANWESEND_MELDUNGEN);
 		if (!namen.isEmpty()) {
 			RangeData daten = new RangeData();
 			for (String name : namen) {
@@ -182,13 +179,14 @@ final class TrainingSpielfuehrerDatei {
 			RangeHelper.from(blatt, dokument, RangePosition.from(SPALTE_NAME, ERSTE_DATENZEILE, SPALTE_FORMATION,
 					ERSTE_DATENZEILE + namen.size() - 1)).setDataInRange(daten);
 		}
-		formatiereFormular(blatt, dokument, namen.size() + RESERVE_ZEILEN);
+		formatiereFormular(blatt, dokument, Math.max(1, namen.size()));
 		setzeSpaltenbreiten(blatt);
 	}
 
 	/**
-	 * Rahmen und Zebra wie in der Meldeliste, Anwesend und Formation in der Editierfarbe. Die Datei läuft auch ohne
-	 * PTM, deshalb stehen alle Farben direkt in den Zellen statt als bedingtes Format.
+	 * Rahmen und Zebra wie in der Meldeliste, Anwesend und Formation in der Editierfarbe und als einzige Zellen
+	 * entsperrt. Die Datei läuft auch ohne PTM, deshalb stehen alle Farben direkt in den Zellen statt als bedingtes
+	 * Format.
 	 */
 	private static void formatiereFormular(XSpreadsheet blatt, XSpreadsheetDocument dokument, int anzahlZeilen) {
 		int letzteZeile = ERSTE_DATENZEILE + anzahlZeilen - 1;
@@ -201,6 +199,10 @@ final class TrainingSpielfuehrerDatei {
 				RangePosition.from(SPALTE_ANWESEND, ERSTE_DATENZEILE, SPALTE_FORMATION, letzteZeile),
 				EditierbaresZelleFormatHelper.EDITIERBAR_GERADE_FARBE,
 				EditierbaresZelleFormatHelper.EDITIERBAR_UNGERADE_FARBE);
+		CellProtection entsperrt = new CellProtection();
+		entsperrt.IsLocked = false;
+		RangeHelper.from(blatt, dokument, RangePosition.from(SPALTE_ANWESEND, ERSTE_DATENZEILE, SPALTE_FORMATION,
+				letzteZeile)).setRangeProperties(RangeProperties.from().setCellProtection(entsperrt));
 	}
 
 	private static void setzeSpaltenbreiten(XSpreadsheet blatt) {

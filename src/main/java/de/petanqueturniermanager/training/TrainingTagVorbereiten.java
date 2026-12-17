@@ -1,0 +1,81 @@
+/*
+ * Erstellung 2026 / Michael Massee
+ */
+package de.petanqueturniermanager.training;
+
+import java.time.LocalDate;
+import java.time.format.DateTimeFormatter;
+import java.time.format.FormatStyle;
+import java.util.stream.Collectors;
+
+import com.sun.star.container.XNamed;
+import com.sun.star.sheet.XSpreadsheet;
+
+import de.petanqueturniermanager.basesheet.konfiguration.BasePropertiesSpalte;
+import de.petanqueturniermanager.basesheet.meldeliste.TurnierSystem;
+import de.petanqueturniermanager.comp.WorkingSpreadsheet;
+import de.petanqueturniermanager.exception.GenerateException;
+import de.petanqueturniermanager.helper.DocumentPropertiesHelper;
+import de.petanqueturniermanager.helper.Lo;
+import de.petanqueturniermanager.helper.i18n.I18n;
+import de.petanqueturniermanager.helper.i18n.SheetNamen;
+import de.petanqueturniermanager.helper.sheet.DefaultSheetPos;
+import de.petanqueturniermanager.helper.sheet.NewSheet;
+import de.petanqueturniermanager.helper.sheet.SheetMetadataHelper;
+
+/**
+ * Menü „Trainingstag vorbereiten“: markiert das Dokument als Training, merkt sich Verein und Mannschaften und baut
+ * das Blatt „Teilnehmer“ aus der Spieler-DB neu auf – Anwesend und Formation leer, ohne Gäste. Eine vorhandene
+ * Auslosung wird gelöscht.
+ */
+public class TrainingTagVorbereiten extends AbstractTrainingSheetRunner {
+
+	/** Dokument-Property: Nr des Vereins in der Spieler-DB. */
+	public static final String PROPERTY_VEREIN = "PTM Training Verein";
+	/** Dokument-Property: Nummern der gewählten Vereinsmannschaften, durch Komma getrennt. */
+	public static final String PROPERTY_MANNSCHAFTEN = "PTM Training Mannschaften";
+
+	private static final int TAB_FARBE = 0xD9EAF7;
+
+	private final TrainingVorbereitung vorbereitung;
+
+	public TrainingTagVorbereiten(WorkingSpreadsheet workingSpreadsheet, TrainingVorbereitung vorbereitung) {
+		super(workingSpreadsheet, "TrainingVorbereiten");
+		this.vorbereitung = vorbereitung;
+	}
+
+	@Override
+	public XSpreadsheet getXSpreadSheet() throws GenerateException {
+		return teilnehmerBlatt();
+	}
+
+	@Override
+	protected void fuehreAus() throws GenerateException {
+		processBoxinfo("processbox.erstelle.sheet", SheetNamen.trainingTeilnehmer());
+		merkeAuswahl();
+		loescheAuslosung();
+		NewSheet teilnehmer = NewSheet.from(this, SheetNamen.trainingTeilnehmer(),
+				SheetMetadataHelper.SCHLUESSEL_TRAINING_TEILNEHMER).pos(DefaultSheetPos.TRAINING_TEILNEHMER)
+				.tabColor(TAB_FARBE).showGrid().useIfExist().setDocVersionWhenNew().setActiv().create();
+		String datum = LocalDate.now().format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM));
+		TrainingTeilnehmerBlatt.schreibeKopf(blatt(teilnehmer.getSheet()),
+				I18n.get("training.teilnehmer.titel", vorbereitung.vereinName(), datum));
+		TrainingTeilnehmerBlatt.schreibeDaten(blatt(teilnehmer.getSheet()), vorbereitung.zeilen());
+	}
+
+	private void loescheAuslosung() throws GenerateException {
+		var auslosung = SheetMetadataHelper.findeSheet(dokument(), SheetMetadataHelper.SCHLUESSEL_TRAINING_AUSLOSUNG);
+		if (auslosung.isPresent()) {
+			getSheetHelper().removeSheet(Lo.qi(XNamed.class, auslosung.get()).getName());
+		}
+	}
+
+	private void merkeAuswahl() {
+		DocumentPropertiesHelper eigenschaften = new DocumentPropertiesHelper(getWorkingSpreadsheet());
+		eigenschaften.setIntProperty(BasePropertiesSpalte.KONFIG_PROP_NAME_TURNIERSYSTEM,
+				TurnierSystem.TRAINING.getId());
+		eigenschaften.setIntProperty(PROPERTY_VEREIN, vorbereitung.vereinNr());
+		eigenschaften.setStringProperty(PROPERTY_MANNSCHAFTEN,
+				vorbereitung.mannschaftNrs().stream().map(String::valueOf).collect(Collectors.joining(",")));
+	}
+}

@@ -6,14 +6,13 @@ package de.petanqueturniermanager.training;
 import static java.util.Objects.requireNonNull;
 
 /**
- * Ein aus der Spieler-DB zur Übernahme in die Stammspieler vorgemerkter Spieler.
+ * Ein im Spieler-DB-Dialog vorgemerkter Spieler, der am Trainingstag mitspielt.
  *
- * @param name               „Vorname Nachname“
- * @param dbMannschaft       Vereinsmannschaft des Spielers in der Spieler-DB, leer wenn er keine hat
- * @param mannschaftAnlegen  übernommen über „Ganze Mannschaft übernehmen“: Die Mannschaft wird im Blatt
- *                           „Mannschaften“ angelegt, falls sie fehlt
+ * @param spielerNr    Nr des Spielers in der Spieler-DB
+ * @param name         „Vorname Nachname“
+ * @param dbMannschaft Vereinsmannschaft des Spielers in der Spieler-DB, leer wenn er keine hat
  */
-public record TrainingDbEintrag(String name, String dbMannschaft, boolean mannschaftAnlegen) {
+public record TrainingDbEintrag(int spielerNr, String name, String dbMannschaft) {
 
 	public TrainingDbEintrag {
 		name = requireNonNull(name).strip();

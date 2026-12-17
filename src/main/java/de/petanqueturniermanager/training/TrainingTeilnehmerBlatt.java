@@ -1,0 +1,189 @@
+/*
+ * Erstellung 2026 / Michael Massee
+ */
+package de.petanqueturniermanager.training;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Optional;
+
+import com.sun.star.awt.FontWeight;
+import com.sun.star.sheet.XSpreadsheet;
+import com.sun.star.sheet.XSpreadsheetDocument;
+
+import de.petanqueturniermanager.exception.GenerateException;
+import de.petanqueturniermanager.helper.ISheet;
+import de.petanqueturniermanager.helper.cellvalue.properties.RangeProperties;
+import de.petanqueturniermanager.helper.i18n.I18n;
+import de.petanqueturniermanager.helper.i18n.SheetNamen;
+import de.petanqueturniermanager.helper.position.RangePosition;
+import de.petanqueturniermanager.helper.sheet.DatengueltigkeitHelper;
+import de.petanqueturniermanager.helper.sheet.RangeHelper;
+import de.petanqueturniermanager.helper.sheet.SheetHelper;
+import de.petanqueturniermanager.helper.sheet.SheetMetadataHelper;
+import de.petanqueturniermanager.helper.sheet.rangedata.CellData;
+import de.petanqueturniermanager.helper.sheet.rangedata.RangeData;
+import de.petanqueturniermanager.helper.sheet.rangedata.RowData;
+
+/**
+ * Lesen und Schreiben des Blatts „Teilnehmer“: Titel (Verein, Datum der Vorbereitung) in Zeile 1, Kopfzeile in
+ * Zeile 3, Daten ab Zeile 4. Spalten Mannschaft | Name | Anwesend | Formation | Spieler-Nr; die Spieler-Nr aus der
+ * Spieler-DB ist ausgeblendet. Nur Anwesend und Formation sind editierbar, das Blatt ist ohne Passwort geschützt
+ * ({@link TrainingBlattschutz}).
+ */
+final class TrainingTeilnehmerBlatt {
+
+	static final int SPALTE_MANNSCHAFT = 0;
+	static final int SPALTE_NAME = 1;
+	static final int SPALTE_ANWESEND = 2;
+	static final int SPALTE_FORMATION = 3;
+	static final int SPALTE_SPIELER_NR = 4;
+	static final int ZEILE_TITEL = 0;
+	static final int ZEILE_KOPF = 2;
+	static final int ERSTE_DATENZEILE = 3;
+	/** Obergrenze der gelesenen Datenzeilen. */
+	static final int MAX_DATENZEILEN = 2000;
+
+	/** Markierung für „anwesend“ beim Zurückschreiben und einziger Wert der Auswahl. */
+	static final String ANWESEND_MARKE = "x";
+
+	static final DatengueltigkeitHelper.Meldungen ANWESEND_MELDUNGEN = new DatengueltigkeitHelper.Meldungen(
+			"training.gueltigkeit.anwesend.eingabe.titel", "training.gueltigkeit.anwesend.eingabe",
+			"training.gueltigkeit.anwesend.fehler.titel", "training.gueltigkeit.anwesend.fehler",
+			"training.spalte.anwesend");
+
+	/** Spaltenbreiten in 1/100 mm. */
+	private static final int BREITE_MANNSCHAFT = 4500;
+	private static final int BREITE_NAME = 6000;
+	private static final int BREITE_KURZ = 2800;
+
+	private TrainingTeilnehmerBlatt() {
+	}
+
+	static Optional<XSpreadsheet> finde(XSpreadsheetDocument dokument) {
+		return SheetMetadataHelper.findeSheet(dokument, SheetMetadataHelper.SCHLUESSEL_TRAINING_TEILNEHMER);
+	}
+
+	static XSpreadsheet findeOderFehler(XSpreadsheetDocument dokument) throws GenerateException {
+		return finde(dokument).orElseThrow(() -> new GenerateException(
+				I18n.get("training.fehler.kein.teilnehmer", SheetNamen.trainingTeilnehmer()), true));
+	}
+
+	static List<TrainingTeilnehmerZeile> lese(XSpreadsheet blatt, XSpreadsheetDocument dokument) {
+		RangeData daten = RangeHelper.from(blatt, dokument, datenBereich(MAX_DATENZEILEN)).getDataFromRange();
+		List<TrainingTeilnehmerZeile> zeilen = new ArrayList<>();
+		for (RowData zeile : daten) {
+			String name = text(zeile, SPALTE_NAME);
+			if (!name.isEmpty()) {
+				zeilen.add(new TrainingTeilnehmerZeile(text(zeile, SPALTE_MANNSCHAFT), name,
+						!text(zeile, SPALTE_ANWESEND).isEmpty(), text(zeile, SPALTE_FORMATION), spielerNr(zeile)));
+			}
+		}
+		return zeilen;
+	}
+
+	/** Titel, Kopfzeile und Spaltenbreiten eines neuen Trainingstags; die Spieler-Nr-Spalte wird ausgeblendet. */
+	static void schreibeKopf(ISheet sheet, String titel) throws GenerateException {
+		SheetHelper helper = sheet.getSheetHelper();
+		XSpreadsheet blatt = sheet.getXSpreadSheet();
+		RangeData titelZeile = new RangeData();
+		titelZeile.addNewRow().newString(titel);
+		RangeHelper.from(sheet, RangePosition.from(SPALTE_MANNSCHAFT, ZEILE_TITEL, SPALTE_MANNSCHAFT, ZEILE_TITEL))
+				.setDataInRange(titelZeile)
+				.setRangeProperties(RangeProperties.from().setCharWeight(FontWeight.BOLD).setCharHeight(14));
+
+		RowData kopf = new RowData();
+		kopf.newString(I18n.get("training.spalte.mannschaft"));
+		kopf.newString(I18n.get("training.spalte.name"));
+		kopf.newString(I18n.get("training.spalte.anwesend"));
+		kopf.newString(I18n.get("training.spalte.formation"));
+		kopf.newString(I18n.get("training.spalte.spieler.nr"));
+		RangeData daten = new RangeData();
+		daten.add(kopf);
+		RangeHelper.from(sheet, RangePosition.from(SPALTE_MANNSCHAFT, ZEILE_KOPF, SPALTE_SPIELER_NR, ZEILE_KOPF))
+				.setDataInRange(daten).setRangeProperties(RangeProperties.from().setCharWeight(FontWeight.BOLD)
+						.setCellBackColor(TrainingFormat.KOPF_FARBE).setAllThinBorder());
+
+		helper.setColumnWidth(blatt, SPALTE_MANNSCHAFT, BREITE_MANNSCHAFT);
+		helper.setColumnWidth(blatt, SPALTE_NAME, BREITE_NAME);
+		helper.setColumnWidth(blatt, SPALTE_ANWESEND, BREITE_KURZ);
+		helper.setColumnWidth(blatt, SPALTE_FORMATION, BREITE_KURZ);
+		helper.setColumnVisible(blatt, SPALTE_SPIELER_NR, false);
+	}
+
+	/**
+	 * Ersetzt alle Datenzeilen, färbt sie abwechselnd und setzt Auswahlliste, Zellschutz und Formate neu. Doppelte
+	 * Namen (z.&nbsp;B. zwei Gäste gleichen Namens aus verschiedenen Vereinen) werden rot markiert.
+	 */
+	static void schreibeDaten(ISheet sheet, List<TrainingTeilnehmerZeile> zeilen) throws GenerateException {
+		// clearRange löscht mit den harten Attributen auch Gültigkeitsprüfungen und bedingte Formate
+		RangeHelper.from(sheet, datenBereich(MAX_DATENZEILEN)).clearRange();
+		formatiereSpalten(sheet);
+		if (zeilen.isEmpty()) {
+			return;
+		}
+		RangeData daten = new RangeData();
+		for (TrainingTeilnehmerZeile teilnehmer : zeilen) {
+			RowData zeile = daten.addNewRow();
+			zeile.newString(teilnehmer.mannschaft());
+			zeile.newString(teilnehmer.name());
+			zeile.newString(teilnehmer.anwesend() ? ANWESEND_MARKE : "");
+			zeile.newString(teilnehmer.formation());
+			if (teilnehmer.hatSpielerNr()) {
+				zeile.newInt(teilnehmer.spielerNr());
+			} else {
+				zeile.newEmpty();
+			}
+		}
+		RangePosition bereich = datenBereich(zeilen.size());
+		RangeHelper.from(sheet, bereich).setDataInRange(daten)
+				.setRangeProperties(RangeProperties.from().setAllThinBorder());
+		SheetHelper.faerbeZeilenAbwechselnd(sheet, bereich, TrainingFormat.ZEBRA_GERADE, TrainingFormat.ZEBRA_UNGERADE);
+	}
+
+	/** 1-basierte Zeile der {@code index}-ten Datenzeile, für Meldungen. */
+	static int zeileFuerMeldung(int index) {
+		return ERSTE_DATENZEILE + index + 1;
+	}
+
+	/**
+	 * Name, Mannschaft und Spieler-Nr gesperrt (Rotmarkierung doppelter Namen), Anwesend als Auswahl „x“ und
+	 * Formation editierbar. Muss nach jedem {@code clearRange} neu gesetzt werden.
+	 */
+	private static void formatiereSpalten(ISheet sheet) throws GenerateException {
+		TrainingFormat.markiereDoppelteNamen(sheet, spalte(SPALTE_NAME));
+		for (int gesperrt : new int[] { SPALTE_MANNSCHAFT, SPALTE_NAME, SPALTE_SPIELER_NR }) {
+			TrainingFormat.gesperrt(sheet, spalte(gesperrt));
+		}
+		TrainingFormat.editierbarOhneFehlerregel(sheet, spalte(SPALTE_ANWESEND));
+		TrainingFormat.editierbarOhneFehlerregel(sheet, spalte(SPALTE_FORMATION));
+		DatengueltigkeitHelper.setzeTextListe(sheet, spalte(SPALTE_ANWESEND), List.of(ANWESEND_MARKE),
+				ANWESEND_MELDUNGEN);
+	}
+
+	private static RangePosition spalte(int spalte) {
+		return RangePosition.from(spalte, ERSTE_DATENZEILE, spalte, ERSTE_DATENZEILE + MAX_DATENZEILEN - 1);
+	}
+
+	private static RangePosition datenBereich(int anzahlZeilen) {
+		return RangePosition.from(SPALTE_MANNSCHAFT, ERSTE_DATENZEILE, SPALTE_SPIELER_NR,
+				ERSTE_DATENZEILE + anzahlZeilen - 1);
+	}
+
+	private static int spielerNr(RowData zeile) {
+		if (SPALTE_SPIELER_NR >= zeile.size()) {
+			return TrainingTeilnehmerZeile.OHNE_SPIELER_NR;
+		}
+		return Math.max(TrainingTeilnehmerZeile.OHNE_SPIELER_NR,
+				zeile.get(SPALTE_SPIELER_NR).getIntVal(TrainingTeilnehmerZeile.OHNE_SPIELER_NR));
+	}
+
+	private static String text(RowData zeile, int spalte) {
+		if (spalte >= zeile.size()) {
+			return "";
+		}
+		CellData zelle = zeile.get(spalte);
+		String wert = zelle.getStringVal();
+		return wert == null ? "" : wert.strip();
+	}
+}

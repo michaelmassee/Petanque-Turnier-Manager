@@ -255,7 +255,7 @@ public class ProtocolHandler extends WeakBase implements XDispatchProvider, XDis
 	public static final String CMD_SIEGERGELD_BERECHNEN = "siegergeld_berechnen";
 	public static final String CMD_PLANUNGSRECHNER_BERECHNEN = "planungsrechner_berechnen";
 	// Training
-	public static final String CMD_TRAINING_STAMMSPIELER = "training_stammspieler";
+	public static final String CMD_TRAINING_VORBEREITEN = "training_vorbereiten";
 	public static final String CMD_TRAINING_DATEIEN_ERSTELLEN = "training_spielfuehrer_dateien_erstellen";
 	public static final String CMD_TRAINING_DATEIEN_EINLESEN = "training_spielfuehrer_dateien_einlesen";
 	public static final String CMD_TRAINING_AUSLOSEN = "training_auslosen";
@@ -1024,8 +1024,8 @@ public class ProtocolHandler extends WeakBase implements XDispatchProvider, XDis
 				break;
 			// ------------------------------
 			// Training
-			case CMD_TRAINING_STAMMSPIELER:
-				TrainingBefehle.stammspielerAnlegen(ws);
+			case CMD_TRAINING_VORBEREITEN:
+				TrainingBefehle.trainingstagVorbereiten(ws);
 				break;
 			case CMD_TRAINING_DATEIEN_ERSTELLEN:
 				TrainingBefehle.spielfuehrerDateienErstellen(ws);
@@ -1589,6 +1589,15 @@ public class ProtocolHandler extends WeakBase implements XDispatchProvider, XDis
 		return true;
 	}
 
+	/** Toolbar „Spieler-DB: Meldungen übernehmen“: im Training in das Blatt „Teilnehmer“, sonst in die Meldeliste. */
+	private static void spielerAusDbUebernehmen(WorkingSpreadsheet ws) throws GenerateException {
+		if (new DocumentPropertiesHelper(ws).getTurnierSystemAusDocument() == TurnierSystem.TRAINING) {
+			TrainingBefehle.gaesteAusSpielerDb(ws);
+		} else {
+			de.petanqueturniermanager.spielerdb.ui.SpielerDbDispatcher.uebernehmenInMeldeliste(ws);
+		}
+	}
+
 	/**
 	 * Behandelt reine Dialog-/Anzeige-Befehle, die keine ProcessBox brauchen.
 	 * Dadurch öffnet sich der jeweilige Dialog im Vordergrund und wird nicht
@@ -1621,8 +1630,7 @@ public class ProtocolHandler extends WeakBase implements XDispatchProvider, XDis
 			// Spieler-DB-Aktionen: alle ohne ProcessBox, damit Dialoge nicht überdeckt werden
 			case CMD_SPIELERDB_OEFFNEN          -> de.petanqueturniermanager.spielerdb.ui.SpielerDbDispatcher
 					.oeffneSpielerVerwaltung(erzeugeWorkingSpreadsheetFuerDispatch());
-			case CMD_SPIELERDB_IN_MELDELISTE    -> de.petanqueturniermanager.spielerdb.ui.SpielerDbDispatcher
-					.uebernehmenInMeldeliste(erzeugeWorkingSpreadsheetFuerDispatch());
+			case CMD_SPIELERDB_IN_MELDELISTE    -> spielerAusDbUebernehmen(erzeugeWorkingSpreadsheetFuerDispatch());
 			case CMD_SPIELERDB_VEREINE          -> de.petanqueturniermanager.spielerdb.ui.SpielerDbDispatcher
 					.oeffneVereinsVerwaltung(erzeugeWorkingSpreadsheetFuerDispatch());
 			case CMD_SPIELERDB_LABELS           -> de.petanqueturniermanager.spielerdb.ui.SpielerDbDispatcher
@@ -2427,8 +2435,8 @@ public class ProtocolHandler extends WeakBase implements XDispatchProvider, XDis
 			case CMD_SIEGERGELD_BERECHNEN                 -> true;
 			// Planungsrechner: eigenständig, unabhängig vom aktiven Turniersystem immer aktiv
 			case CMD_PLANUNGSRECHNER_BERECHNEN              -> true;
-			// Training: Stammspieler nur in leerem oder Trainings-Dokument, Rest nur im Training
-			case CMD_TRAINING_STAMMSPIELER                  -> ts == TurnierSystem.KEIN || ts == TurnierSystem.TRAINING;
+			// Training: Vorbereiten nur in leerem oder Trainings-Dokument, Rest nur im Training
+			case CMD_TRAINING_VORBEREITEN                   -> ts == TurnierSystem.KEIN || ts == TurnierSystem.TRAINING;
 			case CMD_TRAINING_DATEIEN_ERSTELLEN, CMD_TRAINING_DATEIEN_EINLESEN,
 				 CMD_TRAINING_AUSLOSEN                      -> ts == TurnierSystem.TRAINING;
 			// SuperMelee: neues Turnier nur wenn keins aktiv

@@ -19,15 +19,13 @@ import de.petanqueturniermanager.helper.sheet.RangeHelper;
 /**
  * Aussehen der Training-Blätter wie in der Meldeliste. Training hat kein Konfigurationsblatt, deshalb gelten die
  * Standardfarben der Meldeliste. Eingabezellen tragen die Editierfarbe und sind entsperrt, alle anderen Zellen
- * bleiben gesperrt – das wirkt, sobald jemand den Blattschutz von Hand einschaltet.
+ * bleiben gesperrt; das Blatt „Teilnehmer“ ist dazu ohne Passwort geschützt ({@link TrainingBlattschutz}).
  */
 final class TrainingFormat {
 
 	static final int KOPF_FARBE = BasePropertiesSpalte.DEFAULT_HEADER_BACK_COLOR;
 	static final int ZEBRA_GERADE = BasePropertiesSpalte.DEFAULT_GERADE_BACK_COLOR;
 	static final int ZEBRA_UNGERADE = BasePropertiesSpalte.DEFAULT_UNGERADE_BACK_COLOR;
-	/** Feste Zeile „Gast“ im Blatt „Mannschaften“: keine Eingabe, keine Zebrafarbe. */
-	static final int GAST_FARBE = 0xD9D9D9;
 
 	private TrainingFormat() {
 	}
@@ -46,7 +44,7 @@ final class TrainingFormat {
 	}
 
 	/** Editierfarbe (nach den Fehlerregeln) und entsperrt. */
-	static void editierbar(ISheet sheet, RangePosition bereich) throws GenerateException {
+	private static void editierbar(ISheet sheet, RangePosition bereich) throws GenerateException {
 		EditierbaresZelleFormatHelper.anwenden(sheet, bereich);
 		setzeGesperrt(sheet, bereich, false);
 	}

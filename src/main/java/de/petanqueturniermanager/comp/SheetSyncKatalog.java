@@ -53,7 +53,6 @@ import de.petanqueturniermanager.supermelee.konfiguration.SuperMeleeKonfiguratio
 import de.petanqueturniermanager.supermelee.meldeliste.AnmeldungenSheetUpdate;
 import de.petanqueturniermanager.supermelee.meldeliste.SupermeleeTeilnehmerSheetUpdate;
 import de.petanqueturniermanager.supermelee.spieltagrangliste.SpieltagRanglisteSheetUpdate;
-import de.petanqueturniermanager.training.TrainingMannschaftenSheetUpdate;
 import de.petanqueturniermanager.triptete.meldeliste.TripTeteCheckinListeSheetUpdate;
 import de.petanqueturniermanager.triptete.meldeliste.TripTeteTeilnehmerSheetUpdate;
 import de.petanqueturniermanager.triptete.rangliste.TripTeteRanglisteSheet;
@@ -91,7 +90,6 @@ final class SheetSyncKatalog {
 		katalog.supermelee();
 		katalog.teilnehmerlisten();
 		katalog.checkinListen();
-		katalog.training();
 		return List.copyOf(katalog.eintraege);
 	}
 
@@ -343,16 +341,6 @@ final class SheetSyncKatalog {
 							.ifPresent(update::setSpielTag);
 					return update;
 				}));
-	}
-
-	/**
-	 * Training: Das Blatt „Mannschaften“ bekommt Nummern und UUIDs wie eine Meldeliste, sobald der Anwender ein
-	 * anderes Blatt aufruft. Umbenannte Mannschaften werden dabei in „Stammspieler“ nachgezogen.
-	 */
-	private void training() {
-		ohnePropertyTrigger(SheetSyncListener.beimVerlassen(context,
-				SheetMetadataHelper.SCHLUESSEL_TRAINING_MANNSCHAFTEN, TurnierSystem.TRAINING,
-				TrainingMannschaftenSheetUpdate.signatur(), (ws, ignored) -> new TrainingMannschaftenSheetUpdate(ws)));
 	}
 
 	/** Aktion, die ein Ausgabe-Blatt aktualisiert oder – falls es fehlt – über das Update anlegt. */

@@ -5,8 +5,10 @@ package de.petanqueturniermanager.training;
 
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 
 import com.sun.star.sheet.XSpreadsheet;
 
@@ -17,10 +19,10 @@ import de.petanqueturniermanager.helper.msgbox.MessageBox;
 import de.petanqueturniermanager.helper.msgbox.MessageBoxTypeEnum;
 
 /**
- * Menü „Spielführer-Dateien einlesen“: übernimmt Anwesenheit und Formation aus den gewählten Dateien
- * in das Blatt „Stammspieler“ (siehe {@link TrainingAbgleich}). Die Mannschaft wird zuerst über die UUID
- * erkannt, sonst über den Namen. Dateien ohne erkennbare oder mit unbekannter Mannschaft und Dateien mit
- * doppelten Namen werden übersprungen und in der Bilanz genannt.
+ * Menü „Spielführer-Dateien einlesen“: übernimmt Anwesenheit und Formation aus den gewählten Dateien in das Blatt
+ * „Teilnehmer“ (siehe {@link TrainingAbgleich}). Die Mannschaft wird über ihren Namen erkannt. Dateien ohne
+ * erkennbare oder mit unbekannter Mannschaft und Dateien mit doppelten Namen werden übersprungen; Namen, die nicht
+ * in der Mannschaft stehen, werden nicht übernommen. Beides nennt die Bilanz.
  */
 public class TrainingSpielfuehrerDateienEinlesen extends AbstractTrainingSheetRunner {
 
@@ -33,60 +35,77 @@ public class TrainingSpielfuehrerDateienEinlesen extends AbstractTrainingSheetRu
 
 	@Override
 	public XSpreadsheet getXSpreadSheet() throws GenerateException {
-		return stammspielerBlatt();
+		return teilnehmerBlatt();
 	}
 
 	@Override
-	protected void doRun() throws GenerateException {
-		Stand stand = abgleichen();
-		List<TrainingStammspieler> stammspieler = stand.stammspieler();
-		TrainingStammspielerBlatt.pruefeDoppelteNamen(stammspielerBlatt(), dokument());
-		TrainingMannschaften mannschaften = new TrainingMannschaften(stand.mannschaften(), stammspieler);
+	protected void fuehreAus() throws GenerateException {
+		List<TrainingTeilnehmerZeile> teilnehmer = TrainingTeilnehmerBlatt.lese(teilnehmerBlatt(), dokument());
+		List<String> mannschaften = TrainingAbgleich.mannschaften(teilnehmer);
 
-		List<String> uebersprungen = new ArrayList<>();
+		List<String> hinweise = new ArrayList<>();
 		int eingelesen = 0;
-		int neueSpieler = 0;
 		for (Path datei : dateien) {
 			processBoxinfo("training.processbox.datei", datei.getFileName());
 			Optional<TrainingSpielfuehrerDatei.Inhalt> inhalt = TrainingSpielfuehrerDatei.lese(getxContext(), datei);
-			Optional<String> grund = inhalt.isEmpty() ? Optional.of(I18n.get("training.einlesen.uebersprungen.fehler",
-					datei.getFileName())) : pruefe(datei, inhalt.get(), mannschaften);
-			if (grund.isPresent()) {
-				uebersprungen.add(grund.get());
+			if (inhalt.isEmpty()) {
+				hinweise.add(I18n.get("training.einlesen.uebersprungen.fehler", datei.getFileName()));
 				continue;
 			}
-			TrainingMannschaft mannschaft = mannschaften.finde(inhalt.get().uuid(), inhalt.get().mannschaft())
-					.orElseThrow();
-			TrainingAbgleich.Ergebnis ergebnis = TrainingAbgleich.uebernehme(stammspieler, mannschaft.name(),
+			Optional<String> mannschaft = finde(mannschaften, inhalt.get().mannschaft());
+			Optional<String> grund = pruefe(datei, inhalt.get(), mannschaft);
+			if (grund.isPresent()) {
+				hinweise.add(grund.get());
+				continue;
+			}
+			TrainingAbgleich.Ergebnis ergebnis = TrainingAbgleich.uebernehme(teilnehmer, mannschaft.orElseThrow(),
 					inhalt.get().zeilen());
-			stammspieler = ergebnis.stammspieler();
-			neueSpieler += ergebnis.neueSpieler();
+			teilnehmer = ergebnis.teilnehmer();
+			if (!ergebnis.unbekannte().isEmpty()) {
+				hinweise.add(I18n.get("training.einlesen.unbekannte.namen", datei.getFileName(),
+						String.join(", ", ergebnis.unbekannte())));
+			}
 			eingelesen++;
 		}
 		if (eingelesen > 0) {
-			TrainingStammspielerBlatt.schreibeDaten(this, stammspieler);
+			TrainingTeilnehmerBlatt.schreibeDaten(this, teilnehmer);
 		}
-		zeigeBilanz(eingelesen, stammspieler.stream().filter(TrainingStammspieler::anwesend).count(), neueSpieler,
-				uebersprungen);
+		zeigeBilanz(eingelesen, teilnehmer.stream().filter(TrainingTeilnehmerZeile::anwesend).count(), hinweise);
+	}
+
+	private static Optional<String> finde(List<String> mannschaften, String gesucht) {
+		String schluessel = TrainingTeilnehmerZeile.namensSchluessel(gesucht);
+		return mannschaften.stream().filter(m -> TrainingTeilnehmerZeile.namensSchluessel(m).equals(schluessel))
+				.findFirst();
 	}
 
 	private static Optional<String> pruefe(Path datei, TrainingSpielfuehrerDatei.Inhalt inhalt,
-			TrainingMannschaften mannschaften) {
+			Optional<String> mannschaft) {
 		Object dateiname = datei.getFileName();
-		if (inhalt.mannschaft().isEmpty() && inhalt.uuid().isEmpty()) {
+		if (inhalt.mannschaft().isEmpty()) {
 			return Optional.of(I18n.get("training.einlesen.uebersprungen.keine.mannschaft", dateiname));
 		}
-		if (mannschaften.finde(inhalt.uuid(), inhalt.mannschaft()).isEmpty()) {
+		if (mannschaft.isEmpty()) {
 			return Optional.of(I18n.get("training.einlesen.uebersprungen.unbekannt", dateiname, inhalt.mannschaft()));
 		}
-		return TrainingNamenspruefung.ersterDoppelterName(inhalt.zeilen().stream().map(TrainingDateiZeile::name).toList())
+		return ersterDoppelterName(inhalt.zeilen())
 				.map(name -> I18n.get("training.einlesen.uebersprungen.doppelt", dateiname, name));
 	}
 
-	private void zeigeBilanz(int eingelesen, long anwesend, int neueSpieler, List<String> uebersprungen) {
-		StringBuilder text = new StringBuilder(I18n.get("training.einlesen.bilanz", eingelesen, anwesend, neueSpieler));
-		uebersprungen.forEach(grund -> text.append('\n').append(grund));
-		MessageBox.from(getxContext(), uebersprungen.isEmpty() ? MessageBoxTypeEnum.INFO_OK : MessageBoxTypeEnum.WARN_OK)
+	private static Optional<String> ersterDoppelterName(List<TrainingDateiZeile> zeilen) {
+		Set<String> gesehen = new HashSet<>();
+		for (TrainingDateiZeile zeile : zeilen) {
+			if (!gesehen.add(TrainingTeilnehmerZeile.namensSchluessel(zeile.name()))) {
+				return Optional.of(zeile.name());
+			}
+		}
+		return Optional.empty();
+	}
+
+	private void zeigeBilanz(int eingelesen, long anwesend, List<String> hinweise) {
+		StringBuilder text = new StringBuilder(I18n.get("training.einlesen.bilanz", eingelesen, anwesend));
+		hinweise.forEach(hinweis -> text.append('\n').append(hinweis));
+		MessageBox.from(getxContext(), hinweise.isEmpty() ? MessageBoxTypeEnum.INFO_OK : MessageBoxTypeEnum.WARN_OK)
 				.caption(I18n.get("training.einlesen.titel")).message(text.toString()).show();
 	}
 }
