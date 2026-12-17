@@ -24,8 +24,10 @@ import com.sun.star.lang.XComponent;
 import com.sun.star.sheet.ValidationType;
 import com.sun.star.sheet.XSpreadsheet;
 import com.sun.star.sheet.XSpreadsheetDocument;
+import com.sun.star.table.XCellRange;
 import com.sun.star.table.XColumnRowRange;
 import com.sun.star.util.CellProtection;
+import com.sun.star.util.XMergeable;
 import com.sun.star.util.XProtectable;
 
 import de.petanqueturniermanager.BaseCalcUITest;
@@ -51,6 +53,8 @@ public class TrainingUITest extends BaseCalcUITest {
 	private static final String MANNSCHAFT_2 = "2. Mannschaft";
 	/** Zeile der ersten Spielerzeile in der Spielführer-Datei (0-basiert). */
 	private static final int DATEI_ERSTE_DATENZEILE = 4;
+	/** Zeile des Bedienhinweises in der Spielführer-Datei (0-basiert). */
+	private static final int DATEI_ZEILE_HINWEIS = 1;
 
 	private Path ordner;
 
@@ -141,6 +145,7 @@ public class TrainingUITest extends BaseCalcUITest {
 			assertThat(dateien.count()).as("eine Datei je Mannschaft").isEqualTo(2);
 		}
 		assertThat(dateiGeschuetztMitGesperrtenNamen(datei1)).isTrue();
+		pruefeDateiFormat(datei1, 6);
 
 		// Spielführer der 1. Mannschaft: 4 anwesend, Eins 1 + Eins 2 fest zusammen, ein Name ohne DB-Eintrag
 		fuelleDateiAus(datei1, new String[][] { { "Eins 1", "x", "1" }, { "Eins 2", "x", "1" },
@@ -273,6 +278,26 @@ public class TrainingUITest extends BaseCalcUITest {
 			return Lo.qi(XProtectable.class, blatt).isProtected()
 					&& ((CellProtection) name.getPropertyValue("CellProtection")).IsLocked
 					&& !((CellProtection) anwesend.getPropertyValue("CellProtection")).IsLocked;
+		} finally {
+			OfficeDocumentHelper.closeDoc(dateiDok);
+		}
+	}
+
+	/**
+	 * Bedienhinweis über die ganze Breite verbunden und umgebrochen, Auswahlliste „x“ nur in den Spielerzeilen.
+	 */
+	private void pruefeDateiFormat(Path datei, int anzahlSpieler) throws Exception {
+		XSpreadsheetDocument dateiDok = oeffneVersteckt(datei);
+		try {
+			XSpreadsheet blatt = erstesBlatt(dateiDok);
+			XCellRange hinweis = blatt.getCellRangeByPosition(0, DATEI_ZEILE_HINWEIS, 2, DATEI_ZEILE_HINWEIS);
+			assertThat(Lo.qi(XMergeable.class, hinweis).getIsMerged()).as("Hinweis verbunden").isTrue();
+			assertThat(zelle(blatt, 0, DATEI_ZEILE_HINWEIS).getPropertyValue("IsTextWrapped"))
+					.as("Hinweis umgebrochen").isEqualTo(Boolean.TRUE);
+			int letzteZeile = DATEI_ERSTE_DATENZEILE + anzahlSpieler - 1;
+			assertThat(gueltigkeitsTyp(blatt, 1, letzteZeile)).isEqualTo(ValidationType.LIST);
+			assertThat(gueltigkeitsTyp(blatt, 1, letzteZeile + 1)).as("keine Auswahlliste unter den Spielern")
+					.isEqualTo(ValidationType.ANY);
 		} finally {
 			OfficeDocumentHelper.closeDoc(dateiDok);
 		}

@@ -25,14 +25,15 @@ import com.sun.star.frame.XComponentLoader;
 import com.sun.star.frame.XStorable;
 import com.sun.star.lang.XComponent;
 import com.sun.star.sheet.XSpreadsheet;
-import com.sun.star.util.CellProtection;
 import com.sun.star.sheet.XSpreadsheetDocument;
 import com.sun.star.table.XColumnRowRange;
 import com.sun.star.uno.XComponentContext;
+import com.sun.star.util.CellProtection;
 
 import de.petanqueturniermanager.comp.OfficeDocumentHelper;
 import de.petanqueturniermanager.exception.GenerateException;
 import de.petanqueturniermanager.helper.Lo;
+import de.petanqueturniermanager.helper.cellvalue.properties.ICommonProperties;
 import de.petanqueturniermanager.helper.cellvalue.properties.RangeProperties;
 import de.petanqueturniermanager.helper.i18n.I18n;
 import de.petanqueturniermanager.helper.position.RangePosition;
@@ -106,6 +107,7 @@ final class TrainingSpielfuehrerDatei {
 			XSpreadsheet blatt = erstesBlatt(dokument);
 			Lo.qi(XNamed.class, blatt).setName(I18n.get("training.dateien.blattname"));
 			schreibeInhalt(blatt, dokument, mannschaft, namen);
+			formatiereHinweis(new SheetHelper(xContext, dokument), blatt, dokument);
 			TrainingBlattschutz.schuetze(blatt);
 			setzeProperty(dokument, PROPERTY_MANNSCHAFT, mannschaft);
 			speichere(dokument, datei);
@@ -165,8 +167,9 @@ final class TrainingSpielfuehrerDatei {
 				.setRangeProperties(RangeProperties.from().setCharWeight(FontWeight.BOLD)
 						.setCellBackColor(TrainingFormat.KOPF_FARBE).setAllThinBorder());
 
+		int anzahlZeilen = Math.max(1, namen.size());
 		DatengueltigkeitHelper.setzeTextListe(blatt, RangePosition.from(SPALTE_ANWESEND, ERSTE_DATENZEILE,
-				SPALTE_ANWESEND, ERSTE_DATENZEILE + MAX_DATENZEILEN - 1),
+				SPALTE_ANWESEND, ERSTE_DATENZEILE + anzahlZeilen - 1),
 				List.of(TrainingTeilnehmerBlatt.ANWESEND_MARKE), TrainingTeilnehmerBlatt.ANWESEND_MELDUNGEN);
 		if (!namen.isEmpty()) {
 			RangeData daten = new RangeData();
@@ -179,8 +182,21 @@ final class TrainingSpielfuehrerDatei {
 			RangeHelper.from(blatt, dokument, RangePosition.from(SPALTE_NAME, ERSTE_DATENZEILE, SPALTE_FORMATION,
 					ERSTE_DATENZEILE + namen.size() - 1)).setDataInRange(daten);
 		}
-		formatiereFormular(blatt, dokument, Math.max(1, namen.size()));
+		formatiereFormular(blatt, dokument, anzahlZeilen);
 		setzeSpaltenbreiten(blatt);
+	}
+
+	/**
+	 * Der Bedienhinweis ist breiter als die Tabelle: über alle Spalten verbunden und umgebrochen, damit er auch im
+	 * Ausdruck vollständig ist. Calc berechnet die optimale Zeilenhöhe bei nur waagerecht verbundenen Zellen über die
+	 * ganze Breite. Erst nach dem Setzen der Spaltenbreiten aufrufen.
+	 */
+	private static void formatiereHinweis(SheetHelper helper, XSpreadsheet blatt, XSpreadsheetDocument dokument) {
+		RangePosition hinweis = RangePosition.from(SPALTE_NAME, ZEILE_HINWEIS, SPALTE_FORMATION, ZEILE_HINWEIS);
+		helper.mergeRange(blatt, hinweis);
+		RangeHelper.from(blatt, dokument, hinweis)
+				.setRangeProperties(RangeProperties.from(ICommonProperties.IS_TEXT_WRAPPED, Boolean.TRUE));
+		helper.setOptimaleHoehePlusMarge(blatt, ZEILE_HINWEIS, 0);
 	}
 
 	/**
