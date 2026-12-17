@@ -109,6 +109,12 @@ public final class DatengueltigkeitHelper {
 	/** Auswahlliste aus Zahlen, z.B. die Aktiv-Werte 1 und 2. */
 	public static void setzeZahlenListe(ISheet sheet, RangePosition range, List<Integer> werte, Meldungen meldungen)
 			throws GenerateException {
+		setzeZahlenListe(sheet.getXSpreadSheet(), range, werte, meldungen);
+	}
+
+	/** Wie {@link #setzeZahlenListe(ISheet, RangePosition, List, Meldungen)}, für Blätter fremder Dokumente. */
+	public static void setzeZahlenListe(XSpreadsheet sheet, RangePosition range, List<Integer> werte,
+			Meldungen meldungen) throws GenerateException {
 		setzeListe(sheet, range, werte.stream().map(String::valueOf).collect(Collectors.joining(";")), meldungen);
 	}
 

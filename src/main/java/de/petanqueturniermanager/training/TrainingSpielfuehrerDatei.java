@@ -55,7 +55,7 @@ import de.petanqueturniermanager.helper.sheet.rangedata.RowData;
  * Der Name der Mannschaft steht zusätzlich als Dokument-Property in der Datei. Beim Einlesen wird die
  * Mannschaft über diesen Namen erkannt (Property, sonst Kopfzelle); der Dateiname spielt keine Rolle.
  * Die Namen kommen aus der Spieler-DB und sind gesperrt (Blattschutz ohne Passwort), nur „Anwesend“ (Auswahl
- * „x“) und „Formation“ sind auszufüllen.
+ * „x“) und „Formation“ (Auswahl der Nummern) sind auszufüllen.
  */
 final class TrainingSpielfuehrerDatei {
 
@@ -171,6 +171,9 @@ final class TrainingSpielfuehrerDatei {
 		DatengueltigkeitHelper.setzeTextListe(blatt, RangePosition.from(SPALTE_ANWESEND, ERSTE_DATENZEILE,
 				SPALTE_ANWESEND, ERSTE_DATENZEILE + anzahlZeilen - 1),
 				List.of(TrainingTeilnehmerBlatt.ANWESEND_MARKE), TrainingTeilnehmerBlatt.ANWESEND_MELDUNGEN);
+		DatengueltigkeitHelper.setzeZahlenListe(blatt, RangePosition.from(SPALTE_FORMATION, ERSTE_DATENZEILE,
+				SPALTE_FORMATION, ERSTE_DATENZEILE + anzahlZeilen - 1),
+				TrainingTeilnehmerBlatt.formationsNummern(namen.size()), TrainingTeilnehmerBlatt.FORMATION_MELDUNGEN);
 		if (!namen.isEmpty()) {
 			RangeData daten = new RangeData();
 			for (String name : namen) {

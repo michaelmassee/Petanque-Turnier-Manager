@@ -96,6 +96,7 @@ public class TrainingUITest extends BaseCalcUITest {
 		assertThat(gesperrt(blatt, TrainingTeilnehmerBlatt.SPALTE_ANWESEND)).isFalse();
 		assertThat(gesperrt(blatt, TrainingTeilnehmerBlatt.SPALTE_FORMATION)).isFalse();
 		assertThat(gueltigkeitsTyp(blatt, TrainingTeilnehmerBlatt.SPALTE_ANWESEND)).isEqualTo(ValidationType.LIST);
+		assertThat(gueltigkeitsTyp(blatt, TrainingTeilnehmerBlatt.SPALTE_FORMATION)).isEqualTo(ValidationType.LIST);
 		assertThat(spalteSichtbar(blatt, TrainingTeilnehmerBlatt.SPALTE_SPIELER_NR)).isFalse();
 	}
 
@@ -117,6 +118,8 @@ public class TrainingUITest extends BaseCalcUITest {
 		}
 		assertThat(gueltigkeitsTyp(blatt, TrainingTeilnehmerBlatt.SPALTE_ANWESEND, darunter))
 				.as("keine Auswahlliste unter den Daten").isEqualTo(ValidationType.ANY);
+		assertThat(gueltigkeitsTyp(blatt, TrainingTeilnehmerBlatt.SPALTE_FORMATION, darunter))
+				.as("keine Formation-Auswahl unter den Daten").isEqualTo(ValidationType.ANY);
 	}
 
 	@Test
@@ -284,7 +287,7 @@ public class TrainingUITest extends BaseCalcUITest {
 	}
 
 	/**
-	 * Bedienhinweis über die ganze Breite verbunden und umgebrochen, Auswahlliste „x“ nur in den Spielerzeilen.
+	 * Bedienhinweis über die ganze Breite verbunden und umgebrochen, Auswahllisten nur in den Spielerzeilen.
 	 */
 	private void pruefeDateiFormat(Path datei, int anzahlSpieler) throws Exception {
 		XSpreadsheetDocument dateiDok = oeffneVersteckt(datei);
@@ -296,6 +299,7 @@ public class TrainingUITest extends BaseCalcUITest {
 					.as("Hinweis umgebrochen").isEqualTo(Boolean.TRUE);
 			int letzteZeile = DATEI_ERSTE_DATENZEILE + anzahlSpieler - 1;
 			assertThat(gueltigkeitsTyp(blatt, 1, letzteZeile)).isEqualTo(ValidationType.LIST);
+			assertThat(gueltigkeitsTyp(blatt, 2, letzteZeile)).as("Formation als Auswahl").isEqualTo(ValidationType.LIST);
 			assertThat(gueltigkeitsTyp(blatt, 1, letzteZeile + 1)).as("keine Auswahlliste unter den Spielern")
 					.isEqualTo(ValidationType.ANY);
 		} finally {

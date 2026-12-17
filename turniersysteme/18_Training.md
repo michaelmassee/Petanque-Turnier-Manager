@@ -27,7 +27,9 @@ Nachname, Vorname; Gäste („Gast“) am Ende. Doppelte Namen rot (`COUNTIF`), 
 Spieler-Nr.
 
 **Schutz:** Blatt ohne Passwort geschützt (`TrainingBlattschutz`), nur Anwesend (Auswahl „x“) und Formation
-entsperrt und in der Editierfarbe. Der `BlattschutzManager` greift nicht, weil er an den Turniermodus gebunden
+(Auswahl 1 … Spieler der größten Mannschaft ÷ 2, mindestens 1; `TrainingTeilnehmerBlatt.formationsNummern`)
+entsperrt und in der Editierfarbe – nur in den belegten Zeilen. Die Spielführer-Datei nutzt dieselben Auswahllisten
+(Nummern bis Spielerzahl der Mannschaft ÷ 2). Der `BlattschutzManager` greift nicht, weil er an den Turniermodus gebunden
 ist; stattdessen hebt `AbstractTrainingSheetRunner.doRun()` den Schutz vor `fuehreAus()` auf und setzt ihn im
 `finally` wieder (Calc lehnt Zellvorlagen-Änderungen ab, solange ein Blatt geschützt ist). Ein von Hand mit
 Passwort gesetzter Schutz bricht mit Meldung ab.

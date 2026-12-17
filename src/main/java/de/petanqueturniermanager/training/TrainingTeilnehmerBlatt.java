@@ -5,7 +5,10 @@ package de.petanqueturniermanager.training;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.Optional;
+import java.util.stream.Collectors;
+import java.util.stream.IntStream;
 
 import com.sun.star.awt.FontWeight;
 import com.sun.star.sheet.XSpreadsheet;
@@ -51,6 +54,11 @@ final class TrainingTeilnehmerBlatt {
 			"training.gueltigkeit.anwesend.eingabe.titel", "training.gueltigkeit.anwesend.eingabe",
 			"training.gueltigkeit.anwesend.fehler.titel", "training.gueltigkeit.anwesend.fehler",
 			"training.spalte.anwesend");
+
+	static final DatengueltigkeitHelper.Meldungen FORMATION_MELDUNGEN = new DatengueltigkeitHelper.Meldungen(
+			"training.gueltigkeit.formation.eingabe.titel", "training.gueltigkeit.formation.eingabe",
+			"training.gueltigkeit.formation.fehler.titel", "training.gueltigkeit.formation.fehler",
+			"training.spalte.formation");
 
 	/** Spaltenbreiten in 1/100 mm. */
 	private static final int BREITE_MANNSCHAFT = 4500;
@@ -121,7 +129,7 @@ final class TrainingTeilnehmerBlatt {
 		if (zeilen.isEmpty()) {
 			return;
 		}
-		formatiereSpalten(sheet, zeilen.size());
+		formatiereSpalten(sheet, zeilen);
 		RangeData daten = new RangeData();
 		for (TrainingTeilnehmerZeile teilnehmer : zeilen) {
 			RowData zeile = daten.addNewRow();
@@ -141,6 +149,14 @@ final class TrainingTeilnehmerBlatt {
 		SheetHelper.faerbeZeilenAbwechselnd(sheet, bereich, TrainingFormat.ZEBRA_GERADE, TrainingFormat.ZEBRA_UNGERADE);
 	}
 
+	/**
+	 * Auswahl der Spalte „Formation“: eine Formation hat mindestens 2 Spieler, eine Mannschaft mit {@code n} Spielern
+	 * braucht also höchstens {@code n / 2} Nummern, mindestens aber eine.
+	 */
+	static List<Integer> formationsNummern(int spielerDerGroesstenMannschaft) {
+		return IntStream.rangeClosed(1, Math.max(1, spielerDerGroesstenMannschaft / 2)).boxed().toList();
+	}
+
 	/** 1-basierte Zeile der {@code index}-ten Datenzeile, für Meldungen. */
 	static int zeileFuerMeldung(int index) {
 		return ERSTE_DATENZEILE + index + 1;
@@ -148,10 +164,12 @@ final class TrainingTeilnehmerBlatt {
 
 	/**
 	 * Name, Mannschaft und Spieler-Nr gesperrt (Rotmarkierung doppelter Namen), Anwesend als Auswahl „x“ und
-	 * Formation editierbar – nur in den belegten Zeilen, darunter bleibt das Blatt leer und gesperrt. Muss nach jedem
-	 * {@code clearRange} neu gesetzt werden.
+	 * Formation als Auswahl der Nummern editierbar – nur in den belegten Zeilen, darunter bleibt das Blatt leer und
+	 * gesperrt. Muss nach jedem {@code clearRange} neu gesetzt werden.
 	 */
-	private static void formatiereSpalten(ISheet sheet, int anzahlZeilen) throws GenerateException {
+	private static void formatiereSpalten(ISheet sheet, List<TrainingTeilnehmerZeile> zeilen)
+			throws GenerateException {
+		int anzahlZeilen = zeilen.size();
 		TrainingFormat.markiereDoppelteNamen(sheet, spalte(SPALTE_NAME, anzahlZeilen));
 		for (int gesperrt : new int[] { SPALTE_MANNSCHAFT, SPALTE_NAME, SPALTE_SPIELER_NR }) {
 			TrainingFormat.gesperrt(sheet, spalte(gesperrt, anzahlZeilen));
@@ -160,6 +178,16 @@ final class TrainingTeilnehmerBlatt {
 		TrainingFormat.editierbarOhneFehlerregel(sheet, spalte(SPALTE_FORMATION, anzahlZeilen));
 		DatengueltigkeitHelper.setzeTextListe(sheet, spalte(SPALTE_ANWESEND, anzahlZeilen), List.of(ANWESEND_MARKE),
 				ANWESEND_MELDUNGEN);
+		DatengueltigkeitHelper.setzeZahlenListe(sheet, spalte(SPALTE_FORMATION, anzahlZeilen),
+				formationsNummern(spielerDerGroesstenMannschaft(zeilen)), FORMATION_MELDUNGEN);
+	}
+
+	/** Formationen werden je Mannschaft nummeriert, Gäste zählen als eine Gruppe. */
+	private static int spielerDerGroesstenMannschaft(List<TrainingTeilnehmerZeile> zeilen) {
+		return zeilen.stream()
+				.collect(Collectors.groupingBy(zeile -> zeile.mannschaft().toLowerCase(Locale.ROOT),
+						Collectors.counting()))
+				.values().stream().mapToInt(Long::intValue).max().orElse(0);
 	}
 
 	private static RangePosition spalte(int spalte, int anzahlZeilen) {

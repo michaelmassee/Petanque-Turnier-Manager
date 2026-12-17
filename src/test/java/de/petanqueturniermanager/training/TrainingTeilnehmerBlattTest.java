@@ -1,0 +1,23 @@
+/*
+ * Erstellung 2026 / Michael Massee
+ */
+package de.petanqueturniermanager.training;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import org.junit.jupiter.api.Test;
+
+class TrainingTeilnehmerBlattTest {
+
+	@Test
+	void formationsNummern_haelfteDerSpielerAbgerundet() {
+		assertThat(TrainingTeilnehmerBlatt.formationsNummern(7)).containsExactly(1, 2, 3);
+		assertThat(TrainingTeilnehmerBlatt.formationsNummern(8)).containsExactly(1, 2, 3, 4);
+	}
+
+	@Test
+	void formationsNummern_mindestensEineNummer() {
+		assertThat(TrainingTeilnehmerBlatt.formationsNummern(0)).containsExactly(1);
+		assertThat(TrainingTeilnehmerBlatt.formationsNummern(1)).containsExactly(1);
+	}
+}
