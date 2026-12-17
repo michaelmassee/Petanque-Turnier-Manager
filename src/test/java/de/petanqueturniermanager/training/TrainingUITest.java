@@ -96,6 +96,26 @@ public class TrainingUITest extends BaseCalcUITest {
 	}
 
 	@Test
+	public void editierfarbeUndAuswahlNurInDenBelegtenZeilen() throws Exception {
+		List<TrainingTeilnehmerZeile> zeilen = vereinsspieler();
+		vorbereiten(zeilen);
+
+		XSpreadsheet blatt = teilnehmerBlatt();
+		int letzteZeile = TrainingTeilnehmerBlatt.ERSTE_DATENZEILE + zeilen.size() - 1;
+		int darunter = letzteZeile + 1;
+		for (int spalte : new int[] { TrainingTeilnehmerBlatt.SPALTE_ANWESEND,
+				TrainingTeilnehmerBlatt.SPALTE_FORMATION }) {
+			assertThat(anzahlBedingteFormate(blatt, spalte, letzteZeile)).as("Editierfarbe in der letzten Zeile")
+					.isPositive();
+			assertThat(anzahlBedingteFormate(blatt, spalte, darunter)).as("keine Editierfarbe unter den Daten")
+					.isZero();
+			assertThat(gesperrt(blatt, spalte, darunter)).as("unter den Daten gesperrt").isTrue();
+		}
+		assertThat(gueltigkeitsTyp(blatt, TrainingTeilnehmerBlatt.SPALTE_ANWESEND, darunter))
+				.as("keine Auswahlliste unter den Daten").isEqualTo(ValidationType.ANY);
+	}
+
+	@Test
 	public void neuerTrainingstagLoeschtAnwesenheitGaesteUndAuslosung() throws Exception {
 		vorbereiten(vereinsspieler());
 		markiereMannschaftAnwesend(MANNSCHAFT_1);
@@ -213,15 +233,29 @@ public class TrainingUITest extends BaseCalcUITest {
 	}
 
 	private static boolean gesperrt(XSpreadsheet blatt, int spalte) throws Exception {
-		XPropertySet zelle = Lo.qi(XPropertySet.class,
-				blatt.getCellByPosition(spalte, TrainingTeilnehmerBlatt.ERSTE_DATENZEILE));
-		return ((CellProtection) zelle.getPropertyValue("CellProtection")).IsLocked;
+		return gesperrt(blatt, spalte, TrainingTeilnehmerBlatt.ERSTE_DATENZEILE);
+	}
+
+	private static boolean gesperrt(XSpreadsheet blatt, int spalte, int zeile) throws Exception {
+		return ((CellProtection) zelle(blatt, spalte, zeile).getPropertyValue("CellProtection")).IsLocked;
 	}
 
 	private static ValidationType gueltigkeitsTyp(XSpreadsheet blatt, int spalte) throws Exception {
-		XPropertySet zelle = Lo.qi(XPropertySet.class,
-				blatt.getCellByPosition(spalte, TrainingTeilnehmerBlatt.ERSTE_DATENZEILE));
-		return (ValidationType) Lo.qi(XPropertySet.class, zelle.getPropertyValue("Validation")).getPropertyValue("Type");
+		return gueltigkeitsTyp(blatt, spalte, TrainingTeilnehmerBlatt.ERSTE_DATENZEILE);
+	}
+
+	private static ValidationType gueltigkeitsTyp(XSpreadsheet blatt, int spalte, int zeile) throws Exception {
+		return (ValidationType) Lo.qi(XPropertySet.class, zelle(blatt, spalte, zeile).getPropertyValue("Validation"))
+				.getPropertyValue("Type");
+	}
+
+	private static int anzahlBedingteFormate(XSpreadsheet blatt, int spalte, int zeile) throws Exception {
+		return Lo.qi(XIndexAccess.class, zelle(blatt, spalte, zeile).getPropertyValue("ConditionalFormat"))
+				.getCount();
+	}
+
+	private static XPropertySet zelle(XSpreadsheet blatt, int spalte, int zeile) throws Exception {
+		return Lo.qi(XPropertySet.class, blatt.getCellByPosition(spalte, zeile));
 	}
 
 	private static boolean spalteSichtbar(XSpreadsheet blatt, int spalte) throws Exception {

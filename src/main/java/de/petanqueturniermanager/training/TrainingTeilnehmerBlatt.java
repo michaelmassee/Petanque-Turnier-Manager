@@ -118,10 +118,10 @@ final class TrainingTeilnehmerBlatt {
 	static void schreibeDaten(ISheet sheet, List<TrainingTeilnehmerZeile> zeilen) throws GenerateException {
 		// clearRange löscht mit den harten Attributen auch Gültigkeitsprüfungen und bedingte Formate
 		RangeHelper.from(sheet, datenBereich(MAX_DATENZEILEN)).clearRange();
-		formatiereSpalten(sheet);
 		if (zeilen.isEmpty()) {
 			return;
 		}
+		formatiereSpalten(sheet, zeilen.size());
 		RangeData daten = new RangeData();
 		for (TrainingTeilnehmerZeile teilnehmer : zeilen) {
 			RowData zeile = daten.addNewRow();
@@ -148,21 +148,22 @@ final class TrainingTeilnehmerBlatt {
 
 	/**
 	 * Name, Mannschaft und Spieler-Nr gesperrt (Rotmarkierung doppelter Namen), Anwesend als Auswahl „x“ und
-	 * Formation editierbar. Muss nach jedem {@code clearRange} neu gesetzt werden.
+	 * Formation editierbar – nur in den belegten Zeilen, darunter bleibt das Blatt leer und gesperrt. Muss nach jedem
+	 * {@code clearRange} neu gesetzt werden.
 	 */
-	private static void formatiereSpalten(ISheet sheet) throws GenerateException {
-		TrainingFormat.markiereDoppelteNamen(sheet, spalte(SPALTE_NAME));
+	private static void formatiereSpalten(ISheet sheet, int anzahlZeilen) throws GenerateException {
+		TrainingFormat.markiereDoppelteNamen(sheet, spalte(SPALTE_NAME, anzahlZeilen));
 		for (int gesperrt : new int[] { SPALTE_MANNSCHAFT, SPALTE_NAME, SPALTE_SPIELER_NR }) {
-			TrainingFormat.gesperrt(sheet, spalte(gesperrt));
+			TrainingFormat.gesperrt(sheet, spalte(gesperrt, anzahlZeilen));
 		}
-		TrainingFormat.editierbarOhneFehlerregel(sheet, spalte(SPALTE_ANWESEND));
-		TrainingFormat.editierbarOhneFehlerregel(sheet, spalte(SPALTE_FORMATION));
-		DatengueltigkeitHelper.setzeTextListe(sheet, spalte(SPALTE_ANWESEND), List.of(ANWESEND_MARKE),
+		TrainingFormat.editierbarOhneFehlerregel(sheet, spalte(SPALTE_ANWESEND, anzahlZeilen));
+		TrainingFormat.editierbarOhneFehlerregel(sheet, spalte(SPALTE_FORMATION, anzahlZeilen));
+		DatengueltigkeitHelper.setzeTextListe(sheet, spalte(SPALTE_ANWESEND, anzahlZeilen), List.of(ANWESEND_MARKE),
 				ANWESEND_MELDUNGEN);
 	}
 
-	private static RangePosition spalte(int spalte) {
-		return RangePosition.from(spalte, ERSTE_DATENZEILE, spalte, ERSTE_DATENZEILE + MAX_DATENZEILEN - 1);
+	private static RangePosition spalte(int spalte, int anzahlZeilen) {
+		return RangePosition.from(spalte, ERSTE_DATENZEILE, spalte, ERSTE_DATENZEILE + anzahlZeilen - 1);
 	}
 
 	private static RangePosition datenBereich(int anzahlZeilen) {
