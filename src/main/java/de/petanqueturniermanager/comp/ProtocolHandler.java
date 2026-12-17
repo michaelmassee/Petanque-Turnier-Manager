@@ -1024,9 +1024,6 @@ public class ProtocolHandler extends WeakBase implements XDispatchProvider, XDis
 				break;
 			// ------------------------------
 			// Training
-			case CMD_TRAINING_VORBEREITEN:
-				TrainingBefehle.trainingstagVorbereiten(ws);
-				break;
 			case CMD_TRAINING_DATEIEN_ERSTELLEN:
 				TrainingBefehle.spielfuehrerDateienErstellen(ws);
 				break;
@@ -1627,6 +1624,9 @@ public class ProtocolHandler extends WeakBase implements XDispatchProvider, XDis
 			case CMD_TOOLBAR_DRUCKVORSCHAU      -> erzeugeWorkingSpreadsheetFuerDispatch()
 					.executeDispatch(".uno:PrintPreview", "_self", 0, new PropertyValue[0]);
 			case CMD_SIDEBAR_TOGGLE            -> toggleSidebar();
+			// Training: Verein und Mannschaften im Dialog wählen, erst danach startet der SheetRunner
+			case CMD_TRAINING_VORBEREITEN       -> TrainingBefehle.trainingstagVorbereiten(
+					erzeugeWorkingSpreadsheetFuerDispatch());
 			// Spieler-DB-Aktionen: alle ohne ProcessBox, damit Dialoge nicht überdeckt werden
 			case CMD_SPIELERDB_OEFFNEN          -> de.petanqueturniermanager.spielerdb.ui.SpielerDbDispatcher
 					.oeffneSpielerVerwaltung(erzeugeWorkingSpreadsheetFuerDispatch());
