@@ -4,6 +4,8 @@
 package de.petanqueturniermanager.training;
 
 import java.net.URI;
+import java.nio.file.Files;
+import java.nio.file.InvalidPathException;
 import java.nio.file.Path;
 import java.util.Arrays;
 import java.util.LinkedHashMap;
@@ -15,6 +17,7 @@ import java.util.stream.Collectors;
 
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
+import org.jspecify.annotations.Nullable;
 
 import com.sun.star.ui.dialogs.ExecutableDialogResults;
 import com.sun.star.ui.dialogs.FilePicker;
@@ -25,6 +28,7 @@ import com.sun.star.ui.dialogs.XFolderPicker2;
 import com.sun.star.uno.XComponentContext;
 
 import de.petanqueturniermanager.basesheet.meldeliste.TurnierSystem;
+import de.petanqueturniermanager.comp.GlobalProperties;
 import de.petanqueturniermanager.comp.WorkingSpreadsheet;
 import de.petanqueturniermanager.exception.GenerateException;
 import de.petanqueturniermanager.helper.DocumentPropertiesHelper;
@@ -77,12 +81,12 @@ public final class TrainingBefehle {
 		}
 		DocumentPropertiesHelper eigenschaften = new DocumentPropertiesHelper(ws);
 		int gemerkterVerein = eigenschaften.getIntProperty(TrainingTagVorbereiten.PROPERTY_VEREIN, 0);
-		Integer vorgabeVerein = gemerkterVerein != 0 ? Integer.valueOf(gemerkterVerein)
-				: MeinVereinVorbelegung.verein(new VereinRepository(conn.get())).map(VereinDatensatz::nr)
-						.orElse(null);
+		Vorgabe vorgabe = gemerkterVerein != 0
+				? new Vorgabe(gemerkterVerein,
+						leseNummern(eigenschaften.getStringProperty(TrainingTagVorbereiten.PROPERTY_MANNSCHAFTEN, "")))
+				: vorgabeVonMeinVerein(conn.get());
 		Optional<VereinsmannschaftAuswahlDialog.Auswahl> auswahl = waehleMannschaften(ctx, conn.get(),
-				vorgabeVerein,
-				leseNummern(eigenschaften.getStringProperty(TrainingTagVorbereiten.PROPERTY_MANNSCHAFTEN, "")));
+				vorgabe.verein(), vorgabe.mannschaften());
 		if (auswahl.isEmpty()) {
 			return;
 		}
@@ -210,6 +214,28 @@ public final class TrainingBefehle {
 				spielerJeMannschaft);
 	}
 
+	/** Vorbelegung des Auswahldialogs; {@code mannschaften} leer = alle. */
+	record Vorgabe(@Nullable Integer verein, Set<Integer> mannschaften) {
+	}
+
+	/**
+	 * Ohne im Dokument gemerkte Auswahl: „Mein Verein“ mit den auf seiner Optionsseite vorgegebenen Mannschaften,
+	 * sonst keine Vorbelegung.
+	 */
+	static Vorgabe vorgabeVonMeinVerein(SpielerDbConnection conn) {
+		Optional<Integer> meinVerein = MeinVereinVorbelegung.verein(new VereinRepository(conn))
+				.map(VereinDatensatz::nr);
+		if (meinVerein.isEmpty()) {
+			return new Vorgabe(null, Set.of());
+		}
+		try {
+			return new Vorgabe(meinVerein.get(), new VereinsmannschaftRepository(conn).findVorauswahl(meinVerein.get()));
+		} catch (SpielerDbException e) {
+			logger.error("Vorauswahl der Mannschaften von Mein Verein nicht lesbar", e);
+			return new Vorgabe(meinVerein.get(), Set.of());
+		}
+	}
+
 	/** Liest eine durch Komma getrennte Nummernliste; Unlesbares wird übergangen. */
 	static Set<Integer> leseNummern(String liste) {
 		return Arrays.stream(liste.split(",")).map(String::strip).filter(teil -> teil.matches("\\d+"))
@@ -230,15 +256,41 @@ public final class TrainingBefehle {
 	private static Optional<Path> waehleOrdner(XComponentContext xContext) {
 		XFolderPicker2 auswahl = FolderPicker.create(xContext);
 		auswahl.setTitle(I18n.get("training.dateien.ordner.titel"));
+		startordner().ifPresent(auswahl::setDisplayDirectory);
 		if (auswahl.execute() != ExecutableDialogResults.OK) {
 			return Optional.empty();
 		}
 		return Optional.of(Path.of(URI.create(auswahl.getDirectory())));
 	}
 
+	/**
+	 * Der Startordner aus „Mein Verein“ als URL; leer, wenn keiner eingetragen ist oder er gerade fehlt (z.&nbsp;B.
+	 * USB-Stick nicht eingesteckt) – dann öffnet die Auswahl wie bisher.
+	 */
+	private static Optional<String> startordner() {
+		String ordner = GlobalProperties.get().getSpielfuehrerOrdner();
+		if (ordner.isEmpty()) {
+			return Optional.empty();
+		}
+		try {
+			Path pfad = Path.of(ordner);
+			return Files.isDirectory(pfad) ? Optional.of(pfad.toUri().toString()) : Optional.empty();
+		} catch (InvalidPathException e) {
+			logger.warn("Startordner der Spielführer-Dateien ungültig: {}", ordner, e);
+			return Optional.empty();
+		}
+	}
+
 	private static List<Path> waehleDateien(XComponentContext xContext) {
 		XFilePicker3 auswahl = FilePicker.createWithMode(xContext, TemplateDescription.FILEOPEN_SIMPLE);
 		auswahl.setTitle(I18n.get("training.dateien.waehlen.titel"));
+		startordner().ifPresent(ordner -> {
+			try {
+				auswahl.setDisplayDirectory(ordner);
+			} catch (IllegalArgumentException e) {
+				logger.warn("Startordner der Spielführer-Dateien nicht verwendbar: {}", ordner, e);
+			}
+		});
 		auswahl.setMultiSelectionMode(true);
 		auswahl.appendFilter(I18n.get("training.dateien.filter"), FILTER_TABELLEN);
 		if (auswahl.execute() != ExecutableDialogResults.OK) {

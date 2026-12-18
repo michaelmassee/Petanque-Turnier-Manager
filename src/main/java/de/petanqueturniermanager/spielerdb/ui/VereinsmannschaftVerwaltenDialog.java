@@ -58,11 +58,21 @@ public final class VereinsmannschaftVerwaltenDialog extends AbstractUnoDialog {
     private List<VereinDatensatz> vereine = List.of();
     private List<VereinsmannschaftDatensatz> aktuelleListe = List.of();
 
+    /** Verein ausgewählt beim Öffnen; leer = „Mein Verein“ aus den globalen Einstellungen. */
+    private final Optional<VereinDatensatz> startVerein;
+
     public VereinsmannschaftVerwaltenDialog(XComponentContext xContext, VereinRepository vereinRepo,
             VereinsmannschaftRepository mannschaftRepo) {
+        this(xContext, vereinRepo, mannschaftRepo, Optional.empty());
+    }
+
+    /** Öffnet mit {@code startVerein} ausgewählt (Optionsseite „Mein Verein“). */
+    public VereinsmannschaftVerwaltenDialog(XComponentContext xContext, VereinRepository vereinRepo,
+            VereinsmannschaftRepository mannschaftRepo, Optional<VereinDatensatz> startVerein) {
         super(xContext);
         this.vereinRepo = vereinRepo;
         this.mannschaftRepo = mannschaftRepo;
+        this.startVerein = startVerein;
     }
 
     public void zeigen() throws com.sun.star.uno.Exception {
@@ -83,7 +93,8 @@ public final class VereinsmannschaftVerwaltenDialog extends AbstractUnoDialog {
 
         controls.fixedText("lblVerein", I18n.get("spielerdb.mannschaft.verein"), LBL_X, LBL_Y, LBL_W, 10);
         // vor dem Laden der Liste: die Vorbelegung legt „Mein Verein“ notfalls erst an
-        Optional<VereinDatensatz> meinVerein = MeinVereinVorbelegung.verein(vereinRepo);
+        Optional<VereinDatensatz> meinVerein = startVerein.isPresent() ? startVerein
+                : MeinVereinVorbelegung.verein(vereinRepo);
         controls.dropdownListBox("lstVerein", ladeVereinsnamen(), VEREIN_X, VEREIN_Y, VEREIN_W, VEREIN_H);
         meinVerein.ifPresent(this::waehleVerein);
         controls.listBox("lstMannschaften", LIST_X, LIST_Y, LIST_W, LIST_H);

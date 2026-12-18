@@ -4,6 +4,8 @@ import java.util.List;
 
 import org.jspecify.annotations.Nullable;
 
+import de.petanqueturniermanager.spielerdb.VereinsdatenBestand;
+
 /**
  * Rohe (noch nicht validierte) Daten aus einer Import-Quelle. Alle Felder
  * sind als String/Integer-Boxed eingelesen, damit der Validator klare
@@ -21,7 +23,8 @@ public record ImportRohdaten(
         List<RohLabel> labels,
         List<RohSpielerLabel> spielerLabels,
         List<RohMannschaft> mannschaften,
-        List<RohSpielerMannschaft> spielerMannschaften) {
+        List<RohSpielerMannschaft> spielerMannschaften,
+        VereinsdatenBestand vereinsdaten) {
 
     public ImportRohdaten {
         spieler = List.copyOf(spieler);
@@ -30,6 +33,13 @@ public record ImportRohdaten(
         spielerLabels = List.copyOf(spielerLabels);
         mannschaften = List.copyOf(mannschaften);
         spielerMannschaften = List.copyOf(spielerMannschaften);
+    }
+
+    /** Quellen ohne Vereinsdaten (JSON älterer Versionen). */
+    public ImportRohdaten(List<RohSpieler> spieler, List<RohVerein> vereine, List<RohLabel> labels,
+            List<RohSpielerLabel> spielerLabels, List<RohMannschaft> mannschaften,
+            List<RohSpielerMannschaft> spielerMannschaften) {
+        this(spieler, vereine, labels, spielerLabels, mannschaften, spielerMannschaften, VereinsdatenBestand.LEER);
     }
 
     /** Quellen ohne Vereinsmannschaften (CSV, Calc, JSON älterer Versionen). */

@@ -6,8 +6,15 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.Base64;
 import java.util.EnumSet;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Optional;
+import java.util.Set;
+
+import org.apache.logging.log4j.LogManager;
+import org.apache.logging.log4j.Logger;
 
 import org.jspecify.annotations.Nullable;
 
@@ -19,6 +26,11 @@ import com.google.gson.JsonParser;
 import com.google.gson.JsonSyntaxException;
 
 import de.petanqueturniermanager.spielerdb.SpielerDbException;
+import de.petanqueturniermanager.spielerdb.VereinBahnen;
+import de.petanqueturniermanager.spielerdb.VereinDaten;
+import de.petanqueturniermanager.spielerdb.VereinDatenRepository;
+import de.petanqueturniermanager.spielerdb.VereinLogo;
+import de.petanqueturniermanager.spielerdb.VereinsdatenBestand;
 import de.petanqueturniermanager.spielerdb.export.ExportEntity;
 import de.petanqueturniermanager.spielerdb.importer.ImportRohdaten.RohLabel;
 import de.petanqueturniermanager.spielerdb.importer.ImportRohdaten.RohMannschaft;
@@ -36,6 +48,8 @@ import de.petanqueturniermanager.spielerdb.importer.ImportRohdaten.RohVerein;
  * Versionen ohne Mannschaften weiter lesbar bleiben.
  */
 public final class SpielerDbJsonImportReader implements SpielerDbImportReader {
+
+    private static final Logger logger = LogManager.getLogger(SpielerDbJsonImportReader.class);
 
     @Override
     public ImportRohdaten read(ImportRequest request) throws SpielerDbException {
@@ -63,14 +77,19 @@ public final class SpielerDbJsonImportReader implements SpielerDbImportReader {
                         : List.of();
 
         boolean mitMannschaften = entities.contains(ExportEntity.VEREINE);
-        List<RohMannschaft> mannschaften = mitMannschaften
-                ? leseMannschaften(datei, holeArrayOptional(datei, root, "vereinsmannschaften"))
-                : List.of();
+        JsonArray mannschaftenArray = mitMannschaften
+                ? holeArrayOptional(datei, root, "vereinsmannschaften")
+                : new JsonArray();
+        List<RohMannschaft> mannschaften = leseMannschaften(datei, mannschaftenArray);
+        VereinsdatenBestand vereinsdaten = mitMannschaften
+                ? leseVereinsdaten(datei, holeArrayOptional(datei, root, "vereinsdaten"), mannschaftenArray)
+                : VereinsdatenBestand.LEER;
         List<RohSpielerMannschaft> spielerMannschaften = mitMannschaften
                 ? leseSpielerMannschaften(spielerArray)
                 : List.of();
 
-        return new ImportRohdaten(spieler, vereine, labels, junction, mannschaften, spielerMannschaften);
+        return new ImportRohdaten(spieler, vereine, labels, junction, mannschaften, spielerMannschaften,
+                vereinsdaten);
     }
 
     private static JsonObject leseRoot(Path datei) throws SpielerDbException {
@@ -112,6 +131,69 @@ public final class SpielerDbJsonImportReader implements SpielerDbImportReader {
                     pflichtString(datei, o, "name")));
         }
         return erg;
+    }
+
+    /**
+     * Vereinsdaten ({@code vereinsdaten[]}) und Vorauswahl ({@code vereinsmannschaften[].trainingVorauswahl}); fehlt
+     * beides, ist die Datei älter und der Bestand leer.
+     */
+    private static VereinsdatenBestand leseVereinsdaten(Path datei, JsonArray arr, JsonArray mannschaften)
+            throws SpielerDbException {
+        List<VereinDatenRepository.Eintrag> daten = new ArrayList<>();
+        List<VereinDatenRepository.LogoEintrag> logos = new ArrayList<>();
+        for (int i = 0; i < arr.size(); i++) {
+            JsonObject o = pflichtObjekt(datei, arr, i, "vereinsdaten");
+            Integer vereinNr = nullableInt(o, "vereinNr");
+            if (vereinNr == null) {
+                continue;
+            }
+            VereinDaten vereinDaten = new VereinDaten(text(o, "kuerzel"), nullableInt(o, "farbe"),
+                    text(o, "ansprechpartner"), text(o, "email"), text(o, "telefon"), text(o, "webseite"),
+                    text(o, "strasse"), text(o, "plz"), text(o, "ort"));
+            Integer anzahlBahnen = nullableInt(o, "anzahlBahnen");
+            daten.add(new VereinDatenRepository.Eintrag(vereinNr, vereinDaten,
+                    new VereinBahnen(anzahlBahnen == null ? 0 : anzahlBahnen, text(o, "gesperrteBahnen"))));
+            leseLogo(o).ifPresent(logo -> logos.add(new VereinDatenRepository.LogoEintrag(vereinNr, logo)));
+        }
+        Set<Integer> vorauswahl = new HashSet<>();
+        for (JsonElement el : mannschaften) {
+            if (el.isJsonObject() && istWahr(el.getAsJsonObject(), "trainingVorauswahl")) {
+                Integer nr = nullableInt(el.getAsJsonObject(), "nr");
+                if (nr != null) {
+                    vorauswahl.add(nr);
+                }
+            }
+        }
+        return new VereinsdatenBestand(daten, logos, vorauswahl);
+    }
+
+    /** Logo als {@code {mimeTyp, daten}} mit Base64-Daten; unlesbare Angaben werden übergangen. */
+    private static Optional<VereinLogo> leseLogo(JsonObject verein) {
+        JsonElement el = verein.get("logo");
+        if (el == null || !el.isJsonObject()) {
+            return Optional.empty();
+        }
+        String mimeTyp = nullableString(el.getAsJsonObject(), "mimeTyp");
+        String daten = nullableString(el.getAsJsonObject(), "daten");
+        if (mimeTyp == null || daten == null) {
+            return Optional.empty();
+        }
+        try {
+            return Optional.of(new VereinLogo(mimeTyp, Base64.getDecoder().decode(daten)));
+        } catch (IllegalArgumentException e) {
+            logger.warn("Vereinslogo in der JSON-Datei ist kein gültiges Base64 – übergangen", e);
+            return Optional.empty();
+        }
+    }
+
+    private static String text(JsonObject o, String key) {
+        String wert = nullableString(o, key);
+        return wert == null ? "" : wert;
+    }
+
+    private static boolean istWahr(JsonObject o, String key) {
+        JsonElement el = o.get(key);
+        return el != null && el.isJsonPrimitive() && el.getAsJsonPrimitive().isBoolean() && el.getAsBoolean();
     }
 
     /** Zuordnungen aus {@code spieler[].mannschaftNr}; Spieler ohne NR oder ohne Mannschaft fehlen. */

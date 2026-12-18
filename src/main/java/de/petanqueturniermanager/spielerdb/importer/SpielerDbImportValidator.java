@@ -6,11 +6,15 @@ import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 
 import org.jspecify.annotations.Nullable;
 
 import de.petanqueturniermanager.spielerdb.SpielerDbException;
+import de.petanqueturniermanager.spielerdb.VereinDatenRepository;
+import de.petanqueturniermanager.spielerdb.VereinLogo;
+import de.petanqueturniermanager.spielerdb.VereinsdatenBestand;
 import de.petanqueturniermanager.spielerdb.importer.ImportRohdaten.RohLabel;
 import de.petanqueturniermanager.spielerdb.importer.ImportRohdaten.RohMannschaft;
 import de.petanqueturniermanager.spielerdb.importer.ImportRohdaten.RohSpieler;
@@ -65,8 +69,51 @@ public final class SpielerDbImportValidator {
         if (!fehler.isEmpty()) {
             throw new SpielerDbValidationException(fehler);
         }
-        return new ValidierteDaten(spieler, vereine, labels, junction, mannschaften, spielerMannschaften,
+        VereinsdatenBestand vereinsdaten = validiereVereinsdaten(roh.vereinsdaten(), vereine, mannschaften,
                 warnungen);
+        return new ValidierteDaten(spieler, vereine, labels, junction, mannschaften, spielerMannschaften,
+                vereinsdaten, warnungen);
+    }
+
+    /**
+     * Vereinsdaten und Logos zu unbekannten Vereinen sowie Logos in anderem Format als PNG/JPEG oder über
+     * {@value VereinLogo#MAX_BYTES} Bytes werden mit Warnung übersprungen, die Vorauswahl unbekannter Mannschaften
+     * still.
+     */
+    private static VereinsdatenBestand validiereVereinsdaten(VereinsdatenBestand roh, List<ValVerein> vereine,
+            List<ValMannschaft> mannschaften, List<ImportWarnung> warnungen) {
+        Set<Integer> bekannteVereine = new HashSet<>();
+        vereine.stream().map(ValVerein::altNr).filter(Objects::nonNull).forEach(bekannteVereine::add);
+        Set<Integer> bekannteMannschaften = new HashSet<>();
+        mannschaften.stream().map(ValMannschaft::altNr).filter(Objects::nonNull).forEach(bekannteMannschaften::add);
+
+        List<VereinDatenRepository.Eintrag> daten = new ArrayList<>();
+        for (VereinDatenRepository.Eintrag eintrag : roh.daten()) {
+            if (bekannteVereine.contains(eintrag.vereinNr())) {
+                daten.add(eintrag);
+            } else {
+                warnungen.add(new ImportWarnung("Vereinsdaten verweisen auf unbekannte vereinNr="
+                        + eintrag.vereinNr() + " — übersprungen"));
+            }
+        }
+        List<VereinDatenRepository.LogoEintrag> logos = new ArrayList<>();
+        for (VereinDatenRepository.LogoEintrag eintrag : roh.logos()) {
+            VereinLogo logo = eintrag.logo();
+            boolean gueltigesFormat = VereinLogo.MIME_PNG.equals(logo.mimeTyp())
+                    || VereinLogo.MIME_JPEG.equals(logo.mimeTyp());
+            if (!bekannteVereine.contains(eintrag.vereinNr())) {
+                warnungen.add(new ImportWarnung("Vereinslogo verweist auf unbekannte vereinNr="
+                        + eintrag.vereinNr() + " — übersprungen"));
+            } else if (!gueltigesFormat || logo.daten().length > VereinLogo.MAX_BYTES) {
+                warnungen.add(new ImportWarnung("Vereinslogo zu vereinNr=" + eintrag.vereinNr()
+                        + " ist kein PNG/JPEG bis 1 MB — übersprungen"));
+            } else {
+                logos.add(eintrag);
+            }
+        }
+        Set<Integer> vorauswahl = new HashSet<>(roh.vorausgewaehlteMannschaften());
+        vorauswahl.retainAll(bekannteMannschaften);
+        return new VereinsdatenBestand(daten, logos, vorauswahl);
     }
 
     private static List<ValMannschaft> validiereMannschaften(List<RohMannschaft> roh, List<ValVerein> vereine,

@@ -13,6 +13,7 @@ import de.petanqueturniermanager.helper.cellstyle.SpielrundeHintergrundFarbeGera
 import de.petanqueturniermanager.helper.cellstyle.SpielrundeHintergrundFarbeUnGeradeStyle;
 import de.petanqueturniermanager.helper.pagestyle.PageStyle;
 import de.petanqueturniermanager.helper.pagestyle.PageStyleHelper;
+import de.petanqueturniermanager.training.TrainingLogo;
 
 /**
  * Konfiguration des Trainings. Wie bei den Turnieren stehen die Werte in den Dokument-Properties und werden über die
@@ -49,6 +50,7 @@ public class TrainingKonfigurationSheet extends BaseKonfigurationSheet implement
 				.setHeaderLeft(getKopfZeileLinks())
 				.setHeaderCenter(getKopfZeileMitte())
 				.setHeaderRight(getKopfZeileRechts())
+				.setKopfzeilenLogo(TrainingLogo.vonMeinVerein())
 				.create();
 	}
 

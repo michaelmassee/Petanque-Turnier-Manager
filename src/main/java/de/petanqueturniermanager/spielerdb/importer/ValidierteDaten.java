@@ -4,6 +4,8 @@ import java.util.List;
 
 import org.jspecify.annotations.Nullable;
 
+import de.petanqueturniermanager.spielerdb.VereinsdatenBestand;
+
 /**
  * Ergebnis der Validierungs-Stufe: Pflichtfelder garantiert, Junction-Refs
  * konsistent (oder bereits ausgefiltert mit Warnung). Wird vom Importer
@@ -16,6 +18,7 @@ public record ValidierteDaten(
         List<ValSpielerLabel> spielerLabels,
         List<ValMannschaft> mannschaften,
         List<ValSpielerMannschaft> spielerMannschaften,
+        VereinsdatenBestand vereinsdaten,
         List<ImportWarnung> warnungen) {
 
     public ValidierteDaten {

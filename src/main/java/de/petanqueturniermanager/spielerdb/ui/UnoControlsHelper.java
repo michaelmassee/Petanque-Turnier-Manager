@@ -285,6 +285,19 @@ final class UnoControlsHelper {
         }
     }
 
+    /** Hintergrundfarbe eines Controls; {@code rgb < 0} setzt sie auf „automatisch“ zurück. */
+    void hintergrundFarbe(String name, int rgb) {
+        XControl ctrl = xcc.getControl(name);
+        if (ctrl == null) {
+            return;
+        }
+        try {
+            Lo.qi(XPropertySet.class, ctrl.getModel()).setPropertyValue("BackgroundColor", rgb);
+        } catch (com.sun.star.uno.Exception e) {
+            logger.warn("BackgroundColor konnte nicht gesetzt werden für '{}': {}", name, e.getMessage());
+        }
+    }
+
     void registriereActionListener(String name, Runnable aktion) {
         XControl ctrl = xcc.getControl(name);
         if (ctrl == null) {

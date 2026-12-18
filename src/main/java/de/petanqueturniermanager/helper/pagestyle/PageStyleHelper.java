@@ -2,8 +2,11 @@ package de.petanqueturniermanager.helper.pagestyle;
 
 import static com.google.common.base.Preconditions.checkNotNull;
 
+import java.util.Optional;
+
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
+import org.jspecify.annotations.Nullable;
 
 import com.sun.star.beans.PropertyVetoException;
 import com.sun.star.beans.UnknownPropertyException;
@@ -41,6 +44,9 @@ public class PageStyleHelper extends BaseHelper {
 	private static final Logger logger = LogManager.getLogger(PageStyleHelper.class);
 
 	private final PageStyleDef pageStyleDef;
+	/** {@code false}: ein vorhandenes Kopfzeilen-Logo bleibt unangetastet. */
+	private boolean kopfzeilenLogoSetzen;
+	private byte @Nullable [] kopfzeilenLogo;
 
 	private PageStyleHelper(ISheet iSheet, PageStyleDef pageStyleDef) {
 		super(iSheet);
@@ -70,6 +76,16 @@ public class PageStyleHelper extends BaseHelper {
 	 */
 	public PageStyleHelper initDefaultFooter() {
 		pageStyleDef.setFooterRight("* Pétanque-Turnier-Manager *");
+		return this;
+	}
+
+	/**
+	 * Logo links in der Kopfzeile (1,5 cm hoch); ohne Logo wird ein früher gesetztes entfernt. Ohne Aufruf bleibt
+	 * die Kopfzeilengrafik der Seitenvorlage unverändert.
+	 */
+	public PageStyleHelper setKopfzeilenLogo(Optional<byte[]> logo) {
+		kopfzeilenLogoSetzen = true;
+		kopfzeilenLogo = logo.map(byte[]::clone).orElse(null);
 		return this;
 	}
 
@@ -103,6 +119,14 @@ public class PageStyleHelper extends BaseHelper {
 			// TODO Move this code to XPropertyHelper
 			for (String propKey : pageStyleDef.getPageProperties().keySet()) {
 				xPropSet.setPropertyValue(propKey, pageStyleDef.getPageProperties().get(propKey));
+			}
+			if (kopfzeilenLogoSetzen) {
+				byte[] logo = kopfzeilenLogo;
+				if (logo == null) {
+					KopfzeilenLogo.entferne(xPropSet);
+				} else {
+					KopfzeilenLogo.setze(getWorkingSpreadsheet().getxContext(), xPropSet, logo);
+				}
 			}
 		} catch (Exception e) {
 			logger.error(e.getMessage(), e);

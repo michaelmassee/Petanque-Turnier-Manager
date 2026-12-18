@@ -42,6 +42,7 @@ import com.sun.star.lang.DisposedException;
 import com.sun.star.sheet.XSpreadsheet;
 import com.sun.star.sheet.XSpreadsheetDocument;
 
+import de.petanqueturniermanager.comp.GlobalProperties;
 import de.petanqueturniermanager.comp.OfficeDocumentHelper;
 import de.petanqueturniermanager.comp.OfficeStarter;
 import de.petanqueturniermanager.comp.PetanqueTurnierMngrSingleton;
@@ -265,6 +266,8 @@ public abstract class BaseCalcUITest {
 		SheetRunner.koordinator.zuruecksetzen();
 		// Ebenso den Turnier-Modus: nach einem LO-Absturz bliebe der Zustand eines toten Frames stehen.
 		TurnierModus.get().zuruecksetzenFuerTest();
+		// Vorgaben aus „Mein Verein“ des Entwicklers (Bahnen, Logo, Mannschaften) dürfen Tests nicht beeinflussen
+		GlobalProperties.setMeinVereinFuerTest("");
 		assertThat(loader).as("LibreOffice loader nicht verfügbar – UITest fehlgeschlagen").isNotNull();
 		doc = neuesCalcDokument();
 		assertThat(doc).as("LibreOffice Calc-Dokument konnte nicht erstellt werden – UITest fehlgeschlagen").isNotNull();

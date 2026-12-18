@@ -33,6 +33,7 @@ import de.petanqueturniermanager.spielerdb.MeldelisteZielFactory;
 import de.petanqueturniermanager.spielerdb.SpielerDbConnection;
 import de.petanqueturniermanager.spielerdb.SpielerDbException;
 import de.petanqueturniermanager.spielerdb.SpielerRepository;
+import de.petanqueturniermanager.spielerdb.VereinDatenRepository;
 import de.petanqueturniermanager.spielerdb.VereinRepository;
 import de.petanqueturniermanager.spielerdb.VereinsmannschaftRepository;
 import de.petanqueturniermanager.spielerdb.export.SpielerDbExportLoader;
@@ -288,7 +289,8 @@ public final class SpielerDbDispatcher {
                     new SpielerRepository(conn.get()),
                     new VereinRepository(conn.get()),
                     new LabelRepository(conn.get()),
-                    new VereinsmannschaftRepository(conn.get()));
+                    new VereinsmannschaftRepository(conn.get()),
+                    new VereinDatenRepository(conn.get()));
             new SpielerDbExportDialog(ws.getxContext(), exportLoader, conn.get()).zeigen();
         } catch (com.sun.star.uno.Exception | RuntimeException e) {
             logger.error("Spieler-DB-Export-Dialog fehlgeschlagen", e);

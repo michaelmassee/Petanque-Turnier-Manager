@@ -34,41 +34,46 @@ public final class MeinVereinEinstellung {
 	private MeinVereinEinstellung() {
 	}
 
-	/** Die Vereinsnamen der Spieler-DB für die Auswahl; leer, wenn die DB nicht erreichbar ist (freie Eingabe). */
-	public static List<String> vereinsnamen() {
+	/** Die Vereine der Spieler-DB für die Auswahl; leer, wenn die DB nicht erreichbar ist (freie Eingabe). */
+	public static List<VereinDatensatz> vereine() {
 		try {
-			return new VereinRepository(SpielerDbConnection.getInstance()).findAll().stream()
-					.map(VereinDatensatz::name).toList();
+			return new VereinRepository(SpielerDbConnection.getInstance()).findAll();
 		} catch (SpielerDbException | RuntimeException e) {
 			logger.warn("Vereine für „Mein Verein“ konnten nicht geladen werden", e);
 			return List.of();
 		}
 	}
 
-	/** Bereinigt {@code eingabe}, gleicht mit der Spieler-DB ab (legt notfalls an) und speichert den Namen. */
-	public static void speichere(XComponentContext xContext, String eingabe) {
+	/**
+	 * Bereinigt {@code eingabe}, gleicht mit der Spieler-DB ab (legt notfalls an) und speichert den Namen.
+	 *
+	 * @return der Verein aus der DB; leer bei leerem Namen oder wenn die DB nicht erreichbar ist
+	 */
+	public static Optional<VereinDatensatz> speichere(XComponentContext xContext, String eingabe) {
 		String bereinigt = VereinsName.bereinige(eingabe);
-		String gespeichert = bereinigt;
+		Optional<VereinDatensatz> verein = Optional.empty();
 		if (!bereinigt.isEmpty()) {
 			try {
-				gespeichert = abgleichen(xContext, new VereinRepository(SpielerDbConnection.getInstance()), bereinigt);
+				verein = Optional.of(abgleichen(xContext, new VereinRepository(SpielerDbConnection.getInstance()),
+						bereinigt));
 			} catch (SpielerDbException | RuntimeException e) {
 				logger.error("Mein Verein „{}“ konnte nicht mit der Spieler-DB abgeglichen werden", bereinigt, e);
 				MessageBox.from(xContext, MessageBoxTypeEnum.ERROR_OK).caption(I18n.get("konfig.mein.verein.titel"))
 						.message(I18n.get("konfig.mein.verein.fehler.db", bereinigt, e.getMessage())).show();
 			}
 		}
-		GlobalProperties.get().setMeinVerein(gespeichert);
+		GlobalProperties.get().setMeinVerein(verein.map(VereinDatensatz::name).orElse(bereinigt));
+		return verein;
 	}
 
-	private static String abgleichen(XComponentContext xContext, VereinRepository repo, String bereinigt)
+	private static VereinDatensatz abgleichen(XComponentContext xContext, VereinRepository repo, String bereinigt)
 			throws SpielerDbException {
 		Optional<VereinDatensatz> vorhanden = MeinVerein.finde(repo, bereinigt);
 		if (vorhanden.isPresent()) {
-			return vorhanden.get().name();
+			return vorhanden.get();
 		}
 		MessageBox.from(xContext, MessageBoxTypeEnum.INFO_OK).caption(I18n.get("konfig.mein.verein.titel"))
 				.message(I18n.get("konfig.mein.verein.wird.angelegt", bereinigt)).show();
-		return MeinVerein.stelleSicher(repo, bereinigt).map(abgleich -> abgleich.verein().name()).orElse(bereinigt);
+		return MeinVerein.stelleSicher(repo, bereinigt).orElseThrow().verein();
 	}
 }

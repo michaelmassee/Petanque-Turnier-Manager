@@ -23,6 +23,7 @@ import de.petanqueturniermanager.spielerdb.SpielerDbConnection;
 import de.petanqueturniermanager.spielerdb.SpielerDbDateiFormat;
 import de.petanqueturniermanager.spielerdb.SpielerMitVerein;
 import de.petanqueturniermanager.spielerdb.SpielerRepository;
+import de.petanqueturniermanager.spielerdb.VereinDatenRepository;
 import de.petanqueturniermanager.spielerdb.VereinRepository;
 import de.petanqueturniermanager.spielerdb.VereinsmannschaftDatensatz;
 import de.petanqueturniermanager.spielerdb.VereinsmannschaftRepository;
@@ -67,7 +68,8 @@ class SpielerDbMannschaftenJsonRoundtripTest {
 
         Path datei = tmp.resolve("export.json");
         new SpielerDbJsonExporter().export(new SpielerDbExportLoader(spieler, new VereinRepository(quelle),
-                new LabelRepository(quelle), new VereinsmannschaftRepository(quelle)).lade(ALLES, null),
+                new LabelRepository(quelle), new VereinsmannschaftRepository(quelle),
+                new VereinDatenRepository(quelle)).lade(ALLES, null),
                 new ExportRequest(SpielerDbDateiFormat.JSON, ALLES, new AllExportFilter(), datei));
 
         ImportErgebnis ergebnis = importiere(datei);

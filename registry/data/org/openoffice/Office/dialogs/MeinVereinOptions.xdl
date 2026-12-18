@@ -3,11 +3,22 @@
 <dlg:window xmlns:dlg="http://openoffice.org/2000/dialog"
     xmlns:script="http://openoffice.org/2000/script"
     dlg:id="MeinVereinOptions"
-    dlg:left="0" dlg:top="0" dlg:width="260" dlg:height="148"
+    dlg:left="0" dlg:top="0" dlg:width="260" dlg:height="190"
     dlg:closeable="false" dlg:moveable="false" dlg:withtitlebar="false">
     <dlg:bulletinboard>
-        <dlg:text dlg:id="MeinVereinLabel" dlg:tab-index="0" dlg:left="6" dlg:top="11" dlg:width="58" dlg:height="10" dlg:value=""/>
-        <dlg:combobox dlg:id="MeinVerein" dlg:tab-index="1" dlg:left="70" dlg:top="8" dlg:width="180" dlg:height="14" dlg:spin="true" dlg:autocomplete="true"/>
-        <dlg:text dlg:id="MeinVereinHinweis" dlg:tab-index="2" dlg:left="70" dlg:top="26" dlg:width="180" dlg:height="40" dlg:value="" dlg:multiline="true"/>
+        <dlg:text dlg:id="MeinVereinLabel" dlg:tab-index="0" dlg:left="6" dlg:top="11" dlg:width="62" dlg:height="10" dlg:value=""/>
+        <dlg:combobox dlg:id="MeinVerein" dlg:tab-index="1" dlg:left="70" dlg:top="8" dlg:width="184" dlg:height="14" dlg:spin="true" dlg:autocomplete="true"/>
+        <dlg:text dlg:id="MeinVereinHinweis" dlg:tab-index="2" dlg:left="70" dlg:top="25" dlg:width="184" dlg:height="18" dlg:value="" dlg:multiline="true"/>
+        <dlg:text dlg:id="MannschaftenLabel" dlg:tab-index="3" dlg:left="6" dlg:top="48" dlg:width="62" dlg:height="20" dlg:value="" dlg:multiline="true"/>
+        <dlg:menulist dlg:id="Mannschaften" dlg:tab-index="4" dlg:left="70" dlg:top="46" dlg:width="184" dlg:height="46" dlg:multiselection="true"/>
+        <dlg:button dlg:id="MannschaftenVerwalten" dlg:tab-index="5" dlg:left="70" dlg:top="95" dlg:width="110" dlg:height="14" dlg:value=""/>
+        <dlg:text dlg:id="OrdnerLabel" dlg:tab-index="6" dlg:left="6" dlg:top="117" dlg:width="62" dlg:height="20" dlg:value="" dlg:multiline="true"/>
+        <dlg:textfield dlg:id="Ordner" dlg:tab-index="7" dlg:left="70" dlg:top="116" dlg:width="160" dlg:height="14"/>
+        <dlg:button dlg:id="OrdnerWaehlen" dlg:tab-index="8" dlg:left="232" dlg:top="116" dlg:width="22" dlg:height="14" dlg:value="…"/>
+        <dlg:text dlg:id="BahnenLabel" dlg:tab-index="9" dlg:left="6" dlg:top="141" dlg:width="62" dlg:height="10" dlg:value=""/>
+        <dlg:numericfield dlg:id="AnzahlBahnen" dlg:tab-index="10" dlg:left="70" dlg:top="138" dlg:width="34" dlg:height="14" dlg:decimal-accuracy="0" dlg:value-min="0" dlg:value-max="999" dlg:spin="true"/>
+        <dlg:text dlg:id="GesperrteBahnenLabel" dlg:tab-index="11" dlg:left="110" dlg:top="141" dlg:width="50" dlg:height="10" dlg:value=""/>
+        <dlg:textfield dlg:id="GesperrteBahnen" dlg:tab-index="12" dlg:left="162" dlg:top="138" dlg:width="92" dlg:height="14"/>
+        <dlg:button dlg:id="Vereinsdaten" dlg:tab-index="13" dlg:left="70" dlg:top="162" dlg:width="110" dlg:height="14" dlg:value=""/>
     </dlg:bulletinboard>
 </dlg:window>

@@ -53,7 +53,8 @@ Passwort gesetzter Schutz bricht mit Meldung ab.
    `VereinsmannschaftAuswahlDialog` (Verein + Häkchenliste, vorbelegt aus den Dokument-Properties
    `PTM Training Verein` / `PTM Training Mannschaften`, beim ersten Mal alle; ohne gemerkten Verein vorbelegt mit
    „Mein Verein“ aus den globalen Einstellungen, `MeinVereinVorbelegung` – fehlt er in der DB, wird er still
-   angelegt). Spieler je Mannschaft über
+   angelegt – und dessen Mannschafts-Vorauswahl `VEREINSMANNSCHAFT_VORAUSWAHL`, leer = alle;
+   `TrainingBefehle.vorgabeVonMeinVerein`). Spieler je Mannschaft über
    `SpielerRepository.findByMannschaft`, die Namen aller Vereinsmannschaften über
    `VereinsmannschaftRepository.findByVerein` (Main-Thread), dann der Runner: setzt `TRAINING`, merkt die Auswahl
    und die Namen (`PTM Training Vereinsmannschaften`, zeilenweise; `TrainingMannschaften`),
@@ -82,6 +83,17 @@ Passwort gesetzter Schutz bricht mit Meldung ab.
 5. **Auslosen**: Blatt „Training Auslosung“ im Layout einer Supermêlée-Spielrunde, ohne Ergebnisspalten (siehe
    unten). Ein anwesender Spieler ohne Spieler-Nr bricht mit Zeilenangabe ab. Vorhandene Auslosung wird nach
    Rückfrage überschrieben.
+
+## Vorgaben von „Mein Verein“
+
+Optionsseite `MeinVereinSeite` (Extras → Optionen → PétTurnMngr → Mein Verein). Name und Startordner der
+Spielführer-Dateien (`mein.verein.spielfuehrer.ordner`) liegen in den globalen Einstellungen, der Rest in der
+Spieler-DB (`VEREIN_DETAIL`, `VEREIN_LOGO`, `VEREINSMANNSCHAFT_VORAUSWAHL`; JSON-Export/-Import über
+`VereinsdatenBestand`). Bahnen: `BasePropertiesSpalte.getAnzahlBahnen/getGesperrteBahnen` übernehmen sie, solange
+das Dokument noch keine Property „Anzahl Bahnen“ hat (`MeinVereinVorgaben.bahnen`). Logo: `TrainingLogo` setzt es
+über `PageStyleHelper.setKopfzeilenLogo` links in die Kopfzeile der Seitenvorlagen „PTM Training Teilnehmer“ und
+„PetTurnMngr“ (Auslosung); ohne Logo wird es entfernt. UITests setzen „Mein Verein“ über
+`GlobalProperties.setMeinVereinFuerTest` leer und nutzen für die Spieler-DB `SpielerDbConnection.setzeInstanzFuerTest`.
 
 ## Spieler umsetzen
 

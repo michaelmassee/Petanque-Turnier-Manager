@@ -33,6 +33,7 @@ import de.petanqueturniermanager.konfigdialog.SpielrundeFooterConfigProperty;
 import de.petanqueturniermanager.konfigdialog.SheetAuswahlConfigProperty;
 import de.petanqueturniermanager.helper.i18n.I18n;
 import de.petanqueturniermanager.ptmonline.ErgebnisFreigabe;
+import de.petanqueturniermanager.spielerdb.MeinVereinVorgaben;
 
 /**
  * @author Michael Massee
@@ -379,6 +380,7 @@ public abstract class BasePropertiesSpalte implements IPropertiesSpalte {
 
 	/** @return Anzahl vorhandener Bahnen, 0 = kein Bahnvorrat; negative Werte zählen als 0 */
 	public int getAnzahlBahnen() {
+		uebernehmeBahnenVonMeinVereinFallsNeu();
 		return Math.max(0, readIntProperty(IBahnVorratKonfiguration.KONFIG_PROP_ANZAHL_BAHNEN));
 	}
 
@@ -388,11 +390,28 @@ public abstract class BasePropertiesSpalte implements IPropertiesSpalte {
 
 	/** @return gesperrte Bahnen in Bereichssyntax */
 	public String getGesperrteBahnen() {
+		uebernehmeBahnenVonMeinVereinFallsNeu();
 		return readStringProperty(IBahnVorratKonfiguration.KONFIG_PROP_GESPERRTE_BAHNEN);
 	}
 
 	public void setGesperrteBahnen(String sperrliste) {
 		setStringProperty(IBahnVorratKonfiguration.KONFIG_PROP_GESPERRTE_BAHNEN, sperrliste);
+	}
+
+	/**
+	 * Hat das Dokument noch keinen Bahnvorrat, übernimmt es die Bahnen des Platzes von „Mein Verein“ als
+	 * Vorbelegung. Ein vorhandener Bahnvorrat wird nie überschrieben; ohne Vorgabe gilt der Konfig-Default.
+	 */
+	private void uebernehmeBahnenVonMeinVereinFallsNeu() {
+		if (docPropHelper.hatProperty(IBahnVorratKonfiguration.KONFIG_PROP_ANZAHL_BAHNEN)) {
+			return;
+		}
+		MeinVereinVorgaben.bahnen(GlobalProperties.get().getMeinVerein()).ifPresent(bahnen -> {
+			docPropHelper.initStringPropertyIfAbsent(IBahnVorratKonfiguration.KONFIG_PROP_ANZAHL_BAHNEN,
+					String.valueOf(bahnen.anzahl()));
+			docPropHelper.initStringPropertyIfAbsent(IBahnVorratKonfiguration.KONFIG_PROP_GESPERRTE_BAHNEN,
+					bahnen.gesperrte());
+		});
 	}
 
 	private static ConfigProperty<Boolean> ptmOnlineSchalter(String name, String descKey, String labelKey) {

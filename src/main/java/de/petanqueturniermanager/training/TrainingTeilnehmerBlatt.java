@@ -143,6 +143,7 @@ final class TrainingTeilnehmerBlatt {
 			helper.mergeRange(blatt, RangePosition.from(spalte, ERSTE_KOPFZEILE, spalte, ZWEITE_KOPFZEILE));
 		}
 		PageStyleHelper.from(sheet, new PageStyleDef(SEITENVORLAGE)).initDefaultFooter().setHeaderCenter(titel)
+				.setKopfzeilenLogo(TrainingLogo.vonMeinVerein())
 				.create().applytoSheet(blatt);
 
 		helper.setColumnWidth(blatt, SPALTE_MANNSCHAFT, BREITE_MANNSCHAFT);

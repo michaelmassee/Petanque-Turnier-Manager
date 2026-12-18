@@ -84,6 +84,14 @@ public final class SpielerDbConnection implements AutoCloseable {
         return neu;
     }
 
+    /**
+     * Nur für Tests: {@link #getInstance()} liefert bis zum Aufheben ({@code null}) diese Verbindung, damit UITests
+     * nicht die Spieler-DB des Entwicklers verändern.
+     */
+    public static synchronized void setzeInstanzFuerTest(@Nullable SpielerDbConnection verbindung) {
+        INSTANCE = verbindung;
+    }
+
     /** Test-Konstruktor: erlaubt In-Memory- oder temp-File-DBs. */
     public static SpielerDbConnection fuerJdbcUrl(String jdbcUrl) throws SpielerDbException {
         return baueConnection(jdbcUrl);
@@ -218,7 +226,50 @@ public final class SpielerDbConnection implements AutoCloseable {
                         + "(vermutlich vorhandene Duplikate): {}", e.getMessage());
             }
             vereinsmannschaftenAnlegen(st);
+            vereinsdatenAnlegen(st);
         }
+    }
+
+    /**
+     * Daten eines Vereins für „Mein Verein“ (Darstellung, Kontakt, Bahnen des Platzes, Logo) und die beim
+     * Training-Start vorausgewählten Mannschaften. Eigene Tabellen, damit ältere Datenbanken ohne
+     * {@code ALTER TABLE} weiterlaufen; sie verschwinden mit ihrem Verein bzw. ihrer Mannschaft.
+     */
+    private static void vereinsdatenAnlegen(Statement st) throws SQLException {
+        st.execute("""
+                CREATE TABLE IF NOT EXISTS VEREIN_DETAIL (
+                  VEREIN_NR INTEGER PRIMARY KEY,
+                  KUERZEL VARCHAR(10) NOT NULL DEFAULT '',
+                  FARBE INTEGER,
+                  ANSPRECHPARTNER VARCHAR(150) NOT NULL DEFAULT '',
+                  EMAIL VARCHAR(150) NOT NULL DEFAULT '',
+                  TELEFON VARCHAR(50) NOT NULL DEFAULT '',
+                  WEBSEITE VARCHAR(250) NOT NULL DEFAULT '',
+                  STRASSE VARCHAR(150) NOT NULL DEFAULT '',
+                  PLZ VARCHAR(20) NOT NULL DEFAULT '',
+                  ORT VARCHAR(100) NOT NULL DEFAULT '',
+                  ANZAHL_BAHNEN INTEGER NOT NULL DEFAULT 0,
+                  GESPERRTE_BAHNEN VARCHAR(250) NOT NULL DEFAULT '',
+                  CONSTRAINT FK_VD_VEREIN FOREIGN KEY (VEREIN_NR)
+                    REFERENCES VEREIN(NR) ON DELETE CASCADE
+                )
+                """);
+        st.execute("""
+                CREATE TABLE IF NOT EXISTS VEREIN_LOGO (
+                  VEREIN_NR INTEGER PRIMARY KEY,
+                  MIME_TYP VARCHAR(20) NOT NULL,
+                  DATEN BLOB NOT NULL,
+                  CONSTRAINT FK_VL_VEREIN FOREIGN KEY (VEREIN_NR)
+                    REFERENCES VEREIN(NR) ON DELETE CASCADE
+                )
+                """);
+        st.execute("""
+                CREATE TABLE IF NOT EXISTS VEREINSMANNSCHAFT_VORAUSWAHL (
+                  MANNSCHAFT_NR INTEGER PRIMARY KEY,
+                  CONSTRAINT FK_VMV_MANNSCHAFT FOREIGN KEY (MANNSCHAFT_NR)
+                    REFERENCES VEREINSMANNSCHAFT(NR) ON DELETE CASCADE
+                )
+                """);
     }
 
     /**
