@@ -5,9 +5,19 @@ package de.petanqueturniermanager.training;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import java.util.Locale;
+
+import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
+import de.petanqueturniermanager.helper.i18n.I18n;
+
 class TrainingTeilnehmerBlattTest {
+
+	@BeforeAll
+	static void initI18n() {
+		I18n.initFuerTest(Locale.GERMAN);
+	}
 
 	@Test
 	void formationsNummern_haelfteDerSpielerAbgerundet() {
@@ -43,11 +53,9 @@ class TrainingTeilnehmerBlattTest {
 
 	@Test
 	void hinweisNenntFormationUndAnzahl() {
-		assertThat(TrainingTeilnehmerBlatt.formationHinweisFormel(14))
-				.startsWith("IF(AND(")
-				.contains("&$E3&")
-				.contains("&COUNTIFS($A$3:$A$15;$A3;$E$3:$E$15;$E3;$D$3:$D$15;\"<>\")&")
-				.endsWith(";\"\")")
-				.doesNotContain("\u0001").doesNotContain("\u0002");
+		String anzahl = "COUNTIFS($A$3:$A$15;$A3;$E$3:$E$15;$E3;$D$3:$D$15;\"<>\")";
+		assertThat(TrainingTeilnehmerBlatt.formationHinweisFormel(14)).isEqualTo("IF("
+				+ TrainingTeilnehmerBlatt.formationZuGrossBedingung(14) + ";\"Formation \"&$E3&\": \"&" + anzahl
+				+ "&\" Anwesende, höchstens 3\";\"\")");
 	}
 }
