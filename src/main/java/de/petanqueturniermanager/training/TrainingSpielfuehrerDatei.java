@@ -65,15 +65,15 @@ final class TrainingSpielfuehrerDatei {
 	static final String ENDUNG = ".ods";
 
 	private static final String FILTER_ODS = "calc8";
-	private static final int SPALTE_VORNAME = 0;
-	private static final int SPALTE_NACHNAME = 1;
-	private static final int SPALTE_ANWESEND = 2;
-	private static final int SPALTE_FORMATION = 3;
-	private static final int SPALTE_MANNSCHAFT_WERT = 1;
-	private static final int ZEILE_MANNSCHAFT = 0;
+	static final int SPALTE_VORNAME = 0;
+	static final int SPALTE_NACHNAME = 1;
+	static final int SPALTE_ANWESEND = 2;
+	static final int SPALTE_FORMATION = 3;
+	static final int SPALTE_MANNSCHAFT_WERT = 1;
+	static final int ZEILE_MANNSCHAFT = 0;
 	private static final int ZEILE_HINWEIS = 1;
 	private static final int ZEILE_KOPF = 3;
-	private static final int ERSTE_DATENZEILE = 4;
+	static final int ERSTE_DATENZEILE = 4;
 	private static final int MAX_DATENZEILEN = TrainingTeilnehmerBlatt.MAX_DATENZEILEN;
 	/** Spaltenbreiten in 1/100 mm. */
 	private static final int[] SPALTENBREITEN = { 4000, 4000, 2800, 2800 };

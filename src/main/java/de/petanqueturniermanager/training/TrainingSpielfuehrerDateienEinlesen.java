@@ -27,6 +27,8 @@ import de.petanqueturniermanager.helper.msgbox.MessageBoxTypeEnum;
 public class TrainingSpielfuehrerDateienEinlesen extends AbstractTrainingSheetRunner {
 
 	private final List<Path> dateien;
+	/** Gründe für übersprungene Dateien und nicht übernommene Namen des letzten Laufs, wie in der Bilanz. */
+	private final List<String> hinweise = new ArrayList<>();
 
 	public TrainingSpielfuehrerDateienEinlesen(WorkingSpreadsheet workingSpreadsheet, List<Path> dateien) {
 		super(workingSpreadsheet, "TrainingDateienEinlesen");
@@ -43,7 +45,7 @@ public class TrainingSpielfuehrerDateienEinlesen extends AbstractTrainingSheetRu
 		List<TrainingTeilnehmerZeile> teilnehmer = TrainingTeilnehmerBlatt.lese(teilnehmerBlatt(), dokument());
 		List<String> mannschaften = TrainingAbgleich.mannschaften(teilnehmer);
 
-		List<String> hinweise = new ArrayList<>();
+		hinweise.clear();
 		int eingelesen = 0;
 		for (Path datei : dateien) {
 			processBoxinfo("training.processbox.datei", datei.getFileName());
@@ -70,7 +72,12 @@ public class TrainingSpielfuehrerDateienEinlesen extends AbstractTrainingSheetRu
 		if (eingelesen > 0) {
 			TrainingTeilnehmerBlatt.schreibeDaten(this, teilnehmer);
 		}
-		zeigeBilanz(eingelesen, teilnehmer.stream().filter(TrainingTeilnehmerZeile::anwesend).count(), hinweise);
+		zeigeBilanz(eingelesen, teilnehmer.stream().filter(TrainingTeilnehmerZeile::anwesend).count());
+	}
+
+	/** Hinweise des letzten Laufs, wie sie die Bilanz zeigt. */
+	List<String> hinweise() {
+		return List.copyOf(hinweise);
 	}
 
 	private static Optional<String> finde(List<String> mannschaften, String gesucht) {
@@ -102,7 +109,7 @@ public class TrainingSpielfuehrerDateienEinlesen extends AbstractTrainingSheetRu
 		return Optional.empty();
 	}
 
-	private void zeigeBilanz(int eingelesen, long anwesend, List<String> hinweise) {
+	private void zeigeBilanz(int eingelesen, long anwesend) {
 		StringBuilder text = new StringBuilder(I18n.get("training.einlesen.bilanz", eingelesen, anwesend));
 		hinweise.forEach(hinweis -> text.append('\n').append(hinweis));
 		MessageBox.from(getxContext(), hinweise.isEmpty() ? MessageBoxTypeEnum.INFO_OK : MessageBoxTypeEnum.WARN_OK)
