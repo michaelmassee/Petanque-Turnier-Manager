@@ -27,6 +27,7 @@ import com.sun.star.sheet.XHeaderFooterContent;
 import com.sun.star.sheet.XSpreadsheet;
 import com.sun.star.sheet.XSpreadsheetDocument;
 import com.sun.star.style.XStyleFamiliesSupplier;
+import com.sun.star.table.CellHoriJustify;
 import com.sun.star.table.XCellRange;
 import com.sun.star.table.XColumnRowRange;
 import com.sun.star.util.CellProtection;
@@ -110,6 +111,11 @@ public class TrainingUITest extends BaseCalcUITest {
 		assertThat(gueltigkeitsTyp(blatt, TrainingTeilnehmerBlatt.SPALTE_ANWESEND)).isEqualTo(ValidationType.LIST);
 		assertThat(gueltigkeitsTyp(blatt, TrainingTeilnehmerBlatt.SPALTE_FORMATION)).isEqualTo(ValidationType.LIST);
 		assertThat(spalteSichtbar(blatt, TrainingTeilnehmerBlatt.SPALTE_SPIELER_NR)).isFalse();
+		for (int spalte : new int[] { TrainingTeilnehmerBlatt.SPALTE_ANWESEND,
+				TrainingTeilnehmerBlatt.SPALTE_FORMATION }) {
+			assertThat(zelle(blatt, spalte, TrainingTeilnehmerBlatt.ERSTE_DATENZEILE).getPropertyValue("HoriJustify"))
+					.as("zentriert").isEqualTo(CellHoriJustify.CENTER);
+		}
 	}
 
 	@Test

@@ -195,6 +195,8 @@ final class TrainingTeilnehmerBlatt {
 				ANWESEND_MELDUNGEN);
 		DatengueltigkeitHelper.setzeZahlenListe(sheet, spalte(SPALTE_FORMATION, anzahlZeilen),
 				formationsNummern(spielerDerGroesstenMannschaft(zeilen)), FORMATION_MELDUNGEN);
+		RangeHelper.from(sheet, RangePosition.from(SPALTE_ANWESEND, ERSTE_DATENZEILE, SPALTE_FORMATION,
+				ERSTE_DATENZEILE + anzahlZeilen - 1)).setRangeProperties(RangeProperties.from().centerHoriJustify());
 	}
 
 	/** Formationen werden je Mannschaft nummeriert, Gäste zählen als eine Gruppe. */
