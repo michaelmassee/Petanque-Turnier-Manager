@@ -61,6 +61,7 @@ public class GlobalProperties {
 	private static final String INCLUDE_BETA_VERSIONS_PROP = "auto.update.include.beta.versions";
 	private static final String AUTO_TURNIER_MODUS_PROP = "auto.turnier.modus";
 	private static final String UPDATE_SKIP_VERSION_PROP = "auto.update.skip.version";
+	private static final String MEIN_VEREIN_PROP = "mein.verein";
 	private static final String PROZESSBOX_AUTOMATISCH_ANZEIGEN_PROP = "prozessbox.automatisch.anzeigen";
 	private static final String PROZESSBOX_AUTOMATISCH_SCHLIESSEN_PROP = "prozessbox.automatisch.schliessen";
 	private static final String PERFORMANCE_LOGGING_PROP = "performance.logging";
@@ -1293,6 +1294,19 @@ public class GlobalProperties {
 
 	public void setUpdateSkipVersion(String versionTag) {
 		propMap.put(UPDATE_SKIP_VERSION_PROP, versionTag);
+		speichernDatei();
+	}
+
+	/**
+	 * Name des eigenen Vereins aus der Spieler-DB („Mein Verein“), Vorbelegung bei Training-Start, Spieler erfassen
+	 * und Vereinsmannschaften; leer, wenn keiner eingetragen ist.
+	 */
+	public String getMeinVerein() {
+		return propMap.getOrDefault(MEIN_VEREIN_PROP, "").strip();
+	}
+
+	public void setMeinVerein(String vereinName) {
+		propMap.put(MEIN_VEREIN_PROP, vereinName.strip());
 		speichernDatei();
 	}
 

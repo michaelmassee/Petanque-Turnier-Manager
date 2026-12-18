@@ -1,0 +1,62 @@
+/*
+ * Erstellung 2026 / Michael Massee
+ */
+package de.petanqueturniermanager.spielerdb;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+
+class MeinVereinTest {
+
+	private SpielerDbConnection conn;
+	private VereinRepository repo;
+
+	@BeforeEach
+	void setUp() throws Exception {
+		conn = SpielerDbConnection.fuerJdbcUrl("jdbc:sqlite::memory:");
+		repo = new VereinRepository(conn);
+	}
+
+	@AfterEach
+	void tearDown() throws Exception {
+		conn.close();
+	}
+
+	@Test
+	void vorhandenerVerein_wirdInSchreibweiseDerDbGefundenNichtAngelegt() throws Exception {
+		VereinDatensatz vorhanden = repo.insert("BF Überherrn");
+
+		var abgleich = MeinVerein.stelleSicher(repo, "  bf   überherrn ");
+
+		assertThat(abgleich).hasValue(new MeinVerein.Abgleich(vorhanden, false));
+		assertThat(repo.findAll()).hasSize(1);
+	}
+
+	@Test
+	void fehlenderVerein_wirdBereinigtAngelegt() throws Exception {
+		var abgleich = MeinVerein.stelleSicher(repo, " BF\tÜberherrn!! ");
+
+		assertThat(abgleich).hasValueSatisfying(a -> {
+			assertThat(a.angelegt()).isTrue();
+			assertThat(a.verein().name()).isEqualTo("BF Überherrn");
+		});
+		assertThat(MeinVerein.stelleSicher(repo, "BF Überherrn")).as("beim zweiten Mal vorhanden")
+				.hasValueSatisfying(a -> assertThat(a.angelegt()).isFalse());
+	}
+
+	@Test
+	void leererNameNachBereinigung_ergibtNichtsUndLegtNichtsAn() throws Exception {
+		assertThat(MeinVerein.stelleSicher(repo, " ?! ")).isEmpty();
+		assertThat(MeinVerein.finde(repo, "")).isEmpty();
+		assertThat(repo.findAll()).isEmpty();
+	}
+
+	@Test
+	void finde_legtNichtsAn() throws Exception {
+		assertThat(MeinVerein.finde(repo, "BC Linden")).isEmpty();
+		assertThat(repo.findAll()).isEmpty();
+	}
+}

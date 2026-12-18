@@ -4,6 +4,7 @@
 package de.petanqueturniermanager.spielerdb.ui;
 
 import java.util.List;
+import java.util.Objects;
 import java.util.Optional;
 
 import org.apache.logging.log4j.LogManager;
@@ -81,7 +82,10 @@ public final class VereinsmannschaftVerwaltenDialog extends AbstractUnoDialog {
         this.controls = new UnoControlsHelper(xMSF, cont, xcc);
 
         controls.fixedText("lblVerein", I18n.get("spielerdb.mannschaft.verein"), LBL_X, LBL_Y, LBL_W, 10);
+        // vor dem Laden der Liste: die Vorbelegung legt „Mein Verein“ notfalls erst an
+        Optional<VereinDatensatz> meinVerein = MeinVereinVorbelegung.verein(vereinRepo);
         controls.dropdownListBox("lstVerein", ladeVereinsnamen(), VEREIN_X, VEREIN_Y, VEREIN_W, VEREIN_H);
+        meinVerein.ifPresent(this::waehleVerein);
         controls.listBox("lstMannschaften", LIST_X, LIST_Y, LIST_W, LIST_H);
 
         int by = LIST_Y;
@@ -112,6 +116,19 @@ public final class VereinsmannschaftVerwaltenDialog extends AbstractUnoDialog {
             vereine = List.of();
         }
         return vereine.stream().map(VereinDatensatz::name).toArray(String[]::new);
+    }
+
+    private void waehleVerein(VereinDatensatz verein) {
+        UnoControlsHelper c = this.controls;
+        if (c == null) {
+            return;
+        }
+        for (short index = 0; index < vereine.size(); index++) {
+            if (Objects.equals(vereine.get(index).nr(), verein.nr())) {
+                c.waehleIndex("lstVerein", index);
+                return;
+            }
+        }
     }
 
     private Optional<Integer> gewaehlterVerein() {

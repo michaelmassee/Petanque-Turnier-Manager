@@ -9,6 +9,7 @@ import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 
 import com.sun.star.awt.XCheckBox;
+import com.sun.star.awt.XComboBox;
 import com.sun.star.awt.XContainerWindowEventHandler;
 import com.sun.star.awt.XControl;
 import com.sun.star.awt.XControlContainer;
@@ -27,6 +28,7 @@ import com.sun.star.uno.XComponentContext;
 
 import de.petanqueturniermanager.comp.newrelease.ReleaseUpdateService;
 import de.petanqueturniermanager.helper.i18n.I18n;
+import de.petanqueturniermanager.spielerdb.ui.MeinVereinEinstellung;
 
 /**
  * Event-Handler für die PTM-Seite unter Extras -> Optionen.
@@ -55,8 +57,13 @@ public final class PluginOptionsEventHandler extends WeakBase
 	private static final String CTL_PERFORMANCE_LOGGING = "PerformanceLogging";
 	private static final String CTL_LOG_LEVEL = "LogLevel";
 	private static final String CTL_LOG_LEVEL_LABEL = "LogLevelLabel";
+	private static final String CTL_MEIN_VEREIN = "MeinVerein";
+	private static final String CTL_MEIN_VEREIN_LABEL = "MeinVereinLabel";
+
+	private final XComponentContext context;
 
 	public PluginOptionsEventHandler(XComponentContext context) {
+		this.context = context;
 		GlobalProperties.setLibreOfficeContext(context);
 	}
 
@@ -97,6 +104,17 @@ public final class PluginOptionsEventHandler extends WeakBase
 		setCheckbox(container, CTL_PROCESSBOX_CLOSE, properties.isProzessBoxAutomatischSchliessen());
 		setCheckbox(container, CTL_PERFORMANCE_LOGGING, properties.isPerformanceLogging());
 		setText(container, CTL_LOG_LEVEL, properties.getLogLevel());
+		ladeMeinVerein(container, properties.getMeinVerein());
+	}
+
+	/** Auswahl der Vereine aus der Spieler-DB, freie Eingabe bleibt möglich. */
+	private static void ladeMeinVerein(XControlContainer container, String meinVerein) {
+		XComboBox auswahl = control(container, CTL_MEIN_VEREIN, XComboBox.class);
+		if (auswahl != null) {
+			auswahl.removeItems((short) 0, auswahl.getItemCount());
+			auswahl.addItems(MeinVereinEinstellung.vereinsnamen().toArray(String[]::new), (short) 0);
+		}
+		setText(container, CTL_MEIN_VEREIN, meinVerein);
 	}
 
 	private void speichereAusOberflaeche(XWindow window) {
@@ -113,6 +131,7 @@ public final class PluginOptionsEventHandler extends WeakBase
 				checkbox(container, CTL_AUTO_UPDATE_DIALOG_STARTUP),
 				checkbox(container, CTL_INCLUDE_BETA_VERSIONS),
 				checkbox(container, CTL_AUTO_TURNIER_MODUS)));
+		MeinVereinEinstellung.speichere(context, text(container, CTL_MEIN_VEREIN));
 		try {
 			ReleaseUpdateService.get().loeseListenerAus();
 		} catch (IllegalStateException e) {
@@ -130,6 +149,7 @@ public final class PluginOptionsEventHandler extends WeakBase
 		setLabel(container, CTL_PROCESSBOX_CLOSE, I18n.get("konfig.prozessbox.automatisch.schliessen"));
 		setLabel(container, CTL_PERFORMANCE_LOGGING, I18n.get("konfig.performance.logging"));
 		setLabel(container, CTL_LOG_LEVEL_LABEL, I18n.get("konfig.plugin.log.level"));
+		setLabel(container, CTL_MEIN_VEREIN_LABEL, I18n.get("konfig.mein.verein"));
 	}
 
 	private static XControlContainer container(XWindow window) {

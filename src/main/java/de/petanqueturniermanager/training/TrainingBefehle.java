@@ -40,9 +40,11 @@ import de.petanqueturniermanager.spielerdb.SpielerDbException;
 import de.petanqueturniermanager.spielerdb.SpielerDbUebernahmeZiel;
 import de.petanqueturniermanager.spielerdb.SpielerMitVerein;
 import de.petanqueturniermanager.spielerdb.SpielerRepository;
+import de.petanqueturniermanager.spielerdb.VereinDatensatz;
 import de.petanqueturniermanager.spielerdb.VereinRepository;
 import de.petanqueturniermanager.spielerdb.VereinsmannschaftDatensatz;
 import de.petanqueturniermanager.spielerdb.VereinsmannschaftRepository;
+import de.petanqueturniermanager.spielerdb.ui.MeinVereinVorbelegung;
 import de.petanqueturniermanager.spielerdb.ui.SpielerDbDispatcher;
 import de.petanqueturniermanager.spielerdb.ui.SpielerSucheDialog;
 import de.petanqueturniermanager.spielerdb.ui.VereinsmannschaftAuswahlDialog;
@@ -75,8 +77,11 @@ public final class TrainingBefehle {
 		}
 		DocumentPropertiesHelper eigenschaften = new DocumentPropertiesHelper(ws);
 		int gemerkterVerein = eigenschaften.getIntProperty(TrainingTagVorbereiten.PROPERTY_VEREIN, 0);
+		Integer vorgabeVerein = gemerkterVerein != 0 ? Integer.valueOf(gemerkterVerein)
+				: MeinVereinVorbelegung.verein(new VereinRepository(conn.get())).map(VereinDatensatz::nr)
+						.orElse(null);
 		Optional<VereinsmannschaftAuswahlDialog.Auswahl> auswahl = waehleMannschaften(ctx, conn.get(),
-				gemerkterVerein == 0 ? null : gemerkterVerein,
+				vorgabeVerein,
 				leseNummern(eigenschaften.getStringProperty(TrainingTagVorbereiten.PROPERTY_MANNSCHAFTEN, "")));
 		if (auswahl.isEmpty()) {
 			return;

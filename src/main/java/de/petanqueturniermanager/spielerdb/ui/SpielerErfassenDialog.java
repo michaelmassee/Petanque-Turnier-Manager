@@ -3,6 +3,7 @@ package de.petanqueturniermanager.spielerdb.ui;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 
@@ -116,9 +117,11 @@ public final class SpielerErfassenDialog extends AbstractUnoDialog {
         controls.edit("txtNachname", bearbeiten == null ? "" : bearbeiten.nachname(), FELD_X, y - 2, FELD_W, FELD_H);
         y += 18;
         controls.fixedText("lblVerein", I18n.get("spielerdb.erfassen.verein"), LBL_X, y, LBL_W, LBL_H);
+        // vor dem Laden der Liste: die Vorbelegung legt „Mein Verein“ notfalls erst an
+        String selektierterVerein = bearbeiten != null
+                ? Objects.requireNonNullElse(bearbeiten.vereinName(), "")
+                : MeinVereinVorbelegung.verein(vereinRepo).map(VereinDatensatz::name).orElse("");
         String[] vereine = ladeVereinsnamen();
-        String selektierterVerein = bearbeiten != null && bearbeiten.vereinName() != null
-                ? bearbeiten.vereinName() : "";
         controls.comboBox("cbxVerein", vereine, selektierterVerein, FELD_X, y - 2, FELD_W, FELD_H);
         y += 18;
         controls.fixedText("lblMannschaft", I18n.get("spielerdb.erfassen.mannschaft"), LBL_X, y, LBL_W, LBL_H);

@@ -3,7 +3,7 @@
 <dlg:window xmlns:dlg="http://openoffice.org/2000/dialog"
     xmlns:script="http://openoffice.org/2000/script"
     dlg:id="PluginOptions"
-    dlg:left="0" dlg:top="0" dlg:width="260" dlg:height="148"
+    dlg:left="0" dlg:top="0" dlg:width="260" dlg:height="166"
     dlg:closeable="false" dlg:moveable="false" dlg:withtitlebar="false">
     <dlg:bulletinboard>
         <dlg:checkbox dlg:id="Autosave" dlg:tab-index="0" dlg:left="6" dlg:top="8" dlg:width="238" dlg:height="10" dlg:value="" dlg:checked="false"/>
@@ -25,5 +25,7 @@
                 <dlg:menuitem dlg:value="trace"/>
             </dlg:menupopup>
         </dlg:combobox>
+        <dlg:text dlg:id="MeinVereinLabel" dlg:tab-index="10" dlg:left="6" dlg:top="143" dlg:width="58" dlg:height="10" dlg:value=""/>
+        <dlg:combobox dlg:id="MeinVerein" dlg:tab-index="11" dlg:left="70" dlg:top="140" dlg:width="180" dlg:height="14" dlg:spin="true" dlg:autocomplete="true"/>
     </dlg:bulletinboard>
 </dlg:window>

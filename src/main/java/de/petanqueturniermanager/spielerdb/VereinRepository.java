@@ -10,8 +10,8 @@ import java.util.List;
 import java.util.Optional;
 
 /**
- * CRUD für {@link VereinDatensatz}. Eingabe-Namen werden konsistent getrimmt;
- * Lookup ist case-insensitiv.
+ * CRUD für {@link VereinDatensatz}. Neue und umbenannte Namen werden bereinigt
+ * ({@link VereinsName}); Lookup ist case-insensitiv.
  */
 public final class VereinRepository {
 
@@ -35,9 +35,19 @@ public final class VereinRepository {
         }
     }
 
-    /** Case-insensitiver, getrimmter Lookup. */
+    /**
+     * Case-insensitiver Lookup über den bereinigten Namen ({@link VereinsName}); findet
+     * auch ältere, unbereinigt gespeicherte Namen über ihren getrimmten Wortlaut.
+     */
     public Optional<VereinDatensatz> findByName(String name) throws SpielerDbException {
-        String norm = name.strip();
+        Optional<VereinDatensatz> bereinigt = findeExakt(VereinsName.bereinige(name));
+        return bereinigt.isPresent() ? bereinigt : findeExakt(name.strip());
+    }
+
+    private Optional<VereinDatensatz> findeExakt(String norm) throws SpielerDbException {
+        if (norm.isEmpty()) {
+            return Optional.empty();
+        }
         String sql = "SELECT NR, NAME FROM VEREIN WHERE JAVA_LOWER(NAME) = JAVA_LOWER(?)";
         try (PreparedStatement ps = connection.prepareStatement(sql)) {
             ps.setString(1, norm);
@@ -48,7 +58,7 @@ public final class VereinRepository {
                 return Optional.empty();
             }
         } catch (SQLException e) {
-            throw new SpielerDbException("Verein-Lookup fehlgeschlagen: " + name, e);
+            throw new SpielerDbException("Verein-Lookup fehlgeschlagen: " + norm, e);
         }
     }
 
@@ -68,11 +78,11 @@ public final class VereinRepository {
     }
 
     /**
-     * Insert mit getrimmtem Namen. Wirft {@link DuplikatException}, wenn der
+     * Insert mit bereinigtem Namen ({@link VereinsName}). Wirft {@link DuplikatException}, wenn der
      * Name (case-insensitiv) bereits existiert.
      */
     public VereinDatensatz insert(String name) throws SpielerDbException {
-        String norm = name.strip();
+        String norm = VereinsName.bereinige(name);
         if (norm.isEmpty()) {
             throw new SpielerDbException("Vereinsname darf nicht leer sein");
         }
@@ -94,8 +104,9 @@ public final class VereinRepository {
         }
     }
 
+    /** Benennt um; der neue Name wird bereinigt ({@link VereinsName}). */
     public void update(int nr, String neuerName) throws SpielerDbException {
-        String norm = neuerName.strip();
+        String norm = VereinsName.bereinige(neuerName);
         if (norm.isEmpty()) {
             throw new SpielerDbException("Vereinsname darf nicht leer sein");
         }

@@ -51,7 +51,9 @@ Passwort gesetzter Schutz bricht mit Meldung ab.
 1. **Start (neuer Trainingstag)** (`TrainingBefehle.trainingstagVorbereiten` → `TrainingTagVorbereiten`): nur in
    KEIN/TRAINING-Dokumenten. Bei vorhandenen Teilnehmern Rückfrage „neuer Trainingstag“. Dialog
    `VereinsmannschaftAuswahlDialog` (Verein + Häkchenliste, vorbelegt aus den Dokument-Properties
-   `PTM Training Verein` / `PTM Training Mannschaften`, beim ersten Mal alle). Spieler je Mannschaft über
+   `PTM Training Verein` / `PTM Training Mannschaften`, beim ersten Mal alle; ohne gemerkten Verein vorbelegt mit
+   „Mein Verein“ aus den globalen Einstellungen, `MeinVereinVorbelegung` – fehlt er in der DB, wird er still
+   angelegt). Spieler je Mannschaft über
    `SpielerRepository.findByMannschaft`, die Namen aller Vereinsmannschaften über
    `VereinsmannschaftRepository.findByVerein` (Main-Thread), dann der Runner: setzt `TRAINING`, merkt die Auswahl
    und die Namen (`PTM Training Vereinsmannschaften`, zeilenweise; `TrainingMannschaften`),

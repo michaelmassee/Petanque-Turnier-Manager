@@ -48,6 +48,27 @@ class VereinRepositoryTest {
     }
 
     @Test
+    void insertUndUpdate_bereinigenNamen() throws Exception {
+        VereinDatensatz v = repo.insert(" BC\u00a0 Linden #1 ");
+        assertThat(v.name()).isEqualTo("BC Linden 1");
+
+        repo.update(v.nr(), "BC  Linden\tSüd?");
+        assertThat(repo.findById(v.nr())).get().extracting(VereinDatensatz::name).isEqualTo("BC Linden Süd");
+    }
+
+    @Test
+    void findByName_findetUeberBereinigtenNamen() throws Exception {
+        repo.insert("BC Linden");
+        assertThat(repo.findByName("bc   LINDEN!")).isPresent();
+    }
+
+    @Test
+    void insert_bereinigtDoppelt_wirftDuplikatException() throws Exception {
+        repo.insert("BC Linden");
+        assertThatThrownBy(() -> repo.insert("BC  Linden?")).isInstanceOf(DuplikatException.class);
+    }
+
+        @Test
     void insert_duplikatWirftDuplikatException() throws Exception {
         repo.insert("BC Linden");
         assertThatThrownBy(() -> repo.insert("BC Linden"))

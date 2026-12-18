@@ -18,6 +18,7 @@ import com.sun.star.lang.XMultiComponentFactory;
 import com.sun.star.lang.XMultiServiceFactory;
 import com.sun.star.uno.XComponentContext;
 
+import de.petanqueturniermanager.comp.GlobalProperties;
 import de.petanqueturniermanager.helper.Lo;
 import de.petanqueturniermanager.helper.i18n.I18n;
 import de.petanqueturniermanager.helper.msgbox.MessageBox;
@@ -29,6 +30,7 @@ import de.petanqueturniermanager.spielerdb.VereinDatensatz;
 import de.petanqueturniermanager.spielerdb.VereinRepository;
 import de.petanqueturniermanager.spielerdb.VereinRepository.DuplikatException;
 import de.petanqueturniermanager.spielerdb.VereinRepository.InBenutzungException;
+import de.petanqueturniermanager.spielerdb.VereinsName;
 
 /**
  * Verwaltung der Vereins-Stammdaten: Liste mit allen Vereinen + Buttons für
@@ -138,6 +140,10 @@ public final class VereinVerwaltenDialog extends AbstractUnoDialog {
         }
         try {
             vereinRepo.update(nr, eingabe.get());
+            if (istMeinVerein(sel.get())) {
+                // sonst entstünde bei der nächsten Vorbelegung ein Verein mit dem alten Namen
+                vereinRepo.findById(nr).ifPresent(umbenannt -> GlobalProperties.get().setMeinVerein(umbenannt.name()));
+            }
             ladeListe();
         } catch (DuplikatException e) {
             zeigeFehler(I18n.get("spielerdb.fehler.verein_name_doppelt", eingabe.get()));
@@ -167,14 +173,20 @@ public final class VereinVerwaltenDialog extends AbstractUnoDialog {
                 zeigeFehler(I18n.get("spielerdb.fehler.verein_hat_mannschaften", sel.get().name(), anzMannschaften));
                 return;
             }
+            boolean meinVerein = istMeinVerein(sel.get());
             MessageBoxResult res = MessageBox.from(xContext, MessageBoxTypeEnum.QUESTION_YES_NO)
                     .caption(I18n.get("spielerdb.frage.titel"))
-                    .message(I18n.get("spielerdb.frage.verein_loeschen", sel.get().name()))
+                    .message(I18n.get(meinVerein ? "spielerdb.frage.mein_verein_loeschen"
+                            : "spielerdb.frage.verein_loeschen", sel.get().name()))
                     .show();
             if (res != MessageBoxResult.YES) {
                 return;
             }
             vereinRepo.delete(nr);
+            if (meinVerein) {
+                // sonst legte die nächste Vorbelegung ihn sofort wieder an
+                GlobalProperties.get().setMeinVerein("");
+            }
             ladeListe();
         } catch (InBenutzungException e) {
             zeigeFehler(I18n.get("spielerdb.fehler.verein_in_benutzung", sel.get().name(), "?"));
@@ -182,6 +194,13 @@ public final class VereinVerwaltenDialog extends AbstractUnoDialog {
             logger.error("Verein löschen fehlgeschlagen", e);
             zeigeFehler(e.getMessage());
         }
+    }
+
+    /** Ist {@code verein} der in den globalen Einstellungen eingetragene „Mein Verein“? */
+    private static boolean istMeinVerein(VereinDatensatz verein) {
+        String meinVerein = GlobalProperties.get().getMeinVerein();
+        return !meinVerein.isEmpty()
+                && VereinsName.bereinige(meinVerein).equalsIgnoreCase(VereinsName.bereinige(verein.name()));
     }
 
     private Optional<VereinDatensatz> ausgewaehlt() {
