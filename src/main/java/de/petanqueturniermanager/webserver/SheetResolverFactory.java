@@ -10,6 +10,7 @@ import static de.petanqueturniermanager.basesheet.meldeliste.TurnierSystem.MAAST
 import static de.petanqueturniermanager.basesheet.meldeliste.TurnierSystem.POULE;
 import static de.petanqueturniermanager.basesheet.meldeliste.TurnierSystem.SCHWEIZER;
 import static de.petanqueturniermanager.basesheet.meldeliste.TurnierSystem.SUPERMELEE;
+import static de.petanqueturniermanager.basesheet.meldeliste.TurnierSystem.TRAINING;
 import static de.petanqueturniermanager.basesheet.meldeliste.TurnierSystem.TRIPTETE;
 
 import java.util.EnumMap;
@@ -108,6 +109,7 @@ public final class SheetResolverFactory {
                 new TeilnehmerSheetResolver(I18n.get("webserver.resolver.teilnehmer"))));
 
         // ── System-spezifische Spezial-Blätter (echte Parallel-Sub-Blätter) ─────
+        RESOLVER_MAP.put("TRAINING_AUSLOSUNG", fuer(SheetResolverFactory::trainingAuslosung, TRAINING));
         RESOLVER_MAP.put("SUPERMELEE_ENDRANGLISTE", fuer(() ->
                 new MetadatenSheetResolver(
                         SheetMetadataHelper.SCHLUESSEL_SUPERMELEE_ENDRANGLISTE,
@@ -269,7 +271,14 @@ public final class SheetResolverFactory {
         m.put(JGJ, new MetadatenSheetResolver(SheetMetadataHelper.SCHLUESSEL_JGJ_SPIELPLAN, name));
         m.put(LIGA, new MetadatenSheetResolver(SheetMetadataHelper.SCHLUESSEL_LIGA_SPIELPLAN, name));
         m.put(TRIPTETE, new MetadatenSheetResolver(SheetMetadataHelper.SCHLUESSEL_TRIPTETE_SPIELPLAN, name));
+        // Training: alle Spiele des Tages stehen auf einem Blatt; eine Turnier-Konfiguration zeigt es ohne Umstellen.
+        m.put(TRAINING, new MetadatenSheetResolver(SheetMetadataHelper.SCHLUESSEL_TRAINING_AUSLOSUNG, name));
         return m;
+    }
+
+    private static SheetResolver trainingAuslosung() {
+        return new MetadatenSheetResolver(SheetMetadataHelper.SCHLUESSEL_TRAINING_AUSLOSUNG,
+                I18n.get("webserver.resolver.training.auslosung"));
     }
 
     private static Map<TurnierSystem, SheetResolver> meldelisteDelegates() {

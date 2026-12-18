@@ -10,6 +10,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 import java.util.stream.IntStream;
 import java.util.stream.Stream;
 
@@ -51,10 +52,15 @@ import de.petanqueturniermanager.helper.position.RangePosition;
 import de.petanqueturniermanager.helper.random.RandomSource;
 import de.petanqueturniermanager.helper.sheet.FehlerregelAuswertung;
 import de.petanqueturniermanager.helper.sheet.RangeHelper;
+import de.petanqueturniermanager.helper.sheet.SheetHelper;
 import de.petanqueturniermanager.helper.sheet.SheetMetadataHelper;
 import de.petanqueturniermanager.helper.sheet.rangedata.RangeData;
 import de.petanqueturniermanager.helper.sheet.rangedata.RowData;
 import de.petanqueturniermanager.training.konfiguration.TrainingKonfigurationSheet;
+import de.petanqueturniermanager.webserver.SheetResolverFactory;
+import de.petanqueturniermanager.webserver.TabelleModel;
+import de.petanqueturniermanager.webserver.TabellenMapper;
+import de.petanqueturniermanager.webserver.ZelleModel;
 
 /**
  * Ablauf des Menüs „Training“ im echten Calc: Trainingstag aus der Spieler-DB vorbereiten (die DB-Abfrage selbst
@@ -308,6 +314,26 @@ public class TrainingUITest extends BaseCalcUITest {
 				.containsExactlyInAnyOrderElementsOf(formationenAus(spielzeilen()));
 		assertThat(spiel2).extracting(zeile -> zeile.get(TrainingAuslosen.SPALTE_BAHN).getIntVal(0))
 				.as("Bahnen je Spiel neu").containsExactly(1, 2, 3);
+	}
+
+	@Test
+	public void webserverZeigtDieGanzeAuslosungMitAllenSpielen() throws Exception {
+		vorbereiten(vereinsspieler());
+		markiereMannschaftAnwesend(MANNSCHAFT_1);
+		markiereMannschaftAnwesend(MANNSCHAFT_2);
+		new TrainingAuslosen(wkingSpreadsheet).doRun();
+
+		for (String rolle : List.of("TRAINING_AUSLOSUNG", "AKTUELLE_SPIELRUNDE")) {
+			XSpreadsheet blatt = SheetResolverFactory.erstellen(rolle).resolve(wkingSpreadsheet).orElseThrow();
+			assertThat(SheetHelper.istGleichesBlatt(blatt, auslosungsBlatt())).as(rolle).isTrue();
+
+			TabelleModel tabelle = new TabellenMapper().map(blatt, doc);
+			List<String> werte = tabelle.getZellen().values().stream().map(ZelleModel::wert).filter(Objects::nonNull)
+					.toList();
+			assertThat(werte).as(rolle).anyMatch(w -> w.endsWith(" 1")).anyMatch(w -> w.endsWith(" 2"));
+			List<String> namen = werte.stream().filter(w -> w.startsWith("Eins ") || w.startsWith("Zwei ")).toList();
+			assertThat(namen).as("%s: jeder Spieler in beiden Spielen", rolle).hasSize(24);
+		}
 	}
 
 	@Test

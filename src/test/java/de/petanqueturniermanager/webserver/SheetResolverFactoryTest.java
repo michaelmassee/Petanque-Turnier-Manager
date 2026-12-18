@@ -71,6 +71,21 @@ class SheetResolverFactoryTest {
     }
 
     @Test
+    void trainingZeigtAuslosungAlsEigenenEintragUndAlsAktuelleSpielrunde() {
+        assertThat(SheetResolverFactory.sheetTypenFuer(TurnierSystem.TRAINING)).contains("TRAINING_AUSLOSUNG");
+        assertThat(SheetResolverFactory.sheetTypenFuer(TurnierSystem.SCHWEIZER)).doesNotContain("TRAINING_AUSLOSUNG");
+        assertThat(SheetResolverFactory.erstellen("TRAINING_AUSLOSUNG"))
+                .isInstanceOfSatisfying(MetadatenSheetResolver.class, resolver -> assertThat(
+                        resolver.metadatenSchluesselFuerTest())
+                        .isEqualTo(SheetMetadataHelper.SCHLUESSEL_TRAINING_AUSLOSUNG));
+        var spielrunde = (AktivesSystemSheetResolver) SheetResolverFactory.erstellen("AKTUELLE_SPIELRUNDE");
+        assertThat(spielrunde.delegateFuerTest(TurnierSystem.TRAINING))
+                .isInstanceOfSatisfying(MetadatenSheetResolver.class, delegate -> assertThat(
+                        delegate.metadatenSchluesselFuerTest())
+                        .isEqualTo(SheetMetadataHelper.SCHLUESSEL_TRAINING_AUSLOSUNG));
+    }
+
+    @Test
     void unbekannterWertWirdZuStatischemSheetNamen() {
         assertThat(SheetResolverFactory.erstellen("Mein eigenes Blatt"))
                 .isInstanceOf(StaticSheetResolver.class);

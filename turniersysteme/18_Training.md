@@ -142,6 +142,11 @@ Spiel ohne Nummer, Kopf, Spielzeilen), getrennt durch eine Leerzeile. Ab Spiel 2
 Bilanz steht unter dem letzten Block, Auffälligkeiten je Spiel mit Präfix „Spiel n:“. „Neu auslosen“ lost immer
 den ganzen Tag neu aus (Formationen und alle Spiele).
 
+**Webserver:** `SheetResolverFactory` kennt den Schlüssel `TRAINING_AUSLOSUNG` (nur im Training angeboten) und
+löst zusätzlich die generische Rolle `AKTUELLE_SPIELRUNDE` im Training auf das Auslosungsblatt auf (eine
+Turnier-Konfiguration des Monitors funktioniert ohne Umstellen). Gerendert wird der Druckbereich, also alle Spiele
+samt Bilanz; das Blatt „Teilnehmer“ hat bewusst keinen Resolver.
+
 ## Auslosungsregeln (`TrainingsAuslosung`)
 
 1. **Feste Formationen**: gleicher Eintrag in „Formation“ **innerhalb einer Mannschaft** (jeder Spielführer
@@ -176,5 +181,5 @@ Zufall über `RandomSource` (Seed im Test).
 
 ## Bewusst später
 
-Online-Zugang der Spielführer (PTM-Online, Freigabe, API-Abruf), Webserver-Anzeige, Lieblingsbahn,
+Online-Zugang der Spielführer (PTM-Online, Freigabe, API-Abruf), Lieblingsbahn,
 Spieler nach der Auslosung verschieben, VIP-Spiele, Gegner selbst wählen, Schalter „frei gemischt“.
