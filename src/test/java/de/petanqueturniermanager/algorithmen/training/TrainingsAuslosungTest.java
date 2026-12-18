@@ -7,9 +7,12 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashMap;
+import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.stream.Stream;
 
 import org.junit.jupiter.api.AfterEach;
@@ -42,7 +45,7 @@ class TrainingsAuslosungTest {
 		TrainingAuslosungErgebnis ergebnis = auslosen(anwesende);
 
 		pruefeAlleGenauEinmalEingeteilt(ergebnis, anwesende);
-		assertThat(ergebnis.spiele()).hasSize(2);
+		assertThat(ergebnis.ersteRunde().spiele()).hasSize(2);
 		assertThat(ergebnis.anzahlDoubletten()).isEqualTo(4);
 		assertThat(ergebnis.anzahlTripletten()).isZero();
 		long mannschaftsDoubletten = formationen(ergebnis).filter(f -> f.mannschaft().equals("3. Mannschaft"))
@@ -62,9 +65,9 @@ class TrainingsAuslosungTest {
 		TrainingAuslosungErgebnis ergebnis = auslosen(anwesende);
 
 		pruefeAlleGenauEinmalEingeteilt(ergebnis, anwesende);
-		assertThat(ergebnis.hatSpielfrei()).isFalse();
-		assertThat(ergebnis.anzahlDoubletteGegenTriplette()).isLessThanOrEqualTo(1);
-		assertThat(ergebnis.anzahlInnerhalbEinerMannschaft()).isZero();
+		assertThat(ergebnis.ersteRunde().hatSpielfrei()).isFalse();
+		assertThat(ergebnis.ersteRunde().anzahlDoubletteGegenTriplette()).isLessThanOrEqualTo(1);
+		assertThat(ergebnis.ersteRunde().anzahlInnerhalbEinerMannschaft()).isZero();
 		assertThat(ergebnis.anzahlSpieler()).isEqualTo(37);
 	}
 
@@ -75,9 +78,9 @@ class TrainingsAuslosungTest {
 		TrainingAuslosungErgebnis ergebnis = auslosen(anwesende);
 
 		pruefeAlleGenauEinmalEingeteilt(ergebnis, anwesende);
-		assertThat(ergebnis.spiele()).hasSize(2);
+		assertThat(ergebnis.ersteRunde().spiele()).hasSize(2);
 		assertThat(ergebnis.anzahlTripletten()).isEqualTo(2);
-		assertThat(ergebnis.anzahlDoubletteGegenTriplette()).isZero();
+		assertThat(ergebnis.ersteRunde().anzahlDoubletteGegenTriplette()).isZero();
 	}
 
 	@Test
@@ -87,8 +90,8 @@ class TrainingsAuslosungTest {
 
 		TrainingAuslosungErgebnis ergebnis = auslosen(anwesende);
 
-		assertThat(ergebnis.spiele()).hasSize(2);
-		assertThat(ergebnis.anzahlInnerhalbEinerMannschaft()).isZero();
+		assertThat(ergebnis.ersteRunde().spiele()).hasSize(2);
+		assertThat(ergebnis.ersteRunde().anzahlInnerhalbEinerMannschaft()).isZero();
 	}
 
 	@Test
@@ -155,16 +158,16 @@ class TrainingsAuslosungTest {
 		TrainingAuslosungErgebnis ergebnis = auslosen(anwesende);
 
 		pruefeAlleGenauEinmalEingeteilt(ergebnis, anwesende);
-		assertThat(ergebnis.spiele()).hasSize(2);
-		assertThat(ergebnis.hatSpielfrei()).isTrue();
-		assertThat(ergebnis.spiele().get(1).istSpielfrei()).as("spielfrei steht am Ende").isTrue();
+		assertThat(ergebnis.ersteRunde().spiele()).hasSize(2);
+		assertThat(ergebnis.ersteRunde().hatSpielfrei()).isTrue();
+		assertThat(ergebnis.ersteRunde().spiele().get(1).istSpielfrei()).as("spielfrei steht am Ende").isTrue();
 	}
 
 	@Test
 	void vierAnwesendeErgebenEineDoubletteGegenDoublette() throws Exception {
 		TrainingAuslosungErgebnis ergebnis = auslosen(mannschaft("A", 4));
 
-		assertThat(ergebnis.spiele()).hasSize(1);
+		assertThat(ergebnis.ersteRunde().spiele()).hasSize(1);
 		assertThat(ergebnis.anzahlDoubletten()).isEqualTo(2);
 	}
 
@@ -175,8 +178,8 @@ class TrainingsAuslosungTest {
 		TrainingAuslosungErgebnis ergebnis = auslosen(anwesende);
 
 		pruefeAlleGenauEinmalEingeteilt(ergebnis, anwesende);
-		assertThat(ergebnis.spiele()).hasSize(1);
-		assertThat(ergebnis.anzahlDoubletteGegenTriplette()).isEqualTo(1);
+		assertThat(ergebnis.ersteRunde().spiele()).hasSize(1);
+		assertThat(ergebnis.ersteRunde().anzahlDoubletteGegenTriplette()).isEqualTo(1);
 	}
 
 	@Test
@@ -186,9 +189,9 @@ class TrainingsAuslosungTest {
 		TrainingAuslosungErgebnis ergebnis = auslosen(anwesende);
 
 		pruefeAlleGenauEinmalEingeteilt(ergebnis, anwesende);
-		assertThat(ergebnis.spiele()).hasSize(2);
-		assertThat(ergebnis.spiele().get(0).istDoubletteGegenTriplette()).isTrue();
-		assertThat(ergebnis.spiele().get(1).istSpielfrei()).isTrue();
+		assertThat(ergebnis.ersteRunde().spiele()).hasSize(2);
+		assertThat(ergebnis.ersteRunde().spiele().get(0).istDoubletteGegenTriplette()).isTrue();
+		assertThat(ergebnis.ersteRunde().spiele().get(1).istSpielfrei()).isTrue();
 	}
 
 	@Test
@@ -219,8 +222,8 @@ class TrainingsAuslosungTest {
 
 		TrainingAuslosungErgebnis ergebnis = auslosen(anwesende);
 
-		assertThat(ergebnis.hatSpielfrei()).as("vorher hatten beide spielfrei: %s", ergebnis).isFalse();
-		assertThat(ergebnis.spiele()).hasSize(1);
+		assertThat(ergebnis.ersteRunde().hatSpielfrei()).as("vorher hatten beide spielfrei: %s", ergebnis).isFalse();
+		assertThat(ergebnis.ersteRunde().spiele()).hasSize(1);
 		assertThat(ergebnis.anzahlDoubletten()).isEqualTo(2);
 		pruefeAlleGenauEinmalEingeteilt(ergebnis, anwesende);
 	}
@@ -242,9 +245,9 @@ class TrainingsAuslosungTest {
 			TrainingAuslosungErgebnis ergebnis = auslosen(anwesende);
 
 			pruefeAlleGenauEinmalEingeteilt(ergebnis, anwesende);
-			assertThat(ergebnis.hatSpielfrei()).as("Seed %d: %s", seed, ergebnis)
+			assertThat(ergebnis.ersteRunde().hatSpielfrei()).as("Seed %d: %s", seed, ergebnis)
 					.isEqualTo(anwesende.size() == SIEBEN_GEHT_NICHT_AUF);
-			assertThat(ergebnis.anzahlDoubletteGegenTriplette()).as("Seed %d", seed).isLessThanOrEqualTo(1);
+			assertThat(ergebnis.ersteRunde().anzahlDoubletteGegenTriplette()).as("Seed %d", seed).isLessThanOrEqualTo(1);
 		}
 	}
 
@@ -256,9 +259,9 @@ class TrainingsAuslosungTest {
 
 		TrainingAuslosungErgebnis ergebnis = auslosen(anwesende);
 
-		assertThat(ergebnis.hatSpielfrei()).as("%s", ergebnis).isFalse();
+		assertThat(ergebnis.ersteRunde().hatSpielfrei()).as("%s", ergebnis).isFalse();
 		assertThat(ergebnis.zuFesterFormation()).containsExactly("Gerd");
-		assertThat(ergebnis.anzahlDoubletteGegenTriplette()).isEqualTo(1);
+		assertThat(ergebnis.ersteRunde().anzahlDoubletteGegenTriplette()).isEqualTo(1);
 		pruefeAlleGenauEinmalEingeteilt(ergebnis, anwesende);
 	}
 
@@ -270,7 +273,7 @@ class TrainingsAuslosungTest {
 
 		TrainingAuslosungErgebnis ergebnis = auslosen(anwesende);
 
-		assertThat(ergebnis.hatSpielfrei()).as("vorher spielte niemand: %s", ergebnis).isFalse();
+		assertThat(ergebnis.ersteRunde().hatSpielfrei()).as("vorher spielte niemand: %s", ergebnis).isFalse();
 		assertThat(ergebnis.anzahlDoubletten()).isEqualTo(2);
 		assertThat(ergebnis.zuFesterFormation()).containsExactly("Gerd");
 		pruefeAlleGenauEinmalEingeteilt(ergebnis, anwesende);
@@ -299,7 +302,7 @@ class TrainingsAuslosungTest {
 			TrainingAuslosungErgebnis ergebnis = auslosen(anwesende);
 
 			pruefeAlleGenauEinmalEingeteilt(ergebnis, anwesende);
-			assertThat(ergebnis.spiele()).as("Seed %d: %s", seed, ergebnis).anyMatch(s -> !s.istSpielfrei());
+			assertThat(ergebnis.ersteRunde().spiele()).as("Seed %d: %s", seed, ergebnis).anyMatch(s -> !s.istSpielfrei());
 			assertThat(ergebnis.zuFesterFormation()).as("Seed %d", seed).hasSizeLessThanOrEqualTo(1);
 			boolean teilung = ergebnis.anzahlSpieler() == TrainingsAuslosung.MINDEST_ANWESENDE
 					&& !ergebnis.zuFesterFormation().isEmpty();
@@ -312,11 +315,100 @@ class TrainingsAuslosungTest {
 		}
 	}
 
+	// ── Mehrere Spiele am Tag ───────────────────────────────────────────────────────────────
+
+	@Test
+	void zweitesSpielBehaeltFormationenUndWechseltGegner() throws Exception {
+		List<TrainingTeilnehmer> anwesende = new ArrayList<>();
+		for (int nr = 1; nr <= 4; nr++) {
+			anwesende.addAll(mannschaft(nr + ". Mannschaft", 4));
+		}
+
+		TrainingAuslosungErgebnis ergebnis = new TrainingsAuslosung().auslosen(anwesende, 2);
+
+		assertThat(ergebnis.runden()).extracting(TrainingRunde::nr).containsExactly(1, 2);
+		TrainingRunde zweite = ergebnis.runden().get(1);
+		assertThat(formationen(zweite)).as("dieselben Formationsobjekte")
+				.containsExactlyInAnyOrderElementsOf(formationen(ergebnis).toList());
+		assertThat(zweite.wiederholungen()).isZero();
+		assertThat(zweite.anzahlInnerhalbEinerMannschaft()).isZero();
+		Set<Set<TrainingFormation>> ersteBegegnungen = begegnungen(ergebnis.ersteRunde());
+		assertThat(begegnungen(zweite)).noneMatch(b -> ersteBegegnungen.stream()
+				.anyMatch(e -> e.containsAll(b)));
+		for (int i = 0; i < zweite.spiele().size(); i++) {
+			assertThat(zweite.spiele().get(i).nr()).isEqualTo(i + 1);
+		}
+	}
+
+	@Test
+	void unvermeidbareWiederholungStehtInDerRunde() throws Exception {
+		TrainingAuslosungErgebnis ergebnis = new TrainingsAuslosung().auslosen(mannschaft("A", 4), 3);
+
+		assertThat(ergebnis.runden()).hasSize(3);
+		assertThat(ergebnis.runden()).extracting(TrainingRunde::wiederholungen).containsExactly(0, 1, 1);
+	}
+
+	@Test
+	void spielfreiWechseltVonSpielZuSpiel() throws Exception {
+		List<TrainingTeilnehmer> anwesende = new ArrayList<>();
+		for (int formation = 1; formation <= 3; formation++) {
+			for (int spieler = 1; spieler <= TrainingFormation.DOUBLETTE; spieler++) {
+				anwesende.add(TrainingTeilnehmer.stammspieler("A-" + formation + "-" + spieler, "A",
+						String.valueOf(formation)));
+			}
+		}
+
+		TrainingAuslosungErgebnis ergebnis = new TrainingsAuslosung().auslosen(anwesende, 3);
+
+		Set<TrainingFormation> spielfrei = Collections.newSetFromMap(new IdentityHashMap<>());
+		for (TrainingRunde runde : ergebnis.runden()) {
+			assertThat(spielfreie(runde)).as("Spiel %d", runde.nr()).hasSize(1);
+			spielfrei.addAll(spielfreie(runde));
+		}
+		assertThat(spielfrei).as("jede Formation hatte einmal spielfrei").hasSize(3);
+		assertThat(ergebnis.runden()).allSatisfy(r -> assertThat(r.spiele().get(r.spiele().size() - 1).istSpielfrei())
+				.as("spielfrei steht am Ende").isTrue());
+	}
+
+	@Test
+	void dreiSpieleJedeFormationGenauEinmalProSpiel() throws Exception {
+		for (long seed = 1; seed <= 300; seed++) {
+			RandomSource.setSeed(seed);
+			Map<String, List<String>> feste = new HashMap<>();
+			List<TrainingTeilnehmer> anwesende = new ArrayList<>();
+			int anzahlMannschaften = 1 + RandomSource.nextInt(4);
+			for (int nr = 1; nr <= anzahlMannschaften; nr++) {
+				anwesende.addAll(mitFestenFormationen(nr + ". Mannschaft", 1 + RandomSource.nextInt(9), false, feste));
+			}
+			anwesende.addAll(mitFestenFormationen(GAST, RandomSource.nextInt(4), true, feste));
+			if (anwesende.size() < TrainingsAuslosung.MINDEST_ANWESENDE) {
+				continue;
+			}
+
+			TrainingAuslosungErgebnis ergebnis = new TrainingsAuslosung().auslosen(anwesende, 3);
+
+			List<TrainingFormation> formationen = formationen(ergebnis).toList();
+			for (TrainingRunde runde : ergebnis.runden()) {
+				assertThat(formationen(runde)).as("Seed %d, Spiel %d", seed, runde.nr())
+						.containsExactlyInAnyOrderElementsOf(formationen);
+			}
+		}
+	}
+
+	@Test
+	void anzahlSpieleAusserhalbDesBereichsIstEinProgrammfehler() {
+		assertThatThrownBy(() -> new TrainingsAuslosung().auslosen(mannschaft("A", 4), 0))
+				.isInstanceOf(IllegalArgumentException.class);
+		assertThatThrownBy(
+				() -> new TrainingsAuslosung().auslosen(mannschaft("A", 4), TrainingsAuslosung.MAX_SPIELE + 1))
+				.isInstanceOf(IllegalArgumentException.class);
+	}
+
 	// ── Hilfen ──────────────────────────────────────────────────────────────────────────────
 
 	private static TrainingAuslosungErgebnis auslosen(List<TrainingTeilnehmer> anwesende)
 			throws TrainingAuslosungException {
-		return new TrainingsAuslosung().auslosen(anwesende);
+		return new TrainingsAuslosung().auslosen(anwesende, 1);
 	}
 
 	private static List<TrainingTeilnehmer> mannschaft(String name, int anzahl) {
@@ -357,7 +449,31 @@ class TrainingsAuslosungTest {
 	}
 
 	private static Stream<TrainingFormation> formationen(TrainingAuslosungErgebnis ergebnis) {
-		return ergebnis.spiele().stream().flatMap(s -> Stream.concat(Stream.of(s.a()), s.b().stream()));
+		return ergebnis.formationen();
+	}
+
+	private static Stream<TrainingFormation> formationen(TrainingRunde runde) {
+		return runde.spiele().stream().flatMap(s -> Stream.concat(Stream.of(s.a()), s.b().stream()));
+	}
+
+	private static Set<Set<TrainingFormation>> begegnungen(TrainingRunde runde) {
+		Set<Set<TrainingFormation>> begegnungen = Collections.newSetFromMap(new IdentityHashMap<>());
+		runde.spiele().stream().filter(s -> !s.istSpielfrei())
+				.forEach(s -> begegnungen.add(identitaetsSet(s.a(), s.b().orElseThrow())));
+		return begegnungen;
+	}
+
+	private static Set<TrainingFormation> identitaetsSet(TrainingFormation a, TrainingFormation b) {
+		Set<TrainingFormation> paar = Collections.newSetFromMap(new IdentityHashMap<>());
+		paar.add(a);
+		paar.add(b);
+		return paar;
+	}
+
+	private static Set<TrainingFormation> spielfreie(TrainingRunde runde) {
+		Set<TrainingFormation> spielfrei = Collections.newSetFromMap(new IdentityHashMap<>());
+		runde.spiele().stream().filter(TrainingSpiel::istSpielfrei).forEach(s -> spielfrei.add(s.a()));
+		return spielfrei;
 	}
 
 	private static void pruefeAlleGenauEinmalEingeteilt(TrainingAuslosungErgebnis ergebnis,
@@ -367,12 +483,12 @@ class TrainingsAuslosungTest {
 				anwesende.stream().map(TrainingTeilnehmer::name).toList());
 		assertThat(formationen(ergebnis).filter(f -> !isSpielfreiFormation(ergebnis, f)))
 				.allSatisfy(f -> assertThat(f.spieler().size()).isBetween(2, 3));
-		for (int i = 0; i < ergebnis.spiele().size(); i++) {
-			assertThat(ergebnis.spiele().get(i).nr()).isEqualTo(i + 1);
+		for (int i = 0; i < ergebnis.ersteRunde().spiele().size(); i++) {
+			assertThat(ergebnis.ersteRunde().spiele().get(i).nr()).isEqualTo(i + 1);
 		}
 	}
 
 	private static boolean isSpielfreiFormation(TrainingAuslosungErgebnis ergebnis, TrainingFormation formation) {
-		return ergebnis.spiele().stream().anyMatch(s -> s.istSpielfrei() && s.a() == formation);
+		return ergebnis.ersteRunde().spiele().stream().anyMatch(s -> s.istSpielfrei() && s.a() == formation);
 	}
 }

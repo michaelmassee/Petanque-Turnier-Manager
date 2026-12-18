@@ -121,6 +121,8 @@ PTM-Online- und Export-Dialog gibt es im Training nicht (`TurnierSystem.istTurni
 - Kopfzeilen links/Mitte/rechts, Spielrunde-Farben (gleiche Schlüssel wie Supermêlée).
 - **Bahnspalte** `Spielrunde Spielbahn`, Default **N** (durchnummerieren), plus Bahnvorrat/Sperrliste.
 - **Anwurf auslosen** (Default aus).
+- **Training Anzahl Spiele** (`TrainingPropertiesSpalte.getAnzahlSpiele`, Auswahl 1–3, Default **2**, Dialog Turnier):
+  Spiele des Tages mit denselben Formationen.
 
 Die Spielführer-Datei ist ein eigenes Dokument ohne Training-Konfiguration und bleibt bei den Standardfarben
 (`TrainingFormat`).
@@ -133,6 +135,12 @@ Mannschaft B: 3 Spieler. Titel „Training – Datum“ über den Spielerspalten
 Zeilenhöhe und Rahmen wie die Spielrunde. Keine Vereinsmannschaft und keine Markierung fester Formationen.
 Spielfrei steht bei Spieler B1. Ohne Triplette werden die Spalten des dritten Spielers ausgeblendet. Eine Leerzeile
 unter der Tabelle steht die Bilanz; der Druckbereich reicht bis zur Bilanz, darunter der Spielrunden-Footer.
+
+**Mehrere Spiele:** Jedes Spiel des Tages ist ein eigener Block (Titel „Training – Datum · Spiel n“, bei nur einem
+Spiel ohne Nummer, Kopf, Spielzeilen), getrennt durch eine Leerzeile. Ab Spiel 2 trägt die Titelzeile
+`IsStartOfNewPage` → jedes Spiel beginnt auf einer neuen Druckseite. Bahn und Anwurf je Spiel neu. Die gemeinsame
+Bilanz steht unter dem letzten Block, Auffälligkeiten je Spiel mit Präfix „Spiel n:“. „Neu auslosen“ lost immer
+den ganzen Tag neu aus (Formationen und alle Spiele).
 
 ## Auslosungsregeln (`TrainingsAuslosung`)
 
@@ -156,7 +164,12 @@ unter der Tabelle steht die Bilanz; der Druckbereich reicht bis zur Bilanz, daru
 5. **Paarung**: zuerst gleiche Größe (Triplette gegen Triplette), dann Gegner aus einer anderen Mannschaft
    (größte gegen zweitgrößte Mannschaft). Doublette gegen Triplette nur bei ungerader Triplettenzahl;
    unvermeidbare Spiele innerhalb einer Mannschaft nennt die Bilanz.
-6. Mindestens 4 Anwesende. **Genau 7 Anwesende gehen mathematisch nicht auf** (zwei Formationen fassen
+6. **Weitere Spiele** (`TrainingRunde`, ab Spiel 2): dieselben Formationsobjekte, nur die Gegner wechseln.
+   Spielfrei hat die Formation, die bisher am seltensten spielfrei war (Gleichstand zufällig). Gepaart wird über
+   `WiederholungsarmePaarung` (exakt minimale Zahl Wiederholungen); die bevorzugte Paarung der ersten Runde liefert
+   die Kandidatenreihenfolge. Aus 200 zufälligen Reihenfolgen gewinnt die beste nach Wiederholungen, dann Doublette
+   gegen Triplette, dann innerhalb einer Mannschaft. Unvermeidbare Wiederholungen nennt die Bilanz.
+7. Mindestens 4 Anwesende. **Genau 7 Anwesende gehen mathematisch nicht auf** (zwei Formationen fassen
    höchstens 6, vier brauchen mindestens 8): ein Spiel Doublette gegen Triplette, eine Doublette spielfrei.
 
 Zufall über `RandomSource` (Seed im Test).
@@ -164,5 +177,4 @@ Zufall über `RandomSource` (Seed im Test).
 ## Bewusst später
 
 Online-Zugang der Spielführer (PTM-Online, Freigabe, API-Abruf), Webserver-Anzeige, Lieblingsbahn,
-Spieler nach der Auslosung verschieben, VIP-Spiele, Gegner selbst wählen, Schalter „frei gemischt“,
-zweite Runde.
+Spieler nach der Auslosung verschieben, VIP-Spiele, Gegner selbst wählen, Schalter „frei gemischt“.

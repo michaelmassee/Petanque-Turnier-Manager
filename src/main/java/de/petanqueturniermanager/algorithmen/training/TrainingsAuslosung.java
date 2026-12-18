@@ -3,18 +3,23 @@
  */
 package de.petanqueturniermanager.algorithmen.training;
 
+import static com.google.common.base.Preconditions.checkArgument;
+
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
 import java.util.Deque;
+import java.util.IdentityHashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Random;
 import java.util.function.Predicate;
+import java.util.stream.Stream;
 
+import de.petanqueturniermanager.algorithmen.common.WiederholungsarmePaarung;
 import de.petanqueturniermanager.helper.random.RandomSource;
 
 /**
@@ -34,11 +39,17 @@ import de.petanqueturniermanager.helper.random.RandomSource;
  * zwei andere Doubletten auf. Hilfsweise werden zwei Tripletten zu drei Doubletten. Geht beides
  * nicht, hat eine Formation spielfrei.</li>
  * <li>Gepaart wird zuerst nach gleicher Größe, dann möglichst gegen eine andere Mannschaft.</li>
+ * <li>Weitere Spiele des Tages behalten die Formationen. Sie vermeiden zuerst Gegner aus früheren Spielen, dann gelten
+ * die Regeln der ersten Runde; spielfrei hat, wer bisher am seltensten spielfrei war.</li>
  * </ol>
  */
 public final class TrainingsAuslosung {
 
 	public static final int MINDEST_ANWESENDE = 4;
+	public static final int MAX_SPIELE = 3;
+
+	/** Zufällige Kandidatenreihenfolgen je Folgerunde; die beste Paarung gewinnt. */
+	private static final int VERSUCHE_FOLGERUNDE = 200;
 
 	private final Random random = RandomSource.asJavaRandom();
 
@@ -107,11 +118,14 @@ public final class TrainingsAuslosung {
 	}
 
 	/**
-	 * @param anwesende alle anwesenden Spieler und Gäste
+	 * @param anwesende   alle anwesenden Spieler und Gäste
+	 * @param anzahlSpiele Spiele des Tages (1 bis {@link #MAX_SPIELE}); die Formationen bleiben, die Gegner wechseln
 	 * @return Spiele und Kennzahlen
 	 * @throws TrainingAuslosungException bei zu wenigen Anwesenden oder einer zu großen festen Formation
 	 */
-	public TrainingAuslosungErgebnis auslosen(List<TrainingTeilnehmer> anwesende) throws TrainingAuslosungException {
+	public TrainingAuslosungErgebnis auslosen(List<TrainingTeilnehmer> anwesende, int anzahlSpiele)
+			throws TrainingAuslosungException {
+		checkArgument(anzahlSpiele >= 1 && anzahlSpiele <= MAX_SPIELE, "Anzahl Spiele ungültig: %s", anzahlSpiele);
 		if (anwesende.size() < MINDEST_ANWESENDE) {
 			throw TrainingAuslosungException.zuWenigeAnwesende();
 		}
@@ -135,9 +149,21 @@ public final class TrainingsAuslosung {
 				ohneGegner.add(spielfrei);
 			});
 		}
-		List<TrainingSpiel> spiele = paare(gruppen, ohneGegner);
-		return new TrainingAuslosungErgebnis(spiele, anwesende.size(), ohneVollstaendigeFormation,
+		List<TrainingSpiel> ersteRunde = paareErsteRunde(alsFormationen(gruppen), alsFormationen(ohneGegner));
+		List<TrainingRunde> runden = new ArrayList<>();
+		runden.add(new TrainingRunde(1, ersteRunde, 0));
+		Verlauf verlauf = new Verlauf(ersteRunde.stream()
+				.flatMap(s -> Stream.concat(Stream.of(s.a()), s.b().stream())).toList());
+		verlauf.trageEin(ersteRunde);
+		for (int nr = 2; nr <= anzahlSpiele; nr++) {
+			runden.add(folgeRunde(nr, verlauf));
+		}
+		return new TrainingAuslosungErgebnis(runden, anwesende.size(), ohneVollstaendigeFormation,
 				zuFesterFormation);
+	}
+
+	private static List<TrainingFormation> alsFormationen(List<Gruppe> gruppen) {
+		return gruppen.stream().map(Gruppe::alsFormation).toList();
 	}
 
 	// ── Pools und feste Formationen ─────────────────────────────────────────────────────────
@@ -359,46 +385,63 @@ public final class TrainingsAuslosung {
 		return gruppe;
 	}
 
-	// ── Paarung ─────────────────────────────────────────────────────────────────────────────
+	// ── Paarung der ersten Runde ────────────────────────────────────────────────────────────
 
-	private List<TrainingSpiel> paare(List<Gruppe> gruppen, List<Gruppe> ohneGegner) {
-		List<Gruppe> tripletten = new ArrayList<>(gruppen.stream().filter(g -> g.groesse() == TrainingFormation.TRIPLETTE).toList());
-		List<Gruppe> doubletten = new ArrayList<>(gruppen.stream().filter(g -> g.groesse() != TrainingFormation.TRIPLETTE).toList());
-		List<Gruppe[]> paarungen = new ArrayList<>();
+	private List<TrainingSpiel> paareErsteRunde(List<TrainingFormation> formationen,
+			List<TrainingFormation> ohneGegner) {
+		List<TrainingFormation[]> paarungen = bevorzugtePaarung(formationen);
+		Collections.shuffle(paarungen, random);
+		return alsSpiele(paarungen, ohneGegner);
+	}
+
+	private static List<TrainingSpiel> alsSpiele(List<TrainingFormation[]> paarungen,
+			List<TrainingFormation> ohneGegner) {
+		List<TrainingSpiel> spiele = new ArrayList<>();
+		for (TrainingFormation[] paar : paarungen) {
+			spiele.add(new TrainingSpiel(spiele.size() + 1, paar[0], paar[1]));
+		}
+		for (TrainingFormation formation : ohneGegner) {
+			spiele.add(new TrainingSpiel(spiele.size() + 1, formation, null));
+		}
+		return spiele;
+	}
+
+	/**
+	 * Paarung nach den Regeln ohne Rücksicht auf frühere Runden: zuerst gleiche Größe (Doublette gegen Triplette nur
+	 * bei ungerader Triplettenzahl), dann möglichst gegen eine andere Mannschaft.
+	 */
+	private List<TrainingFormation[]> bevorzugtePaarung(List<TrainingFormation> formationen) {
+		List<TrainingFormation> tripletten = new ArrayList<>(
+				formationen.stream().filter(TrainingFormation::istTriplette).toList());
+		List<TrainingFormation> doubletten = new ArrayList<>(
+				formationen.stream().filter(f -> !f.istTriplette()).toList());
+		List<TrainingFormation[]> paarungen = new ArrayList<>();
 		if (tripletten.size() % 2 != 0) {
 			paarungen.add(paareTripletteMitDoublette(tripletten, doubletten));
 		}
 		paarungen.addAll(paareMoeglichstGemischt(tripletten));
 		paarungen.addAll(paareMoeglichstGemischt(doubletten));
-		Collections.shuffle(paarungen, random);
-
-		List<TrainingSpiel> spiele = new ArrayList<>();
-		for (Gruppe[] paar : paarungen) {
-			spiele.add(new TrainingSpiel(spiele.size() + 1, paar[0].alsFormation(), paar[1].alsFormation()));
-		}
-		for (Gruppe gruppe : ohneGegner) {
-			spiele.add(new TrainingSpiel(spiele.size() + 1, gruppe.alsFormation(), null));
-		}
-		return spiele;
+		return paarungen;
 	}
 
-	private Gruppe[] paareTripletteMitDoublette(List<Gruppe> tripletten, List<Gruppe> doubletten) {
+	private TrainingFormation[] paareTripletteMitDoublette(List<TrainingFormation> tripletten,
+			List<TrainingFormation> doubletten) {
 		Collections.shuffle(tripletten, random);
-		for (Gruppe triplette : tripletten) {
-			Optional<Gruppe> gegner = groessteAndereMannschaft(doubletten, triplette.mannschaftSchluessel);
+		for (TrainingFormation triplette : tripletten) {
+			Optional<TrainingFormation> gegner = groessteAndereMannschaft(doubletten, triplette.mannschaftSchluessel());
 			if (gegner.isPresent()) {
 				tripletten.remove(triplette);
 				doubletten.remove(gegner.get());
-				return new Gruppe[] { triplette, gegner.get() };
+				return new TrainingFormation[] { triplette, gegner.get() };
 			}
 		}
-		Gruppe triplette = tripletten.remove(0);
-		return new Gruppe[] { triplette, doubletten.remove(random.nextInt(doubletten.size())) };
+		TrainingFormation triplette = tripletten.remove(0);
+		return new TrainingFormation[] { triplette, doubletten.remove(random.nextInt(doubletten.size())) };
 	}
 
-	private Optional<Gruppe> groessteAndereMannschaft(List<Gruppe> kandidaten, String mannschaftSchluessel) {
-		Map<String, List<Gruppe>> nachMannschaft = nachMannschaft(kandidaten);
-		return nachMannschaft.entrySet().stream().filter(e -> !e.getKey().equals(mannschaftSchluessel))
+	private Optional<TrainingFormation> groessteAndereMannschaft(List<TrainingFormation> kandidaten,
+			String mannschaftSchluessel) {
+		return nachMannschaft(kandidaten).entrySet().stream().filter(e -> !e.getKey().equals(mannschaftSchluessel))
 				.max(Comparator.comparingInt(e -> e.getValue().size()))
 				.map(e -> e.getValue().get(random.nextInt(e.getValue().size())));
 	}
@@ -407,31 +450,145 @@ public final class TrainingsAuslosung {
 	 * Paart jeweils eine Formation der größten mit einer der zweitgrößten verbleibenden Mannschaft.
 	 * So bleiben am wenigsten Spiele innerhalb einer Mannschaft übrig.
 	 */
-	private List<Gruppe[]> paareMoeglichstGemischt(List<Gruppe> gruppen) {
-		List<Deque<Gruppe>> mannschaften = new ArrayList<>();
-		for (List<Gruppe> gruppenEinerMannschaft : nachMannschaft(gruppen).values()) {
-			List<Gruppe> gemischt = new ArrayList<>(gruppenEinerMannschaft);
+	private List<TrainingFormation[]> paareMoeglichstGemischt(List<TrainingFormation> formationen) {
+		List<Deque<TrainingFormation>> mannschaften = new ArrayList<>();
+		for (List<TrainingFormation> einerMannschaft : nachMannschaft(formationen).values()) {
+			List<TrainingFormation> gemischt = new ArrayList<>(einerMannschaft);
 			Collections.shuffle(gemischt, random);
 			mannschaften.add(new ArrayDeque<>(gemischt));
 		}
 		Collections.shuffle(mannschaften, random);
-		List<Gruppe[]> paarungen = new ArrayList<>();
+		List<TrainingFormation[]> paarungen = new ArrayList<>();
 		while (true) {
 			mannschaften.removeIf(Deque::isEmpty);
 			if (mannschaften.isEmpty()) {
 				return paarungen;
 			}
-			mannschaften.sort(Comparator.comparingInt((Deque<Gruppe> d) -> d.size()).reversed());
-			Gruppe erste = mannschaften.get(0).pop();
-			Deque<Gruppe> gegnerMannschaft = mannschaften.size() > 1 ? mannschaften.get(1) : mannschaften.get(0);
-			paarungen.add(new Gruppe[] { erste, gegnerMannschaft.pop() });
+			mannschaften.sort(Comparator.comparingInt((Deque<TrainingFormation> d) -> d.size()).reversed());
+			TrainingFormation erste = mannschaften.get(0).pop();
+			Deque<TrainingFormation> gegnerMannschaft = mannschaften.size() > 1 ? mannschaften.get(1)
+					: mannschaften.get(0);
+			paarungen.add(new TrainingFormation[] { erste, gegnerMannschaft.pop() });
 		}
 	}
 
-	private static Map<String, List<Gruppe>> nachMannschaft(List<Gruppe> gruppen) {
-		Map<String, List<Gruppe>> nachMannschaft = new LinkedHashMap<>();
-		for (Gruppe gruppe : gruppen) {
-			nachMannschaft.computeIfAbsent(gruppe.mannschaftSchluessel, m -> new ArrayList<>()).add(gruppe);
+	// ── Folgerunden ─────────────────────────────────────────────────────────────────────────
+
+	/** Gemeinsamer Stand aller Runden eines Tages: wer schon gegeneinander gespielt und wer spielfrei hatte. */
+	private static final class Verlauf {
+		private final List<TrainingFormation> formationen;
+		/** Nach Identität: dieselben Formationsobjekte in allen Runden. */
+		private final Map<TrainingFormation, Integer> index = new IdentityHashMap<>();
+		private final boolean[][] gespielt;
+		private final int[] spielfrei;
+
+		private Verlauf(List<TrainingFormation> formationen) {
+			this.formationen = List.copyOf(formationen);
+			for (int i = 0; i < formationen.size(); i++) {
+				index.put(formationen.get(i), i);
+			}
+			gespielt = new boolean[formationen.size()][formationen.size()];
+			spielfrei = new int[formationen.size()];
+		}
+
+		private boolean habenGespielt(TrainingFormation a, TrainingFormation b) {
+			return gespielt[index.get(a)][index.get(b)];
+		}
+
+		private void trageEin(List<TrainingSpiel> spiele) {
+			for (TrainingSpiel spiel : spiele) {
+				int a = index.get(spiel.a());
+				if (spiel.istSpielfrei()) {
+					spielfrei[a]++;
+				} else {
+					int b = index.get(spiel.b().orElseThrow());
+					gespielt[a][b] = true;
+					gespielt[b][a] = true;
+				}
+			}
+		}
+	}
+
+	/** Bewertung einer Paarung; kleiner ist besser, die Reihenfolge der Kriterien entspricht ihrem Vorrang. */
+	private record Bewertung(int wiederholungen, long doubletteGegenTriplette, long innerhalbEinerMannschaft)
+			implements Comparable<Bewertung> {
+
+		private static final Comparator<Bewertung> REIHENFOLGE = Comparator.comparingInt(Bewertung::wiederholungen)
+				.thenComparingLong(Bewertung::doubletteGegenTriplette)
+				.thenComparingLong(Bewertung::innerhalbEinerMannschaft);
+
+		@Override
+		public int compareTo(Bewertung andere) {
+			return REIHENFOLGE.compare(this, andere);
+		}
+	}
+
+	private record Kandidat(List<TrainingFormation[]> paarungen, Bewertung bewertung) {
+	}
+
+	/**
+	 * Lost ein weiteres Spiel mit denselben Formationen aus. Spielfrei hat die Formation, die bisher am seltensten
+	 * spielfrei war. Die Paarung vermeidet zuerst Wiederholungen (exakt minimal über
+	 * {@link WiederholungsarmePaarung}), dann Doublette gegen Triplette, dann Spiele innerhalb einer Mannschaft. Die
+	 * bevorzugte Paarung der ersten Runde gibt dabei die Reihenfolge der Gegnerkandidaten vor; von mehreren
+	 * zufälligen Reihenfolgen gewinnt die beste.
+	 */
+	private TrainingRunde folgeRunde(int nr, Verlauf verlauf) {
+		List<TrainingFormation> spielbar = new ArrayList<>();
+		List<TrainingFormation> ohneGegner = new ArrayList<>();
+		for (TrainingFormation formation : verlauf.formationen) {
+			(formation.spieler().size() < TrainingFormation.DOUBLETTE ? ohneGegner : spielbar).add(formation);
+		}
+		if (spielbar.size() % 2 != 0) {
+			TrainingFormation frei = waehleSpielfrei(spielbar, verlauf);
+			spielbar.remove(frei);
+			ohneGegner.add(frei);
+		}
+		Kandidat bester = paareOhneWiederholung(spielbar, verlauf);
+		for (int versuch = 1; versuch < VERSUCHE_FOLGERUNDE; versuch++) {
+			Kandidat kandidat = paareOhneWiederholung(spielbar, verlauf);
+			if (kandidat.bewertung().compareTo(bester.bewertung()) < 0) {
+				bester = kandidat;
+			}
+		}
+		List<TrainingFormation[]> paarungen = new ArrayList<>(bester.paarungen());
+		Collections.shuffle(paarungen, random);
+		List<TrainingSpiel> spiele = alsSpiele(paarungen, ohneGegner);
+		verlauf.trageEin(spiele);
+		return new TrainingRunde(nr, spiele, bester.bewertung().wiederholungen());
+	}
+
+	private TrainingFormation waehleSpielfrei(List<TrainingFormation> spielbar, Verlauf verlauf) {
+		List<TrainingFormation> kandidaten = new ArrayList<>(spielbar);
+		Collections.shuffle(kandidaten, random);
+		return kandidaten.stream().min(Comparator.comparingInt(f -> verlauf.spielfrei[verlauf.index.get(f)]))
+				.orElseThrow();
+	}
+
+	private Kandidat paareOhneWiederholung(List<TrainingFormation> spielbar, Verlauf verlauf) {
+		List<TrainingFormation> reihenfolge = new ArrayList<>();
+		for (TrainingFormation[] paar : bevorzugtePaarung(spielbar)) {
+			reihenfolge.add(paar[0]);
+			reihenfolge.add(paar[1]);
+		}
+		List<TrainingFormation[]> paarungen = new ArrayList<>();
+		int wiederholungen = 0;
+		for (WiederholungsarmePaarung.Paar paar : WiederholungsarmePaarung.paare(reihenfolge.size(),
+				(a, b) -> verlauf.habenGespielt(reihenfolge.get(a), reihenfolge.get(b)),
+				WiederholungsarmePaarung.GegnerWahl.NAECHSTER_IN_RANGLISTE)) {
+			paarungen.add(new TrainingFormation[] { reihenfolge.get(paar.a()), reihenfolge.get(paar.b()) });
+			wiederholungen += paar.wiederholung() ? 1 : 0;
+		}
+		List<TrainingSpiel> spiele = alsSpiele(paarungen, List.of());
+		return new Kandidat(paarungen, new Bewertung(wiederholungen,
+				spiele.stream().filter(TrainingSpiel::istDoubletteGegenTriplette).count(),
+				spiele.stream().filter(TrainingSpiel::istInnerhalbEinerMannschaft).count()));
+	}
+
+	private static Map<String, List<TrainingFormation>> nachMannschaft(List<TrainingFormation> formationen) {
+		Map<String, List<TrainingFormation>> nachMannschaft = new LinkedHashMap<>();
+		for (TrainingFormation formation : formationen) {
+			nachMannschaft.computeIfAbsent(formation.mannschaftSchluessel(), m -> new ArrayList<>()).add(formation);
 		}
 		return nachMannschaft;
 	}

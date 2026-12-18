@@ -10,6 +10,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.stream.IntStream;
 import java.util.stream.Stream;
 
 import org.junit.jupiter.api.AfterEach;
@@ -37,6 +38,7 @@ import com.sun.star.util.XMergeable;
 import com.sun.star.util.XProtectable;
 
 import de.petanqueturniermanager.BaseCalcUITest;
+import de.petanqueturniermanager.algorithmen.training.TrainingFormation;
 import de.petanqueturniermanager.basesheet.meldeliste.TurnierSystem;
 import de.petanqueturniermanager.basesheet.spielrunde.AnwurfSpalte;
 import de.petanqueturniermanager.comp.OfficeDocumentHelper;
@@ -281,6 +283,34 @@ public class TrainingUITest extends BaseCalcUITest {
 	}
 
 	@Test
+	public void zweiSpieleUntereinanderMitDenselbenFormationenUndSeitenumbruch() throws Exception {
+		vorbereiten(vereinsspieler());
+		markiereMannschaftAnwesend(MANNSCHAFT_1);
+		markiereMannschaftAnwesend(MANNSCHAFT_2);
+
+		new TrainingAuslosen(wkingSpreadsheet).doRun();
+
+		XSpreadsheet blatt = auslosungsBlatt();
+		int spieleJeBlock = spielzeilen().size();
+		assertThat(spieleJeBlock).as("12 Spieler ergeben 3 Spiele").isEqualTo(3);
+		int titelSpiel2 = TrainingAuslosen.ERSTE_SPIELZEILE + spieleJeBlock + 1;
+		int ersteZeileSpiel2 = titelSpiel2 + (TrainingAuslosen.ERSTE_SPIELZEILE - TrainingAuslosen.ZEILE_TITEL);
+		assertThat(sheetHlp.getTextFromCell(blatt, Position.from(TrainingAuslosen.ERSTE_SPALTE_A,
+				TrainingAuslosen.ZEILE_TITEL))).endsWith("1");
+		assertThat(sheetHlp.getTextFromCell(blatt, Position.from(TrainingAuslosen.ERSTE_SPALTE_A, titelSpiel2)))
+				.endsWith("2");
+		assertThat(sheetHlp.getRowPropertySet(blatt, titelSpiel2).getPropertyValue("IsStartOfNewPage"))
+				.as("Spiel 2 beginnt auf einer neuen Seite").isEqualTo(true);
+
+		List<RowData> spiel2 = spielzeilen(ersteZeileSpiel2);
+		assertThat(spiel2).hasSize(spieleJeBlock);
+		assertThat(formationenAus(spiel2)).as("dieselben Formationen")
+				.containsExactlyInAnyOrderElementsOf(formationenAus(spielzeilen()));
+		assertThat(spiel2).extracting(zeile -> zeile.get(TrainingAuslosen.SPALTE_BAHN).getIntVal(0))
+				.as("Bahnen je Spiel neu").containsExactly(1, 2, 3);
+	}
+
+	@Test
 	public void ohneAnwurfBleibtDieSpalteLeerUndAusgeblendet() throws Exception {
 		vorbereiten(vereinsspieler());
 		markiereMannschaftAnwesend(MANNSCHAFT_1);
@@ -345,12 +375,32 @@ public class TrainingUITest extends BaseCalcUITest {
 		return SheetMetadataHelper.findeSheet(doc, SheetMetadataHelper.SCHLUESSEL_TRAINING_AUSLOSUNG).orElseThrow();
 	}
 
-	/** Spielzeilen der Auslosung bis zur ersten leeren Zeile, Spalten Bahn bis letzter Spieler B. */
+	/** Spielzeilen von Spiel 1 bis zur ersten leeren Zeile, Spalten Bahn bis letzter Spieler B. */
 	private List<RowData> spielzeilen() {
+		return spielzeilen(TrainingAuslosen.ERSTE_SPIELZEILE);
+	}
+
+	private List<RowData> spielzeilen(int ersteZeile) {
 		RangeData daten = RangeHelper.from(auslosungsBlatt(), doc, RangePosition.from(TrainingAuslosen.SPALTE_BAHN,
-				TrainingAuslosen.ERSTE_SPIELZEILE, TrainingAuslosen.LETZTE_SPALTE,
-				TrainingAuslosen.ERSTE_SPIELZEILE + 20)).getDataFromRange();
+				ersteZeile, TrainingAuslosen.LETZTE_SPALTE, ersteZeile + 20)).getDataFromRange();
 		return daten.stream().takeWhile(zeile -> !text(zeile, TrainingAuslosen.ERSTE_SPALTE_A).isEmpty()).toList();
+	}
+
+	/** Formationen eines Spiels als sortierte Namenslisten, unabhängig von Seite und Reihenfolge. */
+	private static List<List<String>> formationenAus(List<RowData> zeilen) {
+		String spielfrei = I18n.get("training.auslosung.spielfrei");
+		List<List<String>> formationen = new ArrayList<>();
+		for (RowData zeile : zeilen) {
+			for (int erste : new int[] { TrainingAuslosen.ERSTE_SPALTE_A, TrainingAuslosen.ERSTE_SPALTE_B }) {
+				List<String> namen = IntStream.range(erste, erste + TrainingFormation.TRIPLETTE)
+						.mapToObj(spalte -> text(zeile, spalte)).filter(n -> !n.isEmpty() && !n.equals(spielfrei))
+						.sorted().toList();
+				if (!namen.isEmpty()) {
+					formationen.add(namen);
+				}
+			}
+		}
+		return formationen;
 	}
 
 	private List<String> ausgeloste() {

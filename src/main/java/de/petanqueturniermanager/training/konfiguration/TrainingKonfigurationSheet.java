@@ -85,6 +85,11 @@ public class TrainingKonfigurationSheet extends BaseKonfigurationSheet implement
 	}
 
 	@Override
+	public int getAnzahlSpiele() {
+		return propertiesSpalte.getAnzahlSpiele();
+	}
+
+	@Override
 	public int getAnzahlBahnen() {
 		return propertiesSpalte.getAnzahlBahnen();
 	}
