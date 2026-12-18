@@ -32,6 +32,26 @@
                         <value>de.petanqueturniermanager.PluginOptionsEventHandler</value>
                     </prop>
                 </node>
+                <!-- LO sortiert die Seiten nach dem Knotennamen: zuerst nach Länge, dann alphabetisch
+                     (configmgr LengthContentsCompare). Der kürzeste Name steht oben – „Mein Verein“ zuerst. -->
+                <node oor:name="de.petanqueturniermanager.verein" oor:op="fuse">
+                    <prop oor:name="Id">
+                        <value>de.petanqueturniermanager.meinverein</value>
+                    </prop>
+                    <prop oor:name="Label">
+                        <value xml:lang="de">Mein Verein</value>
+                        <value xml:lang="en">My Club</value>
+                        <value xml:lang="es">Mi club</value>
+                        <value xml:lang="fr">Mon club</value>
+                        <value xml:lang="nl">Mijn vereniging</value>
+                    </prop>
+                    <prop oor:name="OptionsPage">
+                        <value>%origin%/dialogs/MeinVereinOptions.xdl</value>
+                    </prop>
+                    <prop oor:name="EventHandlerService">
+                        <value>de.petanqueturniermanager.MeinVereinOptionsEventHandler</value>
+                    </prop>
+                </node>
                 <node oor:name="de.petanqueturniermanager.options.webserverregie" oor:op="fuse">
                     <prop oor:name="Id">
                         <value>de.petanqueturniermanager.webserverregie</value>

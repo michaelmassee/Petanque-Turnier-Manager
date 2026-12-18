@@ -6,6 +6,7 @@ de.petanqueturniermanager.addins.GlobalImpl
 de.petanqueturniermanager.comp.ProtocolHandler
 de.petanqueturniermanager.comp.PtmPublicService
 de.petanqueturniermanager.comp.PluginOptionsEventHandler
+de.petanqueturniermanager.comp.MeinVereinOptionsEventHandler
 de.petanqueturniermanager.comp.WebserverRegieOptionsEventHandler
 de.petanqueturniermanager.comp.CompositeViewsOptionsEventHandler
 de.petanqueturniermanager.comp.FtpServerOptionsEventHandler

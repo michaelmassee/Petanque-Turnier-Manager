@@ -91,7 +91,7 @@ class LibreOfficeOptionsPackagingTest {
 		for (String handler : List.of("PluginOptionsEventHandler", "WebserverRegieOptionsEventHandler",
 				"CompositeViewsOptionsEventHandler", "FtpServerOptionsEventHandler",
 				"WhatsAppChatOptionsEventHandler", "TabFarbenOptionsEventHandler", "KiOptionsEventHandler",
-				"PtmOnlineOptionsEventHandler")) {
+				"PtmOnlineOptionsEventHandler", "MeinVereinOptionsEventHandler")) {
 			assertThat(components)
 					.as("EventHandlerService fehlt in components: %s", handler)
 					.contains("de.petanqueturniermanager.comp." + handler)
@@ -111,6 +111,7 @@ class LibreOfficeOptionsPackagingTest {
 		Path whatsAppXdl = Path.of("registry/data/org/openoffice/Office/dialogs/WhatsAppChatOptions.xdl");
 		Path kiXdl = Path.of("registry/data/org/openoffice/Office/dialogs/KiOptions.xdl");
 		Path ptmOnlineXdl = Path.of("registry/data/org/openoffice/Office/dialogs/PtmOnlineOptions.xdl");
+		Path meinVereinXdl = Path.of("registry/data/org/openoffice/Office/dialogs/MeinVereinOptions.xdl");
 
 		assertThat(xcu)
 				.contains("PetanqueTurnierManager")
@@ -125,8 +126,11 @@ class LibreOfficeOptionsPackagingTest {
 				.contains("%origin%/dialogs/KiOptions.xdl")
 				.contains("de.petanqueturniermanager.KiOptionsEventHandler")
 				.contains("%origin%/dialogs/PtmOnlineOptions.xdl")
-				.contains("de.petanqueturniermanager.PtmOnlineOptionsEventHandler");
+				.contains("de.petanqueturniermanager.PtmOnlineOptionsEventHandler")
+				.contains("%origin%/dialogs/MeinVereinOptions.xdl")
+				.contains("de.petanqueturniermanager.MeinVereinOptionsEventHandler");
 		assertThat(pluginXdl).exists();
+		assertThat(meinVereinXdl).exists();
 		assertThat(regieXdl).exists();
 		assertThat(compositeViewsXdl).exists();
 		assertThat(whatsAppXdl).exists();
