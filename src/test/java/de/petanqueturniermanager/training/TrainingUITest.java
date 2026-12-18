@@ -243,6 +243,10 @@ public class TrainingUITest extends BaseCalcUITest {
 		assertThat(sheetHlp.getTextFromCell(blatt, Position.from(TrainingAuslosen.SPALTE_ANWURF,
 				TrainingAuslosen.ZEILE_TITEL))).isEqualTo(AnwurfSpalte.SYMBOL);
 		assertThat(spalteSichtbar(blatt, TrainingAuslosen.SPALTE_ANWURF)).as("Anwurf-Spalte sichtbar").isTrue();
+		for (int spalte = TrainingAuslosen.SPALTE_BAHN; spalte <= TrainingAuslosen.LETZTE_SPALTE; spalte++) {
+			assertThat(zelle(blatt, spalte, TrainingAuslosen.ERSTE_SPIELZEILE).getPropertyValue("HoriJustify"))
+					.as("Spalte %d zentriert", spalte).isEqualTo(CellHoriJustify.CENTER);
+		}
 	}
 
 	@Test
