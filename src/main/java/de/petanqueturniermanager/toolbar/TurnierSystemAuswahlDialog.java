@@ -6,6 +6,7 @@ package de.petanqueturniermanager.toolbar;
 import java.text.Collator;
 import java.util.Arrays;
 import java.util.Comparator;
+import java.util.stream.Stream;
 
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
@@ -35,13 +36,14 @@ import de.petanqueturniermanager.maastrichter.meldeliste.MaastrichterMeldeListeS
 import de.petanqueturniermanager.poule.meldeliste.PouleMeldeListeSheetNew;
 import de.petanqueturniermanager.schweizer.meldeliste.SchweizerMeldeListeSheetNew;
 import de.petanqueturniermanager.supermelee.meldeliste.MeldeListeSheet_New;
+import de.petanqueturniermanager.training.TrainingBefehle;
 import de.petanqueturniermanager.triptete.meldeliste.TripTeteMeldeListeSheetNew;
 import de.petanqueturniermanager.basesheet.meldeliste.TurnierSystem;
 
 /**
  * Modaler Dialog zur Auswahl des Turniersystems beim Start eines neuen Turniers.
- * Zeigt alle verfügbaren Turniersysteme in einer ListBox an und startet
- * nach Bestätigung das gewählte System.
+ * Zeigt alle verfügbaren Turniersysteme und am Ende das Training in einer ListBox an und startet
+ * nach Bestätigung das gewählte System bzw. den Dialog für einen neuen Trainingstag.
  */
 public class TurnierSystemAuswahlDialog extends AbstractUnoDialog {
 
@@ -51,7 +53,8 @@ public class TurnierSystemAuswahlDialog extends AbstractUnoDialog {
     private static final String CTL_BTN_OK        = "btnOk";
     private static final String CTL_BTN_ABBRECHEN = "btnAbbrechen";
 
-    protected static final TurnierSystem[] AUSWAHL_SYSTEME = Arrays.stream(new TurnierSystem[] {
+    /** Turniersysteme alphabetisch, danach das Training (kein Turnier), wie im Hauptmenü hinter dem Trenner. */
+    protected static final TurnierSystem[] AUSWAHL_SYSTEME = Stream.concat(Arrays.stream(new TurnierSystem[] {
             TurnierSystem.FORMULEX,
             TurnierSystem.JGJ,
             TurnierSystem.KO,
@@ -62,7 +65,8 @@ public class TurnierSystemAuswahlDialog extends AbstractUnoDialog {
             TurnierSystem.SCHWEIZER,
             TurnierSystem.SUPERMELEE,
             TurnierSystem.TRIPTETE
-    }).sorted(Comparator.comparing(TurnierSystem::getBezeichnung, Collator.getInstance()))
+    }).sorted(Comparator.comparing(TurnierSystem::getBezeichnung, Collator.getInstance())),
+            Stream.of(TurnierSystem.TRAINING))
             .toArray(TurnierSystem[]::new);
 
     protected final WorkingSpreadsheet ws;
@@ -163,6 +167,7 @@ public class TurnierSystemAuswahlDialog extends AbstractUnoDialog {
             case KASKADE      -> new KaskadeMeldeListeSheetNew(zielWs).startSilent();
             case FORMULEX     -> new FormuleXMeldeListeSheetNew(zielWs).startSilent();
             case TRIPTETE     -> new TripTeteMeldeListeSheetNew(zielWs).startSilent();
+            case TRAINING     -> TrainingBefehle.trainingstagVorbereiten(zielWs);
             default           -> logger.warn("Unbekanntes Turniersystem für Start-Aktion: {}", system);
         }
     }

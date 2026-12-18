@@ -1,0 +1,72 @@
+/*
+ * Erstellung 2026 / Michael Massee
+ */
+package de.petanqueturniermanager.toolbar.strategie;
+
+import de.petanqueturniermanager.comp.WorkingSpreadsheet;
+import de.petanqueturniermanager.toolbar.ITurnierSystemToolbarStrategie;
+import de.petanqueturniermanager.training.TrainingBefehle;
+
+/**
+ * Toolbar-Strategie für das Training (kein Turnier).
+ * <ul>
+ *   <li>{@link #weiter} → Auslosen</li>
+ *   <li>{@link #neuAuslosen} → Auslosen; eine vorhandene Auslosung wird nach Rückfrage überschrieben</li>
+ * </ul>
+ * Alle übrigen Aktionen gibt es im Training nicht; sie zeigen den Hinweis der
+ * {@link NichtVerfuegbarToolbarStrategie}.
+ */
+public class TrainingToolbarStrategie implements ITurnierSystemToolbarStrategie {
+
+    private final NichtVerfuegbarToolbarStrategie fallback = new NichtVerfuegbarToolbarStrategie();
+
+    @Override
+    public void weiter(WorkingSpreadsheet ws) throws Exception {
+        TrainingBefehle.auslosen(ws);
+    }
+
+    @Override
+    public void neuAuslosen(WorkingSpreadsheet ws) throws Exception {
+        TrainingBefehle.auslosen(ws);
+    }
+
+    @Override
+    public boolean hatNeuAuslosen() {
+        return true;
+    }
+
+    @Override
+    public void vorrundenRangliste(WorkingSpreadsheet ws) throws Exception {
+        fallback.vorrundenRangliste(ws);
+    }
+
+    @Override
+    public void meldelisteAktualisieren(WorkingSpreadsheet ws) throws Exception {
+        fallback.meldelisteAktualisieren(ws);
+    }
+
+    @Override
+    public void teilnehmer(WorkingSpreadsheet ws) throws Exception {
+        fallback.teilnehmer(ws);
+    }
+
+    @Override
+    public void checkin(WorkingSpreadsheet ws) throws Exception {
+        fallback.checkin(ws);
+    }
+
+    @Override
+    public void abschluss(WorkingSpreadsheet ws) throws Exception {
+        fallback.abschluss(ws);
+    }
+
+    @Override
+    public void naechsterSpieltag(WorkingSpreadsheet ws) throws Exception {
+        fallback.naechsterSpieltag(ws);
+    }
+
+    @Override
+    public void gesamtrangliste(WorkingSpreadsheet ws) throws Exception {
+        fallback.gesamtrangliste(ws);
+    }
+}

@@ -1,12 +1,18 @@
-# Training (PTM-Training)
+# Training
 
 Trainingsbetrieb im Verein, ausdrücklich **kein Turnier**: keine Ergebnisse, keine Rangliste.
 Anlass: Issue #47 (mehrere Ligamannschaften, Gastbouler, Spielführer testen Formationen).
 
-Eigenes Top-Menü **„PTM-Training“** (`Addons_T1_Training.xcu`), Turniersystem `TurnierSystem.TRAINING`
-mit Konfiguration, aber ohne Turniermodus. Code: `training/`, Algorithmus `algorithmen/training/`.
-Anwender-Doku: Wiki-Seite [Training](https://github.com/michaelmassee/Petanque-Turnier-Manager/wiki/Training),
-im Menü verlinkt über „PTM-Training → Anleitung“ (`ptm:training_wiki`).
+Untermenü **„Training“** im Hauptmenü „PétTurnMngr“ hinter den Turniersystemen, abgesetzt durch einen Trenner
+(`Addons_D2_Separator.xcu`, `Addons_D3_Training.xcu`). Aufbau wie bei den Turnieren: „Start (neuer Trainingstag)“ ·
+„Spielsystem-Beschreibung“ (`ptm:training_wiki`) · Trenner · Spielführer-Dateien erstellen/einlesen · Trenner ·
+Auslosen. Turniersystem `TurnierSystem.TRAINING` mit Konfiguration, aber ohne Turniermodus. Code: `training/`,
+Algorithmus `algorithmen/training/`. Anwender-Doku: Wiki-Seite
+[Training](https://github.com/michaelmassee/Petanque-Turnier-Manager/wiki/Training).
+
+**Toolbar** (`TrainingToolbarStrategie`): Weiter und Neu auslosen → Auslosen; Spieler-DB übernehmen → Gäste; alle
+übrigen Buttons zeigen „nicht verfügbar“, der Turniermodus-Button einen eigenen Hinweis. Start-Dialog und „Neu in
+neuer Datei“ führen Training am Ende der Liste und öffnen den Dialog für einen neuen Trainingstag.
 Die Option „Turniermodus automatisch aktivieren“ greift beim Training nicht (`TurnierSystem.istTurnier()`).
 
 ## Datenquelle: Spieler-DB
@@ -21,7 +27,8 @@ Mannschaften (gehören zu `ExportEntity.VEREINE`, ältere JSON ohne Sektion blei
 
 ## Blatt „Teilnehmer“ (`TrainingTeilnehmerBlatt`)
 
-Titel (Verein · Datum) in Zeile 1, Kopf in Zeile 3, Daten ab Zeile 4: Mannschaft | Name | Anwesend | Formation |
+Aufgebaut wie eine Meldeliste: Kopf je Spalte über Zeile 1–2 verbunden, Daten ab Zeile 3. Der Titel (Verein ·
+Datum) steht in der Kopfzeile der eigenen Seitenvorlage „PTM Training Teilnehmer“. Mannschaft | Name | Anwesend | Formation |
 Spieler-Nr (ausgeblendet, `TrainingTeilnehmerZeile.spielerNr`, 0 = nicht aus der DB). Sortiert nach Mannschaft,
 Nachname, Vorname; Gäste („Gast“) am Ende. Doppelte Namen rot (`COUNTIF`), aber kein Abbruch – Identität ist die
 Spieler-Nr.
@@ -36,7 +43,7 @@ Passwort gesetzter Schutz bricht mit Meldung ab.
 
 ## Ablauf
 
-1. **Trainingstag vorbereiten** (`TrainingBefehle.trainingstagVorbereiten` → `TrainingTagVorbereiten`): nur in
+1. **Start (neuer Trainingstag)** (`TrainingBefehle.trainingstagVorbereiten` → `TrainingTagVorbereiten`): nur in
    KEIN/TRAINING-Dokumenten. Bei vorhandenen Teilnehmern Rückfrage „neuer Trainingstag“. Dialog
    `VereinsmannschaftAuswahlDialog` (Verein + Häkchenliste, vorbelegt aus den Dokument-Properties
    `PTM Training Verein` / `PTM Training Mannschaften`, beim ersten Mal alle). Spieler je Mannschaft über

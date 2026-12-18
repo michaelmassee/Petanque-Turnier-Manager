@@ -18,10 +18,11 @@ import de.petanqueturniermanager.basesheet.konfiguration.BasePropertiesSpalte;
 
 import de.petanqueturniermanager.exception.GenerateException;
 import de.petanqueturniermanager.helper.ISheet;
-import de.petanqueturniermanager.helper.cellvalue.properties.ICommonProperties;
 import de.petanqueturniermanager.helper.cellvalue.properties.RangeProperties;
 import de.petanqueturniermanager.helper.i18n.I18n;
 import de.petanqueturniermanager.helper.i18n.SheetNamen;
+import de.petanqueturniermanager.helper.pagestyle.PageStyleDef;
+import de.petanqueturniermanager.helper.pagestyle.PageStyleHelper;
 import de.petanqueturniermanager.helper.position.RangePosition;
 import de.petanqueturniermanager.helper.sheet.DatengueltigkeitHelper;
 import de.petanqueturniermanager.helper.sheet.RangeHelper;
@@ -33,10 +34,11 @@ import de.petanqueturniermanager.helper.sheet.rangedata.RowData;
 import de.petanqueturniermanager.training.konfiguration.TrainingPropertiesSpalte;
 
 /**
- * Lesen und Schreiben des Blatts „Teilnehmer“: Titel (Verein, Datum der Vorbereitung) in Zeile 1, Kopfzeile in
- * Zeile 3, Daten ab Zeile 4. Spalten Mannschaft | Name | Anwesend | Formation | Spieler-Nr; die Spieler-Nr aus der
- * Spieler-DB ist ausgeblendet. Nur Anwesend und Formation sind editierbar, das Blatt ist ohne Passwort geschützt
- * ({@link TrainingBlattschutz}). Kopf und Zeilenfarben folgen den Meldelisten-Farben der Konfiguration.
+ * Lesen und Schreiben des Blatts „Teilnehmer“, aufgebaut wie eine Meldeliste: Kopf in Zeile 1–2, Daten ab Zeile 3;
+ * der Titel (Verein, Datum der Vorbereitung) steht in der Kopfzeile der Seitenvorlage. Spalten Mannschaft | Name |
+ * Anwesend | Formation | Spieler-Nr; die Spieler-Nr aus der Spieler-DB ist ausgeblendet. Nur Anwesend und Formation
+ * sind editierbar, das Blatt ist ohne Passwort geschützt ({@link TrainingBlattschutz}). Kopf und Zeilenfarben folgen
+ * den Meldelisten-Farben der Konfiguration.
  */
 final class TrainingTeilnehmerBlatt {
 
@@ -45,9 +47,11 @@ final class TrainingTeilnehmerBlatt {
 	static final int SPALTE_ANWESEND = 2;
 	static final int SPALTE_FORMATION = 3;
 	static final int SPALTE_SPIELER_NR = 4;
-	static final int ZEILE_TITEL = 0;
-	static final int ZEILE_KOPF = 2;
-	static final int ERSTE_DATENZEILE = 3;
+	static final int ERSTE_KOPFZEILE = 0;
+	static final int ZWEITE_KOPFZEILE = ERSTE_KOPFZEILE + 1;
+	static final int ERSTE_DATENZEILE = ZWEITE_KOPFZEILE + 1;
+	/** Seitenvorlage des Blatts; ihre Kopfzeile trägt den Titel des Trainingstags. */
+	static final String SEITENVORLAGE = "PTM Training Teilnehmer";
 	/** Obergrenze der gelesenen Datenzeilen. */
 	static final int MAX_DATENZEILEN = 2000;
 
@@ -94,16 +98,13 @@ final class TrainingTeilnehmerBlatt {
 		return zeilen;
 	}
 
-	/** Titel, Kopfzeile und Spaltenbreiten eines neuen Trainingstags; die Spieler-Nr-Spalte wird ausgeblendet. */
+	/**
+	 * Kopf wie in der Meldeliste (je Spalte über die Zeilen 1–2 verbunden), Spaltenbreiten und Seitenvorlage eines
+	 * neuen Trainingstags. Der Titel steht in der Kopfzeile der Seitenvorlage; die Spieler-Nr-Spalte wird ausgeblendet.
+	 */
 	static void schreibeKopf(ISheet sheet, String titel) throws GenerateException {
 		SheetHelper helper = sheet.getSheetHelper();
 		XSpreadsheet blatt = sheet.getXSpreadSheet();
-		RangeData titelZeile = new RangeData();
-		titelZeile.addNewRow().newString(titel);
-		RangeHelper.from(sheet, RangePosition.from(SPALTE_MANNSCHAFT, ZEILE_TITEL, SPALTE_MANNSCHAFT, ZEILE_TITEL))
-				.setDataInRange(titelZeile)
-				.setRangeProperties(RangeProperties.from().setCharWeight(FontWeight.BOLD).setCharHeight(14));
-
 		RowData kopf = new RowData();
 		kopf.newString(I18n.get("training.spalte.mannschaft"));
 		kopf.newString(I18n.get("training.spalte.name"));
@@ -112,12 +113,17 @@ final class TrainingTeilnehmerBlatt {
 		kopf.newString(I18n.get("training.spalte.spieler.nr"));
 		RangeData daten = new RangeData();
 		daten.add(kopf);
-		RangeHelper.from(sheet, RangePosition.from(SPALTE_MANNSCHAFT, ZEILE_KOPF, SPALTE_SPIELER_NR, ZEILE_KOPF))
-				.setDataInRange(daten)
+		RangeHelper.from(sheet, RangePosition.from(SPALTE_MANNSCHAFT, ERSTE_KOPFZEILE, SPALTE_SPIELER_NR, ERSTE_KOPFZEILE))
+				.setDataInRange(daten);
+		RangeHelper.from(sheet, RangePosition.from(SPALTE_MANNSCHAFT, ERSTE_KOPFZEILE, SPALTE_SPIELER_NR, ZWEITE_KOPFZEILE))
 				.setRangeProperties(RangeProperties.from().setCharWeight(FontWeight.BOLD)
 						.setCellBackColor(new TrainingPropertiesSpalte(sheet).getMeldeListeHeaderFarbe())
 						.setBorder(BasePropertiesSpalte.HEADER_BORDER).centerJustify());
-		helper.setRowProperty(blatt, ZEILE_KOPF, ICommonProperties.HEIGHT, BasePropertiesSpalte.HEADER_HEIGHT);
+		for (int spalte = SPALTE_MANNSCHAFT; spalte <= SPALTE_SPIELER_NR; spalte++) {
+			helper.mergeRange(blatt, RangePosition.from(spalte, ERSTE_KOPFZEILE, spalte, ZWEITE_KOPFZEILE));
+		}
+		PageStyleHelper.from(sheet, new PageStyleDef(SEITENVORLAGE)).initDefaultFooter().setHeaderCenter(titel)
+				.create().applytoSheet(blatt);
 
 		helper.setColumnWidth(blatt, SPALTE_MANNSCHAFT, BREITE_MANNSCHAFT);
 		helper.setColumnWidth(blatt, SPALTE_NAME, BREITE_NAME);

@@ -16,6 +16,7 @@ import de.petanqueturniermanager.toolbar.strategie.NichtVerfuegbarToolbarStrateg
 import de.petanqueturniermanager.toolbar.strategie.PouleToolbarStrategie;
 import de.petanqueturniermanager.toolbar.strategie.SchweizerToolbarStrategie;
 import de.petanqueturniermanager.toolbar.strategie.SupermeleeToolbarStrategie;
+import de.petanqueturniermanager.toolbar.strategie.TrainingToolbarStrategie;
 import de.petanqueturniermanager.toolbar.strategie.TripTeteToolbarStrategie;
 
 /**
@@ -26,17 +27,18 @@ public final class TurnierSystemToolbarStrategieRegistry {
 
     private static final ITurnierSystemToolbarStrategie FALLBACK = new NichtVerfuegbarToolbarStrategie();
 
-    private static final Map<TurnierSystem, ITurnierSystemToolbarStrategie> REGISTRY = Map.of(
-            TurnierSystem.SUPERMELEE,   new SupermeleeToolbarStrategie(),
-            TurnierSystem.SCHWEIZER,    new SchweizerToolbarStrategie(),
-            TurnierSystem.MAASTRICHTER, new MaastrichterToolbarStrategie(),
-            TurnierSystem.POULE,        new PouleToolbarStrategie(),
-            TurnierSystem.LIGA,         new LigaToolbarStrategie(),
-            TurnierSystem.JGJ,          new JGJToolbarStrategie(),
-            TurnierSystem.KO,           new KoToolbarStrategie(),
-            TurnierSystem.KASKADE,      new KaskadeToolbarStrategie(),
-            TurnierSystem.FORMULEX,     new FormuleXToolbarStrategie(),
-            TurnierSystem.TRIPTETE,     new TripTeteToolbarStrategie()
+    private static final Map<TurnierSystem, ITurnierSystemToolbarStrategie> REGISTRY = Map.ofEntries(
+            Map.entry(TurnierSystem.SUPERMELEE,   new SupermeleeToolbarStrategie()),
+            Map.entry(TurnierSystem.SCHWEIZER,    new SchweizerToolbarStrategie()),
+            Map.entry(TurnierSystem.MAASTRICHTER, new MaastrichterToolbarStrategie()),
+            Map.entry(TurnierSystem.POULE,        new PouleToolbarStrategie()),
+            Map.entry(TurnierSystem.LIGA,         new LigaToolbarStrategie()),
+            Map.entry(TurnierSystem.JGJ,          new JGJToolbarStrategie()),
+            Map.entry(TurnierSystem.KO,           new KoToolbarStrategie()),
+            Map.entry(TurnierSystem.KASKADE,      new KaskadeToolbarStrategie()),
+            Map.entry(TurnierSystem.FORMULEX,     new FormuleXToolbarStrategie()),
+            Map.entry(TurnierSystem.TRIPTETE,     new TripTeteToolbarStrategie()),
+            Map.entry(TurnierSystem.TRAINING,     new TrainingToolbarStrategie())
     );
 
     private TurnierSystemToolbarStrategieRegistry() {

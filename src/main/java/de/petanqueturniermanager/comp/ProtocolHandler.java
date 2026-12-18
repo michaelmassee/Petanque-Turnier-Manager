@@ -1946,8 +1946,15 @@ public class ProtocolHandler extends WeakBase implements XDispatchProvider, XDis
 			case CMD_WEBSERVER_URL_10 -> oeffneBrowserUrlFuerSlot(9);
 			case CMD_TURNIER_MODUS -> {
 				var ws = erzeugeWorkingSpreadsheetFuerDispatch();
-				TurnierModus.get().umschalten(ws);
-				notifyAllListeners();
+				if (new DocumentPropertiesHelper(ws).getTurnierSystemAusDocument() == TurnierSystem.TRAINING) {
+					// Training hat bewusst keinen Turniermodus; Button bleibt klickbar (LO-Toolbar-Bug)
+					MessageBox.from(ws, MessageBoxTypeEnum.INFO_OK)
+							.caption(I18n.get("toolbar.aktion.nicht.verfuegbar.titel"))
+							.message(I18n.get("toolbar.turnier.modus.nicht.im.training")).show();
+				} else {
+					TurnierModus.get().umschalten(ws);
+					notifyAllListeners();
+				}
 			}
 			default -> { return false; }
 		}

@@ -337,7 +337,7 @@ Regeln für jedes Turniersystem sind in `turniersysteme/` dokumentiert:
 | Trip-Tête / Trio | `09_TripTete.md` |
 | Poule-AB | `02_Poule-AB.md` |
 | Formule_X | `08_Formule_X.md` |
-| Training (PTM-Training, kein Turnier) | `18_Training.md` |
+| Training (kein Turnier) | `18_Training.md` |
 | Anwurf auslosen (systemübergreifend) | `ANWURF.md` |
 
 ### UNO API Strict Rules

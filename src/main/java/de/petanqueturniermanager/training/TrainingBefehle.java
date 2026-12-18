@@ -48,7 +48,7 @@ import de.petanqueturniermanager.spielerdb.ui.SpielerSucheDialog;
 import de.petanqueturniermanager.spielerdb.ui.VereinsmannschaftAuswahlDialog;
 
 /**
- * Startet die Befehle des Menüs „PTM-Training“ und die Gäste-Übernahme aus der Spieler-DB. Dialoge, Datei- und
+ * Startet die Befehle des Menüs „Training“ und die Gäste-Übernahme aus der Spieler-DB. Dialoge, Datei- und
  * Ordnerauswahl sowie das Lesen der Spieler-DB laufen hier, also auf dem LO-Main-Thread des Dispatch, bevor der
  * jeweilige SheetRunner startet.
  */

@@ -19,11 +19,14 @@ import org.junit.jupiter.api.Test;
 import com.sun.star.beans.PropertyValue;
 import com.sun.star.beans.XPropertySet;
 import com.sun.star.container.XIndexAccess;
+import com.sun.star.container.XNameAccess;
 import com.sun.star.frame.XStorable;
 import com.sun.star.lang.XComponent;
 import com.sun.star.sheet.ValidationType;
+import com.sun.star.sheet.XHeaderFooterContent;
 import com.sun.star.sheet.XSpreadsheet;
 import com.sun.star.sheet.XSpreadsheetDocument;
+import com.sun.star.style.XStyleFamiliesSupplier;
 import com.sun.star.table.XCellRange;
 import com.sun.star.table.XColumnRowRange;
 import com.sun.star.util.CellProtection;
@@ -47,7 +50,7 @@ import de.petanqueturniermanager.helper.sheet.rangedata.RowData;
 import de.petanqueturniermanager.training.konfiguration.TrainingKonfigurationSheet;
 
 /**
- * Ablauf des Menüs „PTM-Training“ im echten Calc: Trainingstag aus der Spieler-DB vorbereiten (die DB-Abfrage selbst
+ * Ablauf des Menüs „Training“ im echten Calc: Trainingstag aus der Spieler-DB vorbereiten (die DB-Abfrage selbst
  * liefert hier der Test), Spielführer-Dateien erstellen, ausgefüllt einlesen, Gäste übernehmen und auslosen.
  */
 public class TrainingUITest extends BaseCalcUITest {
@@ -92,7 +95,13 @@ public class TrainingUITest extends BaseCalcUITest {
 				.isEqualTo("11,12");
 		XSpreadsheet blatt = teilnehmerBlatt();
 		assertThat(TrainingTeilnehmerBlatt.lese(blatt, doc)).isEqualTo(zeilen);
-		assertThat(sheetHlp.getTextFromCell(blatt, Position.from(0, TrainingTeilnehmerBlatt.ZEILE_TITEL)))
+		assertThat(sheetHlp.getTextFromCell(blatt,
+				Position.from(TrainingTeilnehmerBlatt.SPALTE_NAME, TrainingTeilnehmerBlatt.ERSTE_KOPFZEILE)))
+				.isEqualTo(I18n.get("training.spalte.name"));
+		assertThat(Lo.qi(XMergeable.class, blatt.getCellRangeByPosition(TrainingTeilnehmerBlatt.SPALTE_NAME,
+				TrainingTeilnehmerBlatt.ERSTE_KOPFZEILE, TrainingTeilnehmerBlatt.SPALTE_NAME,
+				TrainingTeilnehmerBlatt.ZWEITE_KOPFZEILE)).getIsMerged()).as("Kopf über zwei Zeilen").isTrue();
+		assertThat(kopfzeileMitte(blatt)).as("Titel in der Kopfzeile der Seitenvorlage")
 				.contains("Boulefreunde Überherrn");
 		assertThat(Lo.qi(XProtectable.class, blatt).isProtected()).as("Blatt geschützt").isTrue();
 		assertThat(gesperrt(blatt, TrainingTeilnehmerBlatt.SPALTE_NAME)).isTrue();
@@ -315,6 +324,17 @@ public class TrainingUITest extends BaseCalcUITest {
 
 	private static XPropertySet zelle(XSpreadsheet blatt, int spalte, int zeile) throws Exception {
 		return Lo.qi(XPropertySet.class, blatt.getCellByPosition(spalte, zeile));
+	}
+
+	/** Mittlerer Text der Kopfzeile in der Seitenvorlage des Blatts. */
+	private String kopfzeileMitte(XSpreadsheet blatt) throws Exception {
+		String vorlage = (String) Lo.qi(XPropertySet.class, blatt).getPropertyValue("PageStyle");
+		XNameAccess seitenvorlagen = Lo.qi(XNameAccess.class,
+				Lo.qi(XStyleFamiliesSupplier.class, doc).getStyleFamilies().getByName("PageStyles"));
+		XPropertySet vorlageProps = Lo.qi(XPropertySet.class, seitenvorlagen.getByName(vorlage));
+		XHeaderFooterContent kopf = Lo.qi(XHeaderFooterContent.class,
+				vorlageProps.getPropertyValue("RightPageHeaderContent"));
+		return kopf.getCenterText().getString();
 	}
 
 	private static boolean spalteSichtbar(XSpreadsheet blatt, int spalte) throws Exception {

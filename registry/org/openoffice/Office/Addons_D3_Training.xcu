@@ -1,0 +1,132 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<oor:component-data oor:package="org.openoffice.Office" oor:name="Addons" xmlns:oor="http://openoffice.org/2001/registry" xmlns:xs="http://www.w3.org/2001/XMLSchema">
+	<node oor:name="AddonUI">
+
+		<node oor:name="OfficeMenuBar">
+			<node oor:name="de.petanqueturniermanager.menubar" oor:op="fuse">
+				<prop oor:name="Title" oor:type="xs:string">
+					<value xml:lang="de">PétTurnMngr</value>
+					<value xml:lang="en">PétTurnMngr</value>
+					<value xml:lang="es">PétTurnMngr</value>
+					<value xml:lang="fr">PétTurnMngr</value>
+					<value xml:lang="nl">PétTurnMngr</value>
+				</prop>
+				<prop oor:name="Context" oor:type="xs:string">
+					<value>com.sun.star.sheet.SpreadsheetDocument</value>
+				</prop>
+				<node oor:name="Submenu">
+					<!-- ****************************************************************** -->
+					<!-- Training (kein Turnier, Issue #47) -->
+					<node oor:name="D3" oor:op="fuse">
+						<prop oor:name="URL" oor:type="xs:string">
+							<value/>
+						</prop>
+						<prop oor:name="ImageIdentifier" oor:type="xs:string">
+							<value/>
+						</prop>
+						<prop oor:name="Title" oor:type="xs:string">
+							<value xml:lang="de">Training</value>
+							<value xml:lang="en">Training</value>
+							<value xml:lang="es">Entrenamiento</value>
+							<value xml:lang="fr">Entraînement</value>
+							<value xml:lang="nl">Training</value>
+						</prop>
+						<prop oor:name="Target" oor:type="xs:string">
+							<value>_self</value>
+						</prop>
+						<node oor:name="Submenu">
+							<node oor:name="D3A1" oor:op="replace">
+								<prop oor:name="Title">
+									<value xml:lang="de">Start (neuer Trainingstag)</value>
+									<value xml:lang="en">Start (new training day)</value>
+									<value xml:lang="es">Inicio (nuevo día de entrenamiento)</value>
+									<value xml:lang="fr">Démarrer (nouvelle séance d’entraînement)</value>
+									<value xml:lang="nl">Start (nieuwe trainingsdag)</value>
+								</prop>
+								<prop oor:name="URL">
+									<value>ptm:training_vorbereiten</value>
+								</prop>
+								<prop oor:name="Target" oor:type="xs:string">
+									<value>_self</value>
+								</prop>
+							</node>
+							<node oor:name="D3A2" oor:op="replace">
+								<prop oor:name="Title">
+									<value xml:lang="de">Spielsystem-Beschreibung</value>
+									<value xml:lang="en">Game System Description</value>
+									<value xml:lang="es">Descripción del sistema de juego</value>
+									<value xml:lang="fr">Description du système de jeu</value>
+									<value xml:lang="nl">Beschrijving speelsysteem</value>
+								</prop>
+								<prop oor:name="URL">
+									<value>ptm:training_wiki</value>
+								</prop>
+								<prop oor:name="Target" oor:type="xs:string">
+									<value>_self</value>
+								</prop>
+							</node>
+							<node oor:name="D3A3" oor:op="replace">
+								<prop oor:name="URL" oor:type="xs:string">
+									<value>private:separator</value>
+								</prop>
+							</node>
+							<node oor:name="D3A4" oor:op="replace">
+								<prop oor:name="Title">
+									<value xml:lang="de">Spielführer-Dateien erstellen</value>
+									<value xml:lang="en">Create captain files</value>
+									<value xml:lang="es">Crear archivos de capitanes</value>
+									<value xml:lang="fr">Créer les fichiers des capitaines</value>
+									<value xml:lang="nl">Aanvoerdersbestanden aanmaken</value>
+								</prop>
+								<prop oor:name="URL">
+									<value>ptm:training_spielfuehrer_dateien_erstellen</value>
+								</prop>
+								<prop oor:name="Target" oor:type="xs:string">
+									<value>_self</value>
+								</prop>
+							</node>
+							<node oor:name="D3A5" oor:op="replace">
+								<prop oor:name="Title">
+									<value xml:lang="de">Spielführer-Dateien einlesen</value>
+									<value xml:lang="en">Import captain files</value>
+									<value xml:lang="es">Importar archivos de capitanes</value>
+									<value xml:lang="fr">Importer les fichiers des capitaines</value>
+									<value xml:lang="nl">Aanvoerdersbestanden inlezen</value>
+								</prop>
+								<prop oor:name="URL">
+									<value>ptm:training_spielfuehrer_dateien_einlesen</value>
+								</prop>
+								<prop oor:name="Target" oor:type="xs:string">
+									<value>_self</value>
+								</prop>
+							</node>
+							<node oor:name="D3A6" oor:op="replace">
+								<prop oor:name="URL" oor:type="xs:string">
+									<value>private:separator</value>
+								</prop>
+							</node>
+							<node oor:name="D3A7" oor:op="replace">
+								<prop oor:name="Title">
+									<value xml:lang="de">Auslosen</value>
+									<value xml:lang="en">Draw</value>
+									<value xml:lang="es">Sortear</value>
+									<value xml:lang="fr">Tirer au sort</value>
+									<value xml:lang="nl">Loten</value>
+								</prop>
+								<prop oor:name="URL">
+									<value>ptm:training_auslosen</value>
+								</prop>
+								<prop oor:name="Target" oor:type="xs:string">
+									<value>_self</value>
+								</prop>
+							</node>
+						</node>
+					</node>
+					<!-- ****************************************************************** -->
+
+				</node>
+			</node>
+		</node>
+
+	</node>
+</oor:component-data>

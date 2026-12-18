@@ -24,7 +24,7 @@ import de.petanqueturniermanager.helper.sheet.NewSheet;
 import de.petanqueturniermanager.helper.sheet.SheetMetadataHelper;
 
 /**
- * Menü „Trainingstag vorbereiten“: markiert das Dokument als Training, merkt sich Verein und Mannschaften und baut
+ * Menü „Start (neuer Trainingstag)“: markiert das Dokument als Training, merkt sich Verein und Mannschaften und baut
  * das Blatt „Teilnehmer“ aus der Spieler-DB neu auf – Anwesend und Formation leer, ohne Gäste. Eine vorhandene
  * Auslosung wird gelöscht.
  */
