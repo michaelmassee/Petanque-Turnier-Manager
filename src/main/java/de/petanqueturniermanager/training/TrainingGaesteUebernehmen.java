@@ -4,6 +4,7 @@
 package de.petanqueturniermanager.training;
 
 import java.util.List;
+import java.util.Optional;
 
 import com.sun.star.sheet.XSpreadsheet;
 
@@ -20,6 +21,8 @@ import de.petanqueturniermanager.helper.msgbox.MessageBoxTypeEnum;
 public class TrainingGaesteUebernehmen extends AbstractTrainingSheetRunner {
 
 	private final List<TrainingDbEintrag> eintraege;
+	/** Ergebnis des letzten Laufs, Grundlage der Bilanz; {@code null} vor dem ersten Lauf. */
+	private TrainingGastPlan.Ergebnis ergebnis;
 
 	public TrainingGaesteUebernehmen(WorkingSpreadsheet workingSpreadsheet, List<TrainingDbEintrag> eintraege) {
 		super(workingSpreadsheet, "TrainingGaeste");
@@ -34,11 +37,16 @@ public class TrainingGaesteUebernehmen extends AbstractTrainingSheetRunner {
 	@Override
 	protected void fuehreAus() throws GenerateException {
 		processBoxinfo("training.processbox.spielerdb", eintraege.size());
-		TrainingGastPlan.Ergebnis plan = TrainingGastPlan
-				.berechne(TrainingTeilnehmerBlatt.lese(teilnehmerBlatt(), dokument()), eintraege);
-		TrainingTeilnehmerBlatt.schreibeDaten(this, plan.teilnehmer());
+		ergebnis = TrainingGastPlan.berechne(TrainingTeilnehmerBlatt.lese(teilnehmerBlatt(), dokument()), eintraege);
+		TrainingTeilnehmerBlatt.schreibeDaten(this, ergebnis.teilnehmer());
 		MessageBox.from(getxContext(), MessageBoxTypeEnum.INFO_OK).caption(I18n.get("training.spielerdb.titel"))
-				.message(I18n.get("training.spielerdb.bilanz", plan.neu(), plan.davonGaeste(), plan.jetztAnwesend()))
+				.message(I18n.get("training.spielerdb.bilanz", ergebnis.neu(), ergebnis.davonGaeste(),
+						ergebnis.jetztAnwesend()))
 				.show();
+	}
+
+	/** Ergebnis des letzten Laufs, wie es die Bilanz zeigt. */
+	Optional<TrainingGastPlan.Ergebnis> ergebnis() {
+		return Optional.ofNullable(ergebnis);
 	}
 }
