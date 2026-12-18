@@ -9,24 +9,27 @@ import com.sun.star.sheet.XSpreadsheet;
 import com.sun.star.sheet.XSpreadsheetDocument;
 
 import de.petanqueturniermanager.SheetRunner;
-import de.petanqueturniermanager.basesheet.konfiguration.IKonfigurationSheet;
 import de.petanqueturniermanager.basesheet.meldeliste.TurnierSystem;
 import de.petanqueturniermanager.comp.WorkingSpreadsheet;
 import de.petanqueturniermanager.exception.GenerateException;
 import de.petanqueturniermanager.helper.ISheet;
 import de.petanqueturniermanager.helper.sheet.TurnierSheet;
+import de.petanqueturniermanager.training.konfiguration.TrainingKonfigurationSheet;
 
 /**
- * Gemeinsame Basis der Training-Befehle. Training hat bewusst weder Konfigurationsblatt noch Turniermodus; das
- * Blatt, auf dem ein Befehl arbeitet, liefert {@link #getXSpreadSheet()}.
+ * Gemeinsame Basis der Training-Befehle. Training hat eine Konfiguration ({@link TrainingKonfigurationSheet}), aber
+ * bewusst keinen Turniermodus; das Blatt, auf dem ein Befehl arbeitet, liefert {@link #getXSpreadSheet()}.
  *
  * <p>Das Blatt „Teilnehmer“ ist ohne Passwort geschützt. Jeder Befehl hebt den Schutz vor {@link #fuehreAus()}
  * auf und setzt ihn danach wieder, auch nach einem Fehler.
  */
 abstract class AbstractTrainingSheetRunner extends SheetRunner implements ISheet {
 
+	private final TrainingKonfigurationSheet konfiguration;
+
 	protected AbstractTrainingSheetRunner(WorkingSpreadsheet workingSpreadsheet, String logPrefix) {
 		super(workingSpreadsheet, TurnierSystem.TRAINING, logPrefix);
+		konfiguration = new TrainingKonfigurationSheet(workingSpreadsheet);
 	}
 
 	/** Die eigentliche Arbeit des Befehls; das Blatt „Teilnehmer“ ist dabei nicht geschützt. */
@@ -47,13 +50,8 @@ abstract class AbstractTrainingSheetRunner extends SheetRunner implements ISheet
 	}
 
 	@Override
-	protected IKonfigurationSheet getKonfigurationSheet() {
-		return null;
-	}
-
-	@Override
-	protected boolean isUpdateKonfigurationSheetBeforeDoRun() {
-		return false;
+	protected TrainingKonfigurationSheet getKonfigurationSheet() {
+		return konfiguration;
 	}
 
 	@Override

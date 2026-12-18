@@ -21,6 +21,7 @@ import de.petanqueturniermanager.maastrichter.konfiguration.MaastrichterKonfigur
 import de.petanqueturniermanager.poule.konfiguration.PouleKonfigurationSheet;
 import de.petanqueturniermanager.schweizer.konfiguration.SchweizerKonfigurationSheet;
 import de.petanqueturniermanager.supermelee.konfiguration.SuperMeleeKonfigurationSheet;
+import de.petanqueturniermanager.training.konfiguration.TrainingKonfigurationSheet;
 import de.petanqueturniermanager.triptete.konfiguration.TripTeteKonfigurationSheet;
 import de.petanqueturniermanager.basesheet.meldeliste.TurnierSystem;
 
@@ -38,17 +39,18 @@ public final class KonfigurationSheetRegistry {
 
     private static final Logger logger = LogManager.getLogger(KonfigurationSheetRegistry.class);
 
-    private static final Map<TurnierSystem, Function<WorkingSpreadsheet, BaseKonfigurationSheet>> FACTORIES = Map.of(
-            TurnierSystem.LIGA,         LigaKonfigurationSheet::new,
-            TurnierSystem.MAASTRICHTER, MaastrichterKonfigurationSheet::new,
-            TurnierSystem.SUPERMELEE,   SuperMeleeKonfigurationSheet::new,
-            TurnierSystem.SCHWEIZER,    SchweizerKonfigurationSheet::new,
-            TurnierSystem.JGJ,          JGJKonfigurationSheet::new,
-            TurnierSystem.KO,           KoKonfigurationSheet::new,
-            TurnierSystem.POULE,        PouleKonfigurationSheet::new,
-            TurnierSystem.KASKADE,      KaskadeKonfigurationSheet::new,
-            TurnierSystem.FORMULEX,     FormuleXKonfigurationSheet::new,
-            TurnierSystem.TRIPTETE,     TripTeteKonfigurationSheet::new);
+    private static final Map<TurnierSystem, Function<WorkingSpreadsheet, BaseKonfigurationSheet>> FACTORIES = Map.ofEntries(
+            Map.entry(TurnierSystem.LIGA,         LigaKonfigurationSheet::new),
+            Map.entry(TurnierSystem.MAASTRICHTER, MaastrichterKonfigurationSheet::new),
+            Map.entry(TurnierSystem.SUPERMELEE,   SuperMeleeKonfigurationSheet::new),
+            Map.entry(TurnierSystem.SCHWEIZER,    SchweizerKonfigurationSheet::new),
+            Map.entry(TurnierSystem.JGJ,          JGJKonfigurationSheet::new),
+            Map.entry(TurnierSystem.KO,           KoKonfigurationSheet::new),
+            Map.entry(TurnierSystem.POULE,        PouleKonfigurationSheet::new),
+            Map.entry(TurnierSystem.KASKADE,      KaskadeKonfigurationSheet::new),
+            Map.entry(TurnierSystem.FORMULEX,     FormuleXKonfigurationSheet::new),
+            Map.entry(TurnierSystem.TRIPTETE,     TripTeteKonfigurationSheet::new),
+            Map.entry(TurnierSystem.TRAINING,     TrainingKonfigurationSheet::new));
 
     private KonfigurationSheetRegistry() {
     }

@@ -2558,11 +2558,11 @@ public class ProtocolHandler extends WeakBase implements XDispatchProvider, XDis
 				 CMD_KONFIGURATION_SPIELRUNDE_FOOTER,
 				 CMD_KONFIGURATION_FARBEN,
 				 CMD_KONFIGURATION_TURNIER_STARTSEITE,
-				 CMD_KONFIGURATION_UPDATE_ERSTELLT_MIT_VERSION,
-				 CMD_EXPORT_UPLOAD_KONFIGURATION               -> ts != TurnierSystem.KEIN;
+				 CMD_KONFIGURATION_UPDATE_ERSTELLT_MIT_VERSION -> ts != TurnierSystem.KEIN;
+			case CMD_EXPORT_UPLOAD_KONFIGURATION            -> ts.istTurnier();
 			case CMD_KONFIGURATION_ZEITPLAN                 -> ts == TurnierSystem.SCHWEIZER || ts == TurnierSystem.MAASTRICHTER;
 			case CMD_KONFIGURATION_BAHNEN                   -> BahnenDialog.istVerfuegbar(ts);
-			case CMD_KONFIGURATION_PTMONLINE                -> ts != TurnierSystem.KEIN && ts != TurnierSystem.LIGA;
+			case CMD_KONFIGURATION_PTMONLINE                -> ts.istTurnier() && ts != TurnierSystem.LIGA;
 			case CMD_WEBSERVER_STARTEN                      -> !WebServerManager.get().isLaeuft();
 			case CMD_WEBSERVER_STOPPEN                      -> WebServerManager.get().istOwnerDocument(document);
 			case CMD_WEBSERVER_URL_1  -> WebServerManager.get().hatInstanzFuerSlot(0)

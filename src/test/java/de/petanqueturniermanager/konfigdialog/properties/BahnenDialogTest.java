@@ -12,10 +12,12 @@ import org.junit.jupiter.api.Test;
 
 import de.petanqueturniermanager.basesheet.konfiguration.IBahnVorratKonfiguration;
 import de.petanqueturniermanager.basesheet.meldeliste.TurnierSystem;
+import de.petanqueturniermanager.basesheet.spielrunde.SpielrundeSpielbahn;
 import de.petanqueturniermanager.konfigdialog.ConfigProperty;
 import de.petanqueturniermanager.konfigdialog.ConfigPropertyType;
 import de.petanqueturniermanager.konfigdialog.Dialoggruppe;
 import de.petanqueturniermanager.schweizer.konfiguration.SchweizerPropertiesSpalte;
+import de.petanqueturniermanager.training.konfiguration.TrainingPropertiesSpalte;
 
 class BahnenDialogTest {
 
@@ -41,9 +43,21 @@ class BahnenDialogTest {
 	}
 
 	@Test
+	void trainingNummeriertDieBahnenStandardmaessigDurch() {
+		assertThat(TrainingPropertiesSpalte.KONFIG_PROPERTIES).filteredOn(p -> p.istInDialog(Dialoggruppe.BAHNEN))
+				.extracting(ConfigProperty::getKey)
+				.containsExactlyInAnyOrder("Spielrunde Spielbahn", IBahnVorratKonfiguration.KONFIG_PROP_ANZAHL_BAHNEN,
+						IBahnVorratKonfiguration.KONFIG_PROP_GESPERRTE_BAHNEN);
+		assertThat(TrainingPropertiesSpalte.KONFIG_PROPERTIES)
+				.filteredOn(p -> "Spielrunde Spielbahn".equals(p.getKey()))
+				.extracting(p -> (Object) p.getDefaultVal()).containsExactly(SpielrundeSpielbahn.N.name());
+	}
+
+	@Test
 	void nurSystemeMitBahnenHabenDenDialog() {
 		assertThat(BahnenDialog.istVerfuegbar(TurnierSystem.SCHWEIZER)).isTrue();
 		assertThat(BahnenDialog.istVerfuegbar(TurnierSystem.KO)).isTrue();
+		assertThat(BahnenDialog.istVerfuegbar(TurnierSystem.TRAINING)).isTrue();
 		assertThat(BahnenDialog.istVerfuegbar(TurnierSystem.KASKADE)).isFalse();
 		assertThat(BahnenDialog.istVerfuegbar(TurnierSystem.LIGA)).isFalse();
 		assertThat(BahnenDialog.istVerfuegbar(TurnierSystem.KEIN)).isFalse();

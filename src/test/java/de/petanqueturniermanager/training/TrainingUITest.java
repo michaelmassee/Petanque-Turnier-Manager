@@ -32,9 +32,11 @@ import com.sun.star.util.XProtectable;
 
 import de.petanqueturniermanager.BaseCalcUITest;
 import de.petanqueturniermanager.basesheet.meldeliste.TurnierSystem;
+import de.petanqueturniermanager.basesheet.spielrunde.AnwurfSpalte;
 import de.petanqueturniermanager.comp.OfficeDocumentHelper;
 import de.petanqueturniermanager.exception.GenerateException;
 import de.petanqueturniermanager.helper.Lo;
+import de.petanqueturniermanager.helper.i18n.I18n;
 import de.petanqueturniermanager.helper.position.Position;
 import de.petanqueturniermanager.helper.position.RangePosition;
 import de.petanqueturniermanager.helper.random.RandomSource;
@@ -42,6 +44,7 @@ import de.petanqueturniermanager.helper.sheet.RangeHelper;
 import de.petanqueturniermanager.helper.sheet.SheetMetadataHelper;
 import de.petanqueturniermanager.helper.sheet.rangedata.RangeData;
 import de.petanqueturniermanager.helper.sheet.rangedata.RowData;
+import de.petanqueturniermanager.training.konfiguration.TrainingKonfigurationSheet;
 
 /**
  * Ablauf des Menüs „PTM-Training“ im echten Calc: Trainingstag aus der Spieler-DB vorbereiten (die DB-Abfrage selbst
@@ -175,6 +178,40 @@ public class TrainingUITest extends BaseCalcUITest {
 	}
 
 	@Test
+	public void auslosungImLayoutDerSpielrundeMitBahnUndAnwurf() throws Exception {
+		vorbereiten(vereinsspieler());
+		markiereMannschaftAnwesend(MANNSCHAFT_1);
+		markiereMannschaftAnwesend(MANNSCHAFT_2);
+		new TrainingKonfigurationSheet(wkingSpreadsheet).setAnwurfAuslosen(true);
+
+		new TrainingAuslosen(wkingSpreadsheet).doRun();
+
+		XSpreadsheet blatt = auslosungsBlatt();
+		List<RowData> spiele = spielzeilen();
+		assertThat(spiele).as("12 Spieler ergeben 3 Spiele").hasSize(3);
+		for (int index = 0; index < spiele.size(); index++) {
+			RowData zeile = spiele.get(index);
+			assertThat(zeile.get(TrainingAuslosen.SPALTE_BAHN).getIntVal(0)).as("Bahn durchnummeriert")
+					.isEqualTo(index + 1);
+			assertThat(text(zeile, TrainingAuslosen.SPALTE_ANWURF)).as("Anwurf").isIn("A", "B");
+		}
+		assertThat(sheetHlp.getTextFromCell(blatt, Position.from(TrainingAuslosen.SPALTE_ANWURF,
+				TrainingAuslosen.ZEILE_TITEL))).isEqualTo(AnwurfSpalte.SYMBOL);
+		assertThat(spalteSichtbar(blatt, TrainingAuslosen.SPALTE_ANWURF)).as("Anwurf-Spalte sichtbar").isTrue();
+	}
+
+	@Test
+	public void ohneAnwurfBleibtDieSpalteLeerUndAusgeblendet() throws Exception {
+		vorbereiten(vereinsspieler());
+		markiereMannschaftAnwesend(MANNSCHAFT_1);
+
+		new TrainingAuslosen(wkingSpreadsheet).doRun();
+
+		assertThat(spielzeilen()).extracting(zeile -> text(zeile, TrainingAuslosen.SPALTE_ANWURF)).containsOnly("");
+		assertThat(spalteSichtbar(auslosungsBlatt(), TrainingAuslosen.SPALTE_ANWURF)).isFalse();
+	}
+
+	@Test
 	public void auslosenBrichtAbBeiAnwesendemSpielerOhneDbNr() throws Exception {
 		List<TrainingTeilnehmerZeile> zeilen = new ArrayList<>(vereinsspieler().stream()
 				.map(t -> t.mitAnwesenheit(true, "")).toList());
@@ -223,21 +260,35 @@ public class TrainingUITest extends BaseCalcUITest {
 		return SheetMetadataHelper.findeSheet(doc, SheetMetadataHelper.SCHLUESSEL_TRAINING_AUSLOSUNG).isPresent();
 	}
 
+	private XSpreadsheet auslosungsBlatt() {
+		return SheetMetadataHelper.findeSheet(doc, SheetMetadataHelper.SCHLUESSEL_TRAINING_AUSLOSUNG).orElseThrow();
+	}
+
+	/** Spielzeilen der Auslosung bis zur ersten leeren Zeile, Spalten Bahn bis letzter Spieler B. */
+	private List<RowData> spielzeilen() {
+		RangeData daten = RangeHelper.from(auslosungsBlatt(), doc, RangePosition.from(TrainingAuslosen.SPALTE_BAHN,
+				TrainingAuslosen.ERSTE_SPIELZEILE, TrainingAuslosen.LETZTE_SPALTE,
+				TrainingAuslosen.ERSTE_SPIELZEILE + 20)).getDataFromRange();
+		return daten.stream().takeWhile(zeile -> !text(zeile, TrainingAuslosen.ERSTE_SPALTE_A).isEmpty()).toList();
+	}
+
 	private List<String> ausgeloste() {
-		XSpreadsheet auslosung = SheetMetadataHelper.findeSheet(doc, SheetMetadataHelper.SCHLUESSEL_TRAINING_AUSLOSUNG)
-				.orElseThrow();
-		RangeData spiele = RangeHelper.from(auslosung, doc, RangePosition.from(0, TrainingAuslosen.ERSTE_SPIELZEILE,
-				TrainingAuslosen.LETZTE_SPALTE, TrainingAuslosen.ERSTE_SPIELZEILE + 20)).getDataFromRange();
+		String spielfrei = I18n.get("training.auslosung.spielfrei");
 		List<String> eingeteilt = new ArrayList<>();
-		for (RowData zeile : spiele) {
-			for (int spalte : new int[] { 2, 3, 4, 7, 8, 9 }) {
-				String name = zeile.get(spalte).getStringVal();
-				if (name != null && !name.isEmpty()) {
+		for (RowData zeile : spielzeilen()) {
+			for (int spalte = TrainingAuslosen.ERSTE_SPALTE_A; spalte <= TrainingAuslosen.LETZTE_SPALTE; spalte++) {
+				String name = text(zeile, spalte);
+				if (!name.isEmpty() && !name.equals(spielfrei)) {
 					eingeteilt.add(name);
 				}
 			}
 		}
 		return eingeteilt;
+	}
+
+	private static String text(RowData zeile, int spalte) {
+		String wert = zeile.get(spalte).getStringVal();
+		return wert == null ? "" : wert;
 	}
 
 	private static boolean gesperrt(XSpreadsheet blatt, int spalte) throws Exception {

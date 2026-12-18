@@ -63,6 +63,7 @@ Der Baum wird einmal komplett erzeugt; die Teams späterer Runden stehen dann no
 | Supermêlée | umgesetzt (5.40.56); Spalte vor Spieler A1, kein Freilos |
 | KO-Turnierbaum | umgesetzt (5.40.56) – KO, Maastrichter-Finalrunden, JGJ-Finalrunde, Poule-KO (gemeinsamer Generator) |
 | Liga | bewusst ohne Anwurf (Heim/Gast, Spieltage über die Saison) |
+| Training | umgesetzt: Spalte vor Spieler A1 im Blatt „Training Auslosung“, spielfrei ohne Anwurf; Option in der Training-Konfiguration |
 | übrige Systeme | offen (Kaskaden-Felder nutzen den Baumgenerator, haben aber keine Einstellung) |
 
 ## Technik

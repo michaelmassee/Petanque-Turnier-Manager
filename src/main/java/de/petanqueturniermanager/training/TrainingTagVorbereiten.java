@@ -35,8 +35,6 @@ public class TrainingTagVorbereiten extends AbstractTrainingSheetRunner {
 	/** Dokument-Property: Nummern der gewählten Vereinsmannschaften, durch Komma getrennt. */
 	public static final String PROPERTY_MANNSCHAFTEN = "PTM Training Mannschaften";
 
-	private static final int TAB_FARBE = 0xD9EAF7;
-
 	private final TrainingVorbereitung vorbereitung;
 
 	public TrainingTagVorbereiten(WorkingSpreadsheet workingSpreadsheet, TrainingVorbereitung vorbereitung) {
@@ -56,7 +54,7 @@ public class TrainingTagVorbereiten extends AbstractTrainingSheetRunner {
 		loescheAuslosung();
 		NewSheet teilnehmer = NewSheet.from(this, SheetNamen.trainingTeilnehmer(),
 				SheetMetadataHelper.SCHLUESSEL_TRAINING_TEILNEHMER).pos(DefaultSheetPos.TRAINING_TEILNEHMER)
-				.tabColor(TAB_FARBE).showGrid().useIfExist().setDocVersionWhenNew().setActiv().create();
+				.tabColor(getKonfigurationSheet().getMeldelisteTabFarbe()).hideGrid().useIfExist().setDocVersionWhenNew().setActiv().create();
 		String datum = LocalDate.now().format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM));
 		TrainingTeilnehmerBlatt.schreibeKopf(blatt(teilnehmer.getSheet()),
 				I18n.get("training.teilnehmer.titel", vorbereitung.vereinName(), datum));

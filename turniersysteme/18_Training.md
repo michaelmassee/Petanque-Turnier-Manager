@@ -1,10 +1,10 @@
 # Training (PTM-Training)
 
-Trainingsbetrieb im Verein, ausdrücklich **kein Turnier**: keine Ergebnisse, keine Rangliste, kein Anwurf.
+Trainingsbetrieb im Verein, ausdrücklich **kein Turnier**: keine Ergebnisse, keine Rangliste.
 Anlass: Issue #47 (mehrere Ligamannschaften, Gastbouler, Spielführer testen Formationen).
 
 Eigenes Top-Menü **„PTM-Training“** (`Addons_T1_Training.xcu`), Turniersystem `TurnierSystem.TRAINING`
-ohne Konfigurationsblatt und ohne Turniermodus. Code: `training/`, Algorithmus `algorithmen/training/`.
+mit Konfiguration, aber ohne Turniermodus. Code: `training/`, Algorithmus `algorithmen/training/`.
 Anwender-Doku: Wiki-Seite [Training](https://github.com/michaelmassee/Petanque-Turnier-Manager/wiki/Training),
 im Menü verlinkt über „PTM-Training → Anleitung“ (`ptm:training_wiki`).
 Die Option „Turniermodus automatisch aktivieren“ greift beim Training nicht (`TurnierSystem.istTurnier()`).
@@ -56,16 +56,42 @@ Passwort gesetzter Schutz bricht mit Meldung ab.
    Schließen trägt `TrainingGaesteUebernehmen` ein (`TrainingGastPlan`): gleiche Spieler-Nr → nur anwesend;
    DB-Mannschaft im Blatt → ans Ende dieser Mannschaft, sonst Gast am Ende; immer anwesend. Kein Rückschreiben
    in die DB, kein freies Eintragen.
-5. **Auslosen**: Blatt „Training Auslosung“ (A4 quer), eine Paarungsliste „Spiel 1..n“. Ein anwesender Spieler
-   ohne Spieler-Nr bricht mit Zeilenangabe ab. Vorhandene Auslosung wird nach Rückfrage überschrieben.
+5. **Auslosen**: Blatt „Training Auslosung“ im Layout einer Supermêlée-Spielrunde, ohne Ergebnisspalten (siehe
+   unten). Ein anwesender Spieler ohne Spieler-Nr bricht mit Zeilenangabe ab. Vorhandene Auslosung wird nach
+   Rückfrage überschrieben.
 
 Namensvergleich ohne Randleerzeichen und ohne Groß-/Kleinschreibung. Leere Mannschaft oder „Gast“ =
 Gastbouler. Jeder nicht leere Eintrag in „Anwesend“ zählt.
 
+## Konfiguration (`training/konfiguration/`)
+
+`TrainingKonfigurationSheet`/`TrainingPropertiesSpalte` wie bei den Turnieren: Werte in den Dokument-Properties,
+gepflegt über die Konfigurationsdialoge (Turnier, Farben, Kopf-/Fußzeilen, Spielrunden-Footer, Bahnen). Jeder
+Training-Befehl aktualisiert vor dem Lauf Turniersystem und Seitenvorlagen (`AbstractTrainingSheetRunner`).
+PTM-Online- und Export-Dialog gibt es im Training nicht (`TurnierSystem.istTurnier()`).
+
+- Basis-Properties (`ADDBaseProp` ohne Rangliste): Fußzeilen, Spielrunden-Footer, Editierfarbe, Meldelisten-Farben,
+  Tab-Farben. Das Blatt „Teilnehmer“ nutzt Meldelisten-Farben und -Tabfarbe, die Auslosung die Spielrunden-Tabfarbe.
+- Kopfzeilen links/Mitte/rechts, Spielrunde-Farben (gleiche Schlüssel wie Supermêlée).
+- **Bahnspalte** `Spielrunde Spielbahn`, Default **N** (durchnummerieren), plus Bahnvorrat/Sperrliste.
+- **Anwurf auslosen** (Default aus).
+
+Die Spielführer-Datei ist ein eigenes Dokument ohne Training-Konfiguration und bleibt bei den Standardfarben
+(`TrainingFormat`).
+
+## Blatt „Training Auslosung“ (`TrainingAuslosen`)
+
+Ohne Gitter, Layout wie die Supermêlée-Spielrunde: Spalte Bahn (Modus aus der Konfiguration, spielfrei belegt keine
+Bahn) | Anwurf `●` (A/B, spielfrei leer; ohne „Anwurf auslosen“ leer und ausgeblendet) | Mannschaft A: 3 Spieler |
+Mannschaft B: 3 Spieler. Titel „Training – Datum“ über den Spielerspalten, Zebra in den Spielrunde-Farben,
+Zeilenhöhe und Rahmen wie die Spielrunde. Keine Vereinsmannschaft und keine Markierung fester Formationen.
+Spielfrei steht bei Spieler B1. Ohne Triplette werden die Spalten des dritten Spielers ausgeblendet. Eine Leerzeile
+unter der Tabelle steht die Bilanz; der Druckbereich reicht bis zur Bilanz, darunter der Spielrunden-Footer.
+
 ## Auslosungsregeln (`TrainingsAuslosung`)
 
 1. **Feste Formationen**: gleicher Eintrag in „Formation“ **innerhalb einer Mannschaft** (jeder Spielführer
-   nummeriert ab 1). Nur Anwesende zählen. 2–3 Spieler, bleiben unverändert und werden mit ★ markiert.
+   nummeriert ab 1). Nur Anwesende zählen. 2–3 Spieler, bleiben unverändert.
    Mehr als 3 → Abbruch mit Meldung (Mannschaft + Formation). Nur 1 Anwesender → automatisch eingeteilt,
    Hinweis in der Bilanz.
 2. **Gäste** füllen zuerst Mannschaften mit ungerader Zahl freier Spieler auf; übrige Gäste bilden eigene
@@ -86,6 +112,6 @@ Zufall über `RandomSource` (Seed im Test).
 
 ## Bewusst später
 
-Online-Zugang der Spielführer (PTM-Online, Freigabe, API-Abruf), Webserver-Anzeige, Bahnen/Lieblingsbahn,
+Online-Zugang der Spielführer (PTM-Online, Freigabe, API-Abruf), Webserver-Anzeige, Lieblingsbahn,
 Spieler nach der Auslosung verschieben, VIP-Spiele, Gegner selbst wählen, Schalter „frei gemischt“,
 zweite Runde.

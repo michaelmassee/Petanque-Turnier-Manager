@@ -20,6 +20,7 @@ import de.petanqueturniermanager.maastrichter.konfiguration.MaastrichterProperti
 import de.petanqueturniermanager.poule.konfiguration.PoulePropertiesSpalte;
 import de.petanqueturniermanager.schweizer.konfiguration.SchweizerPropertiesSpalte;
 import de.petanqueturniermanager.supermelee.konfiguration.SuperMeleePropertiesSpalte;
+import de.petanqueturniermanager.training.konfiguration.TrainingPropertiesSpalte;
 import de.petanqueturniermanager.triptete.konfiguration.TripTetePropertiesSpalte;
 import de.petanqueturniermanager.basesheet.meldeliste.TurnierSystem;
 
@@ -64,8 +65,7 @@ public final class KonfigurationSingleton {
 				case TRIPTETE:
 					return TripTetePropertiesSpalte.KONFIG_PROPERTIES;
 				case TRAINING:
-					// Training hat bewusst kein Konfigurationsblatt
-					return null;
+					return TrainingPropertiesSpalte.KONFIG_PROPERTIES;
 				default:
 					logger.error("TurnierSystem ungültig " + turnierSystem.getBezeichnung());
 					break;

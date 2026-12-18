@@ -14,8 +14,11 @@ import com.sun.star.awt.FontWeight;
 import com.sun.star.sheet.XSpreadsheet;
 import com.sun.star.sheet.XSpreadsheetDocument;
 
+import de.petanqueturniermanager.basesheet.konfiguration.BasePropertiesSpalte;
+
 import de.petanqueturniermanager.exception.GenerateException;
 import de.petanqueturniermanager.helper.ISheet;
+import de.petanqueturniermanager.helper.cellvalue.properties.ICommonProperties;
 import de.petanqueturniermanager.helper.cellvalue.properties.RangeProperties;
 import de.petanqueturniermanager.helper.i18n.I18n;
 import de.petanqueturniermanager.helper.i18n.SheetNamen;
@@ -27,12 +30,13 @@ import de.petanqueturniermanager.helper.sheet.SheetMetadataHelper;
 import de.petanqueturniermanager.helper.sheet.rangedata.CellData;
 import de.petanqueturniermanager.helper.sheet.rangedata.RangeData;
 import de.petanqueturniermanager.helper.sheet.rangedata.RowData;
+import de.petanqueturniermanager.training.konfiguration.TrainingPropertiesSpalte;
 
 /**
  * Lesen und Schreiben des Blatts „Teilnehmer“: Titel (Verein, Datum der Vorbereitung) in Zeile 1, Kopfzeile in
  * Zeile 3, Daten ab Zeile 4. Spalten Mannschaft | Name | Anwesend | Formation | Spieler-Nr; die Spieler-Nr aus der
  * Spieler-DB ist ausgeblendet. Nur Anwesend und Formation sind editierbar, das Blatt ist ohne Passwort geschützt
- * ({@link TrainingBlattschutz}).
+ * ({@link TrainingBlattschutz}). Kopf und Zeilenfarben folgen den Meldelisten-Farben der Konfiguration.
  */
 final class TrainingTeilnehmerBlatt {
 
@@ -109,8 +113,11 @@ final class TrainingTeilnehmerBlatt {
 		RangeData daten = new RangeData();
 		daten.add(kopf);
 		RangeHelper.from(sheet, RangePosition.from(SPALTE_MANNSCHAFT, ZEILE_KOPF, SPALTE_SPIELER_NR, ZEILE_KOPF))
-				.setDataInRange(daten).setRangeProperties(RangeProperties.from().setCharWeight(FontWeight.BOLD)
-						.setCellBackColor(TrainingFormat.KOPF_FARBE).setAllThinBorder());
+				.setDataInRange(daten)
+				.setRangeProperties(RangeProperties.from().setCharWeight(FontWeight.BOLD)
+						.setCellBackColor(new TrainingPropertiesSpalte(sheet).getMeldeListeHeaderFarbe())
+						.setBorder(BasePropertiesSpalte.HEADER_BORDER).centerJustify());
+		helper.setRowProperty(blatt, ZEILE_KOPF, ICommonProperties.HEIGHT, BasePropertiesSpalte.HEADER_HEIGHT);
 
 		helper.setColumnWidth(blatt, SPALTE_MANNSCHAFT, BREITE_MANNSCHAFT);
 		helper.setColumnWidth(blatt, SPALTE_NAME, BREITE_NAME);
@@ -146,7 +153,9 @@ final class TrainingTeilnehmerBlatt {
 		RangePosition bereich = datenBereich(zeilen.size());
 		RangeHelper.from(sheet, bereich).setDataInRange(daten)
 				.setRangeProperties(RangeProperties.from().setAllThinBorder());
-		SheetHelper.faerbeZeilenAbwechselnd(sheet, bereich, TrainingFormat.ZEBRA_GERADE, TrainingFormat.ZEBRA_UNGERADE);
+		TrainingPropertiesSpalte konfiguration = new TrainingPropertiesSpalte(sheet);
+		SheetHelper.faerbeZeilenAbwechselnd(sheet, bereich, konfiguration.getMeldeListeHintergrundFarbeGerade(),
+				konfiguration.getMeldeListeHintergrundFarbeUnGerade());
 	}
 
 	/**

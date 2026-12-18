@@ -17,9 +17,10 @@ import de.petanqueturniermanager.helper.sheet.EditierbaresZelleFormatHelper;
 import de.petanqueturniermanager.helper.sheet.RangeHelper;
 
 /**
- * Aussehen der Training-Blätter wie in der Meldeliste. Training hat kein Konfigurationsblatt, deshalb gelten die
- * Standardfarben der Meldeliste. Eingabezellen tragen die Editierfarbe und sind entsperrt, alle anderen Zellen
- * bleiben gesperrt; das Blatt „Teilnehmer“ ist dazu ohne Passwort geschützt ({@link TrainingBlattschutz}).
+ * Gemeinsame Formatierung der Training-Blätter. Eingabezellen tragen die Editierfarbe und sind entsperrt, alle anderen
+ * Zellen bleiben gesperrt; das Blatt „Teilnehmer“ ist dazu ohne Passwort geschützt ({@link TrainingBlattschutz}). Die
+ * Farbkonstanten gelten für die Spielführer-Datei, ein eigenes Dokument ohne Training-Konfiguration; die Blätter des
+ * Training-Dokuments nehmen die Farben aus der Konfiguration.
  */
 final class TrainingFormat {
 

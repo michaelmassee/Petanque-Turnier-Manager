@@ -25,7 +25,7 @@ public class BahnenDialog extends BasePropertiesDialog {
 	/** Systeme mit mindestens einer Bahn-Property. */
 	private static final Set<TurnierSystem> SYSTEME_MIT_BAHNEN = EnumSet.of(TurnierSystem.SUPERMELEE,
 			TurnierSystem.MAASTRICHTER, TurnierSystem.SCHWEIZER, TurnierSystem.JGJ, TurnierSystem.KO,
-			TurnierSystem.POULE, TurnierSystem.FORMULEX);
+			TurnierSystem.POULE, TurnierSystem.FORMULEX, TurnierSystem.TRAINING);
 
 	/** Vorrat nach den Spalten-/Modus-Einstellungen, in dieser Reihenfolge. */
 	private static final List<String> VORRAT_REIHENFOLGE = List.of(IBahnVorratKonfiguration.KONFIG_PROP_ANZAHL_BAHNEN,
