@@ -284,6 +284,9 @@ public class TrainingAuslosen extends AbstractTrainingSheetRunner {
 		if (ergebnis.hatSpielfrei()) {
 			teile.add(I18n.get("training.bilanz.spielfrei"));
 		}
+		if (!ergebnis.zuFesterFormation().isEmpty()) {
+			teile.add(I18n.get("training.bilanz.zu.fester.formation", String.join(", ", ergebnis.zuFesterFormation())));
+		}
 		if (!ergebnis.ohneVollstaendigeFormation().isEmpty()) {
 			teile.add(I18n.get("training.bilanz.unvollstaendig", String.join(", ", ergebnis.ohneVollstaendigeFormation())));
 		}

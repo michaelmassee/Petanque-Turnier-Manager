@@ -13,6 +13,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Random;
+import java.util.function.Predicate;
 
 import de.petanqueturniermanager.helper.random.RandomSource;
 
@@ -26,7 +27,9 @@ import de.petanqueturniermanager.helper.random.RandomSource;
  * <li>Gäste füllen zuerst Mannschaften mit ungerader Spielerzahl auf, die übrigen bilden eigene
  * Formationen.</li>
  * <li>Pro Mannschaft werden Doubletten gebildet, bei ungerader Zahl eine Triplette. Ein einzelner
- * Übriger stockt eine Doublette zur Triplette auf, bevorzugt in seiner Mannschaft.</li>
+ * Übriger stockt eine Doublette zur Triplette auf, bevorzugt in seiner Mannschaft; sonst gibt eine automatische
+ * Triplette einen Spieler an ihn ab. Gibt es nur feste Formationen, stockt er eine feste Doublette auf; ist die
+ * einzige Formation eine feste Triplette, werden sie und er zu zwei Doubletten.</li>
  * <li>Bei ungerader Formationszahl wird eine automatische Doublette aufgelöst, ihre Spieler stocken
  * zwei andere Doubletten auf. Hilfsweise werden zwei Tripletten zu drei Doubletten. Geht beides
  * nicht, hat eine Formation spielfrei.</li>
@@ -64,6 +67,14 @@ public final class TrainingsAuslosung {
 
 		private boolean istAutomatischeTriplette() {
 			return !fest && groesse() == TrainingFormation.TRIPLETTE;
+		}
+
+		private boolean istFesteDoublette() {
+			return fest && groesse() == TrainingFormation.DOUBLETTE;
+		}
+
+		private boolean istFesteTriplette() {
+			return fest && groesse() == TrainingFormation.TRIPLETTE;
 		}
 
 		private TrainingFormation alsFormation() {
@@ -115,7 +126,9 @@ public final class TrainingsAuslosung {
 		for (Pool pool : pools) {
 			gruppen.addAll(automatischeFormationen(pool, einzelne));
 		}
-		List<Gruppe> ohneGegner = new ArrayList<>(verteileEinzelne(einzelne, gruppen).stream().toList());
+		List<String> zuFesterFormation = new ArrayList<>();
+		List<Gruppe> ohneGegner = new ArrayList<>(
+				verteileEinzelne(einzelne, gruppen, zuFesterFormation).stream().toList());
 		if (gruppen.size() % 2 != 0) {
 			gleicheAnzahlAus(gruppen).ifPresent(spielfrei -> {
 				gruppen.remove(spielfrei);
@@ -123,7 +136,8 @@ public final class TrainingsAuslosung {
 			});
 		}
 		List<TrainingSpiel> spiele = paare(gruppen, ohneGegner);
-		return new TrainingAuslosungErgebnis(spiele, anwesende.size(), ohneVollstaendigeFormation);
+		return new TrainingAuslosungErgebnis(spiele, anwesende.size(), ohneVollstaendigeFormation,
+				zuFesterFormation);
 	}
 
 	// ── Pools und feste Formationen ─────────────────────────────────────────────────────────
@@ -213,13 +227,16 @@ public final class TrainingsAuslosung {
 	}
 
 	/**
-	 * Einzelne bilden untereinander Doubletten (Doublette hat Vorrang). Bleibt einer übrig, stockt er
-	 * eine automatische Doublette zur Triplette auf, bevorzugt in seiner Mannschaft. Gibt es keine, gibt eine
-	 * automatische Triplette einen Spieler ab und bildet mit ihm eine Doublette.
+	 * Einzelne bilden untereinander Doubletten (Doublette hat Vorrang). Bleibt einer übrig, gilt in dieser
+	 * Reihenfolge: Er stockt eine automatische Doublette zur Triplette auf; eine automatische Triplette gibt einen
+	 * Spieler an ihn ab; er stockt eine feste Doublette auf; ist die einzige Formation eine feste Triplette, werden
+	 * sie und er zu zwei Doubletten (sonst spielte niemand). Jeweils bevorzugt in seiner Mannschaft.
 	 *
-	 * @return der allein Übrige, falls es nur feste Formationen gibt
+	 * @param zuFesterFormation erhält den Einzelnen, wenn er zu einer festen Formation dazukommt
+	 * @return der allein Übrige, falls nichts davon möglich ist
 	 */
-	private Optional<Gruppe> verteileEinzelne(List<Einzelner> einzelne, List<Gruppe> gruppen) {
+	private Optional<Gruppe> verteileEinzelne(List<Einzelner> einzelne, List<Gruppe> gruppen,
+			List<String> zuFesterFormation) {
 		List<Einzelner> uebrige = new ArrayList<>(einzelne);
 		Collections.shuffle(uebrige, random);
 		Einzelner rest = uebrige.size() % 2 != 0 ? uebrige.remove(uebrige.size() - 1) : null;
@@ -234,13 +251,29 @@ public final class TrainingsAuslosung {
 			ziel.get().spieler.add(rest.name());
 			return Optional.empty();
 		}
-		Optional<Gruppe> abgebende = waehleAutomatischeTriplette(gruppen, rest.mannschaftSchluessel());
+		Optional<Gruppe> abgebende = waehle(gruppen, Gruppe::istAutomatischeTriplette, rest.mannschaftSchluessel());
 		if (abgebende.isPresent()) {
 			List<String> spielerDerTriplette = abgebende.get().spieler;
 			Gruppe doublette = rest.pool().neueGruppe(false);
 			doublette.spieler.add(rest.name());
 			doublette.spieler.add(spielerDerTriplette.remove(spielerDerTriplette.size() - 1));
 			gruppen.add(doublette);
+			return Optional.empty();
+		}
+		Optional<Gruppe> festeDoublette = waehle(gruppen, Gruppe::istFesteDoublette, rest.mannschaftSchluessel());
+		if (festeDoublette.isPresent()) {
+			festeDoublette.get().spieler.add(rest.name());
+			zuFesterFormation.add(rest.name());
+			return Optional.empty();
+		}
+		if (gruppen.size() == 1 && gruppen.get(0).istFesteTriplette()) {
+			Gruppe triplette = gruppen.remove(0);
+			gruppen.add(doubletteAus(triplette, triplette.spieler.get(0), triplette.spieler.get(1)));
+			Gruppe doublette = rest.pool().neueGruppe(false);
+			doublette.spieler.add(rest.name());
+			doublette.spieler.add(triplette.spieler.get(2));
+			gruppen.add(doublette);
+			zuFesterFormation.add(rest.name());
 			return Optional.empty();
 		}
 		Gruppe allein = rest.pool().neueGruppe(false);
@@ -255,25 +288,18 @@ public final class TrainingsAuslosung {
 	}
 
 	private Optional<Gruppe> waehleDoublette(List<Gruppe> gruppen, String mannschaftSchluessel) {
-		List<Gruppe> doubletten = new ArrayList<>(gruppen.stream().filter(Gruppe::istAutomatischeDoublette).toList());
-		if (doubletten.isEmpty()) {
-			return Optional.empty();
-		}
-		Collections.shuffle(doubletten, random);
-		return doubletten.stream().filter(g -> g.mannschaftSchluessel.equals(mannschaftSchluessel)).findFirst()
-				.or(() -> Optional.of(doubletten.get(0)));
+		return waehle(gruppen, Gruppe::istAutomatischeDoublette, mannschaftSchluessel);
 	}
 
-	/** Eine automatische Triplette, bevorzugt aus der Mannschaft {@code mannschaftSchluessel}. */
-	private Optional<Gruppe> waehleAutomatischeTriplette(List<Gruppe> gruppen, String mannschaftSchluessel) {
-		List<Gruppe> tripletten = new ArrayList<>(
-				gruppen.stream().filter(Gruppe::istAutomatischeTriplette).toList());
-		if (tripletten.isEmpty()) {
+	/** Eine zufällige passende Formation, bevorzugt aus der Mannschaft {@code mannschaftSchluessel}. */
+	private Optional<Gruppe> waehle(List<Gruppe> gruppen, Predicate<Gruppe> passt, String mannschaftSchluessel) {
+		List<Gruppe> kandidaten = new ArrayList<>(gruppen.stream().filter(passt).toList());
+		if (kandidaten.isEmpty()) {
 			return Optional.empty();
 		}
-		Collections.shuffle(tripletten, random);
-		return tripletten.stream().filter(g -> g.mannschaftSchluessel.equals(mannschaftSchluessel)).findFirst()
-				.or(() -> Optional.of(tripletten.get(0)));
+		Collections.shuffle(kandidaten, random);
+		return kandidaten.stream().filter(g -> g.mannschaftSchluessel.equals(mannschaftSchluessel)).findFirst()
+				.or(() -> Optional.of(kandidaten.get(0)));
 	}
 
 	// ── Gerade Anzahl Formationen ───────────────────────────────────────────────────────────

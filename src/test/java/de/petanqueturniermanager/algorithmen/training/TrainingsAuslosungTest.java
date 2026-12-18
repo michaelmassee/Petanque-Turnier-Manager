@@ -7,7 +7,9 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.stream.Stream;
 
 import org.junit.jupiter.api.AfterEach;
@@ -246,6 +248,70 @@ class TrainingsAuslosungTest {
 		}
 	}
 
+	@Test
+	void einzelnerNebenFestenDoublettenStocktEineAuf() throws Exception {
+		List<TrainingTeilnehmer> anwesende = List.of(TrainingTeilnehmer.stammspieler("A1", "A", "1"),
+				TrainingTeilnehmer.stammspieler("A2", "A", "1"), TrainingTeilnehmer.stammspieler("B1", "B", "1"),
+				TrainingTeilnehmer.stammspieler("B2", "B", "1"), TrainingTeilnehmer.gast("Gerd", GAST, ""));
+
+		TrainingAuslosungErgebnis ergebnis = auslosen(anwesende);
+
+		assertThat(ergebnis.hatSpielfrei()).as("%s", ergebnis).isFalse();
+		assertThat(ergebnis.zuFesterFormation()).containsExactly("Gerd");
+		assertThat(ergebnis.anzahlDoubletteGegenTriplette()).isEqualTo(1);
+		pruefeAlleGenauEinmalEingeteilt(ergebnis, anwesende);
+	}
+
+	@Test
+	void einzelnerNebenEinzigerFesterTriplettePlusSpieltAlsZweiDoubletten() throws Exception {
+		List<TrainingTeilnehmer> anwesende = List.of(TrainingTeilnehmer.stammspieler("A1", "A", "1"),
+				TrainingTeilnehmer.stammspieler("A2", "A", "1"), TrainingTeilnehmer.stammspieler("A3", "A", "1"),
+				TrainingTeilnehmer.gast("Gerd", GAST, ""));
+
+		TrainingAuslosungErgebnis ergebnis = auslosen(anwesende);
+
+		assertThat(ergebnis.hatSpielfrei()).as("vorher spielte niemand: %s", ergebnis).isFalse();
+		assertThat(ergebnis.anzahlDoubletten()).isEqualTo(2);
+		assertThat(ergebnis.zuFesterFormation()).containsExactly("Gerd");
+		pruefeAlleGenauEinmalEingeteilt(ergebnis, anwesende);
+	}
+
+	/**
+	 * Zufällige Besetzungen mit festen Formationen (bis 3 je Nummer): alle genau einmal eingeteilt, gespielt wird
+	 * immer, feste Formationen bleiben zusammen (außer der Teilung einer einzigen festen Triplette), höchstens ein
+	 * Spieler kommt zu einer festen Formation dazu.
+	 */
+	@Test
+	void vieleZufaelligeBesetzungenMitFestenFormationen() throws Exception {
+		for (long seed = 1; seed <= 3000; seed++) {
+			RandomSource.setSeed(seed);
+			List<TrainingTeilnehmer> anwesende = new ArrayList<>();
+			Map<String, List<String>> feste = new HashMap<>();
+			int mannschaften = 1 + RandomSource.nextInt(5);
+			for (int m = 1; m <= mannschaften; m++) {
+				anwesende.addAll(mitFestenFormationen("M" + m, RandomSource.nextInt(12), false, feste));
+			}
+			anwesende.addAll(mitFestenFormationen(GAST, RandomSource.nextInt(8), true, feste));
+			if (anwesende.size() < TrainingsAuslosung.MINDEST_ANWESENDE) {
+				continue;
+			}
+
+			TrainingAuslosungErgebnis ergebnis = auslosen(anwesende);
+
+			pruefeAlleGenauEinmalEingeteilt(ergebnis, anwesende);
+			assertThat(ergebnis.spiele()).as("Seed %d: %s", seed, ergebnis).anyMatch(s -> !s.istSpielfrei());
+			assertThat(ergebnis.zuFesterFormation()).as("Seed %d", seed).hasSizeLessThanOrEqualTo(1);
+			boolean teilung = ergebnis.anzahlSpieler() == TrainingsAuslosung.MINDEST_ANWESENDE
+					&& !ergebnis.zuFesterFormation().isEmpty();
+			for (List<String> spieler : feste.values()) {
+				if (spieler.size() >= TrainingFormation.DOUBLETTE && !teilung) {
+					assertThat(formationen(ergebnis)).as("Seed %d: feste Formation %s in %s", seed, spieler, ergebnis)
+							.anyMatch(f -> f.spieler().containsAll(spieler));
+				}
+			}
+		}
+	}
+
 	// ── Hilfen ──────────────────────────────────────────────────────────────────────────────
 
 	private static TrainingAuslosungErgebnis auslosen(List<TrainingTeilnehmer> anwesende)
@@ -257,6 +323,27 @@ class TrainingsAuslosungTest {
 		List<TrainingTeilnehmer> spieler = new ArrayList<>();
 		for (int i = 1; i <= anzahl; i++) {
 			spieler.add(TrainingTeilnehmer.stammspieler(name + "-" + i, name, ""));
+		}
+		return spieler;
+	}
+
+	/** Etwa 30 % der Spieler bekommen eine Formation 1–3, höchstens 3 je Nummer; die Namen je Formation in {@code feste}. */
+	private static List<TrainingTeilnehmer> mitFestenFormationen(String mannschaft, int anzahl, boolean gast,
+			Map<String, List<String>> feste) {
+		List<TrainingTeilnehmer> spieler = new ArrayList<>();
+		for (int i = 1; i <= anzahl; i++) {
+			String name = mannschaft + "-" + i;
+			String formation = RandomSource.nextInt(10) < 3 ? String.valueOf(1 + RandomSource.nextInt(3)) : "";
+			if (!formation.isEmpty()) {
+				List<String> mitglieder = feste.computeIfAbsent(mannschaft + "#" + formation, k -> new ArrayList<>());
+				if (mitglieder.size() < TrainingFormation.TRIPLETTE) {
+					mitglieder.add(name);
+				} else {
+					formation = "";
+				}
+			}
+			spieler.add(gast ? TrainingTeilnehmer.gast(name, GAST, formation)
+					: TrainingTeilnehmer.stammspieler(name, mannschaft, formation));
 		}
 		return spieler;
 	}

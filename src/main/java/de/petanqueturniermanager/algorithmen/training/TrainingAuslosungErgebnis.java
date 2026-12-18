@@ -13,13 +13,16 @@ import java.util.stream.Stream;
  * @param anzahlSpieler            Anzahl der eingeteilten Anwesenden
  * @param ohneVollstaendigeFormation Spieler, deren feste Formation durch Abwesenheit auf sie allein
  *                                 geschrumpft ist; sie wurden automatisch eingeteilt
+ * @param zuFesterFormation        Einzelne, die zu einer festen Formation dazugenommen wurden, weil es sonst nicht
+ *                                 aufging (Bilanz-Hinweis)
  */
 public record TrainingAuslosungErgebnis(List<TrainingSpiel> spiele, int anzahlSpieler,
-		List<String> ohneVollstaendigeFormation) {
+		List<String> ohneVollstaendigeFormation, List<String> zuFesterFormation) {
 
 	public TrainingAuslosungErgebnis {
 		spiele = List.copyOf(spiele);
 		ohneVollstaendigeFormation = List.copyOf(ohneVollstaendigeFormation);
+		zuFesterFormation = List.copyOf(zuFesterFormation);
 	}
 
 	public long anzahlDoubletten() {

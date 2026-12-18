@@ -110,8 +110,13 @@ unter der Tabelle steht die Bilanz; der Druckbereich reicht bis zur Bilanz, daru
 2. **Gäste** füllen zuerst Mannschaften mit ungerader Zahl freier Spieler auf; übrige Gäste bilden eigene
    Formationen.
 3. **Automatische Formationen** pro Mannschaft: Doubletten, bei ungerader Zahl eine Triplette.
-   Einzelne (Mannschaft mit nur einem Freien) bilden untereinander Doubletten; ein übriger Einzelner stockt
-   eine Doublette zur Triplette auf, bevorzugt seiner Mannschaft.
+   Einzelne (Mannschaft mit nur einem Freien) bilden untereinander Doubletten. Ein übriger Einzelner, jeweils
+   bevorzugt in seiner Mannschaft: stockt eine automatische Doublette zur Triplette auf; sonst gibt eine
+   automatische Triplette einen Spieler an ihn ab (Doublette); sonst stockt er eine **feste** Doublette auf; ist
+   die einzige Formation eine feste Triplette, werden sie und er zu zwei Doubletten (sonst spielte niemand). Die
+   beiden letzten Fälle nennt die Bilanz („Zu einer festen Formation dazugenommen“,
+   `TrainingAuslosungErgebnis.zuFesterFormation`). Abgesichert durch einen Zufallstest über 3000 Besetzungen mit
+   festen Formationen (`TrainingsAuslosungTest`).
 4. **Ungerade Formationszahl**: eine automatische Doublette wird aufgelöst, ihre Spieler stocken zwei andere
    Doubletten auf (die beiden Tripletten spielen dann gegeneinander). Hilfsweise werden zwei Tripletten zu
    drei Doubletten. Geht beides nicht, hat eine Formation **spielfrei** (Bilanz-Hinweis).
