@@ -26,11 +26,31 @@ import de.petanqueturniermanager.helper.msgbox.MessageBoxTypeEnum;
  */
 public class TrainingSpielfuehrerDateienErstellen extends AbstractTrainingSheetRunner {
 
+	/** Entscheidet, ob vorhandene Dateien überschrieben werden dürfen. */
+	@FunctionalInterface
+	interface UeberschreibenFrage {
+		/**
+		 * @param vorhandene Anzahl der Dateien, die es im Ordner schon gibt (mindestens 1)
+		 * @return {@code true}, wenn alle geschrieben werden dürfen
+		 */
+		boolean erlaubt(long vorhandene);
+	}
+
 	private final Path ordner;
+	private final UeberschreibenFrage ueberschreibenFrage;
 
 	public TrainingSpielfuehrerDateienErstellen(WorkingSpreadsheet workingSpreadsheet, Path ordner) {
 		super(workingSpreadsheet, "TrainingDateienErstellen");
 		this.ordner = ordner;
+		this.ueberschreibenFrage = this::frageNachUeberschreiben;
+	}
+
+	/** Mit eigener Antwort auf die Rückfrage, etwa im Test (dort beantwortet die MessageBox jede Frage mit „Ja“). */
+	TrainingSpielfuehrerDateienErstellen(WorkingSpreadsheet workingSpreadsheet, Path ordner,
+			UeberschreibenFrage ueberschreibenFrage) {
+		super(workingSpreadsheet, "TrainingDateienErstellen");
+		this.ordner = ordner;
+		this.ueberschreibenFrage = ueberschreibenFrage;
 	}
 
 	@Override
@@ -65,9 +85,10 @@ public class TrainingSpielfuehrerDateienErstellen extends AbstractTrainingSheetR
 	}
 
 	private boolean ueberschreibenErlaubt(long vorhandene) {
-		if (vorhandene == 0) {
-			return true;
-		}
+		return vorhandene == 0 || ueberschreibenFrage.erlaubt(vorhandene);
+	}
+
+	private boolean frageNachUeberschreiben(long vorhandene) {
 		return MessageBox.from(getxContext(), MessageBoxTypeEnum.WARN_YES_NO)
 				.caption(I18n.get("training.dateien.ueberschreiben.titel"))
 				.message(I18n.get("training.dateien.ueberschreiben", vorhandene)).show() == MessageBoxResult.YES;
