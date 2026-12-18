@@ -3,13 +3,8 @@
  */
 package de.petanqueturniermanager.spielerdb.ui;
 
-import java.net.URI;
-import java.nio.file.Path;
-import java.util.ArrayList;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Optional;
-import java.util.Set;
 
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
@@ -22,16 +17,12 @@ import com.sun.star.awt.XButton;
 import com.sun.star.awt.XComboBox;
 import com.sun.star.awt.XControl;
 import com.sun.star.awt.XControlContainer;
-import com.sun.star.awt.XListBox;
 import com.sun.star.awt.XNumericField;
 import com.sun.star.awt.XTextComponent;
 import com.sun.star.awt.XTextListener;
 import com.sun.star.awt.XWindow;
 import com.sun.star.beans.XPropertySet;
 import com.sun.star.lang.EventObject;
-import com.sun.star.ui.dialogs.ExecutableDialogResults;
-import com.sun.star.ui.dialogs.FolderPicker;
-import com.sun.star.ui.dialogs.XFolderPicker2;
 import com.sun.star.uno.UnoRuntime;
 import com.sun.star.uno.XComponentContext;
 
@@ -47,13 +38,11 @@ import de.petanqueturniermanager.spielerdb.VereinDatenRepository;
 import de.petanqueturniermanager.spielerdb.VereinDatensatz;
 import de.petanqueturniermanager.spielerdb.VereinRepository;
 import de.petanqueturniermanager.spielerdb.VereinsName;
-import de.petanqueturniermanager.spielerdb.VereinsmannschaftDatensatz;
 import de.petanqueturniermanager.spielerdb.VereinsmannschaftRepository;
 
 /**
- * Inhalt der Optionsseite „Mein Verein“ (Extras → Optionen → PétTurnMngr): der eigene Verein, die beim
- * Training-Start vorausgewählten Mannschaften, der Startordner der Spielführer-Dateien und die Bahnen des Platzes;
- * Knöpfe öffnen „Vereinsmannschaften verwalten“ und „Vereinsdaten“. Wählt man einen anderen Verein aus der Liste,
+ * Inhalt der Optionsseite „Mein Verein“ (Extras → Optionen → PétTurnMngr): der eigene Verein und die Bahnen des
+ * Platzes; Knöpfe öffnen „Vereinsmannschaften verwalten“ und „Vereinsdaten“. Wählt man einen anderen Verein aus der Liste,
  * zeigt die Seite sofort dessen Angaben. Alles läuft auf dem LO-Main-Thread der Optionsseite.
  */
 public final class MeinVereinSeite {
@@ -61,10 +50,7 @@ public final class MeinVereinSeite {
 	private static final Logger logger = LogManager.getLogger(MeinVereinSeite.class);
 
 	private static final String CTL_VEREIN = "MeinVerein";
-	private static final String CTL_MANNSCHAFTEN = "Mannschaften";
 	private static final String CTL_MANNSCHAFTEN_VERWALTEN = "MannschaftenVerwalten";
-	private static final String CTL_ORDNER = "Ordner";
-	private static final String CTL_ORDNER_WAEHLEN = "OrdnerWaehlen";
 	private static final String CTL_ANZAHL_BAHNEN = "AnzahlBahnen";
 	private static final String CTL_GESPERRTE_BAHNEN = "GesperrteBahnen";
 	private static final String CTL_VEREINSDATEN = "Vereinsdaten";
@@ -73,7 +59,6 @@ public final class MeinVereinSeite {
 
 	private List<VereinDatensatz> vereine = List.of();
 	private Optional<VereinDatensatz> angezeigterVerein = Optional.empty();
-	private List<VereinsmannschaftDatensatz> mannschaften = List.of();
 	/** Container, an dessen Controls die Listener hängen (verhindert Doppelregistrierung). */
 	private @Nullable XControlContainer listenerContainer;
 
@@ -92,25 +77,19 @@ public final class MeinVereinSeite {
 		}
 		String meinVerein = GlobalProperties.get().getMeinVerein();
 		setzeText(container, CTL_VEREIN, meinVerein);
-		setzeText(container, CTL_ORDNER, GlobalProperties.get().getSpielfuehrerOrdner());
 		zeigeVerein(container, findeInListe(meinVerein));
 		registriereListener(container);
 	}
 
-	/** OK: Verein abgleichen (notfalls anlegen), dann Vorauswahl, Bahnen und Ordner speichern. */
+	/** OK: Verein abgleichen (notfalls anlegen), dann seine Bahnen speichern. */
 	public void speichere(XControlContainer container) {
-		GlobalProperties.get().setSpielfuehrerOrdner(text(container, CTL_ORDNER));
 		Optional<VereinDatensatz> verein = MeinVereinEinstellung.speichere(xContext, text(container, CTL_VEREIN));
 		Integer vereinNr = verein.map(VereinDatensatz::nr).orElse(null);
 		if (vereinNr == null) {
 			return;
 		}
 		try {
-			SpielerDbConnection conn = SpielerDbConnection.getInstance();
-			if (angezeigterVerein.map(VereinDatensatz::nr).filter(vereinNr::equals).isPresent()) {
-				new VereinsmannschaftRepository(conn).setzeVorauswahl(vereinNr, gewaehlteMannschaften(container));
-			}
-			speichereBahnen(container, new VereinDatenRepository(conn), vereinNr);
+			speichereBahnen(container, new VereinDatenRepository(SpielerDbConnection.getInstance()), vereinNr);
 		} catch (SpielerDbException e) {
 			logger.error("Angaben zu Mein Verein konnten nicht gespeichert werden", e);
 			zeigeMeldung(MessageBoxTypeEnum.ERROR_OK, I18n.get("spielerdb.fehler.dbinit", e.getMessage()));
@@ -129,57 +108,16 @@ public final class MeinVereinSeite {
 		repo.speichereBahnen(vereinNr, new VereinBahnen(bahnen, gesperrte));
 	}
 
-	/**
-	 * Die angehakten Mannschaften. Alle angehakt (oder keine) heißt „keine Vorgabe“: Dann sind beim Start alle
-	 * angehakt, auch später angelegte Mannschaften.
-	 */
-	private Set<Integer> gewaehlteMannschaften(XControlContainer container) {
-		XListBox liste = control(container, CTL_MANNSCHAFTEN, XListBox.class);
-		if (liste == null) {
-			return Set.of();
-		}
-		Set<Integer> nummern = new HashSet<>();
-		for (short index : liste.getSelectedItemsPos()) {
-			if (index >= 0 && index < mannschaften.size() && mannschaften.get(index).nr() != null) {
-				nummern.add(mannschaften.get(index).nr());
-			}
-		}
-		return nummern.size() == mannschaften.size() ? Set.of() : nummern;
-	}
-
 	private void zeigeVerein(XControlContainer container, Optional<VereinDatensatz> verein) {
 		angezeigterVerein = verein;
-		mannschaften = List.of();
-		Set<Integer> vorauswahl = Set.of();
 		VereinBahnen bahnen = VereinBahnen.KEINE;
 		Integer vereinNr = verein.map(VereinDatensatz::nr).orElse(null);
 		if (vereinNr != null) {
 			try {
-				SpielerDbConnection conn = SpielerDbConnection.getInstance();
-				VereinsmannschaftRepository mannschaftRepo = new VereinsmannschaftRepository(conn);
-				mannschaften = mannschaftRepo.findByVerein(vereinNr);
-				vorauswahl = mannschaftRepo.findVorauswahl(vereinNr);
-				bahnen = new VereinDatenRepository(conn).findBahnen(vereinNr);
+				bahnen = new VereinDatenRepository(SpielerDbConnection.getInstance()).findBahnen(vereinNr);
 			} catch (SpielerDbException e) {
-				logger.warn("Angaben zu Verein {} nicht lesbar", vereinNr, e);
+				logger.warn("Bahnen von Verein {} nicht lesbar", vereinNr, e);
 			}
-		}
-		XListBox liste = control(container, CTL_MANNSCHAFTEN, XListBox.class);
-		if (liste != null) {
-			liste.removeItems((short) 0, liste.getItemCount());
-			liste.addItems(mannschaften.stream().map(VereinsmannschaftDatensatz::name).toArray(String[]::new),
-					(short) 0);
-			List<Short> angehakt = new ArrayList<>();
-			for (short index = 0; index < mannschaften.size(); index++) {
-				if (vorauswahl.isEmpty() || vorauswahl.contains(mannschaften.get(index).nr())) {
-					angehakt.add(index);
-				}
-			}
-			short[] indizes = new short[angehakt.size()];
-			for (int i = 0; i < indizes.length; i++) {
-				indizes[i] = angehakt.get(i);
-			}
-			liste.selectItemsPos(indizes, true);
 		}
 		XNumericField anzahl = control(container, CTL_ANZAHL_BAHNEN, XNumericField.class);
 		if (anzahl != null) {
@@ -187,7 +125,6 @@ public final class MeinVereinSeite {
 		}
 		setzeText(container, CTL_GESPERRTE_BAHNEN, bahnen.gesperrte());
 		boolean inDb = vereinNr != null;
-		aktiviere(container, CTL_MANNSCHAFTEN, inDb);
 		aktiviere(container, CTL_MANNSCHAFTEN_VERWALTEN, inDb);
 		aktiviere(container, CTL_VEREINSDATEN, inDb);
 	}
@@ -205,12 +142,11 @@ public final class MeinVereinSeite {
 		return vereine.stream().filter(v -> VereinsName.bereinige(v.name()).equalsIgnoreCase(bereinigt)).findFirst();
 	}
 
-	private void beimMannschaftenVerwalten(XControlContainer container) {
+	private void beimMannschaftenVerwalten() {
 		try {
 			SpielerDbConnection conn = SpielerDbConnection.getInstance();
 			new VereinsmannschaftVerwaltenDialog(xContext, new VereinRepository(conn),
 					new VereinsmannschaftRepository(conn), angezeigterVerein).zeigen();
-			zeigeVerein(container, angezeigterVerein);
 		} catch (SpielerDbException | com.sun.star.uno.Exception e) {
 			logger.error("Vereinsmannschaften verwalten fehlgeschlagen", e);
 			zeigeMeldung(MessageBoxTypeEnum.ERROR_OK, I18n.get("spielerdb.fehler.dbinit", e.getMessage()));
@@ -228,14 +164,6 @@ public final class MeinVereinSeite {
 		} catch (SpielerDbException | com.sun.star.uno.Exception e) {
 			logger.error("Vereinsdaten-Dialog fehlgeschlagen", e);
 			zeigeMeldung(MessageBoxTypeEnum.ERROR_OK, I18n.get("spielerdb.fehler.dbinit", e.getMessage()));
-		}
-	}
-
-	private void beimOrdnerWaehlen(XControlContainer container) {
-		XFolderPicker2 auswahl = FolderPicker.create(xContext);
-		auswahl.setTitle(I18n.get("training.dateien.ordner.titel"));
-		if (auswahl.execute() == ExecutableDialogResults.OK) {
-			setzeText(container, CTL_ORDNER, Path.of(URI.create(auswahl.getDirectory())).toString());
 		}
 	}
 
@@ -257,9 +185,8 @@ public final class MeinVereinSeite {
 				}
 			});
 		}
-		registriereKnopf(container, CTL_MANNSCHAFTEN_VERWALTEN, () -> beimMannschaftenVerwalten(container));
+		registriereKnopf(container, CTL_MANNSCHAFTEN_VERWALTEN, this::beimMannschaftenVerwalten);
 		registriereKnopf(container, CTL_VEREINSDATEN, this::beiVereinsdaten);
-		registriereKnopf(container, CTL_ORDNER_WAEHLEN, () -> beimOrdnerWaehlen(container));
 		listenerContainer = container;
 	}
 
@@ -284,9 +211,7 @@ public final class MeinVereinSeite {
 	private static void setzeLabels(XControlContainer container) {
 		setzeLabel(container, "MeinVereinLabel", I18n.get("konfig.mein.verein"));
 		setzeLabel(container, "MeinVereinHinweis", I18n.get("konfig.mein.verein.hinweis"));
-		setzeLabel(container, "MannschaftenLabel", I18n.get("konfig.mein.verein.mannschaften"));
 		setzeLabel(container, CTL_MANNSCHAFTEN_VERWALTEN, I18n.get("konfig.mein.verein.mannschaften.verwalten"));
-		setzeLabel(container, "OrdnerLabel", I18n.get("konfig.mein.verein.ordner"));
 		setzeLabel(container, "BahnenLabel", I18n.get("konfig.mein.verein.bahnen"));
 		setzeLabel(container, "GesperrteBahnenLabel", I18n.get("konfig.mein.verein.bahnen.gesperrt"));
 		setzeLabel(container, CTL_VEREINSDATEN, I18n.get("konfig.mein.verein.vereinsdaten"));

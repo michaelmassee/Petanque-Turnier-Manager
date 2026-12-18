@@ -64,7 +64,6 @@ public class GlobalProperties {
 	private static final String AUTO_TURNIER_MODUS_PROP = "auto.turnier.modus";
 	private static final String UPDATE_SKIP_VERSION_PROP = "auto.update.skip.version";
 	private static final String MEIN_VEREIN_PROP = "mein.verein";
-	private static final String SPIELFUEHRER_ORDNER_PROP = "mein.verein.spielfuehrer.ordner";
 	private static final String PROZESSBOX_AUTOMATISCH_ANZEIGEN_PROP = "prozessbox.automatisch.anzeigen";
 	private static final String PROZESSBOX_AUTOMATISCH_SCHLIESSEN_PROP = "prozessbox.automatisch.schliessen";
 	private static final String PERFORMANCE_LOGGING_PROP = "performance.logging";
@@ -1322,19 +1321,6 @@ public class GlobalProperties {
 
 	public void setMeinVerein(String vereinName) {
 		propMap.put(MEIN_VEREIN_PROP, vereinName.strip());
-		speichernDatei();
-	}
-
-	/**
-	 * Ordner, in dem die Auswahl beim Erstellen und Einlesen der Spielführer-Dateien startet (z.&nbsp;B. der
-	 * USB-Stick); leer = Standard der Dateiauswahl.
-	 */
-	public String getSpielfuehrerOrdner() {
-		return propMap.getOrDefault(SPIELFUEHRER_ORDNER_PROP, "").strip();
-	}
-
-	public void setSpielfuehrerOrdner(String ordner) {
-		propMap.put(SPIELFUEHRER_ORDNER_PROP, ordner.strip());
 		speichernDatei();
 	}
 

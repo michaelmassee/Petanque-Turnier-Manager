@@ -9,12 +9,8 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
 import java.util.ArrayList;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Optional;
-import java.util.Set;
-
-import org.jspecify.annotations.Nullable;
 
 /**
  * CRUD für {@link VereinsmannschaftDatensatz}. Namen werden getrimmt gespeichert und sind je Verein ohne Beachtung
@@ -131,69 +127,6 @@ public final class VereinsmannschaftRepository {
             }
         } catch (SQLException e) {
             throw new SpielerDbException("Spieler-Count fehlgeschlagen: mannschaftNr=" + nr, e);
-        }
-    }
-
-    /**
-     * Die beim Training-Start vorausgewählten Mannschaften des Vereins; leer, wenn für ihn nichts vorgegeben ist
-     * (dann gelten alle).
-     */
-    public Set<Integer> findVorauswahl(int vereinNr) throws SpielerDbException {
-        return leseNummern("SELECT v.MANNSCHAFT_NR FROM VEREINSMANNSCHAFT_VORAUSWAHL v "
-                + "JOIN VEREINSMANNSCHAFT m ON m.NR = v.MANNSCHAFT_NR WHERE m.VEREIN_NR = ?", vereinNr);
-    }
-
-    /** Alle vorausgewählten Mannschaften aller Vereine, für den Export. */
-    public Set<Integer> findAlleVorausgewaehlt() throws SpielerDbException {
-        return leseNummern("SELECT MANNSCHAFT_NR FROM VEREINSMANNSCHAFT_VORAUSWAHL", null);
-    }
-
-    /**
-     * Ersetzt die Vorauswahl des Vereins. Mannschaften anderer Vereine in {@code mannschaftNrs} werden übergangen.
-     */
-    public void setzeVorauswahl(int vereinNr, Set<Integer> mannschaftNrs) throws SpielerDbException {
-        try (PreparedStatement loeschen = connection.prepareStatement("DELETE FROM VEREINSMANNSCHAFT_VORAUSWAHL "
-                + "WHERE MANNSCHAFT_NR IN (SELECT NR FROM VEREINSMANNSCHAFT WHERE VEREIN_NR = ?)");
-                PreparedStatement einfuegen = connection.prepareStatement(
-                        "INSERT OR IGNORE INTO VEREINSMANNSCHAFT_VORAUSWAHL (MANNSCHAFT_NR) "
-                                + "SELECT NR FROM VEREINSMANNSCHAFT WHERE NR = ? AND VEREIN_NR = ?")) {
-            loeschen.setInt(1, vereinNr);
-            loeschen.executeUpdate();
-            for (int mannschaftNr : mannschaftNrs) {
-                einfuegen.setInt(1, mannschaftNr);
-                einfuegen.setInt(2, vereinNr);
-                einfuegen.executeUpdate();
-            }
-        } catch (SQLException e) {
-            throw new SpielerDbException("Vorauswahl speichern fehlgeschlagen: verein=" + vereinNr, e);
-        }
-    }
-
-    /** Nimmt eine Mannschaft in die Vorauswahl auf (Import). */
-    public void merkeVorausgewaehlt(int mannschaftNr) throws SpielerDbException {
-        try (PreparedStatement ps = connection.prepareStatement(
-                "INSERT OR IGNORE INTO VEREINSMANNSCHAFT_VORAUSWAHL (MANNSCHAFT_NR) VALUES (?)")) {
-            ps.setInt(1, mannschaftNr);
-            ps.executeUpdate();
-        } catch (SQLException e) {
-            throw new SpielerDbException("Vorauswahl speichern fehlgeschlagen: mannschaft=" + mannschaftNr, e);
-        }
-    }
-
-    private Set<Integer> leseNummern(String sql, @Nullable Integer parameter) throws SpielerDbException {
-        Set<Integer> nummern = new HashSet<>();
-        try (PreparedStatement ps = connection.prepareStatement(sql)) {
-            if (parameter != null) {
-                ps.setInt(1, parameter);
-            }
-            try (ResultSet rs = ps.executeQuery()) {
-                while (rs.next()) {
-                    nummern.add(rs.getInt(1));
-                }
-            }
-            return Set.copyOf(nummern);
-        } catch (SQLException e) {
-            throw new SpielerDbException("Vorauswahl laden fehlgeschlagen", e);
         }
     }
 

@@ -231,9 +231,8 @@ public final class SpielerDbConnection implements AutoCloseable {
     }
 
     /**
-     * Daten eines Vereins für „Mein Verein“ (Darstellung, Kontakt, Bahnen des Platzes, Logo) und die beim
-     * Training-Start vorausgewählten Mannschaften. Eigene Tabellen, damit ältere Datenbanken ohne
-     * {@code ALTER TABLE} weiterlaufen; sie verschwinden mit ihrem Verein bzw. ihrer Mannschaft.
+     * Daten eines Vereins für „Mein Verein“ (Darstellung, Kontakt, Bahnen des Platzes, Logo). Eigene Tabellen,
+     * damit ältere Datenbanken ohne {@code ALTER TABLE} weiterlaufen; sie verschwinden mit ihrem Verein.
      */
     private static void vereinsdatenAnlegen(Statement st) throws SQLException {
         st.execute("""
@@ -261,13 +260,6 @@ public final class SpielerDbConnection implements AutoCloseable {
                   DATEN BLOB NOT NULL,
                   CONSTRAINT FK_VL_VEREIN FOREIGN KEY (VEREIN_NR)
                     REFERENCES VEREIN(NR) ON DELETE CASCADE
-                )
-                """);
-        st.execute("""
-                CREATE TABLE IF NOT EXISTS VEREINSMANNSCHAFT_VORAUSWAHL (
-                  MANNSCHAFT_NR INTEGER PRIMARY KEY,
-                  CONSTRAINT FK_VMV_MANNSCHAFT FOREIGN KEY (MANNSCHAFT_NR)
-                    REFERENCES VEREINSMANNSCHAFT(NR) ON DELETE CASCADE
                 )
                 """);
     }

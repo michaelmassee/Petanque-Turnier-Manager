@@ -69,23 +69,19 @@ public final class SpielerDbImportValidator {
         if (!fehler.isEmpty()) {
             throw new SpielerDbValidationException(fehler);
         }
-        VereinsdatenBestand vereinsdaten = validiereVereinsdaten(roh.vereinsdaten(), vereine, mannschaften,
-                warnungen);
+        VereinsdatenBestand vereinsdaten = validiereVereinsdaten(roh.vereinsdaten(), vereine, warnungen);
         return new ValidierteDaten(spieler, vereine, labels, junction, mannschaften, spielerMannschaften,
                 vereinsdaten, warnungen);
     }
 
     /**
      * Vereinsdaten und Logos zu unbekannten Vereinen sowie Logos in anderem Format als PNG/JPEG oder über
-     * {@value VereinLogo#MAX_BYTES} Bytes werden mit Warnung übersprungen, die Vorauswahl unbekannter Mannschaften
-     * still.
+     * {@value VereinLogo#MAX_BYTES} Bytes werden mit Warnung übersprungen.
      */
     private static VereinsdatenBestand validiereVereinsdaten(VereinsdatenBestand roh, List<ValVerein> vereine,
-            List<ValMannschaft> mannschaften, List<ImportWarnung> warnungen) {
+            List<ImportWarnung> warnungen) {
         Set<Integer> bekannteVereine = new HashSet<>();
         vereine.stream().map(ValVerein::altNr).filter(Objects::nonNull).forEach(bekannteVereine::add);
-        Set<Integer> bekannteMannschaften = new HashSet<>();
-        mannschaften.stream().map(ValMannschaft::altNr).filter(Objects::nonNull).forEach(bekannteMannschaften::add);
 
         List<VereinDatenRepository.Eintrag> daten = new ArrayList<>();
         for (VereinDatenRepository.Eintrag eintrag : roh.daten()) {
@@ -111,9 +107,7 @@ public final class SpielerDbImportValidator {
                 logos.add(eintrag);
             }
         }
-        Set<Integer> vorauswahl = new HashSet<>(roh.vorausgewaehlteMannschaften());
-        vorauswahl.retainAll(bekannteMannschaften);
-        return new VereinsdatenBestand(daten, logos, vorauswahl);
+        return new VereinsdatenBestand(daten, logos);
     }
 
     private static List<ValMannschaft> validiereMannschaften(List<RohMannschaft> roh, List<ValVerein> vereine,

@@ -23,7 +23,6 @@ import de.petanqueturniermanager.spielerdb.VereinDaten;
 import de.petanqueturniermanager.spielerdb.VereinDatenRepository;
 import de.petanqueturniermanager.spielerdb.VereinsName;
 import de.petanqueturniermanager.spielerdb.VereinsdatenBestand;
-import de.petanqueturniermanager.spielerdb.VereinsmannschaftRepository;
 import de.petanqueturniermanager.spielerdb.importer.ValidierteDaten.ValLabel;
 import de.petanqueturniermanager.spielerdb.importer.ValidierteDaten.ValMannschaft;
 import de.petanqueturniermanager.spielerdb.importer.ValidierteDaten.ValSpieler;
@@ -194,8 +193,8 @@ public final class SpielerDbImporter {
     // ---- Vereinsdaten ------------------------------------------------------
 
     /**
-     * Angaben und Logo eines Vereins kommen in die DB, wenn er dort noch keine hat oder beim Aktualisieren; die
-     * Vorauswahl beim Training-Start wird ergänzt. Läuft auf derselben Verbindung, also in der Import-Transaktion.
+     * Angaben und Logo eines Vereins kommen in die DB, wenn er dort noch keine hat oder beim Aktualisieren. Läuft auf
+     * derselben Verbindung, also in der Import-Transaktion.
      */
     private void verarbeiteVereinsdaten(VereinsdatenBestand bestand, ImportIdMapping mapping, ImportModus modus)
             throws SpielerDbException {
@@ -217,13 +216,6 @@ public final class SpielerDbImporter {
             Integer vereinNr = mapping.neueVereinNr(eintrag.vereinNr());
             if (vereinNr != null && (ueberschreiben || repo.findLogo(vereinNr).isEmpty())) {
                 repo.speichereLogo(vereinNr, eintrag.logo());
-            }
-        }
-        VereinsmannschaftRepository mannschaftRepo = new VereinsmannschaftRepository(dbConn);
-        for (int altNr : bestand.vorausgewaehlteMannschaften()) {
-            Integer mannschaftNr = mapping.neueMannschaftNr(altNr);
-            if (mannschaftNr != null) {
-                mannschaftRepo.merkeVorausgewaehlt(mannschaftNr);
             }
         }
     }

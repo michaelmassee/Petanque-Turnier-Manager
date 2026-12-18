@@ -7,7 +7,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.util.List;
-import java.util.Set;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -161,25 +160,5 @@ class VereinsmannschaftRepositoryTest {
 
     private static SpielerDatensatz spieler(String vorname, Integer vereinNr) {
         return SpielerDatensatz.neu(vorname, "Test", vereinNr, List.of(), null);
-    }
-
-    @Test
-    void vorauswahl_ersetzenNurEigeneMannschaftenKaskadeBeimLoeschen() throws Exception {
-        int erste = repo.insert(ueberherrn, "Überherrn 1").nr();
-        int zweite = repo.insert(ueberherrn, "Überherrn 2").nr();
-        int fremde = repo.insert(saarlouis, "Saarlouis 1").nr();
-        repo.setzeVorauswahl(saarlouis, Set.of(fremde));
-
-        repo.setzeVorauswahl(ueberherrn, Set.of(erste, zweite, fremde));
-        assertThat(repo.findVorauswahl(ueberherrn)).as("fremde Mannschaft übergangen")
-                .containsExactlyInAnyOrder(erste, zweite);
-
-        repo.setzeVorauswahl(ueberherrn, Set.of(zweite));
-        assertThat(repo.findVorauswahl(ueberherrn)).containsExactly(zweite);
-        assertThat(repo.findVorauswahl(saarlouis)).as("anderer Verein unberührt").containsExactly(fremde);
-
-        repo.delete(zweite);
-        assertThat(repo.findVorauswahl(ueberherrn)).isEmpty();
-        assertThat(repo.findAlleVorausgewaehlt()).containsExactly(fremde);
     }
 }

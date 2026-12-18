@@ -8,10 +8,8 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Base64;
 import java.util.EnumSet;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Optional;
-import java.util.Set;
 
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
@@ -77,12 +75,11 @@ public final class SpielerDbJsonImportReader implements SpielerDbImportReader {
                         : List.of();
 
         boolean mitMannschaften = entities.contains(ExportEntity.VEREINE);
-        JsonArray mannschaftenArray = mitMannschaften
-                ? holeArrayOptional(datei, root, "vereinsmannschaften")
-                : new JsonArray();
-        List<RohMannschaft> mannschaften = leseMannschaften(datei, mannschaftenArray);
+        List<RohMannschaft> mannschaften = mitMannschaften
+                ? leseMannschaften(datei, holeArrayOptional(datei, root, "vereinsmannschaften"))
+                : List.of();
         VereinsdatenBestand vereinsdaten = mitMannschaften
-                ? leseVereinsdaten(datei, holeArrayOptional(datei, root, "vereinsdaten"), mannschaftenArray)
+                ? leseVereinsdaten(datei, holeArrayOptional(datei, root, "vereinsdaten"))
                 : VereinsdatenBestand.LEER;
         List<RohSpielerMannschaft> spielerMannschaften = mitMannschaften
                 ? leseSpielerMannschaften(spielerArray)
@@ -134,10 +131,9 @@ public final class SpielerDbJsonImportReader implements SpielerDbImportReader {
     }
 
     /**
-     * Vereinsdaten ({@code vereinsdaten[]}) und Vorauswahl ({@code vereinsmannschaften[].trainingVorauswahl}); fehlt
-     * beides, ist die Datei älter und der Bestand leer.
+     * Vereinsdaten ({@code vereinsdaten[]}); fehlen sie, ist die Datei älter und der Bestand leer.
      */
-    private static VereinsdatenBestand leseVereinsdaten(Path datei, JsonArray arr, JsonArray mannschaften)
+    private static VereinsdatenBestand leseVereinsdaten(Path datei, JsonArray arr)
             throws SpielerDbException {
         List<VereinDatenRepository.Eintrag> daten = new ArrayList<>();
         List<VereinDatenRepository.LogoEintrag> logos = new ArrayList<>();
@@ -155,16 +151,7 @@ public final class SpielerDbJsonImportReader implements SpielerDbImportReader {
                     new VereinBahnen(anzahlBahnen == null ? 0 : anzahlBahnen, text(o, "gesperrteBahnen"))));
             leseLogo(o).ifPresent(logo -> logos.add(new VereinDatenRepository.LogoEintrag(vereinNr, logo)));
         }
-        Set<Integer> vorauswahl = new HashSet<>();
-        for (JsonElement el : mannschaften) {
-            if (el.isJsonObject() && istWahr(el.getAsJsonObject(), "trainingVorauswahl")) {
-                Integer nr = nullableInt(el.getAsJsonObject(), "nr");
-                if (nr != null) {
-                    vorauswahl.add(nr);
-                }
-            }
-        }
-        return new VereinsdatenBestand(daten, logos, vorauswahl);
+        return new VereinsdatenBestand(daten, logos);
     }
 
     /** Logo als {@code {mimeTyp, daten}} mit Base64-Daten; unlesbare Angaben werden übergangen. */
@@ -189,11 +176,6 @@ public final class SpielerDbJsonImportReader implements SpielerDbImportReader {
     private static String text(JsonObject o, String key) {
         String wert = nullableString(o, key);
         return wert == null ? "" : wert;
-    }
-
-    private static boolean istWahr(JsonObject o, String key) {
-        JsonElement el = o.get(key);
-        return el != null && el.isJsonPrimitive() && el.getAsJsonPrimitive().isBoolean() && el.getAsBoolean();
     }
 
     /** Zuordnungen aus {@code spieler[].mannschaftNr}; Spieler ohne NR oder ohne Mannschaft fehlen. */

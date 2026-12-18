@@ -121,8 +121,6 @@ public final class SpielerDbJsonExporter implements SpielerDbExporter {
             addNullableInt(o, "nr", m.nr());
             o.addProperty("vereinNr", m.vereinNr());
             o.addProperty("name", m.name());
-            o.addProperty("trainingVorauswahl",
-                    m.nr() != null && data.vereinsdaten().vorausgewaehlteMannschaften().contains(m.nr()));
             arr.add(o);
         }
         return arr;

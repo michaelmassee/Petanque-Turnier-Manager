@@ -9,7 +9,6 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.EnumSet;
-import java.util.Set;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -34,8 +33,7 @@ import de.petanqueturniermanager.spielerdb.export.SpielerDbExportLoader;
 import de.petanqueturniermanager.spielerdb.export.SpielerDbJsonExporter;
 
 /**
- * Vereinsdaten (Darstellung, Kontakt, Bahnen, Logo) und die Vorauswahl der Mannschaften überstehen JSON-Export und
- * -Import; der Import bereinigt Vereinsnamen wie jeder andere Schreibpfad.
+ * Vereinsdaten (Darstellung, Kontakt, Bahnen, Logo) überstehen JSON-Export und -Import; der Import bereinigt Vereinsnamen wie jeder andere Schreibpfad.
  */
 class SpielerDbVereinsdatenJsonRoundtripTest {
 
@@ -64,12 +62,8 @@ class SpielerDbVereinsdatenJsonRoundtripTest {
 	}
 
 	@Test
-	void exportUndImport_uebernehmenVereinsdatenLogoUndVorauswahl() throws Exception {
+	void exportUndImport_uebernehmenVereinsdatenUndLogo() throws Exception {
 		int verein = new VereinRepository(quelle).insert("BF Überherrn").nr();
-		VereinsmannschaftRepository mannschaften = new VereinsmannschaftRepository(quelle);
-		int erste = mannschaften.insert(verein, "Überherrn 1").nr();
-		mannschaften.insert(verein, "Überherrn 2");
-		mannschaften.setzeVorauswahl(verein, Set.of(erste));
 		VereinDatenRepository daten = new VereinDatenRepository(quelle);
 		daten.speichereDaten(verein, DATEN);
 		daten.speichereBahnen(verein, new VereinBahnen(24, "3, 7-8"));
@@ -82,10 +76,6 @@ class SpielerDbVereinsdatenJsonRoundtripTest {
 		assertThat(zielDaten.findDaten(importiert.nr())).isEqualTo(DATEN);
 		assertThat(zielDaten.findBahnen(importiert.nr())).isEqualTo(new VereinBahnen(24, "3, 7-8"));
 		assertThat(zielDaten.findLogo(importiert.nr())).contains(LOGO);
-		VereinsmannschaftRepository zielMannschaften = new VereinsmannschaftRepository(ziel);
-		int ersteImZiel = zielMannschaften.findByVerein(importiert.nr()).stream()
-				.filter(m -> m.name().equals("Überherrn 1")).findFirst().orElseThrow().nr();
-		assertThat(zielMannschaften.findVorauswahl(importiert.nr())).containsExactly(ersteImZiel);
 	}
 
 	@Test
