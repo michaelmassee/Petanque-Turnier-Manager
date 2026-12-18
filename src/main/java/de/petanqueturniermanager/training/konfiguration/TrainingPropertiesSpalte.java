@@ -39,7 +39,7 @@ public class TrainingPropertiesSpalte extends BasePropertiesSpalte implements IT
 	private static final String KONFIG_PROP_KOPF_ZEILE_RECHTS = "Kopfzeile Rechts";
 
 	static {
-		ADDBaseProp(KONFIG_PROPERTIES, false);
+		ADDBasePropOhneTurnierListen(KONFIG_PROPERTIES);
 
 		AuswahlConfigProperty anzahlSpiele = (AuswahlConfigProperty) AuswahlConfigProperty.from(KONFIG_PROP_ANZAHL_SPIELE)
 				.setDefaultVal(String.valueOf(DEFAULT_ANZAHL_SPIELE)).setDescription("config.desc.training.anzahl.spiele")

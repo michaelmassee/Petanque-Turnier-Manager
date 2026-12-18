@@ -125,6 +125,19 @@ public abstract class BasePropertiesSpalte implements IPropertiesSpalte {
 	}
 
 	protected static void ADDBaseProp(List<ConfigProperty<?>> KONFIG_PROPERTIES, boolean mitRangliste) {
+		addBaseProps(KONFIG_PROPERTIES, mitRangliste, true);
+	}
+
+	/**
+	 * Grund-Einstellungen für das Training: ohne Ranglisten-Farben und ohne „Teilnehmer je Spalte“ und
+	 * „Meldeliste sortieren“ – das Training hat weder Meldeliste noch die mehrspaltige Teilnehmerliste der Turniere.
+	 */
+	protected static void ADDBasePropOhneTurnierListen(List<ConfigProperty<?>> KONFIG_PROPERTIES) {
+		addBaseProps(KONFIG_PROPERTIES, false, false);
+	}
+
+	private static void addBaseProps(List<ConfigProperty<?>> KONFIG_PROPERTIES, boolean mitRangliste,
+			boolean mitTurnierListen) {
 
 		KONFIG_PROPERTIES.add(HeaderFooterConfigProperty.from(KONFIG_PROP_FUSSZEILE_LINKS)
 				.setDescription("config.desc.footer.links"));
@@ -169,24 +182,9 @@ public abstract class BasePropertiesSpalte implements IPropertiesSpalte {
 					.setDescription("config.desc.rangliste.header"));
 		}
 
-		KONFIG_PROPERTIES.add(ConfigProperty.from(ConfigPropertyType.INTEGER, KONFIG_PROP_ANZ_TEILNEHMER_IN_SPALTE)
-				.setDefaultVal(DEFAULT_ANZ_TEILNEHMER_IN_SPALTE)
-				.setDescription("config.desc.teilnehmer.anzahl.spalte")
-				.setShortDescription("config.label.teilnehmer.anzahl.spalte"));
-
-		// Jedes System hat eine Meldeliste (anders als Checkin-/Teilnehmerliste), daher hier statt
-		// als eigene addXProp()-Methode direkt in ADDBaseProp. Default NUMMER. Achtung: vor
-		// Einführung dieser Option endete updateMeldungenNr() für alle Systeme außer Liga
-		// unbedingt mit einer Sortierung nach Name – der Default NUMMER ist somit eine bewusste
-		// Verhaltensänderung, kein unverändertes Altverhalten.
-		KONFIG_PROPERTIES.add(((AuswahlConfigProperty) AuswahlConfigProperty
-				.from(KONFIG_PROP_MELDELISTE_SORT_MODUS)
-				.setDefaultVal(TeilnehmerListeSortModus.NUMMER.getKey())
-				.setDescription("config.desc.meldeliste.sort.modus")
-				.setShortDescription("config.label.meldeliste.sort.modus"))
-				.addAuswahl(TeilnehmerListeSortModus.NUMMER.getKey(), I18n.get("config.teilnehmer.sort.nummer"))
-				.addAuswahl(TeilnehmerListeSortModus.NAME.getKey(), I18n.get("config.teilnehmer.sort.name"))
-				.addAuswahl(TeilnehmerListeSortModus.TEAMNAME.getKey(), I18n.get("config.teilnehmer.sort.teamname")));
+		if (mitTurnierListen) {
+			addTurnierListenProps(KONFIG_PROPERTIES);
+		}
 
 		KONFIG_PROPERTIES.add(ConfigProperty.from(ConfigPropertyType.COLOR, KONFIG_PROP_TAB_COLOR_MELDELISTE)
 				.setDefaultVal(SheetTabFarben.MELDELISTE)
@@ -203,6 +201,27 @@ public abstract class BasePropertiesSpalte implements IPropertiesSpalte {
 		KONFIG_PROPERTIES.add(ConfigProperty.from(ConfigPropertyType.COLOR, KONFIG_PROP_TAB_COLOR_DIREKTVERGLEICH)
 				.setDefaultVal(SheetTabFarben.DIREKTVERGLEICH)
 				.setDescription("config.desc.tab.farbe.direktvergleich").tabFarbe());
+	}
+
+	private static void addTurnierListenProps(List<ConfigProperty<?>> KONFIG_PROPERTIES) {
+		KONFIG_PROPERTIES.add(ConfigProperty.from(ConfigPropertyType.INTEGER, KONFIG_PROP_ANZ_TEILNEHMER_IN_SPALTE)
+				.setDefaultVal(DEFAULT_ANZ_TEILNEHMER_IN_SPALTE)
+				.setDescription("config.desc.teilnehmer.anzahl.spalte")
+				.setShortDescription("config.label.teilnehmer.anzahl.spalte"));
+
+		// Jedes Turniersystem hat eine Meldeliste (anders als Checkin-/Teilnehmerliste), daher Teil von
+		// ADDBaseProp; nur das Training lässt sie weg. Default NUMMER. Achtung: vor
+		// Einführung dieser Option endete updateMeldungenNr() für alle Systeme außer Liga
+		// unbedingt mit einer Sortierung nach Name – der Default NUMMER ist somit eine bewusste
+		// Verhaltensänderung, kein unverändertes Altverhalten.
+		KONFIG_PROPERTIES.add(((AuswahlConfigProperty) AuswahlConfigProperty
+				.from(KONFIG_PROP_MELDELISTE_SORT_MODUS)
+				.setDefaultVal(TeilnehmerListeSortModus.NUMMER.getKey())
+				.setDescription("config.desc.meldeliste.sort.modus")
+				.setShortDescription("config.label.meldeliste.sort.modus"))
+				.addAuswahl(TeilnehmerListeSortModus.NUMMER.getKey(), I18n.get("config.teilnehmer.sort.nummer"))
+				.addAuswahl(TeilnehmerListeSortModus.NAME.getKey(), I18n.get("config.teilnehmer.sort.name"))
+				.addAuswahl(TeilnehmerListeSortModus.TEAMNAME.getKey(), I18n.get("config.teilnehmer.sort.teamname")));
 	}
 
 	/**
