@@ -214,9 +214,10 @@ public final class TrainingsAuslosung {
 
 	/**
 	 * Einzelne bilden untereinander Doubletten (Doublette hat Vorrang). Bleibt einer übrig, stockt er
-	 * eine automatische Doublette zur Triplette auf, bevorzugt in seiner Mannschaft.
+	 * eine automatische Doublette zur Triplette auf, bevorzugt in seiner Mannschaft. Gibt es keine, gibt eine
+	 * automatische Triplette einen Spieler ab und bildet mit ihm eine Doublette.
 	 *
-	 * @return der allein Übrige, falls es keine Doublette zum Aufstocken gibt
+	 * @return der allein Übrige, falls es nur feste Formationen gibt
 	 */
 	private Optional<Gruppe> verteileEinzelne(List<Einzelner> einzelne, List<Gruppe> gruppen) {
 		List<Einzelner> uebrige = new ArrayList<>(einzelne);
@@ -231,6 +232,15 @@ public final class TrainingsAuslosung {
 		Optional<Gruppe> ziel = waehleDoublette(gruppen, rest.mannschaftSchluessel());
 		if (ziel.isPresent()) {
 			ziel.get().spieler.add(rest.name());
+			return Optional.empty();
+		}
+		Optional<Gruppe> abgebende = waehleAutomatischeTriplette(gruppen, rest.mannschaftSchluessel());
+		if (abgebende.isPresent()) {
+			List<String> spielerDerTriplette = abgebende.get().spieler;
+			Gruppe doublette = rest.pool().neueGruppe(false);
+			doublette.spieler.add(rest.name());
+			doublette.spieler.add(spielerDerTriplette.remove(spielerDerTriplette.size() - 1));
+			gruppen.add(doublette);
 			return Optional.empty();
 		}
 		Gruppe allein = rest.pool().neueGruppe(false);
@@ -252,6 +262,18 @@ public final class TrainingsAuslosung {
 		Collections.shuffle(doubletten, random);
 		return doubletten.stream().filter(g -> g.mannschaftSchluessel.equals(mannschaftSchluessel)).findFirst()
 				.or(() -> Optional.of(doubletten.get(0)));
+	}
+
+	/** Eine automatische Triplette, bevorzugt aus der Mannschaft {@code mannschaftSchluessel}. */
+	private Optional<Gruppe> waehleAutomatischeTriplette(List<Gruppe> gruppen, String mannschaftSchluessel) {
+		List<Gruppe> tripletten = new ArrayList<>(
+				gruppen.stream().filter(Gruppe::istAutomatischeTriplette).toList());
+		if (tripletten.isEmpty()) {
+			return Optional.empty();
+		}
+		Collections.shuffle(tripletten, random);
+		return tripletten.stream().filter(g -> g.mannschaftSchluessel.equals(mannschaftSchluessel)).findFirst()
+				.or(() -> Optional.of(tripletten.get(0)));
 	}
 
 	// ── Gerade Anzahl Formationen ───────────────────────────────────────────────────────────

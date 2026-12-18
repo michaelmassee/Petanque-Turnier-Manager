@@ -211,6 +211,19 @@ class TrainingsAuslosungTest {
 	}
 
 	@Test
+	void einzelnerOhneDoubletteHoltSichEinenSpielerAusEinerTriplette() throws Exception {
+		List<TrainingTeilnehmer> anwesende = new ArrayList<>(mannschaft("M2", 1));
+		anwesende.addAll(mannschaft("M3", 3));
+
+		TrainingAuslosungErgebnis ergebnis = auslosen(anwesende);
+
+		assertThat(ergebnis.hatSpielfrei()).as("vorher hatten beide spielfrei: %s", ergebnis).isFalse();
+		assertThat(ergebnis.spiele()).hasSize(1);
+		assertThat(ergebnis.anzahlDoubletten()).isEqualTo(2);
+		pruefeAlleGenauEinmalEingeteilt(ergebnis, anwesende);
+	}
+
+	@Test
 	void vieleZufaelligeBesetzungenTeilenImmerAlleEin() throws Exception {
 		for (long seed = 1; seed <= 300; seed++) {
 			RandomSource.setSeed(seed);
