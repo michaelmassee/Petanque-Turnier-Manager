@@ -63,6 +63,9 @@ public class TrainingUITest extends BaseCalcUITest {
 	private static final int DATEI_ERSTE_DATENZEILE = 4;
 	/** Zeile des Bedienhinweises in der Spielführer-Datei (0-basiert). */
 	private static final int DATEI_ZEILE_HINWEIS = 1;
+	/** Spalten der Spielführer-Datei: Vorname | Nachname | Anwesend | Formation. */
+	private static final int DATEI_SPALTE_ANWESEND = 2;
+	private static final int DATEI_SPALTE_FORMATION = 3;
 
 	private Path ordner;
 
@@ -190,9 +193,9 @@ public class TrainingUITest extends BaseCalcUITest {
 		pruefeDateiFormat(datei1, 6);
 
 		// Spielführer der 1. Mannschaft: 4 anwesend, Eins 1 + Eins 2 fest zusammen, ein Name ohne DB-Eintrag
-		fuelleDateiAus(datei1, new String[][] { { "Eins 1", "x", "1" }, { "Eins 2", "x", "1" },
-				{ "Eins 3", "x", "" }, { "Eins 4", "", "" }, { "Eins 5", "", "" }, { "Eins 6", "x", "" },
-				{ "Neu Ling", "x", "" } });
+		fuelleDateiAus(datei1, new String[][] { { "Eins", "1", "x", "1" }, { "Eins", "2", "x", "1" },
+				{ "Eins", "3", "x", "" }, { "Eins", "4", "", "" }, { "Eins", "5", "", "" }, { "Eins", "6", "x", "" },
+				{ "Neu", "Ling", "x", "" } });
 		new TrainingSpielfuehrerDateienEinlesen(wkingSpreadsheet, List.of(datei1)).doRun();
 
 		List<TrainingTeilnehmerZeile> nachEinlesen = TrainingTeilnehmerBlatt.lese(teilnehmerBlatt(), doc);
@@ -377,7 +380,8 @@ public class TrainingUITest extends BaseCalcUITest {
 		try {
 			XSpreadsheet blatt = erstesBlatt(dateiDok);
 			XPropertySet name = Lo.qi(XPropertySet.class, blatt.getCellByPosition(0, DATEI_ERSTE_DATENZEILE));
-			XPropertySet anwesend = Lo.qi(XPropertySet.class, blatt.getCellByPosition(1, DATEI_ERSTE_DATENZEILE));
+			XPropertySet anwesend = Lo.qi(XPropertySet.class,
+					blatt.getCellByPosition(DATEI_SPALTE_ANWESEND, DATEI_ERSTE_DATENZEILE));
 			return Lo.qi(XProtectable.class, blatt).isProtected()
 					&& ((CellProtection) name.getPropertyValue("CellProtection")).IsLocked
 					&& !((CellProtection) anwesend.getPropertyValue("CellProtection")).IsLocked;
@@ -393,14 +397,19 @@ public class TrainingUITest extends BaseCalcUITest {
 		XSpreadsheetDocument dateiDok = oeffneVersteckt(datei);
 		try {
 			XSpreadsheet blatt = erstesBlatt(dateiDok);
-			XCellRange hinweis = blatt.getCellRangeByPosition(0, DATEI_ZEILE_HINWEIS, 2, DATEI_ZEILE_HINWEIS);
+			XCellRange hinweis = blatt.getCellRangeByPosition(0, DATEI_ZEILE_HINWEIS, DATEI_SPALTE_FORMATION,
+					DATEI_ZEILE_HINWEIS);
 			assertThat(Lo.qi(XMergeable.class, hinweis).getIsMerged()).as("Hinweis verbunden").isTrue();
 			assertThat(zelle(blatt, 0, DATEI_ZEILE_HINWEIS).getPropertyValue("IsTextWrapped"))
 					.as("Hinweis umgebrochen").isEqualTo(Boolean.TRUE);
 			int letzteZeile = DATEI_ERSTE_DATENZEILE + anzahlSpieler - 1;
-			assertThat(gueltigkeitsTyp(blatt, 1, letzteZeile)).isEqualTo(ValidationType.LIST);
-			assertThat(gueltigkeitsTyp(blatt, 2, letzteZeile)).as("Formation als Auswahl").isEqualTo(ValidationType.LIST);
-			assertThat(gueltigkeitsTyp(blatt, 1, letzteZeile + 1)).as("keine Auswahlliste unter den Spielern")
+			assertThat(gueltigkeitsTyp(blatt, DATEI_SPALTE_ANWESEND, letzteZeile)).isEqualTo(ValidationType.LIST);
+			assertThat(gueltigkeitsTyp(blatt, DATEI_SPALTE_FORMATION, letzteZeile)).as("Formation als Auswahl")
+					.isEqualTo(ValidationType.LIST);
+			assertThat(sheetHlp.getTextFromCell(blatt, Position.from(1, DATEI_ERSTE_DATENZEILE - 1)))
+					.isEqualTo(I18n.get("column.header.nachname"));
+			assertThat(gueltigkeitsTyp(blatt, DATEI_SPALTE_ANWESEND, letzteZeile + 1))
+					.as("keine Auswahlliste unter den Spielern")
 					.isEqualTo(ValidationType.ANY);
 		} finally {
 			OfficeDocumentHelper.closeDoc(dateiDok);
@@ -408,8 +417,9 @@ public class TrainingUITest extends BaseCalcUITest {
 	}
 
 	/**
-	 * Simuliert den Spielführer: Datei öffnen, Spalten Name | Anwesend | Formation füllen, speichern. Um einen Namen
-	 * ohne DB-Eintrag einzutragen, hebt der Test den Blattschutz auf – wie es ein Anwender von Hand könnte.
+	 * Simuliert den Spielführer: Datei öffnen, Spalten Vorname | Nachname | Anwesend | Formation füllen, speichern.
+	 * Um einen Namen ohne DB-Eintrag einzutragen, hebt der Test den Blattschutz auf – wie es ein Anwender von Hand
+	 * könnte.
 	 */
 	private void fuelleDateiAus(Path datei, String[][] zeilen) throws Exception {
 		XSpreadsheetDocument dateiDok = oeffneVersteckt(datei);
@@ -423,7 +433,7 @@ public class TrainingUITest extends BaseCalcUITest {
 					row.newString(wert);
 				}
 			}
-			RangeHelper.from(blatt, dateiDok, RangePosition.from(0, DATEI_ERSTE_DATENZEILE, 2,
+			RangeHelper.from(blatt, dateiDok, RangePosition.from(0, DATEI_ERSTE_DATENZEILE, DATEI_SPALTE_FORMATION,
 					DATEI_ERSTE_DATENZEILE + zeilen.length - 1)).setDataInRange(daten);
 			Lo.qi(XStorable.class, dateiDok).store();
 		} finally {

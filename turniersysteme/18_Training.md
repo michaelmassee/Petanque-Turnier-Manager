@@ -52,7 +52,8 @@ Passwort gesetzter Schutz bricht mit Meldung ab.
    löscht die Auslosung und baut das Blatt neu auf (Anwesend/Formation leer, ohne Gäste).
 2. **Spielführer-Dateien erstellen**: Ordnerdialog, je Mannschaft des Blatts „Teilnehmer“ eine ODS
    („Training – &lt;Mannschaft&gt;.ods“, `TrainingSpielfuehrerDatei`). Einfaches Calc-Dokument ohne Makros/PTM:
-   Kopfzelle „Mannschaft:“ plus Property `PTM Training Mannschaft`, Hinweiszeile, Name | Anwesend | Formation.
+   Kopfzelle „Mannschaft:“ plus Property `PTM Training Mannschaft`, Hinweiszeile, Vorname | Nachname | Anwesend | Formation
+   (wie im Blatt „Teilnehmer“; abgeglichen wird über „Vorname Nachname“).
    Namen gesperrt, Blattschutz ohne Passwort, Anwesend/Formation entsperrt. Gäste bekommen keine Datei.
    Vorhandene Dateien: eine Sammelrückfrage, „Nein“ schreibt nichts.
 3. **Spielführer-Dateien einlesen**: Mehrfachauswahl (ODS, XLSX), versteckt geladen. Mannschaft über den Namen

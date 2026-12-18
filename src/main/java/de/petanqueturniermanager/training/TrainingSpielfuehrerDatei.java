@@ -49,7 +49,7 @@ import de.petanqueturniermanager.helper.sheet.rangedata.RowData;
  * <pre>
  * Zeile 1: Mannschaft: | &lt;Name der Mannschaft&gt;
  * Zeile 2: Bedienhinweis
- * Zeile 4: Name | Anwesend | Formation
+ * Zeile 4: Vorname | Nachname | Anwesend | Formation
  * ab Zeile 5: Spieler
  * </pre>
  * Der Name der Mannschaft steht zusätzlich als Dokument-Property in der Datei. Beim Einlesen wird die
@@ -65,9 +65,10 @@ final class TrainingSpielfuehrerDatei {
 	static final String ENDUNG = ".ods";
 
 	private static final String FILTER_ODS = "calc8";
-	private static final int SPALTE_NAME = 0;
-	private static final int SPALTE_ANWESEND = 1;
-	private static final int SPALTE_FORMATION = 2;
+	private static final int SPALTE_VORNAME = 0;
+	private static final int SPALTE_NACHNAME = 1;
+	private static final int SPALTE_ANWESEND = 2;
+	private static final int SPALTE_FORMATION = 3;
 	private static final int SPALTE_MANNSCHAFT_WERT = 1;
 	private static final int ZEILE_MANNSCHAFT = 0;
 	private static final int ZEILE_HINWEIS = 1;
@@ -75,7 +76,7 @@ final class TrainingSpielfuehrerDatei {
 	private static final int ERSTE_DATENZEILE = 4;
 	private static final int MAX_DATENZEILEN = TrainingTeilnehmerBlatt.MAX_DATENZEILEN;
 	/** Spaltenbreiten in 1/100 mm. */
-	private static final int[] SPALTENBREITEN = { 6000, 2800, 2800 };
+	private static final int[] SPALTENBREITEN = { 4000, 4000, 2800, 2800 };
 	/** In Dateinamen nicht erlaubte Zeichen (Windows ist am strengsten). */
 	private static final Pattern UNERLAUBT_IM_DATEINAMEN = Pattern.compile("[\\\\/:*?\"<>|]");
 
@@ -97,8 +98,8 @@ final class TrainingSpielfuehrerDatei {
 	}
 
 	/** Erzeugt die Datei mit leerer Anwesenheit und leerer Formation, die Namen gesperrt. */
-	static void schreibe(XComponentContext xContext, Path datei, String mannschaft, List<String> namen)
-			throws GenerateException {
+	static void schreibe(XComponentContext xContext, Path datei, String mannschaft,
+			List<TrainingTeilnehmerZeile> spieler) throws GenerateException {
 		XSpreadsheetDocument dokument = OfficeDocumentHelper.from(loader(xContext)).createCalc();
 		if (dokument == null) {
 			throw new GenerateException(I18n.get("training.dateien.fehler.schreiben", datei.getFileName()));
@@ -106,7 +107,7 @@ final class TrainingSpielfuehrerDatei {
 		try {
 			XSpreadsheet blatt = erstesBlatt(dokument);
 			Lo.qi(XNamed.class, blatt).setName(I18n.get("training.dateien.blattname"));
-			schreibeInhalt(blatt, dokument, mannschaft, namen);
+			schreibeInhalt(blatt, dokument, mannschaft, spieler);
 			formatiereHinweis(new SheetHelper(xContext, dokument), blatt, dokument);
 			TrainingBlattschutz.schuetze(blatt);
 			setzeProperty(dokument, PROPERTY_MANNSCHAFT, mannschaft);
@@ -141,52 +142,55 @@ final class TrainingSpielfuehrerDatei {
 	// ── Schreiben ───────────────────────────────────────────────────────────────────────────
 
 	private static void schreibeInhalt(XSpreadsheet blatt, XSpreadsheetDocument dokument, String mannschaft,
-			List<String> namen) throws GenerateException {
+			List<TrainingTeilnehmerZeile> spieler) throws GenerateException {
 		RangeData kopf = new RangeData();
-		RowData mannschaftsZeile = kopf.addNewRow();
-		mannschaftsZeile.newString(I18n.get("training.dateien.kopf.mannschaft"));
-		mannschaftsZeile.newString(mannschaft);
-		mannschaftsZeile.newEmpty();
-		RowData hinweis = kopf.addNewRow();
-		hinweis.newString(I18n.get("training.dateien.hinweis"));
-		hinweis.newEmpty();
-		hinweis.newEmpty();
-		RowData leerzeile = kopf.addNewRow();
-		leerzeile.newEmpty();
-		leerzeile.newEmpty();
-		leerzeile.newEmpty();
-		RowData spalten = kopf.addNewRow();
-		spalten.newString(I18n.get("training.spalte.name"));
-		spalten.newString(I18n.get("training.spalte.anwesend"));
-		spalten.newString(I18n.get("training.spalte.formation"));
-		RangeHelper.from(blatt, dokument, RangePosition.from(SPALTE_NAME, ZEILE_MANNSCHAFT, SPALTE_FORMATION, ZEILE_KOPF))
-				.setDataInRange(kopf);
-		RangeHelper.from(blatt, dokument, RangePosition.from(SPALTE_NAME, ZEILE_MANNSCHAFT, SPALTE_MANNSCHAFT_WERT,
+		kopf.add(kopfZeile(I18n.get("training.dateien.kopf.mannschaft"), mannschaft));
+		kopf.add(kopfZeile(I18n.get("training.dateien.hinweis")));
+		kopf.add(kopfZeile());
+		kopf.add(kopfZeile(I18n.get("column.header.vorname"), I18n.get("column.header.nachname"),
+				I18n.get("training.spalte.anwesend"), I18n.get("training.spalte.formation")));
+		RangeHelper.from(blatt, dokument,
+				RangePosition.from(SPALTE_VORNAME, ZEILE_MANNSCHAFT, SPALTE_FORMATION, ZEILE_KOPF)).setDataInRange(kopf);
+		RangeHelper.from(blatt, dokument, RangePosition.from(SPALTE_VORNAME, ZEILE_MANNSCHAFT, SPALTE_MANNSCHAFT_WERT,
 				ZEILE_MANNSCHAFT)).setRangeProperties(RangeProperties.from().setCharWeight(FontWeight.BOLD));
-		RangeHelper.from(blatt, dokument, RangePosition.from(SPALTE_NAME, ZEILE_KOPF, SPALTE_FORMATION, ZEILE_KOPF))
+		RangeHelper.from(blatt, dokument, RangePosition.from(SPALTE_VORNAME, ZEILE_KOPF, SPALTE_FORMATION, ZEILE_KOPF))
 				.setRangeProperties(RangeProperties.from().setCharWeight(FontWeight.BOLD)
 						.setCellBackColor(TrainingFormat.KOPF_FARBE).setAllThinBorder());
 
-		int anzahlZeilen = Math.max(1, namen.size());
+		int anzahlZeilen = Math.max(1, spieler.size());
 		DatengueltigkeitHelper.setzeTextListe(blatt, RangePosition.from(SPALTE_ANWESEND, ERSTE_DATENZEILE,
 				SPALTE_ANWESEND, ERSTE_DATENZEILE + anzahlZeilen - 1),
 				List.of(TrainingTeilnehmerBlatt.ANWESEND_MARKE), TrainingTeilnehmerBlatt.ANWESEND_MELDUNGEN);
 		DatengueltigkeitHelper.setzeZahlenListe(blatt, RangePosition.from(SPALTE_FORMATION, ERSTE_DATENZEILE,
 				SPALTE_FORMATION, ERSTE_DATENZEILE + anzahlZeilen - 1),
-				TrainingTeilnehmerBlatt.formationsNummern(namen.size()), TrainingTeilnehmerBlatt.FORMATION_MELDUNGEN);
-		if (!namen.isEmpty()) {
+				TrainingTeilnehmerBlatt.formationsNummern(spieler.size()), TrainingTeilnehmerBlatt.FORMATION_MELDUNGEN);
+		if (!spieler.isEmpty()) {
 			RangeData daten = new RangeData();
-			for (String name : namen) {
+			for (TrainingTeilnehmerZeile teilnehmer : spieler) {
 				RowData zeile = daten.addNewRow();
-				zeile.newString(name);
+				zeile.newString(teilnehmer.vorname());
+				zeile.newString(teilnehmer.nachname());
 				zeile.newEmpty();
 				zeile.newEmpty();
 			}
-			RangeHelper.from(blatt, dokument, RangePosition.from(SPALTE_NAME, ERSTE_DATENZEILE, SPALTE_FORMATION,
-					ERSTE_DATENZEILE + namen.size() - 1)).setDataInRange(daten);
+			RangeHelper.from(blatt, dokument, RangePosition.from(SPALTE_VORNAME, ERSTE_DATENZEILE, SPALTE_FORMATION,
+					ERSTE_DATENZEILE + spieler.size() - 1)).setDataInRange(daten);
 		}
 		formatiereFormular(blatt, dokument, anzahlZeilen);
 		setzeSpaltenbreiten(blatt);
+	}
+
+	/** Eine Zeile über alle Spalten des Formulars; fehlende Werte bleiben leer. */
+	private static RowData kopfZeile(String... werte) {
+		RowData zeile = new RowData();
+		for (int spalte = SPALTE_VORNAME; spalte <= SPALTE_FORMATION; spalte++) {
+			if (spalte < werte.length) {
+				zeile.newString(werte[spalte]);
+			} else {
+				zeile.newEmpty();
+			}
+		}
+		return zeile;
 	}
 
 	/**
@@ -195,7 +199,7 @@ final class TrainingSpielfuehrerDatei {
 	 * ganze Breite. Erst nach dem Setzen der Spaltenbreiten aufrufen.
 	 */
 	private static void formatiereHinweis(SheetHelper helper, XSpreadsheet blatt, XSpreadsheetDocument dokument) {
-		RangePosition hinweis = RangePosition.from(SPALTE_NAME, ZEILE_HINWEIS, SPALTE_FORMATION, ZEILE_HINWEIS);
+		RangePosition hinweis = RangePosition.from(SPALTE_VORNAME, ZEILE_HINWEIS, SPALTE_FORMATION, ZEILE_HINWEIS);
 		helper.mergeRange(blatt, hinweis);
 		RangeHelper.from(blatt, dokument, hinweis)
 				.setRangeProperties(RangeProperties.from(ICommonProperties.IS_TEXT_WRAPPED, Boolean.TRUE));
@@ -209,10 +213,10 @@ final class TrainingSpielfuehrerDatei {
 	 */
 	private static void formatiereFormular(XSpreadsheet blatt, XSpreadsheetDocument dokument, int anzahlZeilen) {
 		int letzteZeile = ERSTE_DATENZEILE + anzahlZeilen - 1;
-		RangeHelper.from(blatt, dokument, RangePosition.from(SPALTE_NAME, ERSTE_DATENZEILE, SPALTE_FORMATION,
+		RangeHelper.from(blatt, dokument, RangePosition.from(SPALTE_VORNAME, ERSTE_DATENZEILE, SPALTE_FORMATION,
 				letzteZeile)).setRangeProperties(RangeProperties.from().setAllThinBorder());
 		SheetHelper.faerbeZeilenAbwechselnd(blatt, dokument,
-				RangePosition.from(SPALTE_NAME, ERSTE_DATENZEILE, SPALTE_NAME, letzteZeile),
+				RangePosition.from(SPALTE_VORNAME, ERSTE_DATENZEILE, SPALTE_NACHNAME, letzteZeile),
 				TrainingFormat.ZEBRA_GERADE, TrainingFormat.ZEBRA_UNGERADE);
 		SheetHelper.faerbeZeilenAbwechselnd(blatt, dokument,
 				RangePosition.from(SPALTE_ANWESEND, ERSTE_DATENZEILE, SPALTE_FORMATION, letzteZeile),
@@ -221,7 +225,7 @@ final class TrainingSpielfuehrerDatei {
 		CellProtection entsperrt = new CellProtection();
 		entsperrt.IsLocked = false;
 		RangeHelper.from(blatt, dokument, RangePosition.from(SPALTE_ANWESEND, ERSTE_DATENZEILE, SPALTE_FORMATION,
-				letzteZeile)).setRangeProperties(RangeProperties.from().setCellProtection(entsperrt));
+				letzteZeile)).setRangeProperties(RangeProperties.from().setCellProtection(entsperrt).centerHoriJustify());
 	}
 
 	private static void setzeSpaltenbreiten(XSpreadsheet blatt) {
@@ -285,14 +289,15 @@ final class TrainingSpielfuehrerDatei {
 	}
 
 	private static List<TrainingDateiZeile> leseZeilen(XSpreadsheet blatt, XSpreadsheetDocument dokument) {
-		RangeData daten = bereich(blatt, dokument, SPALTE_NAME, ERSTE_DATENZEILE, SPALTE_FORMATION,
+		RangeData daten = bereich(blatt, dokument, SPALTE_VORNAME, ERSTE_DATENZEILE, SPALTE_FORMATION,
 				ERSTE_DATENZEILE + MAX_DATENZEILEN - 1);
 		List<TrainingDateiZeile> zeilen = new ArrayList<>();
 		for (int i = 0; i < daten.size(); i++) {
-			String name = text(daten, i, SPALTE_NAME);
-			if (!name.isEmpty()) {
-				zeilen.add(new TrainingDateiZeile(name, !text(daten, i, SPALTE_ANWESEND).isEmpty(),
-						text(daten, i, SPALTE_FORMATION)));
+			TrainingDateiZeile zeile = new TrainingDateiZeile(text(daten, i, SPALTE_VORNAME),
+					text(daten, i, SPALTE_NACHNAME), !text(daten, i, SPALTE_ANWESEND).isEmpty(),
+					text(daten, i, SPALTE_FORMATION));
+			if (!zeile.name().isEmpty()) {
+				zeilen.add(zeile);
 			}
 		}
 		return zeilen;

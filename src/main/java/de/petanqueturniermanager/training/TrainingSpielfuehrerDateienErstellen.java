@@ -55,9 +55,9 @@ public class TrainingSpielfuehrerDateienErstellen extends AbstractTrainingSheetR
 		}
 		for (Map.Entry<String, Path> datei : dateien.entrySet()) {
 			processBoxinfo("training.processbox.datei", datei.getValue().getFileName());
-			List<String> namen = teilnehmer.stream().filter(t -> t.gehoertZu(datei.getKey()))
-					.map(TrainingTeilnehmerZeile::name).toList();
-			TrainingSpielfuehrerDatei.schreibe(getxContext(), datei.getValue(), datei.getKey(), namen);
+			List<TrainingTeilnehmerZeile> spieler = teilnehmer.stream().filter(t -> t.gehoertZu(datei.getKey()))
+					.toList();
+			TrainingSpielfuehrerDatei.schreibe(getxContext(), datei.getValue(), datei.getKey(), spieler);
 		}
 		MessageBox.from(getxContext(), MessageBoxTypeEnum.INFO_OK)
 				.caption(I18n.get("training.dateien.erstellt.titel"))

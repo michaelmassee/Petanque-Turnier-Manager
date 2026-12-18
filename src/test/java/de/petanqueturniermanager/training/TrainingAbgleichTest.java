@@ -22,7 +22,7 @@ class TrainingAbgleichTest {
 	@Test
 	void dateiBestimmtAnwesenheitUndFormationIhrerMannschaft() {
 		var ergebnis = TrainingAbgleich.uebernehme(BESTAND, "1. Mannschaft",
-				List.of(new TrainingDateiZeile(" hans müller ", true, "1")));
+				List.of(new TrainingDateiZeile("", "hans müller ", true, "1")));
 
 		assertThat(ergebnis.teilnehmer()).containsExactly(
 				new TrainingTeilnehmerZeile("1. Mannschaft", "Hans", "Müller", true, "1", 1),
@@ -35,7 +35,7 @@ class TrainingAbgleichTest {
 	@Test
 	void unbekannteNamenWerdenNichtUebernommenSondernGemeldet() {
 		var ergebnis = TrainingAbgleich.uebernehme(BESTAND, "1. Mannschaft",
-				List.of(new TrainingDateiZeile("Neu Ling", true, ""), new TrainingDateiZeile("Klaus Groß", true, "")));
+				List.of(new TrainingDateiZeile("Neu", "Ling", true, ""), new TrainingDateiZeile("Klaus", "Groß", true, "")));
 
 		assertThat(ergebnis.teilnehmer()).hasSize(BESTAND.size());
 		assertThat(ergebnis.unbekannte()).as("auch ein Spieler einer anderen Mannschaft ist hier unbekannt")
@@ -44,7 +44,7 @@ class TrainingAbgleichTest {
 
 	@Test
 	void erneutesUebernehmenAendertNichts() {
-		List<TrainingDateiZeile> zeilen = List.of(new TrainingDateiZeile("Hans Müller", true, "1"));
+		List<TrainingDateiZeile> zeilen = List.of(new TrainingDateiZeile("Hans", "Müller", true, "1"));
 
 		var erstes = TrainingAbgleich.uebernehme(BESTAND, "1. Mannschaft", zeilen);
 		var zweites = TrainingAbgleich.uebernehme(erstes.teilnehmer(), "1. Mannschaft", zeilen);
