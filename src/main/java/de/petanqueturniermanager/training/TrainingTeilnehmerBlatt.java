@@ -116,6 +116,7 @@ final class TrainingTeilnehmerBlatt {
 	/**
 	 * Kopf wie in der Meldeliste (je Spalte über die Zeilen 1–2 verbunden), Spaltenbreiten und Seitenvorlage eines
 	 * neuen Trainingstags. Der Titel steht in der Kopfzeile der Seitenvorlage; die Spieler-Nr-Spalte wird ausgeblendet.
+	 * Die Spalte „Hinweis“ hat keinen Kopf.
 	 */
 	static void schreibeKopf(ISheet sheet, String titel) throws GenerateException {
 		SheetHelper helper = sheet.getSheetHelper();
@@ -127,16 +128,15 @@ final class TrainingTeilnehmerBlatt {
 		kopf.newString(I18n.get("training.spalte.anwesend"));
 		kopf.newString(I18n.get("training.spalte.formation"));
 		kopf.newString(I18n.get("training.spalte.spieler.nr"));
-		kopf.newString(I18n.get("training.spalte.hinweis"));
 		RangeData daten = new RangeData();
 		daten.add(kopf);
-		RangeHelper.from(sheet, RangePosition.from(SPALTE_MANNSCHAFT, ERSTE_KOPFZEILE, SPALTE_HINWEIS, ERSTE_KOPFZEILE))
+		RangeHelper.from(sheet, RangePosition.from(SPALTE_MANNSCHAFT, ERSTE_KOPFZEILE, SPALTE_SPIELER_NR, ERSTE_KOPFZEILE))
 				.setDataInRange(daten);
-		RangeHelper.from(sheet, RangePosition.from(SPALTE_MANNSCHAFT, ERSTE_KOPFZEILE, SPALTE_HINWEIS, ZWEITE_KOPFZEILE))
+		RangeHelper.from(sheet, RangePosition.from(SPALTE_MANNSCHAFT, ERSTE_KOPFZEILE, SPALTE_SPIELER_NR, ZWEITE_KOPFZEILE))
 				.setRangeProperties(RangeProperties.from().setCharWeight(FontWeight.BOLD)
 						.setCellBackColor(new TrainingPropertiesSpalte(sheet).getMeldeListeHeaderFarbe())
 						.setBorder(BasePropertiesSpalte.HEADER_BORDER).centerJustify());
-		for (int spalte = SPALTE_MANNSCHAFT; spalte <= SPALTE_HINWEIS; spalte++) {
+		for (int spalte = SPALTE_MANNSCHAFT; spalte <= SPALTE_SPIELER_NR; spalte++) {
 			helper.mergeRange(blatt, RangePosition.from(spalte, ERSTE_KOPFZEILE, spalte, ZWEITE_KOPFZEILE));
 		}
 		PageStyleHelper.from(sheet, new PageStyleDef(SEITENVORLAGE)).initDefaultFooter().setHeaderCenter(titel)
