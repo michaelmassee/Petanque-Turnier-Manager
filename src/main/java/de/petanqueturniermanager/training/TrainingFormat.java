@@ -50,6 +50,17 @@ final class TrainingFormat {
 		setzeGesperrt(sheet, bereich, false);
 	}
 
+	/**
+	 * Wie {@link #editierbar}, mit einer Fehlerregel davor: ersetzt die bisherigen bedingten Formate, die Zelle wird
+	 * rot, solange {@code bedingung} (Formel, relativ zur linken oberen Zelle) wahr ist.
+	 */
+	static void editierbarMitFehlerregel(ISheet sheet, RangePosition bereich, String bedingung)
+			throws GenerateException {
+		ConditionalFormatHelper.from(sheet, bereich).clear().formula1(bedingung).operator(ConditionOperator.FORMULA)
+				.styleIsFehler().applyAndDoReset();
+		editierbar(sheet, bereich);
+	}
+
 	/** Wie {@link #editierbar}, für Spalten ohne Fehlerregel: ersetzt die bisherigen bedingten Formate. */
 	static void editierbarOhneFehlerregel(ISheet sheet, RangePosition bereich) throws GenerateException {
 		ConditionalFormatHelper.clearSpaltenweise(sheet, bereich);

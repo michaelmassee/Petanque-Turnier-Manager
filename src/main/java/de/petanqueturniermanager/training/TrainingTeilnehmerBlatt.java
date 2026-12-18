@@ -19,13 +19,17 @@ import com.sun.star.sheet.XSpreadsheetDocument;
 
 import de.petanqueturniermanager.basesheet.konfiguration.BasePropertiesSpalte;
 
+import de.petanqueturniermanager.algorithmen.training.TrainingFormation;
 import de.petanqueturniermanager.exception.GenerateException;
+import de.petanqueturniermanager.helper.ColorHelper;
 import de.petanqueturniermanager.helper.ISheet;
+import de.petanqueturniermanager.helper.cellvalue.StringCellValue;
 import de.petanqueturniermanager.helper.cellvalue.properties.RangeProperties;
 import de.petanqueturniermanager.helper.i18n.I18n;
 import de.petanqueturniermanager.helper.i18n.SheetNamen;
 import de.petanqueturniermanager.helper.pagestyle.PageStyleDef;
 import de.petanqueturniermanager.helper.pagestyle.PageStyleHelper;
+import de.petanqueturniermanager.helper.position.Position;
 import de.petanqueturniermanager.helper.position.RangePosition;
 import de.petanqueturniermanager.helper.sheet.DatengueltigkeitHelper;
 import de.petanqueturniermanager.helper.sheet.RangeHelper;
@@ -51,6 +55,8 @@ final class TrainingTeilnehmerBlatt {
 	static final int SPALTE_ANWESEND = 3;
 	static final int SPALTE_FORMATION = 4;
 	static final int SPALTE_SPIELER_NR = 5;
+	/** Grund, warum eine Zeile rot ist, z.&nbsp;B. zu viele Anwesende in einer Formation (Formel). */
+	static final int SPALTE_HINWEIS = 6;
 	static final int ERSTE_KOPFZEILE = 0;
 	static final int ZWEITE_KOPFZEILE = ERSTE_KOPFZEILE + 1;
 	static final int ERSTE_DATENZEILE = ZWEITE_KOPFZEILE + 1;
@@ -77,6 +83,9 @@ final class TrainingTeilnehmerBlatt {
 	/** Wie die Namensspalten der Meldeliste. */
 	private static final int BREITE_NAME = 4000;
 	private static final int BREITE_KURZ = 2800;
+	private static final int BREITE_HINWEIS = 9000;
+	/** Höchstens so viele Anwesende dürfen dieselbe Formation einer Mannschaft haben (Triplette). */
+	static final int MAX_SPIELER_JE_FORMATION = TrainingFormation.TRIPLETTE;
 
 	private TrainingTeilnehmerBlatt() {
 	}
@@ -118,15 +127,16 @@ final class TrainingTeilnehmerBlatt {
 		kopf.newString(I18n.get("training.spalte.anwesend"));
 		kopf.newString(I18n.get("training.spalte.formation"));
 		kopf.newString(I18n.get("training.spalte.spieler.nr"));
+		kopf.newString(I18n.get("training.spalte.hinweis"));
 		RangeData daten = new RangeData();
 		daten.add(kopf);
-		RangeHelper.from(sheet, RangePosition.from(SPALTE_MANNSCHAFT, ERSTE_KOPFZEILE, SPALTE_SPIELER_NR, ERSTE_KOPFZEILE))
+		RangeHelper.from(sheet, RangePosition.from(SPALTE_MANNSCHAFT, ERSTE_KOPFZEILE, SPALTE_HINWEIS, ERSTE_KOPFZEILE))
 				.setDataInRange(daten);
-		RangeHelper.from(sheet, RangePosition.from(SPALTE_MANNSCHAFT, ERSTE_KOPFZEILE, SPALTE_SPIELER_NR, ZWEITE_KOPFZEILE))
+		RangeHelper.from(sheet, RangePosition.from(SPALTE_MANNSCHAFT, ERSTE_KOPFZEILE, SPALTE_HINWEIS, ZWEITE_KOPFZEILE))
 				.setRangeProperties(RangeProperties.from().setCharWeight(FontWeight.BOLD)
 						.setCellBackColor(new TrainingPropertiesSpalte(sheet).getMeldeListeHeaderFarbe())
 						.setBorder(BasePropertiesSpalte.HEADER_BORDER).centerJustify());
-		for (int spalte = SPALTE_MANNSCHAFT; spalte <= SPALTE_SPIELER_NR; spalte++) {
+		for (int spalte = SPALTE_MANNSCHAFT; spalte <= SPALTE_HINWEIS; spalte++) {
 			helper.mergeRange(blatt, RangePosition.from(spalte, ERSTE_KOPFZEILE, spalte, ZWEITE_KOPFZEILE));
 		}
 		PageStyleHelper.from(sheet, new PageStyleDef(SEITENVORLAGE)).initDefaultFooter().setHeaderCenter(titel)
@@ -137,16 +147,18 @@ final class TrainingTeilnehmerBlatt {
 		helper.setColumnWidth(blatt, SPALTE_NACHNAME, BREITE_NAME);
 		helper.setColumnWidth(blatt, SPALTE_ANWESEND, BREITE_KURZ);
 		helper.setColumnWidth(blatt, SPALTE_FORMATION, BREITE_KURZ);
+		helper.setColumnWidth(blatt, SPALTE_HINWEIS, BREITE_HINWEIS);
 		helper.setColumnVisible(blatt, SPALTE_SPIELER_NR, false);
 	}
 
 	/**
 	 * Ersetzt alle Datenzeilen, färbt sie abwechselnd und setzt Auswahlliste, Zellschutz und Formate neu. Doppelte
-	 * Namen (z.&nbsp;B. zwei Gäste gleichen Namens aus verschiedenen Vereinen) werden rot markiert.
+	 * Namen (z.&nbsp;B. zwei Gäste gleichen Namens aus verschiedenen Vereinen) und Formationen mit mehr als
+	 * {@value #MAX_SPIELER_JE_FORMATION} Anwesenden werden rot markiert; die Spalte „Hinweis“ nennt den Grund.
 	 */
 	static void schreibeDaten(ISheet sheet, List<TrainingTeilnehmerZeile> zeilen) throws GenerateException {
 		// clearRange löscht mit den harten Attributen auch Gültigkeitsprüfungen und bedingte Formate
-		RangeHelper.from(sheet, datenBereich(MAX_DATENZEILEN)).clearRange();
+		RangeHelper.from(sheet, zeilenBereich(MAX_DATENZEILEN)).clearRange();
 		if (zeilen.isEmpty()) {
 			return;
 		}
@@ -170,9 +182,16 @@ final class TrainingTeilnehmerBlatt {
 				zeile.newEmpty();
 			}
 		}
-		RangePosition bereich = datenBereich(zeilen.size());
-		RangeHelper.from(sheet, bereich).setDataInRange(daten)
-				.setRangeProperties(RangeProperties.from().setAllThinBorder());
+		RangeHelper.from(sheet, datenBereich(zeilen.size())).setDataInRange(daten);
+		int letzteZeile = ERSTE_DATENZEILE + zeilen.size() - 1;
+		sheet.getSheetHelper().setFormulaInCell(StringCellValue
+				.from(sheet.getXSpreadSheet(), Position.from(SPALTE_HINWEIS, ERSTE_DATENZEILE),
+						formationHinweisFormel(letzteZeile))
+				.setFillAutoDown(letzteZeile));
+		RangePosition bereich = zeilenBereich(zeilen.size());
+		RangeHelper.from(sheet, bereich).setRangeProperties(RangeProperties.from().setAllThinBorder());
+		RangeHelper.from(sheet, spalte(SPALTE_HINWEIS, zeilen.size())).setRangeProperties(
+				RangeProperties.from().setCharColor(ColorHelper.CHAR_COLOR_RED).setCharWeight(FontWeight.BOLD));
 		TrainingPropertiesSpalte konfiguration = new TrainingPropertiesSpalte(sheet);
 		SheetHelper.faerbeZeilenAbwechselnd(sheet, bereich, konfiguration.getMeldeListeHintergrundFarbeGerade(),
 				konfiguration.getMeldeListeHintergrundFarbeUnGerade());
@@ -200,14 +219,55 @@ final class TrainingTeilnehmerBlatt {
 		return nummer < 0 ? OptionalInt.empty() : OptionalInt.of(nummer);
 	}
 
+	/**
+	 * Bedingung (Calc-Formel, relativ zur ersten Datenzeile): Die Zeile ist anwesend, hat eine Formation, und in ihrer
+	 * Mannschaft haben mehr als {@value #MAX_SPIELER_JE_FORMATION} Anwesende dieselbe Formation. Wie die Auslosung
+	 * ohne Groß-/Kleinschreibung; alle Gäste zählen als eine Mannschaft.
+	 *
+	 * @param letzteDatenZeile 0-basierte letzte Datenzeile
+	 */
+	static String formationZuGrossBedingung(int letzteDatenZeile) {
+		return "AND(" + zelle(SPALTE_ANWESEND) + "<>\"\";" + zelle(SPALTE_FORMATION) + "<>\"\";"
+				+ anzahlGleicheFormation(letzteDatenZeile) + ">" + MAX_SPIELER_JE_FORMATION + ")";
+	}
+
+	/** Formel der Spalte „Hinweis“: der Grund in Worten, sonst leer. */
+	static String formationHinweisFormel(int letzteDatenZeile) {
+		String platzhalterNr = "\u0001";
+		String platzhalterAnzahl = "\u0002";
+		String text = I18n.get("training.hinweis.formation.zu.gross", platzhalterNr, platzhalterAnzahl,
+				MAX_SPIELER_JE_FORMATION).replace("\"", "\"\"");
+		String formelText = "\"" + text.replace(platzhalterNr, "\"&" + zelle(SPALTE_FORMATION) + "&\"")
+				.replace(platzhalterAnzahl, "\"&" + anzahlGleicheFormation(letzteDatenZeile) + "&\"") + "\"";
+		return "IF(" + formationZuGrossBedingung(letzteDatenZeile) + ";" + formelText + ";\"\")";
+	}
+
+	private static String anzahlGleicheFormation(int letzteDatenZeile) {
+		return "COUNTIFS(" + spaltenBereich(SPALTE_MANNSCHAFT, letzteDatenZeile) + ";" + zelle(SPALTE_MANNSCHAFT) + ";"
+				+ spaltenBereich(SPALTE_FORMATION, letzteDatenZeile) + ";" + zelle(SPALTE_FORMATION) + ";"
+				+ spaltenBereich(SPALTE_ANWESEND, letzteDatenZeile) + ";\"<>\")";
+	}
+
+	/** Spalte absolut, Zeile relativ zur ersten Datenzeile, z.&nbsp;B. {@code $E3}. */
+	private static String zelle(int spalte) {
+		return "$" + Position.from(spalte, 0).getSpalteString() + (ERSTE_DATENZEILE + 1);
+	}
+
+	/** Absoluter Bereich der Datenzeilen einer Spalte, z.&nbsp;B. {@code $E$3:$E$15}. */
+	private static String spaltenBereich(int spalte, int letzteDatenZeile) {
+		String buchstabe = "$" + Position.from(spalte, 0).getSpalteString();
+		return buchstabe + "$" + (ERSTE_DATENZEILE + 1) + ":" + buchstabe + "$" + (letzteDatenZeile + 1);
+	}
+
 	/** 1-basierte Zeile der {@code index}-ten Datenzeile, für Meldungen. */
 	static int zeileFuerMeldung(int index) {
 		return ERSTE_DATENZEILE + index + 1;
 	}
 
 	/**
-	 * Mannschaft, Vor- und Nachname und Spieler-Nr gesperrt (Rotmarkierung doppelter Namen wie in der Meldeliste), Anwesend als Auswahl „x“ und
-	 * Formation als Auswahl der Nummern editierbar – nur in den belegten Zeilen, darunter bleibt das Blatt leer und
+	 * Mannschaft, Vor- und Nachname, Spieler-Nr und Hinweis gesperrt (Rotmarkierung doppelter Namen wie in der
+	 * Meldeliste), Anwesend als Auswahl „x“ und Formation als Auswahl der Nummern editierbar und zentriert; eine
+	 * Formation mit zu vielen Anwesenden wird rot – nur in den belegten Zeilen, darunter bleibt das Blatt leer und
 	 * gesperrt. Muss nach jedem {@code clearRange} neu gesetzt werden.
 	 */
 	private static void formatiereSpalten(ISheet sheet, List<TrainingTeilnehmerZeile> zeilen)
@@ -219,7 +279,9 @@ final class TrainingTeilnehmerBlatt {
 			TrainingFormat.gesperrt(sheet, spalte(gesperrt, anzahlZeilen));
 		}
 		TrainingFormat.editierbarOhneFehlerregel(sheet, spalte(SPALTE_ANWESEND, anzahlZeilen));
-		TrainingFormat.editierbarOhneFehlerregel(sheet, spalte(SPALTE_FORMATION, anzahlZeilen));
+		TrainingFormat.editierbarMitFehlerregel(sheet, spalte(SPALTE_FORMATION, anzahlZeilen),
+				formationZuGrossBedingung(ERSTE_DATENZEILE + anzahlZeilen - 1));
+		TrainingFormat.gesperrt(sheet, spalte(SPALTE_HINWEIS, anzahlZeilen));
 		DatengueltigkeitHelper.setzeTextListe(sheet, spalte(SPALTE_ANWESEND, anzahlZeilen), List.of(ANWESEND_MARKE),
 				ANWESEND_MELDUNGEN);
 		DatengueltigkeitHelper.setzeZahlenListe(sheet, spalte(SPALTE_FORMATION, anzahlZeilen),
@@ -238,6 +300,12 @@ final class TrainingTeilnehmerBlatt {
 
 	private static RangePosition spalte(int spalte, int anzahlZeilen) {
 		return RangePosition.from(spalte, ERSTE_DATENZEILE, spalte, ERSTE_DATENZEILE + anzahlZeilen - 1);
+	}
+
+	/** Datenzeilen einschließlich der Spalte „Hinweis“. */
+	private static RangePosition zeilenBereich(int anzahlZeilen) {
+		return RangePosition.from(SPALTE_MANNSCHAFT, ERSTE_DATENZEILE, SPALTE_HINWEIS,
+				ERSTE_DATENZEILE + anzahlZeilen - 1);
 	}
 
 	private static RangePosition datenBereich(int anzahlZeilen) {

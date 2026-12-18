@@ -32,7 +32,11 @@ Datum) steht in der Kopfzeile der eigenen Seitenvorlage „PTM Training Teilnehm
 Spieler-Nr (ausgeblendet, `TrainingTeilnehmerZeile.spielerNr`, 0 = nicht aus der DB). Sortiert nach Mannschaft,
 Nachname, Vorname; Gäste („Gast“) am Ende. Doppelte Vor-/Nachnamen-Kombination rot (gleiche Regel wie die Meldeliste,
 `MeldeListeHelper.doppelteSpielerNamenFormel`), aber kein Abbruch – Identität ist die
-Spieler-Nr.
+Spieler-Nr. Spalte G „Hinweis“ (Formel, gesperrt) nennt den Grund einer roten Formation: haben in einer Mannschaft
+mehr als 3 Anwesende dieselbe Formation, wird die Formationszelle rot (`COUNTIFS` über Mannschaft, Formation,
+Anwesend; `TrainingTeilnehmerBlatt.formationZuGrossBedingung`) und G zeigt „Formation n: x Anwesende, höchstens 3“.
+Die Gültigkeitsprüfung kann das nicht verhindern (eine Regel je Zelle, belegt durch die Auswahlliste); das
+Auslosen bricht weiterhin ab.
 
 **Schutz:** Blatt ohne Passwort geschützt (`TrainingBlattschutz`), nur Anwesend (Auswahl „x“) und Formation
 (Auswahl 1 … Spieler der größten Mannschaft ÷ 2, mindestens 1; `TrainingTeilnehmerBlatt.formationsNummern`)

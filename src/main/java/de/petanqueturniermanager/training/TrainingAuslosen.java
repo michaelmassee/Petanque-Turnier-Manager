@@ -136,7 +136,7 @@ public class TrainingAuslosen extends AbstractTrainingSheetRunner {
 				case ZU_WENIGE_ANWESENDE -> I18n.get("training.fehler.zu.wenige", anwesende.size(),
 						TrainingsAuslosung.MINDEST_ANWESENDE);
 				case FORMATION_ZU_GROSS -> I18n.get("training.fehler.formation.zu.gross", e.mannschaft(),
-						e.formation());
+						e.formation(), SheetNamen.trainingTeilnehmer());
 			};
 			throw new GenerateException(meldung, true);
 		}

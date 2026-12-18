@@ -43,6 +43,7 @@ import de.petanqueturniermanager.comp.OfficeDocumentHelper;
 import de.petanqueturniermanager.exception.GenerateException;
 import de.petanqueturniermanager.helper.Lo;
 import de.petanqueturniermanager.helper.i18n.I18n;
+import de.petanqueturniermanager.helper.i18n.SheetNamen;
 import de.petanqueturniermanager.helper.position.Position;
 import de.petanqueturniermanager.helper.position.RangePosition;
 import de.petanqueturniermanager.helper.random.RandomSource;
@@ -142,6 +143,35 @@ public class TrainingUITest extends BaseCalcUITest {
 			assertThat(FehlerregelAuswertung.greift(blatt, spalte, doppelt)).as("Gast „Eins 1“ doppelt").isTrue();
 			assertThat(FehlerregelAuswertung.greift(blatt, spalte, erste + 1)).as("„Eins 2“ eindeutig").isFalse();
 		}
+	}
+
+	@Test
+	public void formationMitMehrAlsDreiAnwesendenRotMitHinweis() throws Exception {
+		// Mannschaft 1: alle 6 anwesend in Formation 1 → zu groß; Mannschaft 2: 3 anwesend in Formation 1 → gültig
+		List<TrainingTeilnehmerZeile> spieler = vereinsspieler();
+		List<TrainingTeilnehmerZeile> gemischt = new ArrayList<>();
+		for (int index = 0; index < spieler.size(); index++) {
+			boolean inFormation = spieler.get(index).gehoertZu(MANNSCHAFT_1) || index < 9;
+			gemischt.add(spieler.get(index).mitAnwesenheit(inFormation, inFormation ? "1" : ""));
+		}
+		vorbereiten(gemischt);
+
+		XSpreadsheet blatt = teilnehmerBlatt();
+		int ersteZeile = TrainingTeilnehmerBlatt.ERSTE_DATENZEILE;
+		int zweiteMannschaft = ersteZeile + 6;
+		assertThat(FehlerregelAuswertung.greift(blatt, TrainingTeilnehmerBlatt.SPALTE_FORMATION, ersteZeile))
+				.as("6 Anwesende in Formation 1").isTrue();
+		assertThat(FehlerregelAuswertung.greift(blatt, TrainingTeilnehmerBlatt.SPALTE_FORMATION, zweiteMannschaft))
+				.as("3 Anwesende in Formation 1").isFalse();
+		recalcAll();
+		assertThat(sheetHlp.getTextFromCell(blatt, Position.from(TrainingTeilnehmerBlatt.SPALTE_HINWEIS, ersteZeile)))
+				.isEqualTo(I18n.get("training.hinweis.formation.zu.gross", "1", 6,
+						TrainingTeilnehmerBlatt.MAX_SPIELER_JE_FORMATION));
+		assertThat(sheetHlp.getTextFromCell(blatt,
+				Position.from(TrainingTeilnehmerBlatt.SPALTE_HINWEIS, zweiteMannschaft))).isEmpty();
+		assertThatThrownBy(() -> new TrainingAuslosen(wkingSpreadsheet).doRun())
+				.isInstanceOf(GenerateException.class).hasMessageContaining(MANNSCHAFT_1)
+				.hasMessageContaining(SheetNamen.trainingTeilnehmer());
 	}
 
 	@Test
