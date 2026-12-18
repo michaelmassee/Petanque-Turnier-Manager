@@ -20,4 +20,18 @@ class TrainingTeilnehmerBlattTest {
 		assertThat(TrainingTeilnehmerBlatt.formationsNummern(0)).containsExactly(1);
 		assertThat(TrainingTeilnehmerBlatt.formationsNummern(1)).containsExactly(1);
 	}
+
+	@Test
+	void formationAusZiffernWirdZahl() {
+		assertThat(TrainingTeilnehmerBlatt.formationAlsZahl("1")).hasValue(1);
+		assertThat(TrainingTeilnehmerBlatt.formationAlsZahl("12")).hasValue(12);
+	}
+
+	@Test
+	void andereFormationBleibtText() {
+		assertThat(TrainingTeilnehmerBlatt.formationAlsZahl("")).isEmpty();
+		assertThat(TrainingTeilnehmerBlatt.formationAlsZahl("A")).isEmpty();
+		assertThat(TrainingTeilnehmerBlatt.formationAlsZahl("1.5")).isEmpty();
+		assertThat(TrainingTeilnehmerBlatt.formationAlsZahl("99999999999")).as("zu groß für int").isEmpty();
+	}
 }

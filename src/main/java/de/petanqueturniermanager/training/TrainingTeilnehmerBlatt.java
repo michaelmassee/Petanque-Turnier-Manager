@@ -7,8 +7,11 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
+import java.util.OptionalInt;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
+
+import org.apache.commons.lang3.math.NumberUtils;
 
 import com.sun.star.awt.FontWeight;
 import com.sun.star.sheet.XSpreadsheet;
@@ -155,7 +158,12 @@ final class TrainingTeilnehmerBlatt {
 			zeile.newString(teilnehmer.vorname());
 			zeile.newString(teilnehmer.nachname());
 			zeile.newString(teilnehmer.anwesend() ? ANWESEND_MARKE : "");
-			zeile.newString(teilnehmer.formation());
+			OptionalInt formationsNr = formationAlsZahl(teilnehmer.formation());
+			if (formationsNr.isPresent()) {
+				zeile.newInt(formationsNr.getAsInt());
+			} else {
+				zeile.newString(teilnehmer.formation());
+			}
 			if (teilnehmer.hatSpielerNr()) {
 				zeile.newInt(teilnehmer.spielerNr());
 			} else {
@@ -176,6 +184,20 @@ final class TrainingTeilnehmerBlatt {
 	 */
 	static List<Integer> formationsNummern(int spielerDerGroesstenMannschaft) {
 		return IntStream.rangeClosed(1, Math.max(1, spielerDerGroesstenMannschaft / 2)).boxed().toList();
+	}
+
+	/**
+	 * Eine Formation aus der Auswahlliste ist eine Zahl und wird als Zahl zurückgeschrieben, damit von Hand gewählte
+	 * und von PTM zurückgeschriebene Werte gleich sind (Sortieren, Filtern, ZÄHLENWENN). Anderes bleibt Text.
+	 *
+	 * @return die Nummer, wenn {@code formation} nur aus Ziffern besteht und in einen {@code int} passt
+	 */
+	static OptionalInt formationAlsZahl(String formation) {
+		if (!NumberUtils.isDigits(formation)) {
+			return OptionalInt.empty();
+		}
+		int nummer = NumberUtils.toInt(formation, -1);
+		return nummer < 0 ? OptionalInt.empty() : OptionalInt.of(nummer);
 	}
 
 	/** 1-basierte Zeile der {@code index}-ten Datenzeile, für Meldungen. */

@@ -27,7 +27,9 @@ import com.sun.star.sheet.XHeaderFooterContent;
 import com.sun.star.sheet.XSpreadsheet;
 import com.sun.star.sheet.XSpreadsheetDocument;
 import com.sun.star.style.XStyleFamiliesSupplier;
+import com.sun.star.table.CellContentType;
 import com.sun.star.table.CellHoriJustify;
+import com.sun.star.table.XCell;
 import com.sun.star.table.XCellRange;
 import com.sun.star.table.XColumnRowRange;
 import com.sun.star.util.CellProtection;
@@ -199,6 +201,9 @@ public class TrainingUITest extends BaseCalcUITest {
 		new TrainingSpielfuehrerDateienEinlesen(wkingSpreadsheet, List.of(datei1)).doRun();
 
 		List<TrainingTeilnehmerZeile> nachEinlesen = TrainingTeilnehmerBlatt.lese(teilnehmerBlatt(), doc);
+		int zeileEins1 = TrainingTeilnehmerBlatt.ERSTE_DATENZEILE;
+		assertThat(Lo.qi(XCell.class, teilnehmerBlatt().getCellByPosition(TrainingTeilnehmerBlatt.SPALTE_FORMATION,
+				zeileEins1)).getType()).as("Formation als Zahl zurückgeschrieben").isEqualTo(CellContentType.VALUE);
 		assertThat(nachEinlesen).as("unbekannter Name wird nicht übernommen").hasSize(12);
 		assertThat(nachEinlesen).filteredOn(t -> t.gehoertZu(MANNSCHAFT_1) && t.anwesend())
 				.extracting(TrainingTeilnehmerZeile::name)
