@@ -28,9 +28,10 @@ Mannschaften (gehören zu `ExportEntity.VEREINE`, ältere JSON ohne Sektion blei
 ## Blatt „Teilnehmer“ (`TrainingTeilnehmerBlatt`)
 
 Aufgebaut wie eine Meldeliste: Kopf je Spalte über Zeile 1–2 verbunden, Daten ab Zeile 3. Der Titel (Verein ·
-Datum) steht in der Kopfzeile der eigenen Seitenvorlage „PTM Training Teilnehmer“. Mannschaft | Name | Anwesend | Formation |
+Datum) steht in der Kopfzeile der eigenen Seitenvorlage „PTM Training Teilnehmer“. Mannschaft | Vorname | Nachname | Anwesend | Formation |
 Spieler-Nr (ausgeblendet, `TrainingTeilnehmerZeile.spielerNr`, 0 = nicht aus der DB). Sortiert nach Mannschaft,
-Nachname, Vorname; Gäste („Gast“) am Ende. Doppelte Namen rot (`COUNTIF`), aber kein Abbruch – Identität ist die
+Nachname, Vorname; Gäste („Gast“) am Ende. Doppelte Vor-/Nachnamen-Kombination rot (gleiche Regel wie die Meldeliste,
+`MeldeListeHelper.doppelteSpielerNamenFormel`), aber kein Abbruch – Identität ist die
 Spieler-Nr.
 
 **Schutz:** Blatt ohne Passwort geschützt (`TrainingBlattschutz`), nur Anwesend (Auswahl „x“) und Formation

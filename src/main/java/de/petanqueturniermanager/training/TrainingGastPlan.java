@@ -56,12 +56,12 @@ final class TrainingGastPlan {
 							.equals(TrainingTeilnehmerZeile.namensSchluessel(eintrag.dbMannschaft())))
 					.findFirst();
 			if (mannschaft.isPresent()) {
-				TrainingTeilnehmerZeile neuer = new TrainingTeilnehmerZeile(mannschaft.get(), eintrag.name(), true, "",
-						eintrag.spielerNr());
+				TrainingTeilnehmerZeile neuer = new TrainingTeilnehmerZeile(mannschaft.get(), eintrag.vorname(),
+						eintrag.nachname(), true, "", eintrag.spielerNr());
 				ergebnis.add(letzterIndexVon(ergebnis, mannschaft.get()) + 1, neuer);
 			} else {
-				ergebnis.add(new TrainingTeilnehmerZeile(TrainingTeilnehmerZeile.gastBezeichnung(), eintrag.name(),
-						true, "", eintrag.spielerNr()));
+				ergebnis.add(new TrainingTeilnehmerZeile(TrainingTeilnehmerZeile.gastBezeichnung(),
+						eintrag.vorname(), eintrag.nachname(), true, "", eintrag.spielerNr()));
 				davonGaeste++;
 			}
 			neu++;

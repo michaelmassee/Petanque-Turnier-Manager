@@ -35,18 +35,19 @@ import de.petanqueturniermanager.training.konfiguration.TrainingPropertiesSpalte
 
 /**
  * Lesen und Schreiben des Blatts „Teilnehmer“, aufgebaut wie eine Meldeliste: Kopf in Zeile 1–2, Daten ab Zeile 3;
- * der Titel (Verein, Datum der Vorbereitung) steht in der Kopfzeile der Seitenvorlage. Spalten Mannschaft | Name |
- * Anwesend | Formation | Spieler-Nr; die Spieler-Nr aus der Spieler-DB ist ausgeblendet. Nur Anwesend und Formation
+ * der Titel (Verein, Datum der Vorbereitung) steht in der Kopfzeile der Seitenvorlage. Spalten Mannschaft | Vorname |
+ * Nachname | Anwesend | Formation | Spieler-Nr; die Spieler-Nr aus der Spieler-DB ist ausgeblendet. Nur Anwesend und Formation
  * sind editierbar, das Blatt ist ohne Passwort geschützt ({@link TrainingBlattschutz}). Kopf und Zeilenfarben folgen
  * den Meldelisten-Farben der Konfiguration.
  */
 final class TrainingTeilnehmerBlatt {
 
 	static final int SPALTE_MANNSCHAFT = 0;
-	static final int SPALTE_NAME = 1;
-	static final int SPALTE_ANWESEND = 2;
-	static final int SPALTE_FORMATION = 3;
-	static final int SPALTE_SPIELER_NR = 4;
+	static final int SPALTE_VORNAME = 1;
+	static final int SPALTE_NACHNAME = 2;
+	static final int SPALTE_ANWESEND = 3;
+	static final int SPALTE_FORMATION = 4;
+	static final int SPALTE_SPIELER_NR = 5;
 	static final int ERSTE_KOPFZEILE = 0;
 	static final int ZWEITE_KOPFZEILE = ERSTE_KOPFZEILE + 1;
 	static final int ERSTE_DATENZEILE = ZWEITE_KOPFZEILE + 1;
@@ -70,7 +71,8 @@ final class TrainingTeilnehmerBlatt {
 
 	/** Spaltenbreiten in 1/100 mm. */
 	private static final int BREITE_MANNSCHAFT = 4500;
-	private static final int BREITE_NAME = 6000;
+	/** Wie die Namensspalten der Meldeliste. */
+	private static final int BREITE_NAME = 4000;
 	private static final int BREITE_KURZ = 2800;
 
 	private TrainingTeilnehmerBlatt() {
@@ -89,10 +91,11 @@ final class TrainingTeilnehmerBlatt {
 		RangeData daten = RangeHelper.from(blatt, dokument, datenBereich(MAX_DATENZEILEN)).getDataFromRange();
 		List<TrainingTeilnehmerZeile> zeilen = new ArrayList<>();
 		for (RowData zeile : daten) {
-			String name = text(zeile, SPALTE_NAME);
-			if (!name.isEmpty()) {
-				zeilen.add(new TrainingTeilnehmerZeile(text(zeile, SPALTE_MANNSCHAFT), name,
-						!text(zeile, SPALTE_ANWESEND).isEmpty(), text(zeile, SPALTE_FORMATION), spielerNr(zeile)));
+			TrainingTeilnehmerZeile teilnehmer = new TrainingTeilnehmerZeile(text(zeile, SPALTE_MANNSCHAFT),
+					text(zeile, SPALTE_VORNAME), text(zeile, SPALTE_NACHNAME), !text(zeile, SPALTE_ANWESEND).isEmpty(),
+					text(zeile, SPALTE_FORMATION), spielerNr(zeile));
+			if (!teilnehmer.name().isEmpty()) {
+				zeilen.add(teilnehmer);
 			}
 		}
 		return zeilen;
@@ -107,7 +110,8 @@ final class TrainingTeilnehmerBlatt {
 		XSpreadsheet blatt = sheet.getXSpreadSheet();
 		RowData kopf = new RowData();
 		kopf.newString(I18n.get("training.spalte.mannschaft"));
-		kopf.newString(I18n.get("training.spalte.name"));
+		kopf.newString(I18n.get("column.header.vorname"));
+		kopf.newString(I18n.get("column.header.nachname"));
 		kopf.newString(I18n.get("training.spalte.anwesend"));
 		kopf.newString(I18n.get("training.spalte.formation"));
 		kopf.newString(I18n.get("training.spalte.spieler.nr"));
@@ -126,7 +130,8 @@ final class TrainingTeilnehmerBlatt {
 				.create().applytoSheet(blatt);
 
 		helper.setColumnWidth(blatt, SPALTE_MANNSCHAFT, BREITE_MANNSCHAFT);
-		helper.setColumnWidth(blatt, SPALTE_NAME, BREITE_NAME);
+		helper.setColumnWidth(blatt, SPALTE_VORNAME, BREITE_NAME);
+		helper.setColumnWidth(blatt, SPALTE_NACHNAME, BREITE_NAME);
 		helper.setColumnWidth(blatt, SPALTE_ANWESEND, BREITE_KURZ);
 		helper.setColumnWidth(blatt, SPALTE_FORMATION, BREITE_KURZ);
 		helper.setColumnVisible(blatt, SPALTE_SPIELER_NR, false);
@@ -147,7 +152,8 @@ final class TrainingTeilnehmerBlatt {
 		for (TrainingTeilnehmerZeile teilnehmer : zeilen) {
 			RowData zeile = daten.addNewRow();
 			zeile.newString(teilnehmer.mannschaft());
-			zeile.newString(teilnehmer.name());
+			zeile.newString(teilnehmer.vorname());
+			zeile.newString(teilnehmer.nachname());
 			zeile.newString(teilnehmer.anwesend() ? ANWESEND_MARKE : "");
 			zeile.newString(teilnehmer.formation());
 			if (teilnehmer.hatSpielerNr()) {
@@ -178,15 +184,16 @@ final class TrainingTeilnehmerBlatt {
 	}
 
 	/**
-	 * Name, Mannschaft und Spieler-Nr gesperrt (Rotmarkierung doppelter Namen), Anwesend als Auswahl „x“ und
+	 * Mannschaft, Vor- und Nachname und Spieler-Nr gesperrt (Rotmarkierung doppelter Namen wie in der Meldeliste), Anwesend als Auswahl „x“ und
 	 * Formation als Auswahl der Nummern editierbar – nur in den belegten Zeilen, darunter bleibt das Blatt leer und
 	 * gesperrt. Muss nach jedem {@code clearRange} neu gesetzt werden.
 	 */
 	private static void formatiereSpalten(ISheet sheet, List<TrainingTeilnehmerZeile> zeilen)
 			throws GenerateException {
 		int anzahlZeilen = zeilen.size();
-		TrainingFormat.markiereDoppelteNamen(sheet, spalte(SPALTE_NAME, anzahlZeilen));
-		for (int gesperrt : new int[] { SPALTE_MANNSCHAFT, SPALTE_NAME, SPALTE_SPIELER_NR }) {
+		TrainingFormat.markiereDoppelteNamen(sheet, SPALTE_VORNAME, SPALTE_NACHNAME, ERSTE_DATENZEILE,
+				ERSTE_DATENZEILE + anzahlZeilen - 1);
+		for (int gesperrt : new int[] { SPALTE_MANNSCHAFT, SPALTE_VORNAME, SPALTE_NACHNAME, SPALTE_SPIELER_NR }) {
 			TrainingFormat.gesperrt(sheet, spalte(gesperrt, anzahlZeilen));
 		}
 		TrainingFormat.editierbarOhneFehlerregel(sheet, spalte(SPALTE_ANWESEND, anzahlZeilen));

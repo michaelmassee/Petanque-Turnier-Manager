@@ -166,6 +166,16 @@ public class MeldeListeHelper<MLD_LIST_TYPE, MLDTYPE> implements MeldeListeKonst
 		}
 	}
 
+	/**
+	 * Bedingung der Duplikat-Fehlerregel für ein einzelnes Vor-/Nachnamen-Spaltenpaar: wahr, wenn die Kombination
+	 * der Zeile im Bereich ab {@code ersteDatenZeile} mehrfach vorkommt. Für Blätter, deren Namensspalten nicht
+	 * editierbar sind und deshalb ohne Editierfarbe auskommen (Training).
+	 */
+	public static String doppelteSpielerNamenFormel(int vornameSpalte, int nachnameSpalte, int ersteDatenZeile) {
+		return doppelteSpielerNamenFormel(new int[] { vornameSpalte }, new int[] { nachnameSpalte }, vornameSpalte,
+				nachnameSpalte, ersteDatenZeile);
+	}
+
 	private static String doppelteSpielerNamenFormel(int[] vornameSpalten, int[] nachnameSpalten, int vornameSpalte,
 			int nachnameSpalte, int ersteDatenZeile) {
 		String vornameAktuell = absoluteSpalteRelativeZeile(vornameSpalte, ersteDatenZeile);

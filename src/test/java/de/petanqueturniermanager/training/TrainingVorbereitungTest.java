@@ -24,9 +24,9 @@ class TrainingVorbereitungTest {
 		var vorbereitung = TrainingVorbereitung.aus(5, "Boulefreunde Überherrn", List.of(11, 12), spieler);
 
 		assertThat(vorbereitung.zeilen()).containsExactly(
-				new TrainingTeilnehmerZeile("Überherrn 1", "Anna Arm", false, "", 3),
-				new TrainingTeilnehmerZeile("Überherrn 1", "Bert Bach", false, "", 1),
-				new TrainingTeilnehmerZeile("Überherrn 2", "Carl Cord", false, "", 2));
+				new TrainingTeilnehmerZeile("Überherrn 1", "Anna", "Arm", false, "", 3),
+				new TrainingTeilnehmerZeile("Überherrn 1", "Bert", "Bach", false, "", 1),
+				new TrainingTeilnehmerZeile("Überherrn 2", "Carl", "Cord", false, "", 2));
 		assertThat(vorbereitung.mannschaftNrs()).containsExactly(11, 12);
 	}
 

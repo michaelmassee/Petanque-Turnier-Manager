@@ -44,6 +44,7 @@ import de.petanqueturniermanager.helper.i18n.I18n;
 import de.petanqueturniermanager.helper.position.Position;
 import de.petanqueturniermanager.helper.position.RangePosition;
 import de.petanqueturniermanager.helper.random.RandomSource;
+import de.petanqueturniermanager.helper.sheet.FehlerregelAuswertung;
 import de.petanqueturniermanager.helper.sheet.RangeHelper;
 import de.petanqueturniermanager.helper.sheet.SheetMetadataHelper;
 import de.petanqueturniermanager.helper.sheet.rangedata.RangeData;
@@ -97,15 +98,19 @@ public class TrainingUITest extends BaseCalcUITest {
 		XSpreadsheet blatt = teilnehmerBlatt();
 		assertThat(TrainingTeilnehmerBlatt.lese(blatt, doc)).isEqualTo(zeilen);
 		assertThat(sheetHlp.getTextFromCell(blatt,
-				Position.from(TrainingTeilnehmerBlatt.SPALTE_NAME, TrainingTeilnehmerBlatt.ERSTE_KOPFZEILE)))
-				.isEqualTo(I18n.get("training.spalte.name"));
-		assertThat(Lo.qi(XMergeable.class, blatt.getCellRangeByPosition(TrainingTeilnehmerBlatt.SPALTE_NAME,
-				TrainingTeilnehmerBlatt.ERSTE_KOPFZEILE, TrainingTeilnehmerBlatt.SPALTE_NAME,
+				Position.from(TrainingTeilnehmerBlatt.SPALTE_VORNAME, TrainingTeilnehmerBlatt.ERSTE_KOPFZEILE)))
+				.isEqualTo(I18n.get("column.header.vorname"));
+		assertThat(sheetHlp.getTextFromCell(blatt,
+				Position.from(TrainingTeilnehmerBlatt.SPALTE_NACHNAME, TrainingTeilnehmerBlatt.ERSTE_KOPFZEILE)))
+				.isEqualTo(I18n.get("column.header.nachname"));
+		assertThat(Lo.qi(XMergeable.class, blatt.getCellRangeByPosition(TrainingTeilnehmerBlatt.SPALTE_VORNAME,
+				TrainingTeilnehmerBlatt.ERSTE_KOPFZEILE, TrainingTeilnehmerBlatt.SPALTE_VORNAME,
 				TrainingTeilnehmerBlatt.ZWEITE_KOPFZEILE)).getIsMerged()).as("Kopf über zwei Zeilen").isTrue();
 		assertThat(kopfzeileMitte(blatt)).as("Titel in der Kopfzeile der Seitenvorlage")
 				.contains("Boulefreunde Überherrn");
 		assertThat(Lo.qi(XProtectable.class, blatt).isProtected()).as("Blatt geschützt").isTrue();
-		assertThat(gesperrt(blatt, TrainingTeilnehmerBlatt.SPALTE_NAME)).isTrue();
+		assertThat(gesperrt(blatt, TrainingTeilnehmerBlatt.SPALTE_VORNAME)).isTrue();
+		assertThat(gesperrt(blatt, TrainingTeilnehmerBlatt.SPALTE_NACHNAME)).isTrue();
 		assertThat(gesperrt(blatt, TrainingTeilnehmerBlatt.SPALTE_ANWESEND)).isFalse();
 		assertThat(gesperrt(blatt, TrainingTeilnehmerBlatt.SPALTE_FORMATION)).isFalse();
 		assertThat(gueltigkeitsTyp(blatt, TrainingTeilnehmerBlatt.SPALTE_ANWESEND)).isEqualTo(ValidationType.LIST);
@@ -115,6 +120,22 @@ public class TrainingUITest extends BaseCalcUITest {
 				TrainingTeilnehmerBlatt.SPALTE_FORMATION }) {
 			assertThat(zelle(blatt, spalte, TrainingTeilnehmerBlatt.ERSTE_DATENZEILE).getPropertyValue("HoriJustify"))
 					.as("zentriert").isEqualTo(CellHoriJustify.CENTER);
+		}
+	}
+
+	@Test
+	public void doppelteVorUndNachnamenWieInDerMeldelisteRot() throws Exception {
+		List<TrainingTeilnehmerZeile> zeilen = new ArrayList<>(vereinsspieler());
+		zeilen.add(new TrainingTeilnehmerZeile(TrainingTeilnehmerZeile.gastBezeichnung(), "Eins", "1", true, "", 99));
+		vorbereiten(zeilen);
+
+		XSpreadsheet blatt = teilnehmerBlatt();
+		int erste = TrainingTeilnehmerBlatt.ERSTE_DATENZEILE;
+		int doppelt = erste + zeilen.size() - 1;
+		for (int spalte : new int[] { TrainingTeilnehmerBlatt.SPALTE_VORNAME, TrainingTeilnehmerBlatt.SPALTE_NACHNAME }) {
+			assertThat(FehlerregelAuswertung.greift(blatt, spalte, erste)).as("„Eins 1“ doppelt").isTrue();
+			assertThat(FehlerregelAuswertung.greift(blatt, spalte, doppelt)).as("Gast „Eins 1“ doppelt").isTrue();
+			assertThat(FehlerregelAuswertung.greift(blatt, spalte, erste + 1)).as("„Eins 2“ eindeutig").isFalse();
 		}
 	}
 
@@ -144,7 +165,7 @@ public class TrainingUITest extends BaseCalcUITest {
 	public void neuerTrainingstagLoeschtAnwesenheitGaesteUndAuslosung() throws Exception {
 		vorbereiten(vereinsspieler());
 		markiereMannschaftAnwesend(MANNSCHAFT_1);
-		new TrainingGaesteUebernehmen(wkingSpreadsheet, List.of(new TrainingDbEintrag(99, "Gerd Gast", ""))).doRun();
+		new TrainingGaesteUebernehmen(wkingSpreadsheet, List.of(new TrainingDbEintrag(99, "Gerd", "Gast", ""))).doRun();
 		new TrainingAuslosen(wkingSpreadsheet).doRun();
 		assertThat(auslosungsBlattVorhanden()).isTrue();
 
@@ -181,9 +202,10 @@ public class TrainingUITest extends BaseCalcUITest {
 				.containsExactlyInAnyOrder("Eins 1", "Eins 2", "Eins 3", "Eins 6");
 
 		markiereMannschaftAnwesend(MANNSCHAFT_2);
-		new TrainingGaesteUebernehmen(wkingSpreadsheet, List.of(new TrainingDbEintrag(99, "Gast A", ""))).doRun();
+		new TrainingGaesteUebernehmen(wkingSpreadsheet, List.of(new TrainingDbEintrag(99, "Gast", "A", ""))).doRun();
 		assertThat(TrainingTeilnehmerBlatt.lese(teilnehmerBlatt(), doc)).last()
-				.isEqualTo(new TrainingTeilnehmerZeile(TrainingTeilnehmerZeile.gastBezeichnung(), "Gast A", true, "", 99));
+				.isEqualTo(new TrainingTeilnehmerZeile(TrainingTeilnehmerZeile.gastBezeichnung(), "Gast", "A", true, "",
+						99));
 
 		new TrainingAuslosen(wkingSpreadsheet).doRun();
 
@@ -230,7 +252,8 @@ public class TrainingUITest extends BaseCalcUITest {
 	public void auslosenBrichtAbBeiAnwesendemSpielerOhneDbNr() throws Exception {
 		List<TrainingTeilnehmerZeile> zeilen = new ArrayList<>(vereinsspieler().stream()
 				.map(t -> t.mitAnwesenheit(true, "")).toList());
-		zeilen.add(new TrainingTeilnehmerZeile(TrainingTeilnehmerZeile.gastBezeichnung(), "Von Hand", true, "", TrainingTeilnehmerZeile.OHNE_SPIELER_NR));
+		zeilen.add(new TrainingTeilnehmerZeile(TrainingTeilnehmerZeile.gastBezeichnung(), "Von", "Hand", true, "",
+				TrainingTeilnehmerZeile.OHNE_SPIELER_NR));
 		vorbereiten(zeilen);
 
 		assertThatThrownBy(() -> new TrainingAuslosen(wkingSpreadsheet).doRun())
@@ -245,10 +268,10 @@ public class TrainingUITest extends BaseCalcUITest {
 	private static List<TrainingTeilnehmerZeile> vereinsspieler() {
 		List<TrainingTeilnehmerZeile> zeilen = new ArrayList<>();
 		for (int i = 1; i <= 6; i++) {
-			zeilen.add(new TrainingTeilnehmerZeile(MANNSCHAFT_1, "Eins " + i, false, "", i));
+			zeilen.add(new TrainingTeilnehmerZeile(MANNSCHAFT_1, "Eins", String.valueOf(i), false, "", i));
 		}
 		for (int i = 1; i <= 6; i++) {
-			zeilen.add(new TrainingTeilnehmerZeile(MANNSCHAFT_2, "Zwei " + i, false, "", 10 + i));
+			zeilen.add(new TrainingTeilnehmerZeile(MANNSCHAFT_2, "Zwei", String.valueOf(i), false, "", 10 + i));
 		}
 		return zeilen;
 	}

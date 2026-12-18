@@ -36,7 +36,7 @@ public record TrainingVorbereitung(int vereinNr, String vereinName, List<Integer
 			Map<String, List<SpielerMitVerein>> spielerJeMannschaft) {
 		List<TrainingTeilnehmerZeile> zeilen = new ArrayList<>();
 		spielerJeMannschaft.forEach((mannschaft, spieler) -> spieler.forEach(s -> zeilen
-				.add(new TrainingTeilnehmerZeile(mannschaft, s.spielernameVollstaendig(), false, "", s.nr()))));
+				.add(new TrainingTeilnehmerZeile(mannschaft, s.vorname(), s.nachname(), false, "", s.nr()))));
 		return new TrainingVorbereitung(vereinNr, vereinName, mannschaftNrs, zeilen);
 	}
 }

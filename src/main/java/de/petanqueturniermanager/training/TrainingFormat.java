@@ -7,10 +7,10 @@ import com.sun.star.sheet.ConditionOperator;
 import com.sun.star.util.CellProtection;
 
 import de.petanqueturniermanager.basesheet.konfiguration.BasePropertiesSpalte;
+import de.petanqueturniermanager.basesheet.meldeliste.MeldeListeHelper;
 import de.petanqueturniermanager.exception.GenerateException;
 import de.petanqueturniermanager.helper.ISheet;
 import de.petanqueturniermanager.helper.cellvalue.properties.RangeProperties;
-import de.petanqueturniermanager.helper.position.Position;
 import de.petanqueturniermanager.helper.position.RangePosition;
 import de.petanqueturniermanager.helper.sheet.ConditionalFormatHelper;
 import de.petanqueturniermanager.helper.sheet.EditierbaresZelleFormatHelper;
@@ -32,15 +32,15 @@ final class TrainingFormat {
 	}
 
 	/**
-	 * Markiert einen Namen rot, der in {@code bereich} (eine Spalte) mehrfach steht. Groß-/Kleinschreibung zählt
-	 * nicht. Ersetzt die bisherigen bedingten Formate des Bereichs, die Editierfarbe kommt danach.
+	 * Markiert Vor- und Nachname rot, wenn die Kombination mehrfach vorkommt – dieselbe Regel wie in der Meldeliste
+	 * ({@link MeldeListeHelper#doppelteSpielerNamenFormel(int, int, int)}). Die Spalten müssen nebeneinander liegen.
 	 */
-	static void markiereDoppelteNamen(ISheet sheet, RangePosition bereich) throws GenerateException {
-		String spalte = "$" + Position.from(bereich.getStartSpalte(), 0).getSpalteString();
-		String aktuell = spalte + (bereich.getStartZeile() + 1);
-		String alle = spalte + "$" + (bereich.getStartZeile() + 1) + ":" + spalte + "$" + (bereich.getEndeZeile() + 1);
-		ConditionalFormatHelper.from(sheet, bereich).clear()
-				.formula1("AND(" + aktuell + "<>\"\";COUNTIF(" + alle + ";" + aktuell + ")>1)")
+	static void markiereDoppelteNamen(ISheet sheet, int vornameSpalte, int nachnameSpalte, int ersteDatenZeile,
+			int letzteDatenZeile) throws GenerateException {
+		ConditionalFormatHelper
+				.from(sheet, RangePosition.from(vornameSpalte, ersteDatenZeile, nachnameSpalte, letzteDatenZeile))
+				.clear().formula1(MeldeListeHelper.doppelteSpielerNamenFormel(vornameSpalte, nachnameSpalte,
+						ersteDatenZeile))
 				.operator(ConditionOperator.FORMULA).styleIsFehler().applyAndDoReset();
 	}
 

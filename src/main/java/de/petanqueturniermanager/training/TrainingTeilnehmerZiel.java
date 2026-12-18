@@ -44,7 +44,7 @@ public final class TrainingTeilnehmerZiel implements SpielerUebernahmeZiel {
 	public List<MeldelisteSpielerDaten> leseAlleSpielerRoh() {
 		List<MeldelisteSpielerDaten> daten = new ArrayList<>(bestand.size());
 		for (int index = 0; index < bestand.size(); index++) {
-			daten.add(new MeldelisteSpielerDaten(bestand.get(index).name(), "", null,
+			daten.add(new MeldelisteSpielerDaten(bestand.get(index).vorname(), bestand.get(index).nachname(), null,
 					TrainingTeilnehmerBlatt.zeileFuerMeldung(index)));
 		}
 		return daten;
@@ -85,7 +85,7 @@ public final class TrainingTeilnehmerZiel implements SpielerUebernahmeZiel {
 
 	@Override
 	public int schreibeBlock(List<SpielerMitVerein> spieler) {
-		spieler.forEach(s -> vorgemerkt.add(new TrainingDbEintrag(s.nr(), s.spielernameVollstaendig(),
+		spieler.forEach(s -> vorgemerkt.add(new TrainingDbEintrag(s.nr(), s.vorname(), s.nachname(),
 				s.mannschaftName() == null ? "" : s.mannschaftName())));
 		return spieler.size();
 	}

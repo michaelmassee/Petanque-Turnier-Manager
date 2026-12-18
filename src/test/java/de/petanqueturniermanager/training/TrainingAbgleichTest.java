@@ -14,10 +14,10 @@ class TrainingAbgleichTest {
 	private static final String GAST = TrainingTeilnehmerZeile.gastBezeichnung();
 
 	private static final List<TrainingTeilnehmerZeile> BESTAND = List.of(
-			new TrainingTeilnehmerZeile("1. Mannschaft", "Hans Müller", false, "", 1),
-			new TrainingTeilnehmerZeile("1. Mannschaft", "Petra Klein", true, "2", 2),
-			new TrainingTeilnehmerZeile("2. Mannschaft", "Klaus Groß", true, "1", 3),
-			new TrainingTeilnehmerZeile(GAST, "Gerd Gast", true, "", 4));
+			new TrainingTeilnehmerZeile("1. Mannschaft", "Hans", "Müller", false, "", 1),
+			new TrainingTeilnehmerZeile("1. Mannschaft", "Petra", "Klein", true, "2", 2),
+			new TrainingTeilnehmerZeile("2. Mannschaft", "Klaus", "Groß", true, "1", 3),
+			new TrainingTeilnehmerZeile(GAST, "Gerd", "Gast", true, "", 4));
 
 	@Test
 	void dateiBestimmtAnwesenheitUndFormationIhrerMannschaft() {
@@ -25,10 +25,10 @@ class TrainingAbgleichTest {
 				List.of(new TrainingDateiZeile(" hans müller ", true, "1")));
 
 		assertThat(ergebnis.teilnehmer()).containsExactly(
-				new TrainingTeilnehmerZeile("1. Mannschaft", "Hans Müller", true, "1", 1),
-				new TrainingTeilnehmerZeile("1. Mannschaft", "Petra Klein", false, "", 2),
-				new TrainingTeilnehmerZeile("2. Mannschaft", "Klaus Groß", true, "1", 3),
-				new TrainingTeilnehmerZeile(GAST, "Gerd Gast", true, "", 4));
+				new TrainingTeilnehmerZeile("1. Mannschaft", "Hans", "Müller", true, "1", 1),
+				new TrainingTeilnehmerZeile("1. Mannschaft", "Petra", "Klein", false, "", 2),
+				new TrainingTeilnehmerZeile("2. Mannschaft", "Klaus", "Groß", true, "1", 3),
+				new TrainingTeilnehmerZeile(GAST, "Gerd", "Gast", true, "", 4));
 		assertThat(ergebnis.unbekannte()).isEmpty();
 	}
 

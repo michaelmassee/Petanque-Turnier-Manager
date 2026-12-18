@@ -14,22 +14,29 @@ import de.petanqueturniermanager.helper.i18n.I18n;
  * Eine Zeile des Blatts „Teilnehmer“.
  *
  * @param mannschaft Vereinsmannschaft aus der Spieler-DB; „Gast“ kennzeichnet einen Gastbouler
- * @param name       „Vorname Nachname“ aus der Spieler-DB
+ * @param vorname    Vorname aus der Spieler-DB
+ * @param nachname   Nachname aus der Spieler-DB
  * @param anwesend   am Trainingstag anwesend
  * @param formation  Eintrag der Spalte „Formation“, leer für automatische Einteilung
  * @param spielerNr  Nr des Spielers in der Spieler-DB; {@link #OHNE_SPIELER_NR}, wenn die Zeile nicht aus der DB
  *                   stammt (von Hand eingetragen)
  */
-public record TrainingTeilnehmerZeile(String mannschaft, String name, boolean anwesend, String formation,
-		int spielerNr) {
+public record TrainingTeilnehmerZeile(String mannschaft, String vorname, String nachname, boolean anwesend,
+		String formation, int spielerNr) {
 
 	/** Kennzeichnet eine Zeile ohne Spieler aus der DB; die DB vergibt Nummern ab 1. */
 	public static final int OHNE_SPIELER_NR = 0;
 
 	public TrainingTeilnehmerZeile {
 		mannschaft = requireNonNull(mannschaft).strip();
-		name = requireNonNull(name).strip();
+		vorname = requireNonNull(vorname).strip();
+		nachname = requireNonNull(nachname).strip();
 		formation = requireNonNull(formation).strip();
+	}
+
+	/** „Vorname Nachname“, wie in Auslosung, Spielführer-Datei und Meldungen. */
+	public String name() {
+		return (vorname + " " + nachname).strip();
 	}
 
 	/** Bezeichnung der Gastbouler in der Spalte „Mannschaft“. */
@@ -51,7 +58,7 @@ public record TrainingTeilnehmerZeile(String mannschaft, String name, boolean an
 	}
 
 	public String namensSchluessel() {
-		return namensSchluessel(name);
+		return namensSchluessel(name());
 	}
 
 	public boolean gehoertZu(String andereMannschaft) {
@@ -59,11 +66,11 @@ public record TrainingTeilnehmerZeile(String mannschaft, String name, boolean an
 	}
 
 	public TrainingTeilnehmerZeile mitAnwesenheit(boolean neuAnwesend, String neueFormation) {
-		return new TrainingTeilnehmerZeile(mannschaft, name, neuAnwesend, neueFormation, spielerNr);
+		return new TrainingTeilnehmerZeile(mannschaft, vorname, nachname, neuAnwesend, neueFormation, spielerNr);
 	}
 
 	TrainingTeilnehmer alsTeilnehmer() {
-		return istGast() ? TrainingTeilnehmer.gast(name, gastBezeichnung(), formation)
-				: TrainingTeilnehmer.stammspieler(name, mannschaft, formation);
+		return istGast() ? TrainingTeilnehmer.gast(name(), gastBezeichnung(), formation)
+				: TrainingTeilnehmer.stammspieler(name(), mannschaft, formation);
 	}
 }
