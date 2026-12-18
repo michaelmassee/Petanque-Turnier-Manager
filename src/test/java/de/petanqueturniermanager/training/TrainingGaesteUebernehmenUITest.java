@@ -33,6 +33,7 @@ public class TrainingGaesteUebernehmenUITest extends BaseCalcUITest {
 
 	private static final String MANNSCHAFT_1 = "1. Mannschaft";
 	private static final String MANNSCHAFT_2 = "2. Mannschaft";
+	private static final List<String> VEREINSMANNSCHAFTEN = List.of(MANNSCHAFT_1, MANNSCHAFT_2);
 
 	@BeforeEach
 	@Override
@@ -145,7 +146,7 @@ public class TrainingGaesteUebernehmenUITest extends BaseCalcUITest {
 			zeilen.add(new TrainingTeilnehmerZeile(MANNSCHAFT_2, "Zwei", String.valueOf(i), false, "", 10 + i));
 		}
 		new TrainingTagVorbereiten(wkingSpreadsheet,
-				new TrainingVorbereitung(5, "Boulefreunde Überherrn", List.of(11, 12), zeilen)).doRun();
+				new TrainingVorbereitung(5, "Boulefreunde Überherrn", List.of(11, 12), VEREINSMANNSCHAFTEN, zeilen)).doRun();
 	}
 
 	private TrainingGastPlan.Ergebnis uebernehme(TrainingDbEintrag... eintraege) throws GenerateException {
@@ -162,7 +163,7 @@ public class TrainingGaesteUebernehmenUITest extends BaseCalcUITest {
 				.toList();
 		XSpreadsheet blatt = teilnehmerBlatt();
 		TrainingBlattschutz.entsperre(blatt);
-		TrainingTeilnehmerBlatt.schreibeDaten(new TrainingAuslosen(wkingSpreadsheet).blatt(blatt), mitFormation);
+		TrainingTeilnehmerBlatt.schreibeDaten(new TrainingAuslosen(wkingSpreadsheet).blatt(blatt), mitFormation, VEREINSMANNSCHAFTEN);
 		TrainingBlattschutz.schuetze(blatt);
 	}
 

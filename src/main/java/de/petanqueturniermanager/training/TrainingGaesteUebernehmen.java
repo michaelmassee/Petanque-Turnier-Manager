@@ -37,8 +37,10 @@ public class TrainingGaesteUebernehmen extends AbstractTrainingSheetRunner {
 	@Override
 	protected void fuehreAus() throws GenerateException {
 		processBoxinfo("training.processbox.spielerdb", eintraege.size());
-		ergebnis = TrainingGastPlan.berechne(TrainingTeilnehmerBlatt.lese(teilnehmerBlatt(), dokument()), eintraege);
-		TrainingTeilnehmerBlatt.schreibeDaten(this, ergebnis.teilnehmer());
+		List<String> vereinsmannschaften = vereinsmannschaften();
+		ergebnis = TrainingGastPlan.berechne(TrainingTeilnehmerBlatt.lese(teilnehmerBlatt(), dokument()), eintraege,
+				vereinsmannschaften);
+		TrainingTeilnehmerBlatt.schreibeDaten(this, ergebnis.teilnehmer(), vereinsmannschaften);
 		MessageBox.from(getxContext(), MessageBoxTypeEnum.INFO_OK).caption(I18n.get("training.spielerdb.titel"))
 				.message(I18n.get("training.spielerdb.bilanz", ergebnis.neu(), ergebnis.davonGaeste(),
 						ergebnis.jetztAnwesend()))

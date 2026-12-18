@@ -12,8 +12,9 @@ import java.util.Optional;
  * anwesend:
  * <ul>
  * <li>Steht der Spieler schon im Blatt (gleiche Spieler-Nr), wird er nur auf anwesend gesetzt.</li>
- * <li>Steht seine DB-Mannschaft im Blatt, kommt er ans Ende dieser Mannschaft, sonst als Gast ans Ende des
- * Blatts.</li>
+ * <li>Steht seine DB-Mannschaft im Blatt, kommt er ans Ende dieser Mannschaft. Gehört sie zum Verein, steht aber
+ * (noch) nicht im Blatt, kommt er mit ihr ans Ende; beim Schreiben ordnet {@link TrainingMannschaften#sortiere} die
+ * Mannschaft ein. Sonst wird er Gast am Ende des Blatts.</li>
  * </ul>
  * Erneutes Übernehmen ändert nichts.
  */
@@ -35,8 +36,12 @@ final class TrainingGastPlan {
 	private TrainingGastPlan() {
 	}
 
-	static Ergebnis berechne(List<TrainingTeilnehmerZeile> bestand, List<TrainingDbEintrag> eintraege) {
-		List<String> mannschaften = TrainingAbgleich.mannschaften(bestand);
+	/**
+	 * @param vereinsmannschaften die beim Start gemerkten Mannschaften des Vereins
+	 */
+	static Ergebnis berechne(List<TrainingTeilnehmerZeile> bestand, List<TrainingDbEintrag> eintraege,
+			List<String> vereinsmannschaften) {
+		List<String> mannschaften = TrainingMannschaften.alle(vereinsmannschaften, bestand);
 		List<TrainingTeilnehmerZeile> ergebnis = new ArrayList<>(bestand);
 		int neu = 0;
 		int davonGaeste = 0;
@@ -51,14 +56,16 @@ final class TrainingGastPlan {
 				}
 				continue;
 			}
-			Optional<String> mannschaft = mannschaften.stream()
-					.filter(m -> TrainingTeilnehmerZeile.namensSchluessel(m)
-							.equals(TrainingTeilnehmerZeile.namensSchluessel(eintrag.dbMannschaft())))
-					.findFirst();
+			Optional<String> mannschaft = TrainingMannschaften.finde(mannschaften, eintrag.dbMannschaft());
 			if (mannschaft.isPresent()) {
 				TrainingTeilnehmerZeile neuer = new TrainingTeilnehmerZeile(mannschaft.get(), eintrag.vorname(),
 						eintrag.nachname(), true, "", eintrag.spielerNr());
-				ergebnis.add(letzterIndexVon(ergebnis, mannschaft.get()) + 1, neuer);
+				int letzter = letzterIndexVon(ergebnis, mannschaft.get());
+				if (letzter < 0) {
+					ergebnis.add(neuer);
+				} else {
+					ergebnis.add(letzter + 1, neuer);
+				}
 			} else {
 				ergebnis.add(new TrainingTeilnehmerZeile(TrainingTeilnehmerZeile.gastBezeichnung(),
 						eintrag.vorname(), eintrag.nachname(), true, "", eintrag.spielerNr()));

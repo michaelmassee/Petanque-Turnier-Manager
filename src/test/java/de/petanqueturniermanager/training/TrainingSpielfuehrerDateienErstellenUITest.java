@@ -45,6 +45,7 @@ public class TrainingSpielfuehrerDateienErstellenUITest extends BaseCalcUITest {
 	/** Enthält Zeichen, die in Dateinamen nicht erlaubt sind. */
 	private static final String KLEINE_MANNSCHAFT = "Damen 1/2: Mix?";
 	private static final String UEBERSCHRIEBEN_MARKE = "alte Datei";
+	private static final List<String> VEREINSMANNSCHAFTEN = List.of(GROSSE_MANNSCHAFT, KLEINE_MANNSCHAFT);
 
 	private Path ordner;
 
@@ -188,7 +189,7 @@ public class TrainingSpielfuehrerDateienErstellenUITest extends BaseCalcUITest {
 
 	private void vorbereiten(List<TrainingTeilnehmerZeile> zeilen) throws GenerateException {
 		new TrainingTagVorbereiten(wkingSpreadsheet,
-				new TrainingVorbereitung(5, "Boulefreunde Überherrn", List.of(11, 12), zeilen)).doRun();
+				new TrainingVorbereitung(5, "Boulefreunde Überherrn", List.of(11, 12), VEREINSMANNSCHAFTEN, zeilen)).doRun();
 	}
 
 	private Path datei(String mannschaft) {

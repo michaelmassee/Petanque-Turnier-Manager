@@ -62,6 +62,7 @@ public class TrainingUITest extends BaseCalcUITest {
 
 	private static final String MANNSCHAFT_1 = "1. Mannschaft";
 	private static final String MANNSCHAFT_2 = "2. Mannschaft";
+	private static final List<String> VEREINSMANNSCHAFTEN = List.of(MANNSCHAFT_1, MANNSCHAFT_2);
 	/** Zeile der ersten Spielerzeile in der Spielführer-Datei (0-basiert). */
 	private static final int DATEI_ERSTE_DATENZEILE = 4;
 	/** Zeile des Bedienhinweises in der Spielführer-Datei (0-basiert). */
@@ -320,7 +321,7 @@ public class TrainingUITest extends BaseCalcUITest {
 
 	private void vorbereiten(List<TrainingTeilnehmerZeile> zeilen) throws GenerateException {
 		new TrainingTagVorbereiten(wkingSpreadsheet,
-				new TrainingVorbereitung(5, "Boulefreunde Überherrn", List.of(11, 12), zeilen)).doRun();
+				new TrainingVorbereitung(5, "Boulefreunde Überherrn", List.of(11, 12), VEREINSMANNSCHAFTEN, zeilen)).doRun();
 	}
 
 	private void markiereMannschaftAnwesend(String mannschaft) throws GenerateException {
@@ -328,7 +329,7 @@ public class TrainingUITest extends BaseCalcUITest {
 				.map(t -> t.gehoertZu(mannschaft) ? t.mitAnwesenheit(true, "") : t).toList();
 		XSpreadsheet blatt = teilnehmerBlatt();
 		TrainingBlattschutz.entsperre(blatt);
-		TrainingTeilnehmerBlatt.schreibeDaten(new TrainingAuslosen(wkingSpreadsheet).blatt(blatt), zeilen);
+		TrainingTeilnehmerBlatt.schreibeDaten(new TrainingAuslosen(wkingSpreadsheet).blatt(blatt), zeilen, VEREINSMANNSCHAFTEN);
 		TrainingBlattschutz.schuetze(blatt);
 	}
 

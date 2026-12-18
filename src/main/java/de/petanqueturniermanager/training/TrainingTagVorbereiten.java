@@ -24,7 +24,8 @@ import de.petanqueturniermanager.helper.sheet.NewSheet;
 import de.petanqueturniermanager.helper.sheet.SheetMetadataHelper;
 
 /**
- * Menü „Start (neuer Trainingstag)“: markiert das Dokument als Training, merkt sich Verein und Mannschaften und baut
+ * Menü „Start (neuer Trainingstag)“: markiert das Dokument als Training, merkt sich Verein, gewählte Mannschaften
+ * und die Namen aller Vereinsmannschaften (Auswahl der Spalte „Mannschaft“) und baut
  * das Blatt „Teilnehmer“ aus der Spieler-DB neu auf – Anwesend und Formation leer, ohne Gäste. Eine vorhandene
  * Auslosung wird gelöscht.
  */
@@ -34,6 +35,8 @@ public class TrainingTagVorbereiten extends AbstractTrainingSheetRunner {
 	public static final String PROPERTY_VEREIN = "PTM Training Verein";
 	/** Dokument-Property: Nummern der gewählten Vereinsmannschaften, durch Komma getrennt. */
 	public static final String PROPERTY_MANNSCHAFTEN = "PTM Training Mannschaften";
+	/** Dokument-Property: Namen aller Mannschaften des Vereins, Auswahl der Spalte „Mannschaft“. */
+	public static final String PROPERTY_VEREINSMANNSCHAFTEN = "PTM Training Vereinsmannschaften";
 
 	private final TrainingVorbereitung vorbereitung;
 
@@ -58,7 +61,8 @@ public class TrainingTagVorbereiten extends AbstractTrainingSheetRunner {
 		String datum = LocalDate.now().format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM));
 		TrainingTeilnehmerBlatt.schreibeKopf(blatt(teilnehmer.getSheet()),
 				I18n.get("training.teilnehmer.titel", vorbereitung.vereinName(), datum));
-		TrainingTeilnehmerBlatt.schreibeDaten(blatt(teilnehmer.getSheet()), vorbereitung.zeilen());
+		TrainingTeilnehmerBlatt.schreibeDaten(blatt(teilnehmer.getSheet()), vorbereitung.zeilen(),
+				vorbereitung.vereinsmannschaften());
 	}
 
 	private void loescheAuslosung() throws GenerateException {
@@ -75,5 +79,7 @@ public class TrainingTagVorbereiten extends AbstractTrainingSheetRunner {
 		eigenschaften.setIntProperty(PROPERTY_VEREIN, vorbereitung.vereinNr());
 		eigenschaften.setStringProperty(PROPERTY_MANNSCHAFTEN,
 				vorbereitung.mannschaftNrs().stream().map(String::valueOf).collect(Collectors.joining(",")));
+		eigenschaften.setStringProperty(PROPERTY_VEREINSMANNSCHAFTEN,
+				TrainingMannschaften.alsProperty(vorbereitung.vereinsmannschaften()));
 	}
 }

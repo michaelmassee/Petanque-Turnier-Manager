@@ -21,8 +21,8 @@ import de.petanqueturniermanager.helper.msgbox.MessageBoxTypeEnum;
 /**
  * Menü „Spielführer-Dateien einlesen“: übernimmt Anwesenheit und Formation aus den gewählten Dateien in das Blatt
  * „Teilnehmer“ (siehe {@link TrainingAbgleich}). Die Mannschaft wird über ihren Namen erkannt. Dateien ohne
- * erkennbare oder mit unbekannter Mannschaft und Dateien mit doppelten Namen werden übersprungen; Namen, die nicht
- * in der Mannschaft stehen, werden nicht übernommen. Beides nennt die Bilanz.
+ * erkennbare oder mit unbekannter Mannschaft und Dateien mit doppelten Namen werden übersprungen; umgesetzte Spieler
+ * und Namen, die es im Blatt nicht gibt, werden nicht übernommen. Alles nennt die Bilanz.
  */
 public class TrainingSpielfuehrerDateienEinlesen extends AbstractTrainingSheetRunner {
 
@@ -43,7 +43,7 @@ public class TrainingSpielfuehrerDateienEinlesen extends AbstractTrainingSheetRu
 	@Override
 	protected void fuehreAus() throws GenerateException {
 		List<TrainingTeilnehmerZeile> teilnehmer = TrainingTeilnehmerBlatt.lese(teilnehmerBlatt(), dokument());
-		List<String> mannschaften = TrainingAbgleich.mannschaften(teilnehmer);
+		List<String> mannschaften = TrainingMannschaften.imBlatt(teilnehmer);
 
 		hinweise.clear();
 		int eingelesen = 0;
@@ -54,7 +54,7 @@ public class TrainingSpielfuehrerDateienEinlesen extends AbstractTrainingSheetRu
 				hinweise.add(I18n.get("training.einlesen.uebersprungen.fehler", datei.getFileName()));
 				continue;
 			}
-			Optional<String> mannschaft = finde(mannschaften, inhalt.get().mannschaft());
+			Optional<String> mannschaft = TrainingMannschaften.finde(mannschaften, inhalt.get().mannschaft());
 			Optional<String> grund = pruefe(datei, inhalt.get(), mannschaft);
 			if (grund.isPresent()) {
 				hinweise.add(grund.get());
@@ -63,6 +63,10 @@ public class TrainingSpielfuehrerDateienEinlesen extends AbstractTrainingSheetRu
 			TrainingAbgleich.Ergebnis ergebnis = TrainingAbgleich.uebernehme(teilnehmer, mannschaft.orElseThrow(),
 					inhalt.get().zeilen());
 			teilnehmer = ergebnis.teilnehmer();
+			if (!ergebnis.umgesetzte().isEmpty()) {
+				hinweise.add(I18n.get("training.einlesen.umgesetzte.namen", datei.getFileName(),
+						String.join(", ", ergebnis.umgesetzte())));
+			}
 			if (!ergebnis.unbekannte().isEmpty()) {
 				hinweise.add(I18n.get("training.einlesen.unbekannte.namen", datei.getFileName(),
 						String.join(", ", ergebnis.unbekannte())));
@@ -70,7 +74,7 @@ public class TrainingSpielfuehrerDateienEinlesen extends AbstractTrainingSheetRu
 			eingelesen++;
 		}
 		if (eingelesen > 0) {
-			TrainingTeilnehmerBlatt.schreibeDaten(this, teilnehmer);
+			TrainingTeilnehmerBlatt.schreibeDaten(this, teilnehmer, vereinsmannschaften());
 		}
 		zeigeBilanz(eingelesen, teilnehmer.stream().filter(TrainingTeilnehmerZeile::anwesend).count());
 	}
@@ -78,12 +82,6 @@ public class TrainingSpielfuehrerDateienEinlesen extends AbstractTrainingSheetRu
 	/** Hinweise des letzten Laufs, wie sie die Bilanz zeigt. */
 	List<String> hinweise() {
 		return List.copyOf(hinweise);
-	}
-
-	private static Optional<String> finde(List<String> mannschaften, String gesucht) {
-		String schluessel = TrainingTeilnehmerZeile.namensSchluessel(gesucht);
-		return mannschaften.stream().filter(m -> TrainingTeilnehmerZeile.namensSchluessel(m).equals(schluessel))
-				.findFirst();
 	}
 
 	private static Optional<String> pruefe(Path datei, TrainingSpielfuehrerDatei.Inhalt inhalt,

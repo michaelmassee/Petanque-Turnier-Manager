@@ -189,7 +189,10 @@ public final class TrainingBefehle {
 			VereinsmannschaftAuswahlDialog.Auswahl auswahl) throws GenerateException {
 		SpielerRepository spielerRepo = new SpielerRepository(conn);
 		Map<String, List<SpielerMitVerein>> spielerJeMannschaft = new LinkedHashMap<>();
+		List<String> vereinsmannschaften;
 		try {
+			vereinsmannschaften = new VereinsmannschaftRepository(conn).findByVerein(auswahl.verein().nr()).stream()
+					.map(VereinsmannschaftDatensatz::name).toList();
 			for (VereinsmannschaftDatensatz mannschaft : auswahl.mannschaften()) {
 				spielerJeMannschaft.put(mannschaft.name(), spielerRepo.findByMannschaft(mannschaft.nr()));
 			}
@@ -198,7 +201,8 @@ public final class TrainingBefehle {
 			throw new GenerateException(I18n.get("spielerdb.fehler.dbinit", e.getMessage()));
 		}
 		return TrainingVorbereitung.aus(auswahl.verein().nr(), auswahl.verein().name(),
-				auswahl.mannschaften().stream().map(VereinsmannschaftDatensatz::nr).toList(), spielerJeMannschaft);
+				auswahl.mannschaften().stream().map(VereinsmannschaftDatensatz::nr).toList(), vereinsmannschaften,
+				spielerJeMannschaft);
 	}
 
 	/** Liest eine durch Komma getrennte Nummernliste; Unlesbares wird übergangen. */

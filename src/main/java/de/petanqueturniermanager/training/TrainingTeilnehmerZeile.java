@@ -48,6 +48,11 @@ public record TrainingTeilnehmerZeile(String mannschaft, String vorname, String 
 		return mannschaft.isEmpty() || mannschaft.equalsIgnoreCase(gastBezeichnung());
 	}
 
+	/** Die Mannschaft, für Gäste die Bezeichnung „Gast“ – auch wenn die Zelle leer ist. */
+	public String mannschaftOderGast() {
+		return istGast() ? gastBezeichnung() : mannschaft;
+	}
+
 	public boolean hatSpielerNr() {
 		return spielerNr != OHNE_SPIELER_NR;
 	}

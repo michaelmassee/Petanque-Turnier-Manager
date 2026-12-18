@@ -22,7 +22,8 @@ class TrainingAbgleichTest {
 	@Test
 	void dateiBestimmtAnwesenheitUndFormationIhrerMannschaft() {
 		var ergebnis = TrainingAbgleich.uebernehme(BESTAND, "1. Mannschaft",
-				List.of(new TrainingDateiZeile("", "hans müller ", true, "1")));
+				List.of(new TrainingDateiZeile("", "hans müller ", true, "1"),
+						new TrainingDateiZeile("Petra", "Klein", false, "")));
 
 		assertThat(ergebnis.teilnehmer()).containsExactly(
 				new TrainingTeilnehmerZeile("1. Mannschaft", "Hans", "Müller", true, "1", 1),
@@ -33,13 +34,32 @@ class TrainingAbgleichTest {
 	}
 
 	@Test
+	void spielerDerMannschaftOhneZeileInDerDatei_bleibtUnveraendert() {
+		var ergebnis = TrainingAbgleich.uebernehme(BESTAND, "1. Mannschaft",
+				List.of(new TrainingDateiZeile("Hans", "Müller", true, "1")));
+
+		assertThat(ergebnis.teilnehmer().get(1)).as("nach dem Erstellen der Datei dazugekommen")
+				.isEqualTo(BESTAND.get(1));
+	}
+
+	@Test
+	void umgesetzterSpieler_wirdNichtUebernommenSondernMitNeuerMannschaftGemeldet() {
+		var ergebnis = TrainingAbgleich.uebernehme(BESTAND, "1. Mannschaft",
+				List.of(new TrainingDateiZeile("Klaus", "Groß", false, "3"), new TrainingDateiZeile("Gerd", "Gast", false, "")));
+
+		assertThat(ergebnis.teilnehmer()).isEqualTo(BESTAND);
+		assertThat(ergebnis.umgesetzte()).containsExactly("Klaus Groß (2. Mannschaft)", "Gerd Gast (" + GAST + ")");
+		assertThat(ergebnis.unbekannte()).isEmpty();
+	}
+
+	@Test
 	void unbekannteNamenWerdenNichtUebernommenSondernGemeldet() {
 		var ergebnis = TrainingAbgleich.uebernehme(BESTAND, "1. Mannschaft",
-				List.of(new TrainingDateiZeile("Neu", "Ling", true, ""), new TrainingDateiZeile("Klaus", "Groß", true, "")));
+				List.of(new TrainingDateiZeile("Neu", "Ling", true, "")));
 
-		assertThat(ergebnis.teilnehmer()).hasSize(BESTAND.size());
-		assertThat(ergebnis.unbekannte()).as("auch ein Spieler einer anderen Mannschaft ist hier unbekannt")
-				.containsExactly("Neu Ling", "Klaus Groß");
+		assertThat(ergebnis.teilnehmer()).isEqualTo(BESTAND);
+		assertThat(ergebnis.unbekannte()).containsExactly("Neu Ling");
+		assertThat(ergebnis.umgesetzte()).isEmpty();
 	}
 
 	@Test
@@ -50,10 +70,5 @@ class TrainingAbgleichTest {
 		var zweites = TrainingAbgleich.uebernehme(erstes.teilnehmer(), "1. Mannschaft", zeilen);
 
 		assertThat(zweites.teilnehmer()).isEqualTo(erstes.teilnehmer());
-	}
-
-	@Test
-	void mannschaftenOhneGaesteInReihenfolgeDesBlatts() {
-		assertThat(TrainingAbgleich.mannschaften(BESTAND)).containsExactly("1. Mannschaft", "2. Mannschaft");
 	}
 }

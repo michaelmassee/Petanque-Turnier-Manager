@@ -32,15 +32,15 @@ Datum) steht in der Kopfzeile der eigenen Seitenvorlage „PTM Training Teilnehm
 Spieler-Nr (ausgeblendet, `TrainingTeilnehmerZeile.spielerNr`, 0 = nicht aus der DB). Sortiert nach Mannschaft,
 Nachname, Vorname; Gäste („Gast“) am Ende. Doppelte Vor-/Nachnamen-Kombination rot (gleiche Regel wie die Meldeliste,
 `MeldeListeHelper.doppelteSpielerNamenFormel`), aber kein Abbruch – Identität ist die
-Spieler-Nr. Spalte G „Hinweis“ (Formel, gesperrt) nennt den Grund einer roten Formation: haben in einer Mannschaft
+Spieler-Nr. Spalte G „Hinweis“ (Formel, gesperrt, ohne Kopf, Rahmen und Zeilenfarbe) nennt den Grund einer roten Formation: haben in einer Mannschaft
 mehr als 3 Anwesende dieselbe Formation, wird die Formationszelle rot (`COUNTIFS` über Mannschaft, Formation,
 Anwesend; `TrainingTeilnehmerBlatt.formationZuGrossBedingung`) und G zeigt „Formation n: x Anwesende, höchstens 3“.
 Die Gültigkeitsprüfung kann das nicht verhindern (eine Regel je Zelle, belegt durch die Auswahlliste); das
 Auslosen bricht weiterhin ab.
 
-**Schutz:** Blatt ohne Passwort geschützt (`TrainingBlattschutz`), nur Anwesend (Auswahl „x“) und Formation
-(Auswahl 1 … Spieler der größten Mannschaft ÷ 2, mindestens 1; `TrainingTeilnehmerBlatt.formationsNummern`)
-entsperrt und in der Editierfarbe – nur in den belegten Zeilen. Die Spielführer-Datei nutzt dieselben Auswahllisten
+**Schutz:** Blatt ohne Passwort geschützt (`TrainingBlattschutz`), nur Mannschaft (Auswahl, siehe „Spieler
+umsetzen“), Anwesend (Auswahl „x“) und Formation (Auswahl 1 … Teilnehmer ÷ 2, mindestens 1 – umgesetzte Spieler
+können jede Mannschaft vergrößern; `TrainingTeilnehmerBlatt.formationsNummern`) entsperrt und in der Editierfarbe – nur in den belegten Zeilen. Die Spielführer-Datei nutzt dieselben Auswahllisten
 (Nummern bis Spielerzahl der Mannschaft ÷ 2). Der `BlattschutzManager` greift nicht, weil er an den Turniermodus gebunden
 ist; stattdessen hebt `AbstractTrainingSheetRunner.doRun()` den Schutz vor `fuehreAus()` auf und setzt ihn im
 `finally` wieder (Calc lehnt Zellvorlagen-Änderungen ab, solange ein Blatt geschützt ist). Ein von Hand mit
@@ -52,7 +52,9 @@ Passwort gesetzter Schutz bricht mit Meldung ab.
    KEIN/TRAINING-Dokumenten. Bei vorhandenen Teilnehmern Rückfrage „neuer Trainingstag“. Dialog
    `VereinsmannschaftAuswahlDialog` (Verein + Häkchenliste, vorbelegt aus den Dokument-Properties
    `PTM Training Verein` / `PTM Training Mannschaften`, beim ersten Mal alle). Spieler je Mannschaft über
-   `SpielerRepository.findByMannschaft` (Main-Thread), dann der Runner: setzt `TRAINING`, merkt die Auswahl,
+   `SpielerRepository.findByMannschaft`, die Namen aller Vereinsmannschaften über
+   `VereinsmannschaftRepository.findByVerein` (Main-Thread), dann der Runner: setzt `TRAINING`, merkt die Auswahl
+   und die Namen (`PTM Training Vereinsmannschaften`, zeilenweise; `TrainingMannschaften`),
    löscht die Auslosung und baut das Blatt neu auf (Anwesend/Formation leer, ohne Gäste).
 2. **Spielführer-Dateien erstellen**: Ordnerdialog, je Mannschaft des Blatts „Teilnehmer“ eine ODS
    („Training – &lt;Mannschaft&gt;.ods“, `TrainingSpielfuehrerDatei`). Einfaches Calc-Dokument ohne Makros/PTM:
@@ -61,17 +63,34 @@ Passwort gesetzter Schutz bricht mit Meldung ab.
    Namen gesperrt, Blattschutz ohne Passwort, Anwesend/Formation entsperrt. Gäste bekommen keine Datei.
    Vorhandene Dateien: eine Sammelrückfrage, „Nein“ schreibt nichts.
 3. **Spielführer-Dateien einlesen**: Mehrfachauswahl (ODS, XLSX), versteckt geladen. Mannschaft über den Namen
-   (Property, sonst Kopfzelle). Die Datei bestimmt Anwesend und Formation ihrer Mannschaft, fehlende Namen = nicht
-   anwesend; **unbekannte Namen werden nicht übernommen**, die Bilanz nennt sie (`TrainingAbgleich`). Unbekannte
-   Mannschaft oder doppelter Name in der Datei: Datei übersprungen.
+   (Property, sonst Kopfzelle). Die Datei bestimmt Anwesend und Formation der Spieler, die im Blatt in ihrer
+   Mannschaft stehen (`TrainingAbgleich`). Die Datei enthält alle Spieler, die beim Erstellen in der Mannschaft
+   standen (Namen gesperrt): Wer im Blatt in der Mannschaft steht, aber in der Datei fehlt, ist danach dazugekommen
+   (umgesetzt, Gast übernommen) und **bleibt unverändert**. Das Blatt hat Vorrang: Namen, die im Blatt inzwischen
+   in einer anderen Mannschaft stehen, werden nicht übernommen und in der Bilanz als „Name (Mannschaft)“ genannt;
+   **unbekannte Namen** ebenso nicht, die Bilanz nennt sie. Unbekannte Mannschaft oder doppelter Name in der
+   Datei: Datei übersprungen.
 4. **Gäste** über die Toolbar `ptm:spielerdb_in_meldeliste`: Der `ProtocolHandler` leitet TRAINING-Dokumente zu
    `TrainingBefehle.gaesteAusSpielerDb`. `SpielerSucheDialog` mit `TrainingTeilnehmerZiel` merkt nur vor, nach dem
-   Schließen trägt `TrainingGaesteUebernehmen` ein (`TrainingGastPlan`): gleiche Spieler-Nr → nur anwesend;
-   DB-Mannschaft im Blatt → ans Ende dieser Mannschaft, sonst Gast am Ende; immer anwesend. Kein Rückschreiben
+   Schließen trägt `TrainingGaesteUebernehmen` ein (`TrainingGastPlan`): gleiche Spieler-Nr → nur anwesend
+   (umgesetzt bleibt umgesetzt); DB-Mannschaft im Blatt → ans Ende dieser Mannschaft; DB-Mannschaft gehört zum
+   Verein, steht aber nicht im Blatt → mit ihr ans Ende (das Schreiben ordnet ein); sonst Gast am Ende; immer
+   anwesend. Kein Rückschreiben
    in die DB, kein freies Eintragen.
 5. **Auslosen**: Blatt „Training Auslosung“ im Layout einer Supermêlée-Spielrunde, ohne Ergebnisspalten (siehe
    unten). Ein anwesender Spieler ohne Spieler-Nr bricht mit Zeilenangabe ab. Vorhandene Auslosung wird nach
    Rückfrage überschrieben.
+
+## Spieler umsetzen
+
+Spalte „Mannschaft“ ist eine Auswahlliste (Datengültigkeit, Abweisen bei anderen Werten, leer erlaubt =
+Gast): alle Vereinsmannschaften aus `PTM Training Vereinsmannschaften`, dann Mannschaften, die nur im Blatt
+stehen (Ersatz für Trainingstage ohne gemerkte Liste), dann „Gast“ (`TrainingMannschaften.auswahl`). Umsetzen
+gilt nur für den Trainingstag, kein Rückschreiben in die DB; „Start (neuer Trainingstag)“ setzt zurück. Die
+Formation bleibt beim Umsetzen stehen (kein Listener), die Rotmarkierung zeigt zu große Formationen. Kein
+Umsortieren während der Eingabe: Jedes `schreibeDaten` ordnet nach Mannschaft in der Reihenfolge der Auswahl,
+Gäste am Ende, innerhalb der Mannschaft stabil (`TrainingMannschaften.sortiere`). Spielführer-Dateien entstehen
+je Mannschaft im Blatt, eine durch Umsetzen gebildete Mannschaft bekommt also ihre Datei.
 
 Namensvergleich ohne Randleerzeichen und ohne Groß-/Kleinschreibung. Leere Mannschaft oder „Gast“ =
 Gastbouler. Jeder nicht leere Eintrag in „Anwesend“ zählt.

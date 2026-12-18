@@ -61,7 +61,7 @@ public class TrainingSpielfuehrerDateienErstellen extends AbstractTrainingSheetR
 	@Override
 	protected void fuehreAus() throws GenerateException {
 		List<TrainingTeilnehmerZeile> teilnehmer = TrainingTeilnehmerBlatt.lese(teilnehmerBlatt(), dokument());
-		List<String> mannschaften = TrainingAbgleich.mannschaften(teilnehmer);
+		List<String> mannschaften = TrainingMannschaften.imBlatt(teilnehmer);
 		if (mannschaften.isEmpty()) {
 			throw new GenerateException(
 					I18n.get("training.fehler.keine.mannschaften", SheetNamen.trainingTeilnehmer()), true);
