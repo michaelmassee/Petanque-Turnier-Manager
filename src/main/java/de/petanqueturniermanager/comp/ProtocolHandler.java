@@ -1023,13 +1023,7 @@ public class ProtocolHandler extends WeakBase implements XDispatchProvider, XDis
 				new PlanungsrechnerSheet(ws).backUpDocument().start();
 				break;
 			// ------------------------------
-			// Training
-			case CMD_TRAINING_DATEIEN_ERSTELLEN:
-				TrainingBefehle.spielfuehrerDateienErstellen(ws);
-				break;
-			case CMD_TRAINING_DATEIEN_EINLESEN:
-				TrainingBefehle.spielfuehrerDateienEinlesen(ws);
-				break;
+			// Training (Spielführer-Dateien: Ordner-/Dateiauswahl in behandleDialogBefehl, vor der ProcessBox)
 			case CMD_TRAINING_AUSLOSEN:
 				TrainingBefehle.auslosen(ws);
 				break;
@@ -1626,6 +1620,11 @@ public class ProtocolHandler extends WeakBase implements XDispatchProvider, XDis
 			case CMD_SIDEBAR_TOGGLE            -> toggleSidebar();
 			// Training: Verein und Mannschaften im Dialog wählen, erst danach startet der SheetRunner
 			case CMD_TRAINING_VORBEREITEN       -> TrainingBefehle.trainingstagVorbereiten(
+					erzeugeWorkingSpreadsheetFuerDispatch());
+			// Training: Ordner- bzw. Dateiauswahl vor der ProcessBox, sonst liegt sie unsichtbar darunter
+			case CMD_TRAINING_DATEIEN_ERSTELLEN -> TrainingBefehle.spielfuehrerDateienErstellen(
+					erzeugeWorkingSpreadsheetFuerDispatch());
+			case CMD_TRAINING_DATEIEN_EINLESEN  -> TrainingBefehle.spielfuehrerDateienEinlesen(
 					erzeugeWorkingSpreadsheetFuerDispatch());
 			// Spieler-DB-Aktionen: alle ohne ProcessBox, damit Dialoge nicht überdeckt werden
 			case CMD_SPIELERDB_OEFFNEN          -> de.petanqueturniermanager.spielerdb.ui.SpielerDbDispatcher
