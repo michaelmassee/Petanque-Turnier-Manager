@@ -5,6 +5,7 @@ package de.petanqueturniermanager.training;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import java.util.ArrayList;
 import java.util.List;
 
 import org.junit.jupiter.api.Test;
@@ -97,14 +98,22 @@ class TrainingGastPlanTest {
 	}
 
 	@Test
-	void ziel_merktVorUndZeigtNurAnwesendeAlsVorhanden() {
-		var ziel = new TrainingTeilnehmerZiel(BESTAND);
+	void ziel_traegtSofortEinUndZeigtNurAnwesendeAlsVorhanden() throws Exception {
+		List<List<TrainingDbEintrag>> eingetragen = new ArrayList<>();
+		var ziel = new TrainingTeilnehmerZiel(BESTAND, eintraege -> {
+			eingetragen.add(eintraege);
+			return TrainingGastPlan.berechne(BESTAND, eintraege, VEREIN).teilnehmer();
+		});
+		assertThat(ziel.getVorhandeneSpielernamen()).containsExactly("Klaus Groß", "Gerd Gast");
 
-		ziel.schreibeBlock(List.of(new SpielerMitVerein(7, "Petra", "Klein", 1,
+		int anzahl = ziel.schreibeBlock(List.of(new SpielerMitVerein(7, "Petra", "Klein", 1,
 				"Boulefreunde Überherrn", List.of(), List.of(), null, 2, "Überherrn 1")));
 
+		assertThat(anzahl).isEqualTo(1);
+		assertThat(eingetragen).as("beim Doppelklick, nicht erst beim Schließen")
+				.containsExactly(List.of(new TrainingDbEintrag(7, "Petra", "Klein", "Überherrn 1")));
 		assertThat(ziel.fragtBeiVorhandenemNamen()).isFalse();
-		assertThat(ziel.getVorhandeneSpielernamen()).containsExactly("Klaus Groß", "Gerd Gast", "Petra Klein");
-		assertThat(ziel.vorgemerkt()).containsExactly(new TrainingDbEintrag(7, "Petra", "Klein", "Überherrn 1"));
+		assertThat(ziel.getVorhandeneSpielernamen()).containsExactlyInAnyOrder("Klaus Groß", "Gerd Gast",
+				"Petra Klein");
 	}
 }

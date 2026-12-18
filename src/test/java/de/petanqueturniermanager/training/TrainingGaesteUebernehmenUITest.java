@@ -150,9 +150,7 @@ public class TrainingGaesteUebernehmenUITest extends BaseCalcUITest {
 	}
 
 	private TrainingGastPlan.Ergebnis uebernehme(TrainingDbEintrag... eintraege) throws GenerateException {
-		TrainingGaesteUebernehmen lauf = new TrainingGaesteUebernehmen(wkingSpreadsheet, List.of(eintraege));
-		lauf.doRun();
-		return lauf.ergebnis().orElseThrow();
+		return new TrainingGaesteUebernehmen(wkingSpreadsheet).uebernehme(List.of(eintraege));
 	}
 
 	private void setzeFormation(String vorname, String nachname, String formation) throws GenerateException {

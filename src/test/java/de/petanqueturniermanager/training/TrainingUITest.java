@@ -201,7 +201,7 @@ public class TrainingUITest extends BaseCalcUITest {
 	public void neuerTrainingstagLoeschtAnwesenheitGaesteUndAuslosung() throws Exception {
 		vorbereiten(vereinsspieler());
 		markiereMannschaftAnwesend(MANNSCHAFT_1);
-		new TrainingGaesteUebernehmen(wkingSpreadsheet, List.of(new TrainingDbEintrag(99, "Gerd", "Gast", ""))).doRun();
+		new TrainingGaesteUebernehmen(wkingSpreadsheet).uebernehme(List.of(new TrainingDbEintrag(99, "Gerd", "Gast", "")));
 		new TrainingAuslosen(wkingSpreadsheet).doRun();
 		assertThat(auslosungsBlattVorhanden()).isTrue();
 
@@ -241,7 +241,7 @@ public class TrainingUITest extends BaseCalcUITest {
 				.containsExactlyInAnyOrder("Eins 1", "Eins 2", "Eins 3", "Eins 6");
 
 		markiereMannschaftAnwesend(MANNSCHAFT_2);
-		new TrainingGaesteUebernehmen(wkingSpreadsheet, List.of(new TrainingDbEintrag(99, "Gast", "A", ""))).doRun();
+		new TrainingGaesteUebernehmen(wkingSpreadsheet).uebernehme(List.of(new TrainingDbEintrag(99, "Gast", "A", "")));
 		assertThat(TrainingTeilnehmerBlatt.lese(teilnehmerBlatt(), doc)).last()
 				.isEqualTo(new TrainingTeilnehmerZeile(TrainingTeilnehmerZeile.gastBezeichnung(), "Gast", "A", true, "",
 						99));

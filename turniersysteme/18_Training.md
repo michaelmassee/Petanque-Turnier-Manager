@@ -73,8 +73,10 @@ Passwort gesetzter Schutz bricht mit Meldung ab.
    **unbekannte Namen** ebenso nicht, die Bilanz nennt sie. Unbekannte Mannschaft oder doppelter Name in der
    Datei: Datei übersprungen.
 4. **Gäste** über die Toolbar `ptm:spielerdb_in_meldeliste`: Der `ProtocolHandler` leitet TRAINING-Dokumente zu
-   `TrainingBefehle.gaesteAusSpielerDb`. `SpielerSucheDialog` mit `TrainingTeilnehmerZiel` merkt nur vor, nach dem
-   Schließen trägt `TrainingGaesteUebernehmen` ein (`TrainingGastPlan`): gleiche Spieler-Nr → nur anwesend
+   `TrainingBefehle.gaesteAusSpielerDb`. `SpielerSucheDialog` mit `TrainingTeilnehmerZiel`: wie bei einer
+   Meldeliste trägt jeder Doppelklick sofort ein – `TrainingGaesteUebernehmen` schreibt ohne SheetRunner auf dem
+   LO-Main-Thread des Dialogs (Blattschutz auf und wieder zu, `TrainingDokumentBlatt` als `ISheet`), keine Bilanz,
+   der Dialog zeigt „… übernommen“ (`TrainingGastPlan`): gleiche Spieler-Nr → nur anwesend
    (umgesetzt bleibt umgesetzt); DB-Mannschaft im Blatt → ans Ende dieser Mannschaft; DB-Mannschaft gehört zum
    Verein, steht aber nicht im Blatt → mit ihr ans Ende (das Schreiben ordnet ein); sonst Gast am Ende; immer
    anwesend. Kein Rückschreiben

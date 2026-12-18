@@ -13,7 +13,6 @@ import de.petanqueturniermanager.SheetRunner;
 import de.petanqueturniermanager.basesheet.meldeliste.TurnierSystem;
 import de.petanqueturniermanager.comp.WorkingSpreadsheet;
 import de.petanqueturniermanager.exception.GenerateException;
-import de.petanqueturniermanager.helper.DocumentPropertiesHelper;
 import de.petanqueturniermanager.helper.ISheet;
 import de.petanqueturniermanager.helper.sheet.TurnierSheet;
 import de.petanqueturniermanager.training.konfiguration.TrainingKonfigurationSheet;
@@ -71,8 +70,7 @@ abstract class AbstractTrainingSheetRunner extends SheetRunner implements ISheet
 
 	/** Die beim Start gemerkten Vereinsmannschaften; leer bei einem Trainingstag ohne gemerkte Liste. */
 	protected List<String> vereinsmannschaften() {
-		return TrainingMannschaften.ausProperty(new DocumentPropertiesHelper(getWorkingSpreadsheet())
-				.getStringProperty(TrainingTagVorbereiten.PROPERTY_VEREINSMANNSCHAFTEN, ""));
+		return TrainingMannschaften.ausDokument(getWorkingSpreadsheet());
 	}
 
 	/** Das Blatt im Namen dieses Befehls, für Helfer, die ein {@link ISheet} erwarten. */

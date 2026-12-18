@@ -35,6 +35,7 @@ import de.petanqueturniermanager.helper.msgbox.MessageBoxResult;
 import de.petanqueturniermanager.helper.msgbox.MessageBoxTypeEnum;
 import de.petanqueturniermanager.helper.msgbox.ProcessBox;
 import de.petanqueturniermanager.spielerdb.LabelRepository;
+import de.petanqueturniermanager.spielerdb.MeldelisteZiel.MeldelisteSchreibException;
 import de.petanqueturniermanager.spielerdb.SpielerDbConnection;
 import de.petanqueturniermanager.spielerdb.SpielerDbException;
 import de.petanqueturniermanager.spielerdb.SpielerDbUebernahmeZiel;
@@ -116,8 +117,8 @@ public final class TrainingBefehle {
 	}
 
 	/**
-	 * Toolbar „Spieler-DB: Meldungen übernehmen“ im Training: Der Such-Dialog merkt Spieler vor, nach dem Schließen
-	 * trägt ein SheetRunner sie als anwesend ins Blatt „Teilnehmer“ ein.
+	 * Toolbar „Spieler-DB: Meldungen übernehmen“ im Training: Wie bei einer Meldeliste trägt jeder Doppelklick im
+	 * Such-Dialog den Spieler sofort als anwesend ins Blatt „Teilnehmer“ ein.
 	 */
 	public static void gaesteAusSpielerDb(WorkingSpreadsheet ws) throws GenerateException {
 		XComponentContext ctx = ws.getxContext();
@@ -129,8 +130,17 @@ public final class TrainingBefehle {
 			return;
 		}
 		var dokument = ws.getWorkingSpreadsheetDocument();
+		TrainingGaesteUebernehmen uebernahme = new TrainingGaesteUebernehmen(ws);
 		TrainingTeilnehmerZiel ziel = new TrainingTeilnehmerZiel(
-				TrainingTeilnehmerBlatt.lese(TrainingTeilnehmerBlatt.findeOderFehler(dokument), dokument));
+				TrainingTeilnehmerBlatt.lese(TrainingTeilnehmerBlatt.findeOderFehler(dokument), dokument),
+				eintraege -> {
+					try {
+						return uebernahme.uebernehme(eintraege).teilnehmer();
+					} catch (GenerateException e) {
+						logger.error("Spieler ins Training übernehmen fehlgeschlagen", e);
+						throw new MeldelisteSchreibException(e.getMessage(), e);
+					}
+				});
 		ProcessBox pb = ProcessBox.from();
 		boolean warSichtbar = pb.istSichtbar();
 		if (warSichtbar) {
@@ -148,10 +158,6 @@ public final class TrainingBefehle {
 			if (warSichtbar) {
 				pb.visibleWennAutomatisch();
 			}
-		}
-		if (!ziel.vorgemerkt().isEmpty()) {
-			new TrainingGaesteUebernehmen(ws, ziel.vorgemerkt()).testTurnierSystem(TurnierSystem.TRAINING)
-					.backUpDocument().start();
 		}
 	}
 

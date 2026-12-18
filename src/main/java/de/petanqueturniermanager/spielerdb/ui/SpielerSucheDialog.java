@@ -957,8 +957,7 @@ public final class SpielerSucheDialog extends AbstractUnoDialog {
         if (aktuell != null && anzahl > 0) {
             artenMitUebernahme.add(aktuell.art());
         }
-        zeigeKurzStatus(I18n.get(istTrainingZiel() ? "spielerdb.info.vorgemerkt" : "spielerdb.info.uebernommen",
-                anzahl));
+        zeigeKurzStatus(I18n.get("spielerdb.info.uebernommen", anzahl));
         // Frisch übernommene Spieler aus der sichtbaren Trefferliste entfernen,
         // wenn der Filter aktiv ist — sonst tauchen sie weiter auf.
         aktualisiereGemeldeteCache();

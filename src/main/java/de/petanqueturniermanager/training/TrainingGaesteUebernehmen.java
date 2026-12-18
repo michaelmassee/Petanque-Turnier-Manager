@@ -4,51 +4,39 @@
 package de.petanqueturniermanager.training;
 
 import java.util.List;
-import java.util.Optional;
 
 import com.sun.star.sheet.XSpreadsheet;
 
 import de.petanqueturniermanager.comp.WorkingSpreadsheet;
 import de.petanqueturniermanager.exception.GenerateException;
-import de.petanqueturniermanager.helper.i18n.I18n;
-import de.petanqueturniermanager.helper.msgbox.MessageBox;
-import de.petanqueturniermanager.helper.msgbox.MessageBoxTypeEnum;
 
 /**
- * Trägt die im Spieler-DB-Dialog vorgemerkten Spieler als anwesend ins Blatt „Teilnehmer“ ein (Regeln:
- * {@link TrainingGastPlan}) und zeigt die Bilanz.
+ * Trägt Spieler aus dem Spieler-DB-Dialog sofort als anwesend ins Blatt „Teilnehmer“ ein (Regeln:
+ * {@link TrainingGastPlan}) – wie die Übernahme in eine Meldeliste direkt beim Doppelklick, ohne SheetRunner, auf
+ * dem LO-Main-Thread des Dialogs. Der Blattschutz wird dafür aufgehoben und danach wieder gesetzt.
  */
-public class TrainingGaesteUebernehmen extends AbstractTrainingSheetRunner {
+public final class TrainingGaesteUebernehmen {
 
-	private final List<TrainingDbEintrag> eintraege;
-	/** Ergebnis des letzten Laufs, Grundlage der Bilanz; {@code null} vor dem ersten Lauf. */
-	private TrainingGastPlan.Ergebnis ergebnis;
+	private final WorkingSpreadsheet workingSpreadsheet;
 
-	public TrainingGaesteUebernehmen(WorkingSpreadsheet workingSpreadsheet, List<TrainingDbEintrag> eintraege) {
-		super(workingSpreadsheet, "TrainingGaeste");
-		this.eintraege = List.copyOf(eintraege);
+	public TrainingGaesteUebernehmen(WorkingSpreadsheet workingSpreadsheet) {
+		this.workingSpreadsheet = workingSpreadsheet;
 	}
 
-	@Override
-	public XSpreadsheet getXSpreadSheet() throws GenerateException {
-		return teilnehmerBlatt();
-	}
-
-	@Override
-	protected void fuehreAus() throws GenerateException {
-		processBoxinfo("training.processbox.spielerdb", eintraege.size());
-		List<String> vereinsmannschaften = vereinsmannschaften();
-		ergebnis = TrainingGastPlan.berechne(TrainingTeilnehmerBlatt.lese(teilnehmerBlatt(), dokument()), eintraege,
-				vereinsmannschaften);
-		TrainingTeilnehmerBlatt.schreibeDaten(this, ergebnis.teilnehmer(), vereinsmannschaften);
-		MessageBox.from(getxContext(), MessageBoxTypeEnum.INFO_OK).caption(I18n.get("training.spielerdb.titel"))
-				.message(I18n.get("training.spielerdb.bilanz", ergebnis.neu(), ergebnis.davonGaeste(),
-						ergebnis.jetztAnwesend()))
-				.show();
-	}
-
-	/** Ergebnis des letzten Laufs, wie es die Bilanz zeigt. */
-	Optional<TrainingGastPlan.Ergebnis> ergebnis() {
-		return Optional.ofNullable(ergebnis);
+	/** @return das Ergebnis mit allen Teilnehmern nach dem Eintragen */
+	public TrainingGastPlan.Ergebnis uebernehme(List<TrainingDbEintrag> eintraege) throws GenerateException {
+		var dokument = workingSpreadsheet.getWorkingSpreadsheetDocument();
+		XSpreadsheet blatt = TrainingTeilnehmerBlatt.findeOderFehler(dokument);
+		List<String> vereinsmannschaften = TrainingMannschaften.ausDokument(workingSpreadsheet);
+		TrainingGastPlan.Ergebnis ergebnis = TrainingGastPlan.berechne(TrainingTeilnehmerBlatt.lese(blatt, dokument),
+				eintraege, vereinsmannschaften);
+		TrainingBlattschutz.entsperre(blatt);
+		try {
+			TrainingTeilnehmerBlatt.schreibeDaten(new TrainingDokumentBlatt(workingSpreadsheet, blatt),
+					ergebnis.teilnehmer(), vereinsmannschaften);
+		} finally {
+			TrainingBlattschutz.schuetze(blatt);
+		}
+		return ergebnis;
 	}
 }

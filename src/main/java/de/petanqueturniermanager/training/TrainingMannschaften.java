@@ -11,6 +11,9 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 
+import de.petanqueturniermanager.comp.WorkingSpreadsheet;
+import de.petanqueturniermanager.helper.DocumentPropertiesHelper;
+
 /**
  * Die Mannschaften eines Trainingstags. Beim Start merkt sich das Dokument die Namen aller Vereinsmannschaften aus
  * der Spieler-DB; sie bilden zusammen mit „Gast“ die Auswahl der Spalte „Mannschaft“, über die Spieler für den
@@ -28,6 +31,12 @@ final class TrainingMannschaften {
 	/** Wert der Dokument-Property {@link TrainingTagVorbereiten#PROPERTY_VEREINSMANNSCHAFTEN}. */
 	static String alsProperty(List<String> vereinsmannschaften) {
 		return String.join(TRENNER, vereinsmannschaften);
+	}
+
+	/** Die beim Start gemerkten Vereinsmannschaften des Dokuments; leer bei einem Trainingstag ohne Liste. */
+	static List<String> ausDokument(WorkingSpreadsheet workingSpreadsheet) {
+		return ausProperty(new DocumentPropertiesHelper(workingSpreadsheet)
+				.getStringProperty(TrainingTagVorbereiten.PROPERTY_VEREINSMANNSCHAFTEN, ""));
 	}
 
 	/** Liest die Dokument-Property; leere Einträge werden übergangen. */
