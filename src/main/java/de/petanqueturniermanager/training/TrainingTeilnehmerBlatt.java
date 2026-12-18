@@ -154,7 +154,8 @@ final class TrainingTeilnehmerBlatt {
 	/**
 	 * Ersetzt alle Datenzeilen, färbt sie abwechselnd und setzt Auswahlliste, Zellschutz und Formate neu. Doppelte
 	 * Namen (z.&nbsp;B. zwei Gäste gleichen Namens aus verschiedenen Vereinen) und Formationen mit mehr als
-	 * {@value #MAX_SPIELER_JE_FORMATION} Anwesenden werden rot markiert; die Spalte „Hinweis“ nennt den Grund.
+	 * {@value #MAX_SPIELER_JE_FORMATION} Anwesenden werden rot markiert; die Spalte „Hinweis“ nennt den Grund – ohne
+	 * Rahmen und Zeilenfarbe.
 	 */
 	static void schreibeDaten(ISheet sheet, List<TrainingTeilnehmerZeile> zeilen) throws GenerateException {
 		// clearRange löscht mit den harten Attributen auch Gültigkeitsprüfungen und bedingte Formate
@@ -188,7 +189,8 @@ final class TrainingTeilnehmerBlatt {
 				.from(sheet.getXSpreadSheet(), Position.from(SPALTE_HINWEIS, ERSTE_DATENZEILE),
 						formationHinweisFormel(letzteZeile))
 				.setFillAutoDown(letzteZeile));
-		RangePosition bereich = zeilenBereich(zeilen.size());
+		// Die Spalte „Hinweis“ bleibt ohne Rahmen und Zebra: nur roter Text auf weißem Hintergrund
+		RangePosition bereich = datenBereich(zeilen.size());
 		RangeHelper.from(sheet, bereich).setRangeProperties(RangeProperties.from().setAllThinBorder());
 		RangeHelper.from(sheet, spalte(SPALTE_HINWEIS, zeilen.size())).setRangeProperties(
 				RangeProperties.from().setCharColor(ColorHelper.CHAR_COLOR_RED).setCharWeight(FontWeight.BOLD));
