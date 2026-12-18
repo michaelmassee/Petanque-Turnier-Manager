@@ -30,12 +30,12 @@ public final class TrainingGaesteUebernehmen {
 		List<String> vereinsmannschaften = TrainingMannschaften.ausDokument(workingSpreadsheet);
 		TrainingGastPlan.Ergebnis ergebnis = TrainingGastPlan.berechne(TrainingTeilnehmerBlatt.lese(blatt, dokument),
 				eintraege, vereinsmannschaften);
-		TrainingBlattschutz.entsperre(blatt);
+		TrainingBlattschutz.entsperreAlle(dokument);
 		try {
 			TrainingTeilnehmerBlatt.schreibeDaten(new TrainingDokumentBlatt(workingSpreadsheet, blatt),
 					ergebnis.teilnehmer(), vereinsmannschaften);
 		} finally {
-			TrainingBlattschutz.schuetze(blatt);
+			TrainingBlattschutz.schuetzeAlle(dokument);
 		}
 		return ergebnis;
 	}

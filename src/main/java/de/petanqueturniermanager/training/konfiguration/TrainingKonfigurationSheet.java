@@ -89,6 +89,11 @@ public class TrainingKonfigurationSheet extends BaseKonfigurationSheet implement
 		return propertiesSpalte.getAnzahlSpiele();
 	}
 
+	/** Anzahl der Spiele des Tages (1 bis 3), z.&nbsp;B. für Tests. */
+	public void setAnzahlSpiele(int anzahl) {
+		propertiesSpalte.setAnzahlSpiele(anzahl);
+	}
+
 	@Override
 	public int getAnzahlBahnen() {
 		return propertiesSpalte.getAnzahlBahnen();

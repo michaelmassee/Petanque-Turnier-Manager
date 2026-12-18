@@ -10,7 +10,9 @@ import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
 import java.time.format.FormatStyle;
 import java.util.ArrayList;
+import java.util.IdentityHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
@@ -33,6 +35,7 @@ import de.petanqueturniermanager.basesheet.spielrunde.BahnBelegung;
 import de.petanqueturniermanager.basesheet.spielrunde.SpielpaarungTrennlinie;
 import de.petanqueturniermanager.basesheet.spielrunde.SpielrundeFooterHelper;
 import de.petanqueturniermanager.basesheet.spielrunde.SpielrundeHelper;
+import de.petanqueturniermanager.basesheet.spielrunde.SpielrundeSpielbahn;
 import de.petanqueturniermanager.comp.WorkingSpreadsheet;
 import de.petanqueturniermanager.exception.GenerateException;
 import de.petanqueturniermanager.helper.border.BorderFactory;
@@ -44,6 +47,8 @@ import de.petanqueturniermanager.helper.position.Position;
 import de.petanqueturniermanager.helper.position.RangePosition;
 import de.petanqueturniermanager.helper.print.PrintArea;
 import de.petanqueturniermanager.helper.sheet.DefaultSheetPos;
+import de.petanqueturniermanager.helper.sheet.ConditionalFormatHelper;
+import de.petanqueturniermanager.helper.sheet.DatengueltigkeitHelper;
 import de.petanqueturniermanager.helper.sheet.NewSheet;
 import de.petanqueturniermanager.helper.sheet.RangeHelper;
 import de.petanqueturniermanager.helper.sheet.SheetHelper;
@@ -76,6 +81,10 @@ public class TrainingAuslosen extends AbstractTrainingSheetRunner {
 	/** Leerzeile zwischen zwei Spielen; der nächste Block beginnt auf einer neuen Druckseite. */
 	private static final int ABSTAND_ZWISCHEN_SPIELEN = 2;
 	private static final String NEUE_SEITE = "IsStartOfNewPage";
+	static final DatengueltigkeitHelper.Meldungen SPIELER_MELDUNGEN = new DatengueltigkeitHelper.Meldungen(
+			"training.gueltigkeit.spieler.eingabe.titel", "training.gueltigkeit.spieler.eingabe",
+			"training.gueltigkeit.spieler.fehler.titel", "training.gueltigkeit.spieler.fehler",
+			"training.gueltigkeit.spieler.spalte");
 	/** Spielerspalten wie in der Supermêlée-Spielrunde, in 1/100 mm. */
 	private static final int BREITE_SPIELER = 4000;
 	private static final int ZEILEN_HOEHE = 800;
@@ -110,18 +119,135 @@ public class TrainingAuslosen extends AbstractTrainingSheetRunner {
 		}
 		String datum = LocalDate.now().format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM));
 		boolean mehrereSpiele = ergebnis.runden().size() > 1;
+		List<String> namen = teilnehmer.stream().map(TrainingTeilnehmerZeile::name).toList();
+		Map<TrainingFormation, Position> formationenInSpiel1 = new IdentityHashMap<>();
+		RangePosition spielerSpiel1 = spielerBereich(ERSTE_SPIELZEILE, ergebnis.ersteRunde().spiele().size());
 		int titelZeile = ZEILE_TITEL;
 		int letzteZeile = titelZeile;
 		for (TrainingRunde runde : ergebnis.runden()) {
 			String titel = mehrereSpiele ? I18n.get("training.auslosung.titel.spiel", datum, runde.nr())
 					: I18n.get("training.auslosung.titel", datum);
 			letzteZeile = schreibeBlock(konfiguration, runde.spiele(), titelZeile, titel);
+			int ersteSpielzeile = letzteZeile - runde.spiele().size() + 1;
+			if (runde.nr() == 1) {
+				merkePositionen(runde.spiele(), ersteSpielzeile, formationenInSpiel1);
+				formatiereEingabeSpiel1(runde.spiele(), spielerSpiel1, namen);
+			} else {
+				schreibeVerweiseAufSpiel1(runde.spiele(), ersteSpielzeile, formationenInSpiel1);
+			}
+			if (konfiguration.getSpielrundeSpielbahn() == SpielrundeSpielbahn.L) {
+				TrainingFormat.editierbarOhneFehlerregel(this,
+						RangePosition.from(SPALTE_BAHN, ersteSpielzeile, SPALTE_BAHN, letzteZeile));
+			}
 			titelZeile = letzteZeile + ABSTAND_ZWISCHEN_SPIELEN;
 		}
 		setzeSpielerSpaltenbreiten();
-		wennNurDoublettenDritteSpielerAusblenden(ergebnis);
 		int bilanzZeile = schreibeBilanz(ergebnis, letzteZeile);
-		druckbereichDefinieren(bilanzZeile);
+		int nichtEingeteiltZeile = schreibeNichtEingeteilt(bilanzZeile + 1, spielerSpiel1);
+		druckbereichDefinieren(nichtEingeteiltZeile);
+	}
+
+	// ── Spiel 1 als Eingabe, weitere Spiele als Verweis ────────────────────────────────────
+
+	/** Spielerzellen beider Seiten eines Blocks. */
+	private static RangePosition spielerBereich(int ersteSpielzeile, int anzahlSpiele) {
+		return RangePosition.from(ERSTE_SPALTE_A, ersteSpielzeile, LETZTE_SPALTE, ersteSpielzeile + anzahlSpiele - 1);
+	}
+
+	/** Erste Spielerzelle jeder Formation in Spiel 1; spätere Spiele verweisen darauf. */
+	private static void merkePositionen(List<TrainingSpiel> spiele, int ersteSpielzeile,
+			Map<TrainingFormation, Position> positionen) {
+		for (int index = 0; index < spiele.size(); index++) {
+			TrainingSpiel spiel = spiele.get(index);
+			int zeile = ersteSpielzeile + index;
+			positionen.put(spiel.a(), Position.from(ERSTE_SPALTE_A, zeile));
+			spiel.b().ifPresent(b -> positionen.put(b, Position.from(ERSTE_SPALTE_B, zeile)));
+		}
+	}
+
+	/**
+	 * In Spiel 1 sind die Spielerzellen editierbar (Spieler tauschen, Zuspätkommer in die freie dritte Zelle), mit
+	 * den Namen des Blatts „Teilnehmer“ als Vorschlag. Ein doppelt eingetragener Spieler wird rot. Die Zellen neben
+	 * „spielfrei“ bleiben gesperrt.
+	 */
+	private void formatiereEingabeSpiel1(List<TrainingSpiel> spiele, RangePosition spieler, List<String> namen)
+			throws GenerateException {
+		int anzahlSpielfrei = (int) spiele.stream().filter(TrainingSpiel::istSpielfrei).count();
+		List<RangePosition> eingaben = new ArrayList<>();
+		eingaben.add(RangePosition.from(ERSTE_SPALTE_A, spieler.getStartZeile(), ERSTE_SPALTE_B - 1,
+				spieler.getEndeZeile()));
+		if (anzahlSpielfrei < spiele.size()) {
+			eingaben.add(RangePosition.from(ERSTE_SPALTE_B, spieler.getStartZeile(), LETZTE_SPALTE,
+					spieler.getEndeZeile() - anzahlSpielfrei));
+		}
+		for (RangePosition eingabe : eingaben) {
+			TrainingFormat.editierbarMitFehlerregel(this, eingabe, doppeltEingeteiltBedingung(spieler));
+			DatengueltigkeitHelper.setzeTextVorschlagsliste(this, eingabe, namen, SPIELER_MELDUNGEN);
+		}
+	}
+
+	/** Bedingung der Fehlerregel: der Name der Zelle steht mehrfach in den Spielerzellen von Spiel 1. */
+	static String doppeltEingeteiltBedingung(RangePosition spielerSpiel1) {
+		return "AND(" + ConditionalFormatHelper.FORMULA_CURRENT_CELL + "<>\"\";COUNTIF(" + spielerSpiel1.getAddressWith$() + ";" + ConditionalFormatHelper.FORMULA_CURRENT_CELL
+				+ ")>1)";
+	}
+
+	/**
+	 * Spielerzellen von Spiel 2 und 3 als Formel auf dieselbe Formation in Spiel 1: Ein Tausch in Spiel 1 gilt so in
+	 * allen Spielen.
+	 */
+	private void schreibeVerweiseAufSpiel1(List<TrainingSpiel> spiele, int ersteSpielzeile,
+			Map<TrainingFormation, Position> formationenInSpiel1) throws GenerateException {
+		String spielfrei = "\"" + I18n.get("training.auslosung.spielfrei").replace("\"", "\"\"") + "\"";
+		String[][] formeln = new String[spiele.size()][];
+		for (int index = 0; index < spiele.size(); index++) {
+			TrainingSpiel spiel = spiele.get(index);
+			List<String> zeile = new ArrayList<>(verweise(formationenInSpiel1.get(spiel.a())));
+			if (spiel.istSpielfrei()) {
+				zeile.addAll(List.of(spielfrei, "", ""));
+			} else {
+				zeile.addAll(verweise(formationenInSpiel1.get(spiel.b().orElseThrow())));
+			}
+			formeln[index] = zeile.toArray(String[]::new);
+		}
+		getSheetHelper().setFormulaArrayInRange(getXSpreadSheet(), spielerBereich(ersteSpielzeile, spiele.size()),
+				formeln);
+	}
+
+	/** Die drei Spielerzellen einer Formation in Spiel 1; {@code &""} zeigt eine leere Zelle leer statt 0. */
+	private static List<String> verweise(Position ersteZelle) {
+		return IntStream.range(0, TrainingFormation.TRIPLETTE).mapToObj(
+				i -> Position.from(ersteZelle.getSpalte() + i, ersteZelle.getZeile()).getAddressWith$() + "&\"\"")
+				.toList();
+	}
+
+	/**
+	 * Anwesende des Blatts „Teilnehmer“, die in Spiel 1 in keiner Formation stehen, als Formel unter der Bilanz; leer,
+	 * solange alle eingeteilt sind.
+	 *
+	 * @return Zeile des Hinweises
+	 */
+	private int schreibeNichtEingeteilt(int zeile, RangePosition spielerSpiel1) throws GenerateException {
+		RangeHelper.from(this, RangePosition.from(SPALTE_BAHN, zeile, SPALTE_BAHN, zeile))
+				.setArrayFormula(nichtEingeteiltFormel(spielerSpiel1));
+		return zeile;
+	}
+
+	static String nichtEingeteiltFormel(RangePosition spielerSpiel1) {
+		String blatt = "$'" + SheetNamen.trainingTeilnehmer().replace("'", "''") + "'.";
+		int letzteZeile = TrainingTeilnehmerBlatt.ERSTE_DATENZEILE + TrainingTeilnehmerBlatt.MAX_DATENZEILEN - 1;
+		String anwesend = blatt + teilnehmerSpalte(TrainingTeilnehmerBlatt.SPALTE_ANWESEND, letzteZeile);
+		String name = "TRIM(" + blatt + teilnehmerSpalte(TrainingTeilnehmerBlatt.SPALTE_VORNAME, letzteZeile) + "&\" \"&"
+				+ blatt + teilnehmerSpalte(TrainingTeilnehmerBlatt.SPALTE_NACHNAME, letzteZeile) + ")";
+		String fehlt = "(" + anwesend + "<>\"\")*(COUNTIF(" + spielerSpiel1.getAddressWith$() + ";" + name + ")=0)";
+		String text = I18n.get("training.bilanz.nicht.eingeteilt").replace("\"", "\"\"");
+		return "IF(SUM(" + fehlt + ")=0;\"\";\"" + text + " \"&TEXTJOIN(\", \";1;IF(" + fehlt + ";" + name
+				+ ";\"\")))";
+	}
+
+	private static String teilnehmerSpalte(int spalte, int letzteZeile) {
+		return RangePosition.from(spalte, TrainingTeilnehmerBlatt.ERSTE_DATENZEILE, spalte, letzteZeile)
+				.getAddressWith$();
 	}
 
 	/**
@@ -278,17 +404,6 @@ public class TrainingAuslosen extends AbstractTrainingSheetRunner {
 		RangePosition anwurf = RangePosition.from(SPALTE_ANWURF, ersteSpielzeile, SPALTE_ANWURF, letzteZeile);
 		RangeHelper.from(this, anwurf).setRangeProperties(RangeProperties.from().centerJustify());
 		AnwurfSpalte.datenFormatieren(helper, sheet, anwurf);
-	}
-
-	/** Wie in der Spielrunde: ohne Triplette werden die Spalten des dritten Spielers ausgeblendet. */
-	private void wennNurDoublettenDritteSpielerAusblenden(TrainingAuslosungErgebnis ergebnis)
-			throws GenerateException {
-		boolean ohneTriplette = ergebnis.anzahlTripletten() == 0;
-		if (ohneTriplette) {
-			XSpreadsheet sheet = getXSpreadSheet();
-			getSheetHelper().setColumnVisible(sheet, ERSTE_SPALTE_B - 1, false);
-			getSheetHelper().setColumnVisible(sheet, LETZTE_SPALTE, false);
-		}
 	}
 
 	private SpielrundeHelper spielrundeHelper(TrainingKonfigurationSheet konfiguration) {

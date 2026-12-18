@@ -127,8 +127,21 @@ public final class DatengueltigkeitHelper {
 	/** Wie {@link #setzeTextListe(ISheet, RangePosition, List, Meldungen)}, für Blätter fremder Dokumente. */
 	public static void setzeTextListe(XSpreadsheet sheet, RangePosition range, List<String> werte,
 			Meldungen meldungen) throws GenerateException {
-		setzeListe(sheet, range, werte.stream().map(wert -> "\"" + wert.replace("\"", "\"\"") + "\"")
-				.collect(Collectors.joining(";")), meldungen);
+		setzeListe(sheet, range, alsListe(werte), meldungen);
+	}
+
+	/**
+	 * Auswahlliste aus Texten als Vorschlag: Andere Eingaben lösen nur eine Warnung aus und bleiben nach Bestätigung
+	 * stehen, z.&nbsp;B. ein Name, der erst nach dem Erzeugen der Liste dazukam.
+	 */
+	public static void setzeTextVorschlagsliste(ISheet sheet, RangePosition range, List<String> werte,
+			Meldungen meldungen) throws GenerateException {
+		setze(sheet, range, new Regel(ValidationType.LIST, ConditionOperator.EQUAL, "{" + alsListe(werte) + "}", "",
+				ValidationAlertStyle.WARNING, true, meldungen));
+	}
+
+	private static String alsListe(List<String> werte) {
+		return werte.stream().map(wert -> "\"" + wert.replace("\"", "\"\"") + "\"").collect(Collectors.joining(";"));
 	}
 
 	/**

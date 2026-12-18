@@ -124,6 +124,10 @@ public class TrainingPropertiesSpalte extends BasePropertiesSpalte implements IT
 		}
 	}
 
+	public void setAnzahlSpiele(int anzahl) {
+		setStringProperty(KONFIG_PROP_ANZAHL_SPIELE, String.valueOf(anzahl));
+	}
+
 	@Override
 	public String getKopfZeileLinks() {
 		return readStringProperty(KONFIG_PROP_KOPF_ZEILE_LINKS);

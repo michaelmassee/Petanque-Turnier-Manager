@@ -24,6 +24,7 @@ import com.sun.star.container.XIndexAccess;
 import com.sun.star.container.XNameAccess;
 import com.sun.star.frame.XStorable;
 import com.sun.star.lang.XComponent;
+import com.sun.star.sheet.ValidationAlertStyle;
 import com.sun.star.sheet.ValidationType;
 import com.sun.star.sheet.XHeaderFooterContent;
 import com.sun.star.sheet.XSpreadsheet;
@@ -337,6 +338,65 @@ public class TrainingUITest extends BaseCalcUITest {
 	}
 
 	@Test
+	public void spielerInSpiel1TauschenGiltInAllenSpielen() throws Exception {
+		vorbereiten(vereinsspieler());
+		markiereMannschaftAnwesend(MANNSCHAFT_1);
+		markiereMannschaftAnwesend(MANNSCHAFT_2);
+		new TrainingAuslosen(wkingSpreadsheet).doRun();
+
+		XSpreadsheet blatt = auslosungsBlatt();
+		assertThat(Lo.qi(XProtectable.class, blatt).isProtected()).as("Auslosung geschützt").isTrue();
+		int erste = TrainingAuslosen.ERSTE_SPIELZEILE;
+		int spieleJeBlock = spielzeilen().size();
+		int ersteZeileSpiel2 = erste + spieleJeBlock + 1 + (erste - TrainingAuslosen.ZEILE_TITEL);
+		assertThat(gesperrt(blatt, TrainingAuslosen.ERSTE_SPALTE_A, erste)).as("Spiel 1 editierbar").isFalse();
+		assertThat(gesperrt(blatt, TrainingAuslosen.LETZTE_SPALTE, erste)).as("dritte Zelle frei für Zuspätkommer")
+				.isFalse();
+		assertThat(gesperrt(blatt, TrainingAuslosen.ERSTE_SPALTE_A, ersteZeileSpiel2)).as("Spiel 2 gesperrt").isTrue();
+		assertThat(Lo.qi(XCell.class, blatt.getCellByPosition(TrainingAuslosen.ERSTE_SPALTE_A, ersteZeileSpiel2))
+				.getFormula()).as("Spiel 2 verweist auf Spiel 1").startsWith("=");
+		XPropertySet gueltigkeit = Lo.qi(XPropertySet.class,
+				zelle(blatt, TrainingAuslosen.ERSTE_SPALTE_A, erste).getPropertyValue("Validation"));
+		assertThat(gueltigkeit.getPropertyValue("Type")).isEqualTo(ValidationType.LIST);
+		assertThat(gueltigkeit.getPropertyValue("ErrorAlertStyle")).as("fremde Namen nur mit Warnung")
+				.isEqualTo(ValidationAlertStyle.WARNING);
+
+		// erster Spieler von A mit erstem Spieler von B tauschen
+		String spielerA = sheetHlp.getTextFromCell(blatt, Position.from(TrainingAuslosen.ERSTE_SPALTE_A, erste));
+		String spielerB = sheetHlp.getTextFromCell(blatt, Position.from(TrainingAuslosen.ERSTE_SPALTE_B, erste));
+		setzeText(blatt, TrainingAuslosen.ERSTE_SPALTE_A, erste, spielerB);
+		setzeText(blatt, TrainingAuslosen.ERSTE_SPALTE_B, erste, spielerA);
+		recalcAll();
+
+		List<List<String>> spiel1 = formationenAus(spielzeilen());
+		assertThat(formationenAus(spielzeilen(ersteZeileSpiel2))).containsExactlyInAnyOrderElementsOf(spiel1);
+		assertThat(spiel1).anyMatch(f -> f.contains(spielerB) && !f.contains(spielerA));
+		assertThat(FehlerregelAuswertung.greift(blatt, TrainingAuslosen.ERSTE_SPALTE_A, erste)).isFalse();
+		assertThat(nichtEingeteilt(blatt, ersteZeileSpiel2 + spieleJeBlock + 1)).isEmpty();
+	}
+
+	@Test
+	public void doppeltEingetragenWirdRotUndDerFehlendeStehtUnterDerBilanz() throws Exception {
+		vorbereiten(vereinsspieler());
+		markiereMannschaftAnwesend(MANNSCHAFT_1);
+		markiereMannschaftAnwesend(MANNSCHAFT_2);
+		new TrainingKonfigurationSheet(wkingSpreadsheet).setAnzahlSpiele(1);
+		new TrainingAuslosen(wkingSpreadsheet).doRun();
+
+		XSpreadsheet blatt = auslosungsBlatt();
+		int erste = TrainingAuslosen.ERSTE_SPIELZEILE;
+		String verdraengt = sheetHlp.getTextFromCell(blatt, Position.from(TrainingAuslosen.ERSTE_SPALTE_B, erste));
+		String doppelt = sheetHlp.getTextFromCell(blatt, Position.from(TrainingAuslosen.ERSTE_SPALTE_A, erste));
+		setzeText(blatt, TrainingAuslosen.ERSTE_SPALTE_B, erste, doppelt);
+		recalcAll();
+
+		assertThat(FehlerregelAuswertung.greift(blatt, TrainingAuslosen.ERSTE_SPALTE_A, erste)).isTrue();
+		assertThat(FehlerregelAuswertung.greift(blatt, TrainingAuslosen.ERSTE_SPALTE_B, erste)).isTrue();
+		assertThat(FehlerregelAuswertung.greift(blatt, TrainingAuslosen.ERSTE_SPALTE_A, erste + 1)).isFalse();
+		assertThat(nichtEingeteilt(blatt, erste + spielzeilen().size() + 1)).endsWith(verdraengt);
+	}
+
+	@Test
 	public void ohneAnwurfBleibtDieSpalteLeerUndAusgeblendet() throws Exception {
 		vorbereiten(vereinsspieler());
 		markiereMannschaftAnwesend(MANNSCHAFT_1);
@@ -446,6 +506,15 @@ public class TrainingUITest extends BaseCalcUITest {
 	private static String text(RowData zeile, int spalte) {
 		String wert = zeile.get(spalte).getStringVal();
 		return wert == null ? "" : wert;
+	}
+
+	private static void setzeText(XSpreadsheet blatt, int spalte, int zeile, String text) throws Exception {
+		Lo.qi(XCell.class, blatt.getCellByPosition(spalte, zeile)).setFormula(text);
+	}
+
+	/** Text des Hinweises „Nicht eingeteilt“, eine Zeile unter der Bilanz. */
+	private String nichtEingeteilt(XSpreadsheet blatt, int bilanzZeile) {
+		return sheetHlp.getTextFromCell(blatt, Position.from(TrainingAuslosen.SPALTE_BAHN, bilanzZeile + 1));
 	}
 
 	private static boolean gesperrt(XSpreadsheet blatt, int spalte) throws Exception {

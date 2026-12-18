@@ -4,7 +4,6 @@
 package de.petanqueturniermanager.training;
 
 import java.util.List;
-import java.util.Optional;
 
 import com.sun.star.sheet.XSpreadsheet;
 import com.sun.star.sheet.XSpreadsheetDocument;
@@ -21,8 +20,8 @@ import de.petanqueturniermanager.training.konfiguration.TrainingKonfigurationShe
  * Gemeinsame Basis der Training-Befehle. Training hat eine Konfiguration ({@link TrainingKonfigurationSheet}), aber
  * bewusst keinen Turniermodus; das Blatt, auf dem ein Befehl arbeitet, liefert {@link #getXSpreadSheet()}.
  *
- * <p>Das Blatt „Teilnehmer“ ist ohne Passwort geschützt. Jeder Befehl hebt den Schutz vor {@link #fuehreAus()}
- * auf und setzt ihn danach wieder, auch nach einem Fehler.
+ * <p>Die Blätter „Teilnehmer“ und „Training Auslosung“ sind ohne Passwort geschützt. Jeder Befehl hebt den Schutz
+ * vor {@link #fuehreAus()} auf und setzt ihn danach wieder, auch nach einem Fehler.
  */
 abstract class AbstractTrainingSheetRunner extends SheetRunner implements ISheet {
 
@@ -33,20 +32,16 @@ abstract class AbstractTrainingSheetRunner extends SheetRunner implements ISheet
 		konfiguration = new TrainingKonfigurationSheet(workingSpreadsheet);
 	}
 
-	/** Die eigentliche Arbeit des Befehls; das Blatt „Teilnehmer“ ist dabei nicht geschützt. */
+	/** Die eigentliche Arbeit des Befehls; die Training-Blätter sind dabei nicht geschützt. */
 	protected abstract void fuehreAus() throws GenerateException;
 
 	@Override
 	protected final void doRun() throws GenerateException {
-		Optional<XSpreadsheet> vorher = TrainingTeilnehmerBlatt.finde(dokument());
-		if (vorher.isPresent()) {
-			TrainingBlattschutz.entsperre(vorher.get());
-		}
+		TrainingBlattschutz.entsperreAlle(dokument());
 		try {
 			fuehreAus();
 		} finally {
-			// erneut suchen: der Befehl kann das Blatt angelegt haben
-			TrainingTeilnehmerBlatt.finde(dokument()).ifPresent(TrainingBlattschutz::schuetze);
+			TrainingBlattschutz.schuetzeAlle(dokument());
 		}
 	}
 

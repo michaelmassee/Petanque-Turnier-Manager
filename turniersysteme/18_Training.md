@@ -133,7 +133,7 @@ Ohne Gitter, Layout wie die Supermêlée-Spielrunde: Spalte Bahn (Modus aus der 
 Bahn) | Anwurf `●` (A/B, spielfrei leer; ohne „Anwurf auslosen“ leer und ausgeblendet) | Mannschaft A: 3 Spieler |
 Mannschaft B: 3 Spieler. Titel „Training – Datum“ über den Spielerspalten, Zebra in den Spielrunde-Farben,
 Zeilenhöhe und Rahmen wie die Spielrunde. Keine Vereinsmannschaft und keine Markierung fester Formationen.
-Spielfrei steht bei Spieler B1. Ohne Triplette werden die Spalten des dritten Spielers ausgeblendet. Eine Leerzeile
+Spielfrei steht bei Spieler B1. Die Spalten des dritten Spielers bleiben immer sichtbar (freie Zelle für Zuspätkommer). Eine Leerzeile
 unter der Tabelle steht die Bilanz; der Druckbereich reicht bis zur Bilanz, darunter der Spielrunden-Footer.
 
 **Mehrere Spiele:** Jedes Spiel des Tages ist ein eigener Block (Titel „Training – Datum · Spiel n“, bei nur einem
@@ -141,6 +141,17 @@ Spiel ohne Nummer, Kopf, Spielzeilen), getrennt durch eine Leerzeile. Ab Spiel 2
 `IsStartOfNewPage` → jedes Spiel beginnt auf einer neuen Druckseite. Bahn und Anwurf je Spiel neu. Die gemeinsame
 Bilanz steht unter dem letzten Block, Auffälligkeiten je Spiel mit Präfix „Spiel n:“. „Neu auslosen“ lost immer
 den ganzen Tag neu aus (Formationen und alle Spiele).
+
+**Spieler verschieben:** Das Blatt ist wie „Teilnehmer“ ohne Passwort geschützt (`TrainingBlattschutz.blaetter`;
+Runner und `TrainingGaesteUebernehmen` entsperren/schützen beide Blätter). Editierbar (Editierfarbe, entsperrt) sind
+nur die Spielerzellen von Spiel 1, ohne die Zellen neben „spielfrei“; im Bahnmodus L zusätzlich die Bahnspalte.
+Spiel 1 ist die Quelle der Formationen: Spiel 2/3 schreiben je Spielerzelle `=$C$5&""` auf dieselbe Formation in
+Spiel 1 (`schreibeVerweiseAufSpiel1`), ein Tausch gilt so in allen Spielen. Gültigkeit:
+`DatengueltigkeitHelper.setzeTextVorschlagsliste` mit allen Namen des Blatts „Teilnehmer“, fremde Namen nur mit
+Warnung (später dazugekommene Gäste). Fehlerregel `doppeltEingeteiltBedingung`: Name mehrfach in den Spielerzellen
+von Spiel 1 → rot. Unter der Bilanz Array-Formel `nichtEingeteiltFormel`: anwesende Teilnehmer, die in Spiel 1
+fehlen („Nicht eingeteilt: …“), sonst leer. Zuspätkommer: im Blatt „Teilnehmer“ anwesend setzen, dann in eine freie
+dritte Zelle von Spiel 1 eintragen.
 
 **Webserver:** `SheetResolverFactory` kennt den Schlüssel `TRAINING_AUSLOSUNG` (nur im Training angeboten) und
 löst zusätzlich die generische Rolle `AKTUELLE_SPIELRUNDE` im Training auf das Auslosungsblatt auf (eine
@@ -182,4 +193,4 @@ Zufall über `RandomSource` (Seed im Test).
 ## Bewusst später
 
 Online-Zugang der Spielführer (PTM-Online, Freigabe, API-Abruf), Lieblingsbahn,
-Spieler nach der Auslosung verschieben, VIP-Spiele, Gegner selbst wählen, Schalter „frei gemischt“.
+VIP-Spiele, Gegner selbst wählen, Schalter „frei gemischt“.
