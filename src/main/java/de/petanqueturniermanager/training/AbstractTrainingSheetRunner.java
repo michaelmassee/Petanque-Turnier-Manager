@@ -13,6 +13,7 @@ import de.petanqueturniermanager.basesheet.meldeliste.TurnierSystem;
 import de.petanqueturniermanager.comp.WorkingSpreadsheet;
 import de.petanqueturniermanager.exception.GenerateException;
 import de.petanqueturniermanager.helper.ISheet;
+import de.petanqueturniermanager.helper.sheet.blattschutz.BlattschutzManager;
 import de.petanqueturniermanager.helper.sheet.TurnierSheet;
 import de.petanqueturniermanager.training.konfiguration.TrainingKonfigurationSheet;
 
@@ -20,8 +21,7 @@ import de.petanqueturniermanager.training.konfiguration.TrainingKonfigurationShe
  * Gemeinsame Basis der Training-Befehle. Training hat eine Konfiguration ({@link TrainingKonfigurationSheet}), aber
  * bewusst keinen Turniermodus; das Blatt, auf dem ein Befehl arbeitet, liefert {@link #getXSpreadSheet()}.
  *
- * <p>Die Blätter „Teilnehmer“ und „Training Auslosung“ sind ohne Passwort geschützt. Jeder Befehl hebt den Schutz
- * vor {@link #fuehreAus()} auf und setzt ihn danach wieder, auch nach einem Fehler.
+ * <p>Blattschutz wie bei den Turnieren nur im Turniermodus ({@link TrainingBlattschutzKonfiguration}).
  */
 abstract class AbstractTrainingSheetRunner extends SheetRunner implements ISheet {
 
@@ -35,14 +35,16 @@ abstract class AbstractTrainingSheetRunner extends SheetRunner implements ISheet
 	/** Die eigentliche Arbeit des Befehls; die Training-Blätter sind dabei nicht geschützt. */
 	protected abstract void fuehreAus() throws GenerateException;
 
+	/**
+	 * Im Turniermodus hat der {@link SheetRunner} den Blattschutz-Scope geöffnet; die Training-Blätter werden vorab
+	 * entsperrt, weil Datengültigkeit und Zellschutz keinen eigenen Entsperr-Auslöser haben. Ohne Turniermodus
+	 * passiert dabei nichts. Am Ende des Laufs schützt der Scope wieder.
+	 */
 	@Override
 	protected final void doRun() throws GenerateException {
-		TrainingBlattschutz.entsperreAlle(dokument());
-		try {
-			fuehreAus();
-		} finally {
-			TrainingBlattschutz.schuetzeAlle(dokument());
-		}
+		TrainingBlattschutzKonfiguration.blaetter(dokument())
+				.forEach(BlattschutzManager.get()::ensureUnprotectedInScope);
+		fuehreAus();
 	}
 
 	@Override

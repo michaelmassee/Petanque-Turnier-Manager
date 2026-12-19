@@ -54,8 +54,8 @@ import de.petanqueturniermanager.helper.sheet.rangedata.RowData;
  * </pre>
  * Der Name der Mannschaft steht zusätzlich als Dokument-Property in der Datei. Beim Einlesen wird die
  * Mannschaft über diesen Namen erkannt (Property, sonst Kopfzelle); der Dateiname spielt keine Rolle.
- * Die Namen kommen aus der Spieler-DB und sind gesperrt (Blattschutz ohne Passwort), nur „Anwesend“ (Auswahl
- * „x“) und „Formation“ (Auswahl der Nummern) sind auszufüllen.
+ * Die Namen kommen aus der Spieler-DB; auszufüllen sind nur „Anwesend“ (Auswahl „x“) und „Formation“ (Auswahl
+ * der Nummern). Die Datei ist nicht geschützt: Ein geänderter Name gilt beim Einlesen als unbekannt.
  */
 final class TrainingSpielfuehrerDatei {
 
@@ -97,7 +97,7 @@ final class TrainingSpielfuehrerDatei {
 		return UNERLAUBT_IM_DATEINAMEN.matcher(name).replaceAll("_") + ENDUNG;
 	}
 
-	/** Erzeugt die Datei mit leerer Anwesenheit und leerer Formation, die Namen gesperrt. */
+	/** Erzeugt die Datei mit leerer Anwesenheit und leerer Formation. */
 	static void schreibe(XComponentContext xContext, Path datei, String mannschaft,
 			List<TrainingTeilnehmerZeile> spieler) throws GenerateException {
 		XSpreadsheetDocument dokument = OfficeDocumentHelper.from(loader(xContext)).createCalc();
@@ -109,7 +109,6 @@ final class TrainingSpielfuehrerDatei {
 			Lo.qi(XNamed.class, blatt).setName(I18n.get("training.dateien.blattname"));
 			schreibeInhalt(blatt, dokument, mannschaft, spieler);
 			formatiereHinweis(new SheetHelper(xContext, dokument), blatt, dokument);
-			TrainingBlattschutz.schuetze(blatt);
 			setzeProperty(dokument, PROPERTY_MANNSCHAFT, mannschaft);
 			speichere(dokument, datei);
 		} finally {

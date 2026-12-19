@@ -18,7 +18,7 @@ import de.petanqueturniermanager.helper.sheet.RangeHelper;
 
 /**
  * Gemeinsame Formatierung der Training-Blätter. Eingabezellen tragen die Editierfarbe und sind entsperrt, alle anderen
- * Zellen bleiben gesperrt; das Blatt „Teilnehmer“ ist dazu ohne Passwort geschützt ({@link TrainingBlattschutz}). Die
+ * Zellen bleiben gesperrt; im Turniermodus greift das über den Blattschutz ({@link TrainingBlattschutzKonfiguration}). Die
  * Farbkonstanten gelten für die Spielführer-Datei, ein eigenes Dokument ohne Training-Konfiguration; die Blätter des
  * Training-Dokuments nehmen die Farben aus der Konfiguration.
  */

@@ -1621,6 +1621,14 @@ public class ProtocolHandler extends WeakBase implements XDispatchProvider, XDis
 			// Training: Verein und Mannschaften im Dialog wählen, erst danach startet der SheetRunner
 			case CMD_TRAINING_VORBEREITEN       -> TrainingBefehle.trainingstagVorbereiten(
 					erzeugeWorkingSpreadsheetFuerDispatch());
+			// Training: „Nächster Spieltag“ beginnt einen neuen Trainingstag – mit Dialogen, also vor der ProcessBox
+			case CMD_TOOLBAR_NAECHSTER_SPIELTAG -> {
+				var ws = erzeugeWorkingSpreadsheetFuerDispatch();
+				if (new DocumentPropertiesHelper(ws).getTurnierSystemAusDocument() != TurnierSystem.TRAINING) {
+					return false;
+				}
+				ToolbarAktionDispatcher.naechsterSpieltag(ws);
+			}
 			// Training: Ordner- bzw. Dateiauswahl vor der ProcessBox, sonst liegt sie unsichtbar darunter
 			case CMD_TRAINING_DATEIEN_ERSTELLEN -> TrainingBefehle.spielfuehrerDateienErstellen(
 					erzeugeWorkingSpreadsheetFuerDispatch());
@@ -1944,16 +1952,8 @@ public class ProtocolHandler extends WeakBase implements XDispatchProvider, XDis
 			case CMD_WEBSERVER_URL_9  -> oeffneBrowserUrlFuerSlot(8);
 			case CMD_WEBSERVER_URL_10 -> oeffneBrowserUrlFuerSlot(9);
 			case CMD_TURNIER_MODUS -> {
-				var ws = erzeugeWorkingSpreadsheetFuerDispatch();
-				if (new DocumentPropertiesHelper(ws).getTurnierSystemAusDocument() == TurnierSystem.TRAINING) {
-					// Training hat bewusst keinen Turniermodus; Button bleibt klickbar (LO-Toolbar-Bug)
-					MessageBox.from(ws, MessageBoxTypeEnum.INFO_OK)
-							.caption(I18n.get("toolbar.aktion.nicht.verfuegbar.titel"))
-							.message(I18n.get("toolbar.turnier.modus.nicht.im.training")).show();
-				} else {
-					TurnierModus.get().umschalten(ws);
-					notifyAllListeners();
-				}
+				TurnierModus.get().umschalten(erzeugeWorkingSpreadsheetFuerDispatch());
+				notifyAllListeners();
 			}
 			default -> { return false; }
 		}
@@ -2624,7 +2624,7 @@ public class ProtocolHandler extends WeakBase implements XDispatchProvider, XDis
 			case CMD_TOOLBAR_ABSCHLUSS    -> ts != TurnierSystem.KEIN
 					&& TurnierSystemToolbarStrategieRegistry.get(ts).hatAbschlussphase();
 			case CMD_TOOLBAR_NAECHSTER_SPIELTAG,
-				 CMD_TOOLBAR_GESAMTRANGLISTE                -> ts.hatMehrereSpielTage();
+				 CMD_TOOLBAR_GESAMTRANGLISTE                -> ts.hatSpieltagLeiste();
 			case CMD_TOOLBAR_NEU_IN_NEUER_DATEI,
 				 CMD_TOOLBAR_OEFFNEN,
 				 CMD_TOOLBAR_DRUCKEN,

@@ -7,13 +7,15 @@ import java.util.List;
 
 import com.sun.star.sheet.XSpreadsheet;
 
+import de.petanqueturniermanager.basesheet.meldeliste.TurnierSystem;
 import de.petanqueturniermanager.comp.WorkingSpreadsheet;
 import de.petanqueturniermanager.exception.GenerateException;
+import de.petanqueturniermanager.helper.sheet.blattschutz.BlattschutzManager;
 
 /**
  * Trägt Spieler aus dem Spieler-DB-Dialog sofort als anwesend ins Blatt „Teilnehmer“ ein (Regeln:
  * {@link TrainingGastPlan}) – wie die Übernahme in eine Meldeliste direkt beim Doppelklick, ohne SheetRunner, auf
- * dem LO-Main-Thread des Dialogs. Der Blattschutz wird dafür aufgehoben und danach wieder gesetzt.
+ * dem LO-Main-Thread des Dialogs. Im Turniermodus wird der Blattschutz dafür aufgehoben und danach wieder gesetzt.
  */
 public final class TrainingGaesteUebernehmen {
 
@@ -30,12 +32,11 @@ public final class TrainingGaesteUebernehmen {
 		List<String> vereinsmannschaften = TrainingMannschaften.ausDokument(workingSpreadsheet);
 		TrainingGastPlan.Ergebnis ergebnis = TrainingGastPlan.berechne(TrainingTeilnehmerBlatt.lese(blatt, dokument),
 				eintraege, vereinsmannschaften);
-		TrainingBlattschutz.entsperreAlle(dokument);
-		try {
+		// Läuft im Dialog ohne SheetRunner: Blattschutz-Scope im Turniermodus selbst öffnen
+		try (var _ = BlattschutzManager.get().scopeFuer(TurnierSystem.TRAINING, workingSpreadsheet)) {
+			BlattschutzManager.get().ensureUnprotectedInScope(blatt);
 			TrainingTeilnehmerBlatt.schreibeDaten(new TrainingDokumentBlatt(workingSpreadsheet, blatt),
 					ergebnis.teilnehmer(), vereinsmannschaften);
-		} finally {
-			TrainingBlattschutz.schuetzeAlle(dokument);
 		}
 		return ergebnis;
 	}

@@ -147,6 +147,59 @@ public class TrainingAuslosen extends AbstractTrainingSheetRunner {
 		druckbereichDefinieren(nichtEingeteiltZeile);
 	}
 
+	/**
+	 * Editierbare Bereiche eines geschriebenen Auslosungsblatts für den Blattschutz im Turniermodus: die
+	 * Spielerzellen von Spiel 1 ohne die Zellen neben „spielfrei“, auf Wunsch die Bahnspalte aller Spiele. Die Blöcke
+	 * werden am Layout erkannt (Titel, Kopf, Spielzeilen, Leerzeile); eine Spielzeile hat mindestens einen Spieler.
+	 *
+	 * @param daten     Zellen ab {@link #ZEILE_TITEL}, Spalten {@link #SPALTE_BAHN} bis {@link #LETZTE_SPALTE}
+	 * @param spielfrei Text bei Spieler B1 einer spielfreien Formation
+	 */
+	static List<RangePosition> editierbareBereiche(RangeData daten, String spielfrei, boolean bahnEditierbar) {
+		List<RangePosition> bereiche = new ArrayList<>();
+		int titelZeile = ZEILE_TITEL;
+		while (!text(daten, titelZeile, ERSTE_SPALTE_A).isEmpty()) {
+			int ersteSpielzeile = titelZeile + (ERSTE_SPIELZEILE - ZEILE_TITEL);
+			int letzteZeile = ersteSpielzeile - 1;
+			while (istSpielzeile(daten, letzteZeile + 1)) {
+				letzteZeile++;
+			}
+			if (letzteZeile < ersteSpielzeile) {
+				break;
+			}
+			if (titelZeile == ZEILE_TITEL) {
+				bereiche.add(RangePosition.from(ERSTE_SPALTE_A, ersteSpielzeile, ERSTE_SPALTE_B - 1, letzteZeile));
+				int letzteMitGegner = letzteZeile;
+				while (letzteMitGegner >= ersteSpielzeile
+						&& spielfrei.equals(text(daten, letzteMitGegner, ERSTE_SPALTE_B))) {
+					letzteMitGegner--;
+				}
+				if (letzteMitGegner >= ersteSpielzeile) {
+					bereiche.add(RangePosition.from(ERSTE_SPALTE_B, ersteSpielzeile, LETZTE_SPALTE, letzteMitGegner));
+				}
+			}
+			if (bahnEditierbar) {
+				bereiche.add(RangePosition.from(SPALTE_BAHN, ersteSpielzeile, SPALTE_BAHN, letzteZeile));
+			}
+			titelZeile = letzteZeile + ABSTAND_ZWISCHEN_SPIELEN;
+		}
+		return bereiche;
+	}
+
+	private static boolean istSpielzeile(RangeData daten, int zeile) {
+		return IntStream.rangeClosed(ERSTE_SPALTE_A, LETZTE_SPALTE).anyMatch(spalte -> !text(daten, zeile, spalte)
+				.isEmpty());
+	}
+
+	private static String text(RangeData daten, int zeile, int spalte) {
+		int index = zeile - ZEILE_TITEL;
+		if (index < 0 || index >= daten.size() || spalte - SPALTE_BAHN >= daten.get(index).size()) {
+			return "";
+		}
+		String wert = daten.get(index).get(spalte - SPALTE_BAHN).getStringVal();
+		return wert == null ? "" : wert.strip();
+	}
+
 	// ── Spiel 1 als Eingabe, weitere Spiele als Verweis ────────────────────────────────────
 
 	/** Spielerzellen beider Seiten eines Blocks. */

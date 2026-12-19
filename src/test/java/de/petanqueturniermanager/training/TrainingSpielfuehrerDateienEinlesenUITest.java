@@ -90,7 +90,7 @@ public class TrainingSpielfuehrerDateienEinlesenUITest extends BaseCalcUITest {
 		assertThat(teilnehmer("Zwei 4").formation()).isEqualTo("2");
 		assertThat(teilnehmer("Eins 3").formation()).isEmpty();
 		assertThat(formationIstZahl(0)).as("Formation aus der Datei als Zahl").isTrue();
-		assertThat(Lo.qi(XProtectable.class, teilnehmerBlatt()).isProtected()).isTrue();
+		assertThat(Lo.qi(XProtectable.class, teilnehmerBlatt()).isProtected()).as("ohne Turniermodus").isFalse();
 	}
 
 	@Test
@@ -238,10 +238,8 @@ public class TrainingSpielfuehrerDateienEinlesenUITest extends BaseCalcUITest {
 
 	private void markiereAlleAnwesend() throws Exception {
 		XSpreadsheet blatt = teilnehmerBlatt();
-		TrainingBlattschutz.entsperre(blatt);
 		TrainingTeilnehmerBlatt.schreibeDaten(new TrainingAuslosen(wkingSpreadsheet).blatt(blatt),
 				vereinsspieler().stream().map(t -> t.mitAnwesenheit(true, "")).toList(), VEREINSMANNSCHAFTEN);
-		TrainingBlattschutz.schuetze(blatt);
 	}
 
 	private XCell zelle(String name, int spalte) throws Exception {

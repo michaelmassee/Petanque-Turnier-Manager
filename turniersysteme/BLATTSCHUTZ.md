@@ -19,6 +19,7 @@ freigegeben.
 | `BlattschutzManager` | `helper/sheet/blattschutz/` | Singleton-Orchestrator |
 | `BlattschutzRegistry` | `helper/sheet/blattschutz/` | Registry (Open/Closed Principle) |
 | `SupermeleeBlattschutzKonfiguration` | `supermelee/blattschutz/` | Supermelee-Implementierung |
+| `TrainingBlattschutzKonfiguration` | `training/` | Training: Teilnehmer + Auslosung (Spiel 1); liegt wegen paketprivater Blattklassen direkt in `training/` |
 
 `TurnierModus.aktivierenIntern()` / `deaktivierenIntern()` delegieren per Registry –
 kein `if (SUPERMELEE)` nötig, neue Systeme nur per `BlattschutzRegistry.register()` eintragen.

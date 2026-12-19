@@ -12,6 +12,8 @@ import de.petanqueturniermanager.training.TrainingBefehle;
  * <ul>
  *   <li>{@link #weiter} → Auslosen</li>
  *   <li>{@link #neuAuslosen} → Auslosen; eine vorhandene Auslosung wird nach Rückfrage überschrieben</li>
+ *   <li>{@link #checkin} → Blatt „Teilnehmer“ (die Anwesenheitsliste des Trainingstags) neu schreiben</li>
+ *   <li>{@link #naechsterSpieltag} → Start (neuer Trainingstag), mit Rückfrage</li>
  * </ul>
  * Alle übrigen Aktionen gibt es im Training nicht; sie zeigen den Hinweis der
  * {@link NichtVerfuegbarToolbarStrategie}.
@@ -52,7 +54,7 @@ public class TrainingToolbarStrategie implements ITurnierSystemToolbarStrategie 
 
     @Override
     public void checkin(WorkingSpreadsheet ws) throws Exception {
-        fallback.checkin(ws);
+        TrainingBefehle.teilnehmerAktualisieren(ws);
     }
 
     @Override
@@ -62,7 +64,7 @@ public class TrainingToolbarStrategie implements ITurnierSystemToolbarStrategie 
 
     @Override
     public void naechsterSpieltag(WorkingSpreadsheet ws) throws Exception {
-        fallback.naechsterSpieltag(ws);
+        TrainingBefehle.trainingstagVorbereiten(ws);
     }
 
     @Override

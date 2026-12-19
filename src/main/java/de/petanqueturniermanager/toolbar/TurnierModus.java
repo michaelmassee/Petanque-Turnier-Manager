@@ -168,7 +168,7 @@ public class TurnierModus {
 
     /** Entscheidungsregel für {@link #aktiviereAutomatischFallsNoetig(WorkingSpreadsheet)}. */
     static boolean sollAutomatischAktivieren(boolean optionAktiv, TurnierSystem turnierSystem, boolean bereitsAktiv) {
-        return optionAktiv && turnierSystem.istTurnier() && !bereitsAktiv;
+        return optionAktiv && turnierSystem != null && turnierSystem != TurnierSystem.KEIN && !bereitsAktiv;
     }
 
     private static void merkeZustandImDokument(DocumentPropertiesHelper docProps, boolean aktiv) {

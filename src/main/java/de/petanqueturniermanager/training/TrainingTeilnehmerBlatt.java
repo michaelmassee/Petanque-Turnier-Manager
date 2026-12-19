@@ -42,8 +42,9 @@ import de.petanqueturniermanager.training.konfiguration.TrainingPropertiesSpalte
  * Lesen und Schreiben des Blatts „Teilnehmer“, aufgebaut wie eine Meldeliste: Kopf in Zeile 1–2, Daten ab Zeile 3;
  * der Titel (Verein, Datum der Vorbereitung) steht in der Kopfzeile der Seitenvorlage. Spalten Mannschaft | Vorname |
  * Nachname | Anwesend | Formation | Spieler-Nr; die Spieler-Nr aus der Spieler-DB ist ausgeblendet. Nur Mannschaft
- * (Spieler für den Trainingstag umsetzen), Anwesend und Formation sind editierbar, das Blatt ist ohne Passwort geschützt ({@link TrainingBlattschutz}). Kopf und Zeilenfarben folgen
- * den Meldelisten-Farben der Konfiguration.
+ * (Spieler für den Trainingstag umsetzen), Anwesend und Formation sind editierbar; im Turniermodus ist der Rest
+ * geschützt ({@link TrainingBlattschutzKonfiguration}). Kopf und Zeilenfarben folgen den Meldelisten-Farben der
+ * Konfiguration.
  */
 final class TrainingTeilnehmerBlatt {
 

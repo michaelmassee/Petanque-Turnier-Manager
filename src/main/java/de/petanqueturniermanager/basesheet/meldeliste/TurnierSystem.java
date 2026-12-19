@@ -44,8 +44,16 @@ public enum TurnierSystem {
 	}
 
 	/**
-	 * @return {@code true} für echte Turniere; {@code false} für kein Turnier und für das Training,
-	 *         das weder Turniermodus noch Blattschutz kennt
+	 * Systeme mit der Spieltag-Leiste („Nächster Spieltag“): Supermêlée mit mehreren Spieltagen und das Training, bei
+	 * dem „Nächster Spieltag“ einen neuen Trainingstag beginnt.
+	 */
+	public boolean hatSpieltagLeiste() {
+		return this == SUPERMELEE || this == TRAINING;
+	}
+
+	/**
+	 * @return {@code true} für echte Turniere; {@code false} für kein Turnier und für das Training, das weder
+	 *         Export noch PTM-Online kennt
 	 */
 	public boolean istTurnier() {
 		return this != KEIN && this != TRAINING;

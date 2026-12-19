@@ -55,8 +55,10 @@ import de.petanqueturniermanager.helper.sheet.FehlerregelAuswertung;
 import de.petanqueturniermanager.helper.sheet.RangeHelper;
 import de.petanqueturniermanager.helper.sheet.SheetHelper;
 import de.petanqueturniermanager.helper.sheet.SheetMetadataHelper;
+import de.petanqueturniermanager.helper.sheet.blattschutz.BlattschutzManager;
 import de.petanqueturniermanager.helper.sheet.rangedata.RangeData;
 import de.petanqueturniermanager.helper.sheet.rangedata.RowData;
+import de.petanqueturniermanager.toolbar.TurnierModus;
 import de.petanqueturniermanager.training.konfiguration.TrainingKonfigurationSheet;
 import de.petanqueturniermanager.webserver.SheetResolverFactory;
 import de.petanqueturniermanager.webserver.TabelleModel;
@@ -124,7 +126,7 @@ public class TrainingUITest extends BaseCalcUITest {
 				TrainingTeilnehmerBlatt.ZWEITE_KOPFZEILE)).getIsMerged()).as("Kopf über zwei Zeilen").isTrue();
 		assertThat(kopfzeileMitte(blatt)).as("Titel in der Kopfzeile der Seitenvorlage")
 				.contains("Boulefreunde Überherrn");
-		assertThat(Lo.qi(XProtectable.class, blatt).isProtected()).as("Blatt geschützt").isTrue();
+		assertThat(Lo.qi(XProtectable.class, blatt).isProtected()).as("ohne Turniermodus").isFalse();
 		assertThat(gesperrt(blatt, TrainingTeilnehmerBlatt.SPALTE_VORNAME)).isTrue();
 		assertThat(gesperrt(blatt, TrainingTeilnehmerBlatt.SPALTE_NACHNAME)).isTrue();
 		assertThat(gesperrt(blatt, TrainingTeilnehmerBlatt.SPALTE_ANWESEND)).isFalse();
@@ -231,7 +233,7 @@ public class TrainingUITest extends BaseCalcUITest {
 		try (Stream<Path> dateien = Files.list(ordner)) {
 			assertThat(dateien.count()).as("eine Datei je Mannschaft").isEqualTo(2);
 		}
-		assertThat(dateiGeschuetztMitGesperrtenNamen(datei1)).isTrue();
+		assertThat(dateiGeschuetzt(datei1)).as("Spielführer-Datei ohne Blattschutz").isFalse();
 		pruefeDateiFormat(datei1, 6);
 
 		// Spielführer der 1. Mannschaft: 4 anwesend, Eins 1 + Eins 2 fest zusammen, ein Name ohne DB-Eintrag
@@ -259,7 +261,7 @@ public class TrainingUITest extends BaseCalcUITest {
 
 		assertThat(ausgeloste()).containsExactlyInAnyOrder("Eins 1", "Eins 2", "Eins 3", "Eins 6",
 				"Zwei 1", "Zwei 2", "Zwei 3", "Zwei 4", "Zwei 5", "Zwei 6", "Gast A");
-		assertThat(Lo.qi(XProtectable.class, teilnehmerBlatt()).isProtected()).isTrue();
+		assertThat(Lo.qi(XProtectable.class, teilnehmerBlatt()).isProtected()).as("ohne Turniermodus").isFalse();
 	}
 
 	@Test
@@ -345,7 +347,7 @@ public class TrainingUITest extends BaseCalcUITest {
 		new TrainingAuslosen(wkingSpreadsheet).doRun();
 
 		XSpreadsheet blatt = auslosungsBlatt();
-		assertThat(Lo.qi(XProtectable.class, blatt).isProtected()).as("Auslosung geschützt").isTrue();
+		assertThat(Lo.qi(XProtectable.class, blatt).isProtected()).as("ohne Turniermodus").isFalse();
 		int erste = TrainingAuslosen.ERSTE_SPIELZEILE;
 		int spieleJeBlock = spielzeilen().size();
 		int ersteZeileSpiel2 = erste + spieleJeBlock + 1 + (erste - TrainingAuslosen.ZEILE_TITEL);
@@ -397,6 +399,41 @@ public class TrainingUITest extends BaseCalcUITest {
 	}
 
 	@Test
+	public void turniermodusSchuetztTeilnehmerUndAuslosungBisAufDieEingabezellen() throws Exception {
+		vorbereiten(vereinsspieler());
+		markiereMannschaftAnwesend(MANNSCHAFT_1);
+		markiereMannschaftAnwesend(MANNSCHAFT_2);
+		TurnierModus.get().setAktivForTest(true);
+		try {
+			try (var _ = BlattschutzManager.get().scopeFuer(TurnierSystem.TRAINING, wkingSpreadsheet)) {
+				new TrainingAuslosen(wkingSpreadsheet).doRun();
+			}
+			XSpreadsheet teilnehmer = teilnehmerBlatt();
+			XSpreadsheet auslosung = auslosungsBlatt();
+			assertThat(Lo.qi(XProtectable.class, teilnehmer).isProtected()).as("Teilnehmer").isTrue();
+			assertThat(Lo.qi(XProtectable.class, auslosung).isProtected()).as("Auslosung").isTrue();
+			assertThat(gesperrt(teilnehmer, TrainingTeilnehmerBlatt.SPALTE_NACHNAME)).isTrue();
+			assertThat(gesperrt(teilnehmer, TrainingTeilnehmerBlatt.SPALTE_ANWESEND)).isFalse();
+			int erste = TrainingAuslosen.ERSTE_SPIELZEILE;
+			int ersteZeileSpiel2 = erste + spielzeilen().size() + 1 + (erste - TrainingAuslosen.ZEILE_TITEL);
+			assertThat(gesperrt(auslosung, TrainingAuslosen.ERSTE_SPALTE_A, erste)).as("Spiel 1").isFalse();
+			assertThat(gesperrt(auslosung, TrainingAuslosen.ERSTE_SPALTE_A, ersteZeileSpiel2)).as("Spiel 2").isTrue();
+
+			// Checkin und Gäste schreiben im Turniermodus, danach ist wieder alles geschützt
+			try (var _ = BlattschutzManager.get().scopeFuer(TurnierSystem.TRAINING, wkingSpreadsheet)) {
+				new TrainingTeilnehmerAktualisieren(wkingSpreadsheet).doRun();
+			}
+			new TrainingGaesteUebernehmen(wkingSpreadsheet).uebernehme(List.of(new TrainingDbEintrag(99, "Gast", "A", "")));
+			assertThat(TrainingTeilnehmerBlatt.lese(teilnehmerBlatt(), doc)).extracting(TrainingTeilnehmerZeile::name)
+					.contains("Gast A");
+			assertThat(Lo.qi(XProtectable.class, teilnehmerBlatt()).isProtected()).as("nach Gast").isTrue();
+		} finally {
+			BlattschutzManager.get().entsperren(TrainingBlattschutzKonfiguration.get(), wkingSpreadsheet);
+			TurnierModus.get().setAktivForTest(false);
+		}
+	}
+
+	@Test
 	public void ohneAnwurfBleibtDieSpalteLeerUndAusgeblendet() throws Exception {
 		vorbereiten(vereinsspieler());
 		markiereMannschaftAnwesend(MANNSCHAFT_1);
@@ -444,9 +481,7 @@ public class TrainingUITest extends BaseCalcUITest {
 		List<TrainingTeilnehmerZeile> zeilen = TrainingTeilnehmerBlatt.lese(teilnehmerBlatt(), doc).stream()
 				.map(t -> t.gehoertZu(mannschaft) ? t.mitAnwesenheit(true, "") : t).toList();
 		XSpreadsheet blatt = teilnehmerBlatt();
-		TrainingBlattschutz.entsperre(blatt);
 		TrainingTeilnehmerBlatt.schreibeDaten(new TrainingAuslosen(wkingSpreadsheet).blatt(blatt), zeilen, VEREINSMANNSCHAFTEN);
-		TrainingBlattschutz.schuetze(blatt);
 	}
 
 	private XSpreadsheet teilnehmerBlatt() {
@@ -560,16 +595,10 @@ public class TrainingUITest extends BaseCalcUITest {
 		return (Boolean) Lo.qi(XPropertySet.class, spalten.getByIndex(spalte)).getPropertyValue("IsVisible");
 	}
 
-	private boolean dateiGeschuetztMitGesperrtenNamen(Path datei) throws Exception {
+	private boolean dateiGeschuetzt(Path datei) throws Exception {
 		XSpreadsheetDocument dateiDok = oeffneVersteckt(datei);
 		try {
-			XSpreadsheet blatt = erstesBlatt(dateiDok);
-			XPropertySet name = Lo.qi(XPropertySet.class, blatt.getCellByPosition(0, DATEI_ERSTE_DATENZEILE));
-			XPropertySet anwesend = Lo.qi(XPropertySet.class,
-					blatt.getCellByPosition(DATEI_SPALTE_ANWESEND, DATEI_ERSTE_DATENZEILE));
-			return Lo.qi(XProtectable.class, blatt).isProtected()
-					&& ((CellProtection) name.getPropertyValue("CellProtection")).IsLocked
-					&& !((CellProtection) anwesend.getPropertyValue("CellProtection")).IsLocked;
+			return Lo.qi(XProtectable.class, erstesBlatt(dateiDok)).isProtected();
 		} finally {
 			OfficeDocumentHelper.closeDoc(dateiDok);
 		}

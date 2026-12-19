@@ -19,9 +19,8 @@ import de.petanqueturniermanager.basesheet.meldeliste.TurnierSystem;
  * Steuert die Sichtbarkeit der Spieltag-Toolbar
  * ({@code private:resource/toolbar/addon_de.petanqueturniermanager.toolbar.spieltag}).
  * <p>
- * Die Toolbar wird nur eingeblendet wenn das aktive Turniersystem mehrere Spieltage
- * unterstützt ({@link TurnierSystem#hatMehrereSpielTage()}), andernfalls wird sie
- * ausgeblendet.
+ * Die Toolbar wird nur eingeblendet, wenn das aktive Turniersystem sie nutzt
+ * ({@link TurnierSystem#hatSpieltagLeiste()}), andernfalls wird sie ausgeblendet.
  * </p>
  * <p>
  * {@link #aktualisiereInAllenFrames(XComponentContext)} wird aus
@@ -63,7 +62,7 @@ public final class SpieltagToolbarSteuerung {
             }
             var ws = new WorkingSpreadsheet(xContext, doc);
             TurnierSystem ts = new DocumentPropertiesHelper(ws).getTurnierSystemAusDocument();
-            return ts != null && ts.hatMehrereSpielTage();
+            return ts != null && ts.hatSpieltagLeiste();
         } catch (Exception e) {
             logger.debug("Sichtbarkeit konnte nicht ermittelt werden: {}", e.getMessage());
             return false;

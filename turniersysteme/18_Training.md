@@ -6,14 +6,26 @@ Anlass: Issue #47 (mehrere Ligamannschaften, Gastbouler, Spielführer testen For
 Untermenü **„Training“** im Hauptmenü „PétTurnMngr“ hinter den Turniersystemen, abgesetzt durch einen Trenner
 (`Addons_D2_Separator.xcu`, `Addons_D3_Training.xcu`). Aufbau wie bei den Turnieren: „Start (neuer Trainingstag)“ ·
 „Spielsystem-Beschreibung“ (`ptm:training_wiki`) · Trenner · Spielführer-Dateien erstellen/einlesen · Trenner ·
-Auslosen. Turniersystem `TurnierSystem.TRAINING` mit Konfiguration, aber ohne Turniermodus. Code: `training/`,
+Auslosen. Turniersystem `TurnierSystem.TRAINING` mit Konfiguration und Turniermodus wie die Turniere. Code: `training/`,
 Algorithmus `algorithmen/training/`. Anwender-Doku: Wiki-Seite
 [Training](https://github.com/michaelmassee/Petanque-Turnier-Manager/wiki/Training).
 
-**Toolbar** (`TrainingToolbarStrategie`): Weiter und Neu auslosen → Auslosen; Spieler-DB übernehmen → Gäste; alle
-übrigen Buttons zeigen „nicht verfügbar“, der Turniermodus-Button einen eigenen Hinweis. Start-Dialog und „Neu in
-neuer Datei“ führen Training am Ende der Liste und öffnen den Dialog für einen neuen Trainingstag.
-Die Option „Turniermodus automatisch aktivieren“ greift beim Training nicht (`TurnierSystem.istTurnier()`).
+**Toolbar** (`TrainingToolbarStrategie`), jeder Button mit derselben Bedeutung wie in den Turnieren: Weiter und Neu
+auslosen → Auslosen; Spieler-DB übernehmen → Gäste; Checkin → Blatt „Teilnehmer“ (die Anwesenheitsliste) neu
+schreiben und anzeigen (`TrainingTeilnehmerAktualisieren`); Spieltag-Leiste (`TurnierSystem.hatSpieltagLeiste()`)
+„Nächster Spieltag“ → Start (neuer Trainingstag), im `ProtocolHandler` vor der ProcessBox, weil Dialoge folgen;
+Meldeliste aktualisieren, Teilnehmer, Abschluss, Vorrunden-Rangliste und Gesamtrangliste zeigen „nicht
+verfügbar“. Spielführer-Dateien, Spieler-DB-Pflege und Mein Verein nur im Menü. Start-Dialog und „Neu in neuer Datei“
+führen Training am Ende der Liste und öffnen den Dialog für einen neuen Trainingstag.
+
+**Turniermodus und Blattschutz** wie bei den Turnieren: `TrainingBlattschutzKonfiguration` in der
+`BlattschutzRegistry`, geschützt nur bei eingeschaltetem Turniermodus; die Option „Turniermodus automatisch
+aktivieren“ gilt auch hier. Editierbar bleiben im Blatt „Teilnehmer“ Mannschaft, Anwesend und Formation, in „Training
+Auslosung“ die Spielerzellen von Spiel 1 ohne die Zellen neben „spielfrei“ und im Bahnmodus L die Bahnspalte
+(`TrainingAuslosen.editierbareBereiche` erkennt die Blöcke am Layout). `AbstractTrainingSheetRunner.doRun()` entsperrt
+beide Blätter im Scope vorab (Datengültigkeit und Zellschutz lösen kein Lazy-Entsperren aus);
+`TrainingGaesteUebernehmen` öffnet den Scope selbst (`BlattschutzManager.scopeFuer`). Ohne Turniermodus sind die
+Blätter ungeschützt; die Zellen tragen trotzdem Editierfarbe und `IsLocked` wie im Turniermodus.
 
 ## Datenquelle: Spieler-DB
 
@@ -38,13 +50,11 @@ Anwesend; `TrainingTeilnehmerBlatt.formationZuGrossBedingung`) und G zeigt „Fo
 Die Gültigkeitsprüfung kann das nicht verhindern (eine Regel je Zelle, belegt durch die Auswahlliste); das
 Auslosen bricht weiterhin ab.
 
-**Schutz:** Blatt ohne Passwort geschützt (`TrainingBlattschutz`), nur Mannschaft (Auswahl, siehe „Spieler
-umsetzen“), Anwesend (Auswahl „x“) und Formation (Auswahl 1 … Teilnehmer ÷ 2, mindestens 1 – umgesetzte Spieler
-können jede Mannschaft vergrößern; `TrainingTeilnehmerBlatt.formationsNummern`) entsperrt und in der Editierfarbe – nur in den belegten Zeilen. Die Spielführer-Datei nutzt dieselben Auswahllisten
-(Nummern bis Spielerzahl der Mannschaft ÷ 2). Der `BlattschutzManager` greift nicht, weil er an den Turniermodus gebunden
-ist; stattdessen hebt `AbstractTrainingSheetRunner.doRun()` den Schutz vor `fuehreAus()` auf und setzt ihn im
-`finally` wieder (Calc lehnt Zellvorlagen-Änderungen ab, solange ein Blatt geschützt ist). Ein von Hand mit
-Passwort gesetzter Schutz bricht mit Meldung ab.
+**Eingaben:** Nur Mannschaft (Auswahl, siehe „Spieler umsetzen“), Anwesend (Auswahl „x“) und Formation (Auswahl
+1 … Teilnehmer ÷ 2, mindestens 1 – umgesetzte Spieler können jede Mannschaft vergrößern;
+`TrainingTeilnehmerBlatt.formationsNummern`) sind entsperrt und in der Editierfarbe – nur in den belegten Zeilen;
+geschützt wird im Turniermodus (siehe oben). Die Spielführer-Datei nutzt dieselben Auswahllisten (Nummern bis
+Spielerzahl der Mannschaft ÷ 2).
 
 ## Ablauf
 
@@ -62,7 +72,8 @@ Passwort gesetzter Schutz bricht mit Meldung ab.
    („Training – &lt;Mannschaft&gt;.ods“, `TrainingSpielfuehrerDatei`). Einfaches Calc-Dokument ohne Makros/PTM:
    Kopfzelle „Mannschaft:“ plus Property `PTM Training Mannschaft`, Hinweiszeile, Vorname | Nachname | Anwesend | Formation
    (wie im Blatt „Teilnehmer“; abgeglichen wird über „Vorname Nachname“).
-   Namen gesperrt, Blattschutz ohne Passwort, Anwesend/Formation entsperrt. Gäste bekommen keine Datei.
+   Ohne Blattschutz (eigenes Dokument, kein Turniermodus); ein geänderter Name gilt beim Einlesen als unbekannt.
+   Gäste bekommen keine Datei.
    Vorhandene Dateien: eine Sammelrückfrage, „Nein“ schreibt nichts.
 3. **Spielführer-Dateien einlesen**: Mehrfachauswahl (ODS, XLSX), versteckt geladen. Mannschaft über den Namen
    (Property, sonst Kopfzelle). Die Datei bestimmt Anwesend und Formation der Spieler, die im Blatt in ihrer
@@ -75,7 +86,8 @@ Passwort gesetzter Schutz bricht mit Meldung ab.
 4. **Gäste** über die Toolbar `ptm:spielerdb_in_meldeliste`: Der `ProtocolHandler` leitet TRAINING-Dokumente zu
    `TrainingBefehle.gaesteAusSpielerDb`. `SpielerSucheDialog` mit `TrainingTeilnehmerZiel`: wie bei einer
    Meldeliste trägt jeder Doppelklick sofort ein – `TrainingGaesteUebernehmen` schreibt ohne SheetRunner auf dem
-   LO-Main-Thread des Dialogs (Blattschutz auf und wieder zu, `TrainingDokumentBlatt` als `ISheet`), keine Bilanz,
+   LO-Main-Thread des Dialogs (im Turniermodus eigener Blattschutz-Scope, `TrainingDokumentBlatt` als `ISheet`),
+   keine Bilanz,
    der Dialog zeigt „… übernommen“ (`TrainingGastPlan`): gleiche Spieler-Nr → nur anwesend
    (umgesetzt bleibt umgesetzt); DB-Mannschaft im Blatt → ans Ende dieser Mannschaft; DB-Mannschaft gehört zum
    Verein, steht aber nicht im Blatt → mit ihr ans Ende (das Schreiben ordnet ein); sonst Gast am Ende; immer
@@ -142,8 +154,7 @@ Spiel ohne Nummer, Kopf, Spielzeilen), getrennt durch eine Leerzeile. Ab Spiel 2
 Bilanz steht unter dem letzten Block, Auffälligkeiten je Spiel mit Präfix „Spiel n:“. „Neu auslosen“ lost immer
 den ganzen Tag neu aus (Formationen und alle Spiele).
 
-**Spieler verschieben:** Das Blatt ist wie „Teilnehmer“ ohne Passwort geschützt (`TrainingBlattschutz.blaetter`;
-Runner und `TrainingGaesteUebernehmen` entsperren/schützen beide Blätter). Editierbar (Editierfarbe, entsperrt) sind
+**Spieler verschieben:** Im Turniermodus geschützt wie „Teilnehmer“. Editierbar (Editierfarbe, entsperrt) sind
 nur die Spielerzellen von Spiel 1, ohne die Zellen neben „spielfrei“; im Bahnmodus L zusätzlich die Bahnspalte.
 Spiel 1 ist die Quelle der Formationen: Spiel 2/3 schreiben je Spielerzelle `=$C$5&""` auf dieselbe Formation in
 Spiel 1 (`schreibeVerweiseAufSpiel1`), ein Tausch gilt so in allen Spielen. Gültigkeit:

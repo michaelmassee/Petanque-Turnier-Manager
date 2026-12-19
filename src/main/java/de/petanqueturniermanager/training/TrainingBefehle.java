@@ -94,6 +94,13 @@ public final class TrainingBefehle {
 		new TrainingAuslosen(ws).testTurnierSystem(TurnierSystem.TRAINING).backUpDocument().start();
 	}
 
+	/** Toolbar „Checkin“: das Blatt „Teilnehmer“ als Anwesenheitsliste neu schreiben und anzeigen. */
+	public static void teilnehmerAktualisieren(WorkingSpreadsheet ws) throws GenerateException {
+		if (teilnehmerBlattVorhanden(ws)) {
+			new TrainingTeilnehmerAktualisieren(ws).testTurnierSystem(TurnierSystem.TRAINING).start();
+		}
+	}
+
 	public static void spielfuehrerDateienErstellen(WorkingSpreadsheet ws) throws GenerateException {
 		if (!teilnehmerBlattVorhanden(ws)) {
 			return;

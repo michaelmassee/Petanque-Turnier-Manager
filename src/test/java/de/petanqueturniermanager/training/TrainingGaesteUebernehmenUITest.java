@@ -110,7 +110,7 @@ public class TrainingGaesteUebernehmenUITest extends BaseCalcUITest {
 
 		XSpreadsheet blatt = teilnehmerBlatt();
 		int neueZeile = TrainingTeilnehmerBlatt.ERSTE_DATENZEILE + teilnehmer().size() - 1;
-		assertThat(Lo.qi(XProtectable.class, blatt).isProtected()).isTrue();
+		assertThat(Lo.qi(XProtectable.class, blatt).isProtected()).as("ohne Turniermodus").isFalse();
 		assertThat(gesperrt(blatt, TrainingTeilnehmerBlatt.SPALTE_NACHNAME, neueZeile)).isTrue();
 		assertThat(gesperrt(blatt, TrainingTeilnehmerBlatt.SPALTE_FORMATION, neueZeile)).isFalse();
 		assertThat(gueltigkeit(blatt, TrainingTeilnehmerBlatt.SPALTE_ANWESEND, neueZeile))
@@ -160,9 +160,7 @@ public class TrainingGaesteUebernehmenUITest extends BaseCalcUITest {
 						: t)
 				.toList();
 		XSpreadsheet blatt = teilnehmerBlatt();
-		TrainingBlattschutz.entsperre(blatt);
 		TrainingTeilnehmerBlatt.schreibeDaten(new TrainingAuslosen(wkingSpreadsheet).blatt(blatt), mitFormation, VEREINSMANNSCHAFTEN);
-		TrainingBlattschutz.schuetze(blatt);
 	}
 
 	private XSpreadsheet teilnehmerBlatt() {
