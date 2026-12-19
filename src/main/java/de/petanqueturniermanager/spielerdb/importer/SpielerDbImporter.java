@@ -12,6 +12,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 
@@ -361,8 +362,7 @@ public final class SpielerDbImporter {
                 throw e;
             }
             logger.debug("Mannschafts-Zuordnung abgelehnt", e);
-            warnungen.add(new ImportWarnung("Spieler-NR " + sNr
-                    + ": Mannschaft gehört zu einem anderen Verein — Zuordnung übersprungen"));
+            warnungen.add(ImportWarnung.von("mannschaft_fremder_verein", sNr));
         }
     }
 
@@ -576,9 +576,8 @@ public final class SpielerDbImporter {
         } catch (SQLException e) {
             String msg = e.getMessage() == null ? "" : e.getMessage().toLowerCase(Locale.ROOT);
             if (msg.contains("unique") || msg.contains("constraint")) {
-                String praefix = quellZeile != null ? "Zeile " + quellZeile + ": " : "";
-                warnungen.add(new ImportWarnung(praefix + "Spieler '" + vorname + " " + nachname
-                        + "' konnte nicht eingefügt werden (UNIQUE-Verletzung) — übersprungen"));
+                warnungen.add(ImportWarnung.von("spieler_nicht_eingefuegt", ImportWarnung.zeilenPraefix(quellZeile),
+                        vorname + " " + nachname));
                 return Optional.empty();
             }
             throw e;
@@ -596,11 +595,8 @@ public final class SpielerDbImporter {
             neueLizenz = s.lizenznr();
         } else if (s.lizenznr() != null && !s.lizenznr().isEmpty()
                 && !s.lizenznr().equals(db.lizenznr())) {
-            String praefix = s.quellZeile() != null ? "Zeile " + s.quellZeile() + ": " : "";
-            warnungen.add(new ImportWarnung(praefix
-                    + "Lizenznummer für '" + s.vorname() + " " + s.nachname()
-                    + "' bleibt erhalten (DB: '" + db.lizenznr()
-                    + "', Import: '" + s.lizenznr() + "')"));
+            warnungen.add(ImportWarnung.von("lizenz_bleibt", ImportWarnung.zeilenPraefix(s.quellZeile()),
+                    s.vorname() + " " + s.nachname(), Objects.toString(db.lizenznr(), ""), s.lizenznr()));
         }
 
         try (PreparedStatement ps = con.prepareStatement(

@@ -4,15 +4,23 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.util.List;
+import java.util.Locale;
 
+import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
+import de.petanqueturniermanager.helper.i18n.I18n;
 import de.petanqueturniermanager.spielerdb.importer.ImportRohdaten.RohLabel;
 import de.petanqueturniermanager.spielerdb.importer.ImportRohdaten.RohSpieler;
 import de.petanqueturniermanager.spielerdb.importer.ImportRohdaten.RohSpielerLabel;
 import de.petanqueturniermanager.spielerdb.importer.ImportRohdaten.RohVerein;
 
 class SpielerDbImportValidatorTest {
+
+    @BeforeAll
+    static void deutscheTexte() {
+        I18n.initFuerTest(Locale.GERMAN);
+    }
 
     @Test
     void leerePflichtfelder_sammelteFehler() {

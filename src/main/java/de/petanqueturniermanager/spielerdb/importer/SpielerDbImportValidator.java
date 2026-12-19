@@ -12,6 +12,7 @@ import java.util.Set;
 import org.jspecify.annotations.Nullable;
 
 import de.petanqueturniermanager.algorithmen.common.BahnSperrliste;
+import de.petanqueturniermanager.helper.i18n.I18n;
 import de.petanqueturniermanager.spielerdb.MannschaftsBahnen;
 import de.petanqueturniermanager.spielerdb.SpielerDbException;
 import de.petanqueturniermanager.spielerdb.VereinDatenRepository;
@@ -91,8 +92,7 @@ public final class SpielerDbImportValidator {
             if (bekannteVereine.contains(eintrag.vereinNr())) {
                 daten.add(eintrag);
             } else {
-                warnungen.add(new ImportWarnung("Vereinsdaten verweisen auf unbekannte vereinNr="
-                        + eintrag.vereinNr() + " — übersprungen"));
+                warnungen.add(ImportWarnung.von("vereinsdaten_verein_unbekannt", eintrag.vereinNr()));
             }
         }
         List<VereinDatenRepository.LogoEintrag> logos = new ArrayList<>();
@@ -101,11 +101,9 @@ public final class SpielerDbImportValidator {
             boolean gueltigesFormat = VereinLogo.MIME_PNG.equals(logo.mimeTyp())
                     || VereinLogo.MIME_JPEG.equals(logo.mimeTyp());
             if (!bekannteVereine.contains(eintrag.vereinNr())) {
-                warnungen.add(new ImportWarnung("Vereinslogo verweist auf unbekannte vereinNr="
-                        + eintrag.vereinNr() + " — übersprungen"));
+                warnungen.add(ImportWarnung.von("logo_verein_unbekannt", eintrag.vereinNr()));
             } else if (!gueltigesFormat || logo.daten().length > VereinLogo.MAX_BYTES) {
-                warnungen.add(new ImportWarnung("Vereinslogo zu vereinNr=" + eintrag.vereinNr()
-                        + " ist kein PNG/JPEG bis 1 MB — übersprungen"));
+                warnungen.add(ImportWarnung.von("logo_ungueltig", eintrag.vereinNr()));
             } else {
                 logos.add(eintrag);
             }
@@ -121,11 +119,9 @@ public final class SpielerDbImportValidator {
         List<MannschaftsBahnen> gueltige = new ArrayList<>();
         for (MannschaftsBahnen eintrag : roh) {
             if (!bekannteMannschaften.contains(eintrag.mannschaftNr())) {
-                warnungen.add(new ImportWarnung("Lieblingsbahnen verweisen auf unbekannte Mannschaft nr="
-                        + eintrag.mannschaftNr() + " — übersprungen"));
+                warnungen.add(ImportWarnung.von("bahnen_mannschaft_unbekannt", eintrag.mannschaftNr()));
             } else if (!BahnSperrliste.istGueltig(eintrag.bahnen())) {
-                warnungen.add(new ImportWarnung("Lieblingsbahnen „" + eintrag.bahnen() + "“ der Mannschaft nr="
-                        + eintrag.mannschaftNr() + " nicht lesbar — übersprungen"));
+                warnungen.add(ImportWarnung.von("bahnen_unlesbar", eintrag.bahnen(), eintrag.mannschaftNr()));
             } else {
                 gueltige.add(eintrag);
             }
@@ -146,19 +142,18 @@ public final class SpielerDbImportValidator {
             RohMannschaft m = roh.get(i);
             String name = m.name() == null ? "" : m.name().strip();
             if (name.isEmpty()) {
-                fehler.add("Mannschaft-Eintrag " + (i + 1) + ": Name fehlt");
+                fehler.add(I18n.get("spielerdb.import.fehler.eintrag_mannschaft_name", i + 1));
                 continue;
             }
             Integer vereinNr = m.vereinNr();
             if (vereinNr == null || !bekannteVereine.contains(vereinNr)) {
-                warnungen.add(new ImportWarnung("Mannschaft '" + name + "' verweist auf unbekannte vereinNr="
-                        + vereinNr + " — übersprungen"));
+                warnungen.add(ImportWarnung.von("mannschaft_verein_unbekannt", name,
+                        Objects.toString(vereinNr, "–")));
                 continue;
             }
             String key = vereinNr + "|" + SpielerMatchKeyNormalizer.labelSchluessel(name);
             if (dedup.put(key, new ValMannschaft(m.nr(), vereinNr, name)) != null) {
-                warnungen.add(new ImportWarnung(
-                        "Mannschaft '" + name + "' kommt mehrfach in der Datei vor — letzter Eintrag gewinnt"));
+                warnungen.add(ImportWarnung.von("mannschaft_mehrfach", name));
             }
         }
         return new ArrayList<>(dedup.values());
@@ -182,8 +177,8 @@ public final class SpielerDbImportValidator {
         for (RohSpielerMannschaft z : roh.spielerMannschaften()) {
             boolean mannschaftBekannt = z.mannschaftNr() == null || bekannteMannschaften.contains(z.mannschaftNr());
             if (!bekannteSpieler.contains(z.spielerNr()) || !mannschaftBekannt) {
-                warnungen.add(new ImportWarnung("Mannschafts-Zuordnung spielerNr=" + z.spielerNr()
-                        + ", mannschaftNr=" + z.mannschaftNr() + " verweist auf Unbekanntes — übersprungen"));
+                warnungen.add(ImportWarnung.von("zuordnung_unbekannt", z.spielerNr(),
+                        Objects.toString(z.mannschaftNr(), "–")));
                 continue;
             }
             erg.add(new ValSpielerMannschaft(z.spielerNr(), z.mannschaftNr()));
@@ -198,14 +193,13 @@ public final class SpielerDbImportValidator {
             RohVerein v = roh.get(i);
             String name = v.name() == null ? "" : v.name().strip();
             if (name.isEmpty()) {
-                fehler.add("Verein-Eintrag " + (i + 1) + ": Name fehlt");
+                fehler.add(I18n.get("spielerdb.import.fehler.eintrag_verein_name", i + 1));
                 continue;
             }
             String key = SpielerMatchKeyNormalizer.vereinSchluessel(name);
             ValVerein neu = new ValVerein(v.nr(), name);
             if (dedup.put(key, neu) != null) {
-                warnungen.add(new ImportWarnung(
-                        "Verein '" + name + "' kommt mehrfach in der Datei vor — letzter Eintrag gewinnt"));
+                warnungen.add(ImportWarnung.von("verein_mehrfach", name));
             }
         }
         return new ArrayList<>(dedup.values());
@@ -269,14 +263,13 @@ public final class SpielerDbImportValidator {
             RohLabel l = roh.get(i);
             String name = l.name() == null ? "" : l.name().strip();
             if (name.isEmpty()) {
-                fehler.add("Label-Eintrag " + (i + 1) + ": Name fehlt");
+                fehler.add(I18n.get("spielerdb.import.fehler.eintrag_label_name", i + 1));
                 continue;
             }
             String key = SpielerMatchKeyNormalizer.labelSchluessel(name);
             ValLabel neu = new ValLabel(l.nr(), name);
             if (dedup.put(key, neu) != null) {
-                warnungen.add(new ImportWarnung(
-                        "Label '" + name + "' kommt mehrfach in der Datei vor — letzter Eintrag gewinnt"));
+                warnungen.add(ImportWarnung.von("label_mehrfach", name));
             }
         }
         return new ArrayList<>(dedup.values());
@@ -292,7 +285,7 @@ public final class SpielerDbImportValidator {
             String nachname = s.nachname() == null ? "" : s.nachname().strip();
             String herkunft = herkunftsLabel(s, i);
             if (vorname.isEmpty() || nachname.isEmpty()) {
-                fehler.add(herkunft + ": Vor-/Nachname fehlt");
+                fehler.add(I18n.get("spielerdb.import.fehler.eintrag_spieler_name", herkunft));
                 continue;
             }
             Integer effektiveVereinNr = effektiveVereinNr(s, vereinNameZuAltNr);
@@ -301,10 +294,8 @@ public final class SpielerDbImportValidator {
             ValSpieler neu = new ValSpieler(s.nr(), vorname, nachname,
                     effektiveVereinNr, s.vereinName(), s.lizenznr(), s.quellZeile());
             if (dedup.put(key, neu) != null) {
-                String praefix = s.quellZeile() != null ? "Zeile " + s.quellZeile() + ": " : "";
-                warnungen.add(new ImportWarnung(praefix
-                        + "Spieler '" + vorname + " " + nachname + "' kommt mehrfach in der Datei vor"
-                        + " — letzter Eintrag gewinnt"));
+                warnungen.add(ImportWarnung.von("spieler_mehrfach", ImportWarnung.zeilenPraefix(s.quellZeile()),
+                        vorname + " " + nachname));
             }
         }
         return new ArrayList<>(dedup.values());
@@ -327,9 +318,10 @@ public final class SpielerDbImportValidator {
     }
 
     private static String herkunftsLabel(RohSpieler s, int idx) {
-        return s.quellZeile() != null
-                ? "Zeile " + s.quellZeile()
-                : "Spieler-Eintrag " + (idx + 1);
+        Integer quellZeile = s.quellZeile();
+        return quellZeile != null
+                ? ImportWarnung.herkunftZeile(quellZeile)
+                : I18n.get("spielerdb.import.herkunft.spieler", idx + 1);
     }
 
     private static List<ValSpielerLabel> validiereJunction(ImportRohdaten roh,
@@ -349,13 +341,11 @@ public final class SpielerDbImportValidator {
         List<ValSpielerLabel> erg = new ArrayList<>(roh.spielerLabels().size());
         for (RohSpielerLabel j : roh.spielerLabels()) {
             if (!bekannteSpielerNrs.contains(j.spielerNr())) {
-                warnungen.add(new ImportWarnung("Junction-Eintrag verweist auf unbekannte spielerNr="
-                        + j.spielerNr() + " — übersprungen"));
+                warnungen.add(ImportWarnung.von("label_zuordnung_spieler_unbekannt", j.spielerNr()));
                 continue;
             }
             if (!bekannteLabelNrs.contains(j.labelNr())) {
-                warnungen.add(new ImportWarnung("Junction-Eintrag verweist auf unbekannte labelNr="
-                        + j.labelNr() + " — übersprungen"));
+                warnungen.add(ImportWarnung.von("label_zuordnung_label_unbekannt", j.labelNr()));
                 continue;
             }
             erg.add(new ValSpielerLabel(j.spielerNr(), j.labelNr()));

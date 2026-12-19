@@ -5,11 +5,14 @@ import static org.assertj.core.api.Assertions.assertThat;
 import java.nio.file.Path;
 import java.util.EnumSet;
 import java.util.List;
+import java.util.Locale;
 
 import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
+import de.petanqueturniermanager.helper.i18n.I18n;
 import de.petanqueturniermanager.spielerdb.LabelRepository;
 import de.petanqueturniermanager.spielerdb.SpielerDatensatz;
 import de.petanqueturniermanager.spielerdb.SpielerDbConnection;
@@ -25,6 +28,11 @@ import de.petanqueturniermanager.spielerdb.importer.ImportRohdaten.RohSpielerLab
 import de.petanqueturniermanager.spielerdb.importer.ImportRohdaten.RohVerein;
 
 class SpielerDbImporterTest {
+
+    @BeforeAll
+    static void deutscheTexte() {
+        I18n.initFuerTest(Locale.GERMAN);
+    }
 
     private SpielerDbConnection conn;
     private SpielerRepository spielerRepo;
@@ -129,10 +137,10 @@ class SpielerDbImporterTest {
         ImportErgebnis erg = importiere(roh, ImportModus.DUPLIKATE_SEPARAT, false);
 
         // Bestehender Spieler-Name+Verein ist UNIQUE → INSERT_NEU schlägt fehl,
-        // wird als Warnung verbucht und übersprungen.
+        // wird als Warnung („bereits vorhanden“) verbucht und übersprungen.
         assertThat(erg.spielerEingefuegt()).isZero();
         assertThat(erg.spielerUebersprungen()).isEqualTo(1);
-        assertThat(erg.warnungen()).anyMatch(w -> w.text().contains("UNIQUE"));
+        assertThat(erg.warnungen()).anyMatch(w -> w.text().contains("„Hans Müller“ konnte nicht eingefügt werden"));
     }
 
     @Test
