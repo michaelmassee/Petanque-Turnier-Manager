@@ -140,6 +140,7 @@ public final class TrainingBefehle {
 		TrainingGaesteUebernehmen uebernahme = new TrainingGaesteUebernehmen(ws);
 		TrainingTeilnehmerZiel ziel = new TrainingTeilnehmerZiel(
 				TrainingTeilnehmerBlatt.lese(TrainingTeilnehmerBlatt.findeOderFehler(dokument), dokument),
+				new DocumentPropertiesHelper(ws).getIntProperty(TrainingTagVorbereiten.PROPERTY_VEREIN, 0),
 				eintraege -> {
 					try {
 						return uebernahme.uebernehme(eintraege).teilnehmer();

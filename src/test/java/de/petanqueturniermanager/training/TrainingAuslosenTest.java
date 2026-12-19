@@ -78,10 +78,17 @@ class TrainingAuslosenTest {
 
 	@Test
 	void nichtEingeteiltSuchtAnwesendeDesTeilnehmerblattsInSpiel1() {
-		String formel = TrainingAuslosen.nichtEingeteiltFormel(SPIELER_SPIEL1);
+		String formel = TrainingAuslosen.nichtEingeteiltFormel(SPIELER_SPIEL1, "Teilnehmer");
 
 		assertThat(formel).startsWith("IF(SUM(($'Teilnehmer'.$D$3:$D$2002<>\"\")*(COUNTIF($C$3:$H$6;TRIM(")
 				.contains("\"Nicht eingeteilt: \"&TEXTJOIN(\", \";1;")
 				.contains("TRIM($'Teilnehmer'.$B$3:$B$2002&\" \"&$'Teilnehmer'.$C$3:$C$2002)");
+	}
+
+	@Test
+	void nichtEingeteiltVerweistAufDasUmbenannteTeilnehmerblatt() {
+		String formel = TrainingAuslosen.nichtEingeteiltFormel(SPIELER_SPIEL1, "Heute's Liste");
+
+		assertThat(formel).contains("$'Heute''s Liste'.$D$3:$D$2002").doesNotContain("$'Teilnehmer'.");
 	}
 }

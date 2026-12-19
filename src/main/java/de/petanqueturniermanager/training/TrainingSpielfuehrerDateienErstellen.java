@@ -22,7 +22,8 @@ import de.petanqueturniermanager.helper.msgbox.MessageBoxTypeEnum;
 /**
  * Menü „Spielführer-Dateien erstellen“: schreibt für jede Mannschaft des Blatts „Teilnehmer“ eine vorbefüllte
  * Datei mit ihren Spielern in den gewählten Ordner. Gäste bekommen keine Datei. Vorhandene Dateien werden erst nach
- * einer gemeinsamen Rückfrage überschrieben; bei „Nein“ wird nichts geschrieben.
+ * einer gemeinsamen Rückfrage überschrieben; bei „Nein“ wird nichts geschrieben. Jede Mannschaft bekommt eine eigene
+ * Datei, auch wenn ihre Namen denselben Dateinamen ergäben.
  */
 public class TrainingSpielfuehrerDateienErstellen extends AbstractTrainingSheetRunner {
 
@@ -68,7 +69,8 @@ public class TrainingSpielfuehrerDateienErstellen extends AbstractTrainingSheetR
 		}
 
 		Map<String, Path> dateien = new LinkedHashMap<>();
-		mannschaften.forEach(m -> dateien.put(m, ordner.resolve(TrainingSpielfuehrerDatei.dateiname(m))));
+		TrainingSpielfuehrerDatei.dateinamen(mannschaften)
+				.forEach((mannschaft, dateiname) -> dateien.put(mannschaft, ordner.resolve(dateiname)));
 		if (!ueberschreibenErlaubt(dateien.values().stream().filter(Files::exists).count())) {
 			processBoxinfo("msg.text.verarbeitung.abgebrochen");
 			return;

@@ -6,8 +6,13 @@ package de.petanqueturniermanager.training;
 import java.net.MalformedURLException;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
+import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.regex.Pattern;
 
 import org.apache.logging.log4j.LogManager;
@@ -93,8 +98,31 @@ final class TrainingSpielfuehrerDatei {
 	}
 
 	static String dateiname(String mannschaft) {
+		return dateinameOhneEndung(mannschaft) + ENDUNG;
+	}
+
+	/**
+	 * Eindeutige Dateinamen je Mannschaft, in deren Reihenfolge. Ergeben zwei Mannschaften denselben Namen (etwa
+	 * „Team A/B“ und „Team A_B“ nach dem Ersetzen unerlaubter Zeichen, oder nur in Groß-/Kleinschreibung
+	 * verschieden, was Windows nicht unterscheidet), bekommt die spätere eine laufende Nummer „ (2)“.
+	 */
+	static Map<String, String> dateinamen(List<String> mannschaften) {
+		Map<String, String> dateinamen = new LinkedHashMap<>();
+		Set<String> vergeben = new HashSet<>();
+		for (String mannschaft : mannschaften) {
+			String basis = dateinameOhneEndung(mannschaft);
+			String name = basis + ENDUNG;
+			for (int nummer = 2; !vergeben.add(name.toLowerCase(Locale.ROOT)); nummer++) {
+				name = basis + " (" + nummer + ")" + ENDUNG;
+			}
+			dateinamen.put(mannschaft, name);
+		}
+		return dateinamen;
+	}
+
+	private static String dateinameOhneEndung(String mannschaft) {
 		String name = I18n.get("training.dateien.dateiname", mannschaft);
-		return UNERLAUBT_IM_DATEINAMEN.matcher(name).replaceAll("_") + ENDUNG;
+		return UNERLAUBT_IM_DATEINAMEN.matcher(name).replaceAll("_");
 	}
 
 	/** Erzeugt die Datei mit leerer Anwesenheit und leerer Formation. */

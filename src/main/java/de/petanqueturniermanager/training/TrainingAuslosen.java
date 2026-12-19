@@ -20,6 +20,7 @@ import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 
 import com.sun.star.awt.FontWeight;
+import com.sun.star.container.XNamed;
 import com.sun.star.sheet.XSpreadsheet;
 import com.sun.star.table.CellHoriJustify;
 import com.sun.star.table.CellVertJustify2;
@@ -41,6 +42,7 @@ import de.petanqueturniermanager.basesheet.spielrunde.SpielrundeHelper;
 import de.petanqueturniermanager.basesheet.spielrunde.SpielrundeSpielbahn;
 import de.petanqueturniermanager.comp.WorkingSpreadsheet;
 import de.petanqueturniermanager.exception.GenerateException;
+import de.petanqueturniermanager.helper.Lo;
 import de.petanqueturniermanager.helper.border.BorderFactory;
 import de.petanqueturniermanager.helper.cellvalue.StringCellValue;
 import de.petanqueturniermanager.helper.cellvalue.properties.RangeProperties;
@@ -106,7 +108,8 @@ public class TrainingAuslosen extends AbstractTrainingSheetRunner {
 
 	@Override
 	protected void fuehreAus() throws GenerateException {
-		List<TrainingTeilnehmerZeile> teilnehmer = TrainingTeilnehmerBlatt.lese(teilnehmerBlatt(), dokument());
+		XSpreadsheet teilnehmerBlatt = teilnehmerBlatt();
+		List<TrainingTeilnehmerZeile> teilnehmer = TrainingTeilnehmerBlatt.lese(teilnehmerBlatt, dokument());
 		pruefeHerkunftAusDb(teilnehmer);
 		List<TrainingTeilnehmer> anwesende = teilnehmer.stream().filter(TrainingTeilnehmerZeile::anwesend)
 				.map(TrainingTeilnehmerZeile::alsTeilnehmer).toList();
@@ -149,7 +152,8 @@ public class TrainingAuslosen extends AbstractTrainingSheetRunner {
 		}
 		setzeSpielerSpaltenbreiten();
 		int bilanzZeile = schreibeBilanz(ergebnis, letzteZeile);
-		int nichtEingeteiltZeile = schreibeNichtEingeteilt(bilanzZeile + 1, spielerSpiel1);
+		int nichtEingeteiltZeile = schreibeNichtEingeteilt(bilanzZeile + 1, spielerSpiel1,
+				Lo.qi(XNamed.class, teilnehmerBlatt).getName());
 		druckbereichDefinieren(nichtEingeteiltZeile);
 	}
 
@@ -284,16 +288,18 @@ public class TrainingAuslosen extends AbstractTrainingSheetRunner {
 	 * Anwesende des Blatts „Teilnehmer“, die in Spiel 1 in keiner Formation stehen, als Formel unter der Bilanz; leer,
 	 * solange alle eingeteilt sind.
 	 *
+	 * @param teilnehmerBlattName tatsächlicher Name des Teilnehmer-Blatts; der Anwender darf es umbenennen
 	 * @return Zeile des Hinweises
 	 */
-	private int schreibeNichtEingeteilt(int zeile, RangePosition spielerSpiel1) throws GenerateException {
+	private int schreibeNichtEingeteilt(int zeile, RangePosition spielerSpiel1, String teilnehmerBlattName)
+			throws GenerateException {
 		RangeHelper.from(this, RangePosition.from(SPALTE_BAHN, zeile, SPALTE_BAHN, zeile))
-				.setArrayFormula(nichtEingeteiltFormel(spielerSpiel1));
+				.setArrayFormula(nichtEingeteiltFormel(spielerSpiel1, teilnehmerBlattName));
 		return zeile;
 	}
 
-	static String nichtEingeteiltFormel(RangePosition spielerSpiel1) {
-		String blatt = "$'" + SheetNamen.trainingTeilnehmer().replace("'", "''") + "'.";
+	static String nichtEingeteiltFormel(RangePosition spielerSpiel1, String teilnehmerBlattName) {
+		String blatt = "$'" + teilnehmerBlattName.replace("'", "''") + "'.";
 		int letzteZeile = TrainingTeilnehmerBlatt.ERSTE_DATENZEILE + TrainingTeilnehmerBlatt.MAX_DATENZEILEN - 1;
 		String anwesend = blatt + teilnehmerSpalte(TrainingTeilnehmerBlatt.SPALTE_ANWESEND, letzteZeile);
 		String name = "TRIM(" + blatt + teilnehmerSpalte(TrainingTeilnehmerBlatt.SPALTE_VORNAME, letzteZeile) + "&\" \"&"

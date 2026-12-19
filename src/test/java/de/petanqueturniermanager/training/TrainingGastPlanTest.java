@@ -23,6 +23,7 @@ class TrainingGastPlanTest {
 
 	/** Vereinsmannschaften; „Überherrn 3“ hat am Trainingstag keine Zeilen. */
 	private static final List<String> VEREIN = List.of("Überherrn 1", "Überherrn 2", "Überherrn 3");
+	private static final int EIGENER_VEREIN = 1;
 
 	@Test
 	void vorhandenerSpieler_wirdNurAufAnwesendGesetzt() {
@@ -100,7 +101,7 @@ class TrainingGastPlanTest {
 	@Test
 	void ziel_traegtSofortEinUndZeigtNurAnwesendeAlsVorhanden() throws Exception {
 		List<List<TrainingDbEintrag>> eingetragen = new ArrayList<>();
-		var ziel = new TrainingTeilnehmerZiel(BESTAND, eintraege -> {
+		var ziel = new TrainingTeilnehmerZiel(BESTAND, EIGENER_VEREIN, eintraege -> {
 			eingetragen.add(eintraege);
 			return TrainingGastPlan.berechne(BESTAND, eintraege, VEREIN).teilnehmer();
 		});
@@ -115,5 +116,19 @@ class TrainingGastPlanTest {
 		assertThat(ziel.fragtBeiVorhandenemNamen()).isFalse();
 		assertThat(ziel.getVorhandeneSpielernamen()).containsExactlyInAnyOrder("Klaus Groß", "Gerd Gast",
 				"Petra Klein");
+	}
+
+	@Test
+	void ziel_gastAusFremdemVereinMitGleichnamigerMannschaft_bleibtGast() throws Exception {
+		List<List<TrainingDbEintrag>> eingetragen = new ArrayList<>();
+		var ziel = new TrainingTeilnehmerZiel(BESTAND, EIGENER_VEREIN, eintraege -> {
+			eingetragen.add(eintraege);
+			return TrainingGastPlan.berechne(BESTAND, eintraege, VEREIN).teilnehmer();
+		});
+
+		ziel.schreibeBlock(List.of(new SpielerMitVerein(30, "Fritz", "Fremd", EIGENER_VEREIN + 1, "Fremder Verein",
+				List.of(), List.of(), null, 9, "Überherrn 1")));
+
+		assertThat(eingetragen).containsExactly(List.of(new TrainingDbEintrag(30, "Fritz", "Fremd", "")));
 	}
 }

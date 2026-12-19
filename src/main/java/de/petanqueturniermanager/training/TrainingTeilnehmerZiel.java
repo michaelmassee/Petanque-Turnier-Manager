@@ -18,7 +18,9 @@ import de.petanqueturniermanager.spielerdb.SpielerUebernahmeZiel;
  * Ziel der Spieler-DB-Übernahme in einem Training-Dokument: das Blatt „Teilnehmer“. Wie bei einer Meldeliste trägt
  * jeder Doppelklick den Spieler sofort ein, als anwesend ({@link TrainingGaesteUebernehmen}). Bereits anwesende
  * Spieler gelten als vorhanden; Abwesende lassen sich so per Doppelklick auf anwesend setzen. Gleiche Spieler gleicht
- * das Training über die Spieler-Nr selbst ab, der Dialog fragt daher nicht nach.
+ * das Training über die Spieler-Nr selbst ab, der Dialog fragt daher nicht nach. Die Vereinsmannschaft eines Spielers
+ * zählt nur, wenn er zum Verein des Trainingstags gehört: Ein Gast aus einem fremden Verein mit gleich benannter
+ * Mannschaft („1. Mannschaft“) bleibt so Gast.
  */
 public final class TrainingTeilnehmerZiel implements SpielerUebernahmeZiel {
 
@@ -28,11 +30,16 @@ public final class TrainingTeilnehmerZiel implements SpielerUebernahmeZiel {
 		List<TrainingTeilnehmerZeile> uebernehme(List<TrainingDbEintrag> eintraege) throws MeldelisteSchreibException;
 	}
 
+	private final int vereinNr;
 	private final Eintragen eintragen;
 	private List<TrainingTeilnehmerZeile> bestand;
 
-	TrainingTeilnehmerZiel(List<TrainingTeilnehmerZeile> bestand, Eintragen eintragen) {
+	/**
+	 * @param vereinNr Verein des Trainingstags ({@link TrainingTagVorbereiten#PROPERTY_VEREIN}), 0 wenn unbekannt
+	 */
+	TrainingTeilnehmerZiel(List<TrainingTeilnehmerZeile> bestand, int vereinNr, Eintragen eintragen) {
 		this.bestand = List.copyOf(bestand);
+		this.vereinNr = vereinNr;
 		this.eintragen = eintragen;
 	}
 
@@ -86,7 +93,13 @@ public final class TrainingTeilnehmerZiel implements SpielerUebernahmeZiel {
 	@Override
 	public int schreibeBlock(List<SpielerMitVerein> spieler) throws MeldelisteSchreibException {
 		bestand = List.copyOf(eintragen.uebernehme(spieler.stream().map(s -> new TrainingDbEintrag(s.nr(),
-				s.vorname(), s.nachname(), s.mannschaftName() == null ? "" : s.mannschaftName())).toList()));
+				s.vorname(), s.nachname(), vereinsmannschaft(s))).toList()));
 		return spieler.size();
+	}
+
+	/** Mannschaft des Spielers, falls er zum Verein des Trainingstags gehört; sonst leer (Gast). */
+	private String vereinsmannschaft(SpielerMitVerein spieler) {
+		boolean eigenerVerein = vereinNr != 0 && spieler.vereinNr() != null && spieler.vereinNr() == vereinNr;
+		return eigenerVerein && spieler.mannschaftName() != null ? spieler.mannschaftName() : "";
 	}
 }
