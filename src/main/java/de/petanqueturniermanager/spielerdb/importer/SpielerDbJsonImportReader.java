@@ -83,7 +83,7 @@ public final class SpielerDbJsonImportReader implements SpielerDbImportReader {
         List<RohMannschaft> mannschaften = leseMannschaften(datei, mannschaftenArray);
         VereinsdatenBestand vereinsdaten = mitMannschaften
                 ? leseVereinsdaten(datei, holeArrayOptional(datei, root, "vereinsdaten"),
-                        leseMannschaftsBahnen(mannschaftenArray))
+                        leseMannschaftsBahnen(mannschaftenArray), root.has("vereinsdaten"))
                 : VereinsdatenBestand.LEER;
         List<RohSpielerMannschaft> spielerMannschaften = mitMannschaften && root.has("vereinsmannschaften")
                 ? leseSpielerMannschaften(spielerArray)
@@ -152,10 +152,12 @@ public final class SpielerDbJsonImportReader implements SpielerDbImportReader {
     }
 
     /**
-     * Vereinsdaten ({@code vereinsdaten[]}); fehlen sie, ist die Datei älter und der Bestand leer.
+     * Vereinsdaten ({@code vereinsdaten[]}); fehlen sie, ist die Datei älter. Der Exporter schreibt Angaben, Logo und
+     * Lieblingsbahnen nur, wenn sie gesetzt sind; mit dieser Sektion ist die Datei daher {@code vollstaendig}:
+     * Fehlendes ist in der Quelle leer.
      */
     private static VereinsdatenBestand leseVereinsdaten(Path datei, JsonArray arr,
-            List<MannschaftsBahnen> mannschaftsBahnen) throws SpielerDbException {
+            List<MannschaftsBahnen> mannschaftsBahnen, boolean vollstaendig) throws SpielerDbException {
         List<VereinDatenRepository.Eintrag> daten = new ArrayList<>();
         List<VereinDatenRepository.LogoEintrag> logos = new ArrayList<>();
         for (int i = 0; i < arr.size(); i++) {
@@ -172,7 +174,7 @@ public final class SpielerDbJsonImportReader implements SpielerDbImportReader {
                     new VereinBahnen(anzahlBahnen == null ? 0 : anzahlBahnen, text(o, "gesperrteBahnen"))));
             leseLogo(o).ifPresent(logo -> logos.add(new VereinDatenRepository.LogoEintrag(vereinNr, logo)));
         }
-        return new VereinsdatenBestand(daten, logos, mannschaftsBahnen);
+        return new VereinsdatenBestand(daten, logos, mannschaftsBahnen, vollstaendig);
     }
 
     /** Logo als {@code {mimeTyp, daten}} mit Base64-Daten; unlesbare Angaben werden übergangen. */

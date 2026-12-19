@@ -94,6 +94,61 @@ class SpielerDbVereinsdatenJsonRoundtripTest {
 	}
 
 	@Test
+	void aktualisieren_entferntInDerQuelleGeloeschteVereinsdaten() throws Exception {
+		int verein = new VereinRepository(quelle).insert("BF Überherrn").nr();
+		VereinDatenRepository daten = new VereinDatenRepository(quelle);
+		daten.speichereDaten(verein, DATEN);
+		daten.speichereBahnen(verein, new VereinBahnen(24, "3"));
+		daten.speichereLogo(verein, LOGO);
+		VereinsmannschaftRepository mannschaften = new VereinsmannschaftRepository(quelle);
+		int mannschaft = mannschaften.insert(verein, "Überherrn 1").nr();
+		mannschaften.speichereLieblingsbahnen(mannschaft, "1-3");
+		importiere(exportiere());
+
+		daten.speichereDaten(verein, VereinDaten.LEER);
+		daten.speichereBahnen(verein, VereinBahnen.KEINE);
+		daten.loescheLogo(verein);
+		mannschaften.speichereLieblingsbahnen(mannschaft, "");
+		importiere(exportiere());
+
+		int imZiel = new VereinRepository(ziel).findByName("BF Überherrn").orElseThrow().nr();
+		VereinDatenRepository zielDaten = new VereinDatenRepository(ziel);
+		assertThat(zielDaten.findDaten(imZiel)).isEqualTo(VereinDaten.LEER);
+		assertThat(zielDaten.findBahnen(imZiel)).isEqualTo(VereinBahnen.KEINE);
+		assertThat(zielDaten.findLogo(imZiel)).isEmpty();
+		assertThat(new VereinsmannschaftRepository(ziel).findLieblingsbahnenDesVereins(imZiel)).isEmpty();
+	}
+
+	@Test
+	void nurNeueUndAlteDatei_lassenVorhandeneVereinsdatenStehen() throws Exception {
+		int verein = new VereinRepository(quelle).insert("BF Überherrn").nr();
+		new VereinsmannschaftRepository(quelle).insert(verein, "Überherrn 1");
+		Path ohneDaten = exportiere();
+		int imZiel = new VereinRepository(ziel).insert("BF Überherrn").nr();
+		new VereinDatenRepository(ziel).speichereLogo(imZiel, LOGO);
+		VereinsmannschaftRepository zielMannschaften = new VereinsmannschaftRepository(ziel);
+		zielMannschaften.speichereLieblingsbahnen(zielMannschaften.insert(imZiel, "Überherrn 1").nr(), "1-3");
+
+		importiere(ohneDaten, ImportModus.NUR_NEUE);
+		Path alteDatei = tmp.resolve("alt.json");
+		Files.writeString(alteDatei, """
+				{
+				  "meta": {"version": 1, "exportedAt": "2026-12-17T10:00:00Z"},
+				  "spieler": [],
+				  "vereine": [{"nr": 10, "name": "BF Überherrn"}],
+				  "vereinsmannschaften": [{"nr": 1, "vereinNr": 10, "name": "Überherrn 1"}],
+				  "labels": [],
+				  "spielerLabels": []
+				}
+				""", StandardCharsets.UTF_8);
+		importiere(alteDatei);
+
+		assertThat(new VereinDatenRepository(ziel).findLogo(imZiel)).contains(LOGO);
+		assertThat(zielMannschaften.findLieblingsbahnenDesVereins(imZiel))
+				.containsExactly(Map.entry("Überherrn 1", "1-3"));
+	}
+
+	@Test
 	void import_uebergehtNichtLesbareLieblingsbahnen() throws Exception {
 		Path datei = tmp.resolve("import.json");
 		Files.writeString(datei, """

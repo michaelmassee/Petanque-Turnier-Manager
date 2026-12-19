@@ -55,7 +55,7 @@ public final class MeinVereinEinstellung {
 		if (!bereinigt.isEmpty()) {
 			try {
 				verein = Optional.of(abgleichen(xContext, new VereinRepository(SpielerDbConnection.getInstance()),
-						bereinigt));
+						eingabe, bereinigt));
 			} catch (SpielerDbException | RuntimeException e) {
 				logger.error("Mein Verein „{}“ konnte nicht mit der Spieler-DB abgeglichen werden", bereinigt, e);
 				MessageBox.from(xContext, MessageBoxTypeEnum.ERROR_OK).caption(I18n.get("konfig.mein.verein.titel"))
@@ -66,9 +66,13 @@ public final class MeinVereinEinstellung {
 		return verein;
 	}
 
-	private static VereinDatensatz abgleichen(XComponentContext xContext, VereinRepository repo, String bereinigt)
-			throws SpielerDbException {
-		Optional<VereinDatensatz> vorhanden = MeinVerein.finde(repo, bereinigt);
+	/**
+	 * Sucht mit der unbereinigten Eingabe, damit ein in der DB so geschriebener Verein (z. B. „Boule-Club: West“)
+	 * nicht mit einem anderen verwechselt wird, dessen Name nur die bereinigte Form ist („Boule-Club West“).
+	 */
+	private static VereinDatensatz abgleichen(XComponentContext xContext, VereinRepository repo, String eingabe,
+			String bereinigt) throws SpielerDbException {
+		Optional<VereinDatensatz> vorhanden = MeinVerein.finde(repo, eingabe);
 		if (vorhanden.isPresent()) {
 			return vorhanden.get();
 		}

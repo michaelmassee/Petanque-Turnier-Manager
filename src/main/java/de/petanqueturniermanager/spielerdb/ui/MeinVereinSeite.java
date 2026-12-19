@@ -137,7 +137,14 @@ public final class MeinVereinSeite {
 		}
 	}
 
+	/** Gleicher Wortlaut hat Vorrang vor gleicher bereinigter Form – wie {@code VereinRepository.findByName}. */
 	private Optional<VereinDatensatz> findeInListe(String name) {
+		String wortlaut = name.strip();
+		Optional<VereinDatensatz> gleich = vereine.stream().filter(v -> v.name().equalsIgnoreCase(wortlaut))
+				.findFirst();
+		if (gleich.isPresent()) {
+			return gleich;
+		}
 		String bereinigt = VereinsName.bereinige(name);
 		return vereine.stream().filter(v -> VereinsName.bereinige(v.name()).equalsIgnoreCase(bereinigt)).findFirst();
 	}

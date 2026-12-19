@@ -64,7 +64,7 @@ public final class SpielerDbExportLoader {
         List<VereinsmannschaftDatensatz> mannschaften = ladeVereine ? mannschaftRepo.findAll() : List.of();
         VereinsdatenBestand vereinsdaten = ladeVereine
                 ? new VereinsdatenBestand(vereinDatenRepo.findAlle(), vereinDatenRepo.findAlleLogos(),
-                        mannschaftRepo.findAlleLieblingsbahnen())
+                        mannschaftRepo.findAlleLieblingsbahnen(), true)
                 : VereinsdatenBestand.LEER;
         List<SpielerLabelZuordnung> junction = ladeJunction
                 ? extrahiereJunction(spieler)

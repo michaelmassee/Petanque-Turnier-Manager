@@ -26,7 +26,7 @@ public final class MeinVerein {
 	/** Der Verein aus der DB zum (bereinigten) Namen; leer, wenn es ihn nicht gibt oder der Name leer ist. */
 	public static Optional<VereinDatensatz> finde(VereinRepository repo, String name) throws SpielerDbException {
 		String bereinigt = VereinsName.bereinige(name);
-		return bereinigt.isEmpty() ? Optional.empty() : repo.findByName(bereinigt);
+		return bereinigt.isEmpty() ? Optional.empty() : repo.findByName(name);
 	}
 
 	/**
@@ -39,7 +39,7 @@ public final class MeinVerein {
 		if (bereinigt.isEmpty()) {
 			return Optional.empty();
 		}
-		Optional<VereinDatensatz> vorhanden = repo.findByName(bereinigt);
+		Optional<VereinDatensatz> vorhanden = repo.findByName(name);
 		if (vorhanden.isPresent()) {
 			return Optional.of(new Abgleich(vorhanden.get(), false));
 		}

@@ -37,15 +37,22 @@ public final class VereinRepository {
     }
 
     /**
-     * Case-insensitiver Lookup über den bereinigten Namen ({@link VereinsName}). Findet auch ältere,
-     * unbereinigt gespeicherte Namen (z. B. „Boule  Club“ mit doppeltem Leerzeichen), indem deren
-     * bereinigte Form verglichen wird. Bleibt vom Namen nach der Bereinigung nichts übrig, zählt sein
-     * getrimmter Wortlaut.
+     * Case-insensitiver Lookup in drei Stufen, die erste passende gewinnt:
+     * <ol>
+     * <li>gespeicherter Wortlaut (getrimmt) – so bleibt „Boule-Club: West“ bei sich, auch wenn es daneben „Boule-Club
+     * West“ gibt, dessen Name die bereinigte Form von „Boule-Club: West“ ist;</li>
+     * <li>bereinigter Name ({@link VereinsName});</li>
+     * <li>bereinigte Form gespeicherter Altnamen (z. B. „Boule  Club“ mit doppeltem Leerzeichen).</li>
+     * </ol>
      */
     public Optional<VereinDatensatz> findByName(String name) throws SpielerDbException {
+        Optional<VereinDatensatz> wortlaut = findeExakt(name.strip());
+        if (wortlaut.isPresent()) {
+            return wortlaut;
+        }
         String bereinigt = VereinsName.bereinige(name);
         if (bereinigt.isEmpty()) {
-            return findeExakt(name.strip());
+            return Optional.empty();
         }
         Optional<VereinDatensatz> exakt = findeExakt(bereinigt);
         return exakt.isPresent() ? exakt : findeUnbereinigtGespeichert(bereinigt);

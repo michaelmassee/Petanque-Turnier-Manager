@@ -111,7 +111,7 @@ public final class SpielerDbImportValidator {
             }
         }
         return new VereinsdatenBestand(daten, logos, validiereMannschaftsBahnen(roh.mannschaftsBahnen(),
-                mannschaften, warnungen));
+                mannschaften, warnungen), roh.vollstaendig());
     }
 
     private static List<MannschaftsBahnen> validiereMannschaftsBahnen(List<MannschaftsBahnen> roh,

@@ -8,10 +8,12 @@ import java.sql.Statement;
 import java.sql.Types;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
@@ -20,6 +22,7 @@ import org.jspecify.annotations.Nullable;
 import de.petanqueturniermanager.spielerdb.MannschaftsBahnen;
 import de.petanqueturniermanager.spielerdb.SpielerDbConnection;
 import de.petanqueturniermanager.spielerdb.SpielerDbException;
+import de.petanqueturniermanager.spielerdb.VereinBahnen;
 import de.petanqueturniermanager.spielerdb.VereinDaten;
 import de.petanqueturniermanager.spielerdb.VereinDatenRepository;
 import de.petanqueturniermanager.spielerdb.VereinDatensatz;
@@ -85,7 +88,7 @@ public final class SpielerDbImporter {
 
             verarbeiteVereine(con, daten.vereine(), mapping, counter, request.modus());
             verarbeiteMannschaften(con, daten.mannschaften(), mapping, counter);
-            verarbeiteVereinsdaten(daten.vereinsdaten(), mapping, request.modus());
+            verarbeiteVereinsdaten(daten, mapping, request.modus());
             verarbeiteLabels(con, daten.labels(), mapping, counter, request.modus());
             verarbeiteSpieler(con, daten.spieler(), mapping, counter, warnungen, request.modus());
             verarbeiteJunction(con, daten.spielerLabels(), mapping, counter, request.modus());
@@ -188,13 +191,19 @@ public final class SpielerDbImporter {
     // ---- Vereinsdaten ------------------------------------------------------
 
     /**
-     * Angaben und Logo eines Vereins kommen in die DB, wenn er dort noch keine hat oder beim Aktualisieren. Läuft auf
-     * derselben Verbindung, also in der Import-Transaktion.
+     * Angaben, Logo und Lieblingsbahnen kommen in die DB, wenn dort noch keine stehen oder beim Aktualisieren. Ist der
+     * Bestand vollständig, entfernt „Aktualisieren“ außerdem, was in der Datei fehlt (z. B. ein gelöschtes Logo). Läuft
+     * auf derselben Verbindung, also in der Import-Transaktion.
      */
-    private void verarbeiteVereinsdaten(VereinsdatenBestand bestand, ImportIdMapping mapping, ImportModus modus)
+    private void verarbeiteVereinsdaten(ValidierteDaten daten, ImportIdMapping mapping, ImportModus modus)
             throws SpielerDbException {
-        VereinDatenRepository repo = new VereinDatenRepository(dbConn);
+        VereinsdatenBestand bestand = daten.vereinsdaten();
         boolean ueberschreiben = modus == ImportModus.AKTUALISIEREN;
+        VereinDatenRepository repo = new VereinDatenRepository(dbConn);
+        VereinsmannschaftRepository mannschaftRepo = new VereinsmannschaftRepository(dbConn);
+        if (ueberschreiben && bestand.vollstaendig()) {
+            leereFehlendeVereinsdaten(daten, mapping, repo, mannschaftRepo);
+        }
         for (VereinDatenRepository.Eintrag eintrag : bestand.daten()) {
             Integer vereinNr = mapping.neueVereinNr(eintrag.vereinNr());
             if (vereinNr == null) {
@@ -207,7 +216,6 @@ public final class SpielerDbImporter {
                 repo.speichereBahnen(vereinNr, eintrag.bahnen());
             }
         }
-        VereinsmannschaftRepository mannschaftRepo = new VereinsmannschaftRepository(dbConn);
         for (MannschaftsBahnen eintrag : bestand.mannschaftsBahnen()) {
             Integer mannschaftNr = mapping.neueMannschaftNr(eintrag.mannschaftNr());
             if (mannschaftNr != null
@@ -219,6 +227,43 @@ public final class SpielerDbImporter {
             Integer vereinNr = mapping.neueVereinNr(eintrag.vereinNr());
             if (vereinNr != null && (ueberschreiben || repo.findLogo(vereinNr).isEmpty())) {
                 repo.speichereLogo(vereinNr, eintrag.logo());
+            }
+        }
+    }
+
+    /**
+     * Leert bei den Vereinen und Mannschaften der Datei, was dort fehlt: Angaben und Bahnen, Logo, Lieblingsbahnen.
+     * Was die Datei enthält, schreibt {@link #verarbeiteVereinsdaten} danach.
+     */
+    private static void leereFehlendeVereinsdaten(ValidierteDaten daten, ImportIdMapping mapping,
+            VereinDatenRepository repo, VereinsmannschaftRepository mannschaftRepo) throws SpielerDbException {
+        VereinsdatenBestand bestand = daten.vereinsdaten();
+        Set<Integer> mitDaten = new HashSet<>();
+        bestand.daten().forEach(e -> mitDaten.add(e.vereinNr()));
+        Set<Integer> mitLogo = new HashSet<>();
+        bestand.logos().forEach(e -> mitLogo.add(e.vereinNr()));
+        Set<Integer> mitBahnen = new HashSet<>();
+        bestand.mannschaftsBahnen().forEach(e -> mitBahnen.add(e.mannschaftNr()));
+
+        for (ValVerein v : daten.vereine()) {
+            Integer altNr = v.altNr();
+            Integer vereinNr = altNr == null ? null : mapping.neueVereinNr(altNr);
+            if (vereinNr == null) {
+                continue;
+            }
+            if (!mitDaten.contains(altNr)) {
+                repo.speichereDaten(vereinNr, VereinDaten.LEER);
+                repo.speichereBahnen(vereinNr, VereinBahnen.KEINE);
+            }
+            if (!mitLogo.contains(altNr)) {
+                repo.loescheLogo(vereinNr);
+            }
+        }
+        for (ValMannschaft m : daten.mannschaften()) {
+            Integer altNr = m.altNr();
+            Integer mannschaftNr = altNr == null ? null : mapping.neueMannschaftNr(altNr);
+            if (mannschaftNr != null && !mitBahnen.contains(altNr)) {
+                mannschaftRepo.speichereLieblingsbahnen(mannschaftNr, "");
             }
         }
     }

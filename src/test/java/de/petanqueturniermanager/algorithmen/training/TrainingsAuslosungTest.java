@@ -396,6 +396,21 @@ class TrainingsAuslosungTest {
 	}
 
 	@Test
+	void tripletteGegenDoublette_vermeidetUnnoetigeSpieleInnerhalbEinerMannschaft() throws Exception {
+		List<TrainingTeilnehmer> anwesende = new ArrayList<>();
+		anwesende.addAll(festeFormationen("A", 3, 2, 2));
+		anwesende.addAll(festeFormationen("B", 3, 3, 2));
+
+		for (long seed = 0; seed < 50; seed++) {
+			RandomSource.setSeed(seed);
+			TrainingAuslosungErgebnis ergebnis = auslosen(anwesende);
+
+			assertThat(ergebnis.ersteRunde().spiele()).as("Seed %d", seed).hasSize(3)
+					.noneMatch(TrainingSpiel::istInnerhalbEinerMannschaft);
+		}
+	}
+
+	@Test
 	void anzahlSpieleAusserhalbDesBereichsIstEinProgrammfehler() {
 		assertThatThrownBy(() -> new TrainingsAuslosung().auslosen(mannschaft("A", 4), 0))
 				.isInstanceOf(IllegalArgumentException.class);
@@ -436,6 +451,18 @@ class TrainingsAuslosungTest {
 			}
 			spieler.add(gast ? TrainingTeilnehmer.gast(name, GAST, formation)
 					: TrainingTeilnehmer.stammspieler(name, mannschaft, formation));
+		}
+		return spieler;
+	}
+
+	/** Eine Mannschaft, deren Spieler vollständig auf feste Formationen der angegebenen Größen verteilt sind. */
+	private static List<TrainingTeilnehmer> festeFormationen(String mannschaft, int... groessen) {
+		List<TrainingTeilnehmer> spieler = new ArrayList<>();
+		for (int formation = 1; formation <= groessen.length; formation++) {
+			for (int i = 1; i <= groessen[formation - 1]; i++) {
+				spieler.add(TrainingTeilnehmer.stammspieler(mannschaft + "-" + formation + "-" + i, mannschaft,
+						String.valueOf(formation)));
+			}
 		}
 		return spieler;
 	}
