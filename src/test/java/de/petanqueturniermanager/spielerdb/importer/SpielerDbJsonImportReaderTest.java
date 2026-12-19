@@ -7,15 +7,23 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.EnumSet;
+import java.util.Locale;
 
+import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
+import de.petanqueturniermanager.helper.i18n.I18n;
 import de.petanqueturniermanager.spielerdb.SpielerDbDateiFormat;
 import de.petanqueturniermanager.spielerdb.SpielerDbException;
 import de.petanqueturniermanager.spielerdb.export.ExportEntity;
 
 class SpielerDbJsonImportReaderTest {
+
+    @BeforeAll
+    static void deutscheTexte() {
+        I18n.initFuerTest(Locale.GERMAN);
+    }
 
     private static final String JSON = """
             {
@@ -66,7 +74,7 @@ class SpielerDbJsonImportReaderTest {
                 EnumSet.of(ExportEntity.SPIELER), datei, ImportModus.AKTUALISIEREN, false);
         assertThatThrownBy(() -> new SpielerDbJsonImportReader().read(req))
                 .isInstanceOf(SpielerDbException.class)
-                .hasMessageContaining("spieler");
+                .hasMessageContaining("fehlt der Abschnitt „spieler“");
     }
 
     @Test

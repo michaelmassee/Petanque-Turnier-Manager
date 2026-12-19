@@ -3,6 +3,7 @@ package de.petanqueturniermanager.spielerdb.importer;
 import java.io.BufferedReader;
 import java.io.IOException;
 import java.io.Reader;
+import java.io.StringReader;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -61,7 +62,7 @@ public final class SpielerDbCsvImportReader implements SpielerDbImportReader {
     public ImportRohdaten read(ImportRequest request) throws SpielerDbException {
         Path datei = request.source();
         if (!Files.isRegularFile(datei)) {
-            throw new SpielerDbException("CSV-Quelle ist keine Datei: " + datei);
+            throw ImportLesefehler.von("csv_keine_datei", datei);
         }
 
         try (Reader r = Files.newBufferedReader(datei, StandardCharsets.UTF_8);
@@ -70,7 +71,7 @@ public final class SpielerDbCsvImportReader implements SpielerDbImportReader {
             String erste = br.readLine();
             aktuelleZeile++;
             if (erste == null) {
-                throw new SpielerDbException("CSV-Datei ist leer: " + datei);
+                throw ImportLesefehler.von("csv_leer", datei);
             }
             erste = entferneBom(erste);
 
@@ -84,29 +85,29 @@ public final class SpielerDbCsvImportReader implements SpielerDbImportReader {
                 headerZeile = erste;
             }
             if (headerZeile == null) {
-                throw new SpielerDbException("CSV-Datei enthält keinen Header: " + datei);
+                throw ImportLesefehler.von("csv_kein_header", datei);
             }
 
             // Header und Daten-Zeilen über opencsv parsen, damit Quoting konsistent
             // mit dem Exporter behandelt wird (auch im Header — falls jemand mal
             // einen Header mit Sonderzeichen erfindet).
-            try (CSVReader csv = new CSVReaderBuilder(new java.io.StringReader(headerZeile))
+            try (CSVReader csv = new CSVReaderBuilder(new StringReader(headerZeile))
                     .withCSVParser(new CSVParserBuilder()
                             .withSeparator(SpielerDbCsvFormat.SEPARATOR).build())
                     .build()) {
                 String[] header = csv.readNext();
                 if (header == null) {
-                    throw new SpielerDbException("CSV-Datei enthält keinen Header: " + datei);
+                    throw ImportLesefehler.von("csv_kein_header", datei);
                 }
                 validiereHeader(datei, header);
             } catch (CsvException e) {
-                throw new SpielerDbException("CSV-Header nicht parsebar: " + datei, e);
+                throw ImportLesefehler.mitUrsache(e, "csv_header_unlesbar", datei);
             }
 
             List<RohSpieler> spieler = leseSpielerZeilen(datei, br, aktuelleZeile);
             return new ImportRohdaten(spieler, List.of(), List.of(), List.of());
         } catch (IOException e) {
-            throw new SpielerDbException("CSV-Lesen fehlgeschlagen: " + datei, e);
+            throw ImportLesefehler.mitUrsache(e, "csv_lesen", datei);
         }
     }
 
@@ -133,28 +134,24 @@ public final class SpielerDbCsvImportReader implements SpielerDbImportReader {
             }
             return erg;
         } catch (IOException | CsvException e) {
-            throw new SpielerDbException("CSV-Daten nicht parsebar: " + datei, e);
+            throw ImportLesefehler.mitUrsache(e, "csv_daten_unlesbar", datei);
         }
     }
 
     private static void pruefeVersion(Path datei, String markerZeile) throws SpielerDbException {
         Integer version = SpielerDbCsvFormat.leseVersion(markerZeile);
         if (version == null) {
-            throw new SpielerDbException("Format-Marker in " + datei
-                    + " enthält keine gültige Versionsangabe: " + markerZeile);
+            throw ImportLesefehler.von("csv_version_ungueltig", datei, markerZeile);
         }
         if (version > SpielerDbCsvFormat.VERSION) {
-            throw new SpielerDbException("CSV-Datei " + datei + " ist Version " + version
-                    + ", dieses Plugin kennt höchstens Version " + SpielerDbCsvFormat.VERSION
-                    + " — Plugin aktualisieren?");
+            throw ImportLesefehler.von("csv_version_neuer", datei, version, SpielerDbCsvFormat.VERSION);
         }
     }
 
     private static void validiereHeader(Path datei, String[] header) throws SpielerDbException {
         String[] erwartet = SpielerDbCsvFormat.HEADER;
         if (header.length < erwartet.length) {
-            throw new SpielerDbException("Header in " + datei + " hat zu wenige Spalten: "
-                    + header.length + " < " + erwartet.length);
+            throw ImportLesefehler.von("csv_header_zu_kurz", datei, header.length, erwartet.length);
         }
         for (int i = 0; i < erwartet.length; i++) {
             String gefunden = header[i] == null ? "" : header[i].strip();
@@ -162,8 +159,7 @@ public final class SpielerDbCsvImportReader implements SpielerDbImportReader {
                 gefunden = entferneBom(gefunden);
             }
             if (!erwartet[i].equalsIgnoreCase(gefunden)) {
-                throw new SpielerDbException("Header-Spalte " + (i + 1) + " in " + datei
-                        + " erwartet '" + erwartet[i] + "', gefunden '" + gefunden + "'");
+                throw ImportLesefehler.von("csv_header_spalte", datei, i + 1, erwartet[i], gefunden);
             }
         }
     }

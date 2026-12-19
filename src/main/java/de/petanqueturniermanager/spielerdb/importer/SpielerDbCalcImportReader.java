@@ -57,7 +57,7 @@ public final class SpielerDbCalcImportReader implements SpielerDbImportReader {
     public ImportRohdaten read(ImportRequest request) throws SpielerDbException {
         Path datei = request.source();
         if (!Files.isRegularFile(datei)) {
-            throw new SpielerDbException("ODS-Datei fehlt: " + datei);
+            throw ImportLesefehler.von("ods_fehlt", datei);
         }
         EnumSet<ExportEntity> entities = request.entities();
 
@@ -101,11 +101,11 @@ public final class SpielerDbCalcImportReader implements SpielerDbImportReader {
                     new PropertyValue[] { hidden, readonly });
             XSpreadsheetDocument doc = Lo.qi(XSpreadsheetDocument.class, comp);
             if (doc == null) {
-                throw new SpielerDbException("ODS-Datei ist kein Calc-Dokument: " + datei);
+                throw ImportLesefehler.von("ods_kein_calc", datei);
             }
             return doc;
         } catch (com.sun.star.uno.Exception | MalformedURLException e) {
-            throw new SpielerDbException("ODS-Öffnen fehlgeschlagen: " + datei, e);
+            throw ImportLesefehler.mitUrsache(e, "ods_oeffnen", datei);
         }
     }
 
@@ -172,8 +172,7 @@ public final class SpielerDbCalcImportReader implements SpielerDbImportReader {
                 break;
             }
             if (sNr == null || lNr == null) {
-                throw new SpielerDbException("Junction-Sheet 'SpielerLabels' Zeile "
-                        + (row + 1) + ": leere NR");
+                throw ImportLesefehler.von("ods_label_zuordnung_nr", row + 1);
             }
             erg.add(new RohSpielerLabel(sNr, lNr));
         }
@@ -183,16 +182,16 @@ public final class SpielerDbCalcImportReader implements SpielerDbImportReader {
     private static XSpreadsheet holePflichtSheet(XSpreadsheets sheets, String name)
             throws SpielerDbException {
         if (!sheets.hasByName(name)) {
-            throw new SpielerDbException("Sheet '" + name + "' fehlt im ODS-Dokument");
+            throw ImportLesefehler.von("ods_blatt_fehlt", name);
         }
         try {
             XSpreadsheet sheet = Lo.qi(XSpreadsheet.class, sheets.getByName(name));
             if (sheet == null) {
-                throw new SpielerDbException("Sheet '" + name + "' kann nicht gelesen werden");
+                throw ImportLesefehler.von("ods_blatt_unlesbar", name);
             }
             return sheet;
         } catch (com.sun.star.uno.Exception e) {
-            throw new SpielerDbException("Sheet '" + name + "' kann nicht gelesen werden", e);
+            throw ImportLesefehler.mitUrsache(e, "ods_blatt_unlesbar", name);
         }
     }
 
@@ -201,8 +200,7 @@ public final class SpielerDbCalcImportReader implements SpielerDbImportReader {
         for (int i = 0; i < erwartet.length; i++) {
             String wert = leseString(sheet, i, 0);
             if (!erwartet[i].equals(wert)) {
-                throw new SpielerDbException("Sheet '" + sheetName + "' Spalte " + (i + 1)
-                        + " erwartet Header '" + erwartet[i] + "', gefunden '" + wert + "'");
+                throw ImportLesefehler.von("ods_header_spalte", sheetName, i + 1, erwartet[i], wert);
             }
         }
     }

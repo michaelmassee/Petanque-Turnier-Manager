@@ -55,7 +55,7 @@ public final class SpielerDbJsonImportReader implements SpielerDbImportReader {
     public ImportRohdaten read(ImportRequest request) throws SpielerDbException {
         Path datei = request.source();
         if (!Files.isRegularFile(datei)) {
-            throw new SpielerDbException("JSON-Datei fehlt: " + datei);
+            throw ImportLesefehler.von("json_fehlt", datei);
         }
         EnumSet<ExportEntity> entities = request.entities();
 
@@ -97,11 +97,11 @@ public final class SpielerDbJsonImportReader implements SpielerDbImportReader {
         try (Reader r = Files.newBufferedReader(datei, StandardCharsets.UTF_8)) {
             JsonElement root = JsonParser.parseReader(r);
             if (!root.isJsonObject()) {
-                throw new SpielerDbException("JSON-Wurzel in " + datei + " ist kein Objekt");
+                throw ImportLesefehler.von("json_wurzel", datei);
             }
             return root.getAsJsonObject();
         } catch (IOException | JsonSyntaxException e) {
-            throw new SpielerDbException("JSON-Lesen fehlgeschlagen: " + datei, e);
+            throw ImportLesefehler.mitUrsache(e, "json_lesen", datei);
         }
     }
 
@@ -109,10 +109,10 @@ public final class SpielerDbJsonImportReader implements SpielerDbImportReader {
             throws SpielerDbException {
         JsonElement el = root.get(key);
         if (el == null || el.isJsonNull()) {
-            throw new SpielerDbException("JSON-Datei " + datei + " enthält keine Sektion '" + key + "'");
+            throw ImportLesefehler.von("json_sektion_fehlt", datei, key);
         }
         if (!el.isJsonArray()) {
-            throw new SpielerDbException("JSON-Sektion '" + key + "' in " + datei + " ist kein Array");
+            throw ImportLesefehler.von("json_sektion_kein_array", key, datei);
         }
         return el.getAsJsonArray();
     }
@@ -273,8 +273,7 @@ public final class SpielerDbJsonImportReader implements SpielerDbImportReader {
             Integer sNr = nullableInt(o, "spielerNr");
             Integer lNr = nullableInt(o, "labelNr");
             if (sNr == null || lNr == null) {
-                throw new SpielerDbException("Junction-Eintrag " + i
-                        + " in " + datei + " hat fehlende NR");
+                throw ImportLesefehler.von("json_label_zuordnung_nr", i + 1, datei);
             }
             erg.add(new RohSpielerLabel(sNr, lNr));
         }
@@ -285,8 +284,7 @@ public final class SpielerDbJsonImportReader implements SpielerDbImportReader {
             throws SpielerDbException {
         JsonElement el = arr.get(i);
         if (!el.isJsonObject()) {
-            throw new SpielerDbException("JSON-Eintrag " + i + " in Sektion '" + section
-                    + "' (" + datei + ") ist kein Objekt");
+            throw ImportLesefehler.von("json_eintrag_kein_objekt", i + 1, section, datei);
         }
         return el.getAsJsonObject();
     }
@@ -295,7 +293,7 @@ public final class SpielerDbJsonImportReader implements SpielerDbImportReader {
             throws SpielerDbException {
         JsonElement el = o.get(key);
         if (el == null || el.isJsonNull()) {
-            throw new SpielerDbException("JSON-Feld '" + key + "' fehlt in " + datei);
+            throw ImportLesefehler.von("json_feld_fehlt", key, datei);
         }
         return el.getAsString();
     }

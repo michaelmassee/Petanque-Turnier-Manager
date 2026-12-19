@@ -7,16 +7,24 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.EnumSet;
+import java.util.Locale;
 
+import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
+import de.petanqueturniermanager.helper.i18n.I18n;
 import de.petanqueturniermanager.spielerdb.SpielerDbDateiFormat;
 import de.petanqueturniermanager.spielerdb.SpielerDbException;
 import de.petanqueturniermanager.spielerdb.export.ExportEntity;
 import de.petanqueturniermanager.spielerdb.importer.ImportRohdaten.RohSpieler;
 
 class SpielerDbCsvImportReaderTest {
+
+    @BeforeAll
+    static void deutscheTexte() {
+        I18n.initFuerTest(Locale.GERMAN);
+    }
 
     @Test
     void liestFlacheCsvMitMarker(@TempDir Path tmp) throws Exception {
@@ -66,7 +74,7 @@ class SpielerDbCsvImportReaderTest {
                         + "Hans;Müller;BC Linden;\r\n");
         assertThatThrownBy(() -> leseFlach(datei))
                 .isInstanceOf(SpielerDbException.class)
-                .hasMessageContaining("Version 99");
+                .hasMessageContaining("hat Version 99, dieses Plugin kennt höchstens Version 1");
     }
 
     @Test
@@ -75,7 +83,7 @@ class SpielerDbCsvImportReaderTest {
                 "vorname;name;verein;lizenz\r\nHans;Müller;BC Linden;\r\n");
         assertThatThrownBy(() -> leseFlach(datei))
                 .isInstanceOf(SpielerDbException.class)
-                .hasMessageContaining("Header-Spalte 2");
+                .hasMessageContaining("Spalte 2: erwartet „nachname“, gefunden „name“");
     }
 
     @Test
@@ -84,7 +92,7 @@ class SpielerDbCsvImportReaderTest {
         Files.writeString(datei, "", StandardCharsets.UTF_8);
         assertThatThrownBy(() -> leseFlach(datei))
                 .isInstanceOf(SpielerDbException.class)
-                .hasMessageContaining("leer");
+                .hasMessageContaining("ist leer");
     }
 
     @Test
