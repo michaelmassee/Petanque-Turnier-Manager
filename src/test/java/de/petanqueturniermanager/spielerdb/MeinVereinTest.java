@@ -78,6 +78,19 @@ class MeinVereinTest {
 		assertThat(repo.findAll()).isEmpty();
 	}
 
+	@Test
+	void bezeichnet_unterscheidetVereineMitGleicherBereinigterForm() throws Exception {
+		VereinDatensatz ohneDoppelpunkt = repo.insert("Boule-Club West");
+		VereinDatensatz mitDoppelpunkt = new VereinDatensatz(fuegeUnbereinigtEin("Boule-Club: West"),
+				"Boule-Club: West");
+
+		assertThat(MeinVerein.bezeichnet(repo, "Boule-Club: West", mitDoppelpunkt)).isTrue();
+		assertThat(MeinVerein.bezeichnet(repo, "Boule-Club: West", ohneDoppelpunkt)).isFalse();
+		assertThat(MeinVerein.bezeichnet(repo, "Boule-Club West", ohneDoppelpunkt)).isTrue();
+		assertThat(MeinVerein.bezeichnet(repo, "Boule-Club West", mitDoppelpunkt)).isFalse();
+		assertThat(MeinVerein.bezeichnet(repo, "", ohneDoppelpunkt)).as("kein Mein Verein eingestellt").isFalse();
+	}
+
 	/** Altbestand vor der Namensbereinigung: direkt per SQL, weil {@link VereinRepository#insert} bereinigt. */
 	private int fuegeUnbereinigtEin(String name) throws Exception {
 		try (PreparedStatement ps = conn.getConnection().prepareStatement("INSERT INTO VEREIN (NAME) VALUES (?)",

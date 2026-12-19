@@ -25,12 +25,12 @@ import de.petanqueturniermanager.helper.msgbox.MessageBox;
 import de.petanqueturniermanager.helper.msgbox.MessageBoxResult;
 import de.petanqueturniermanager.helper.msgbox.MessageBoxTypeEnum;
 import de.petanqueturniermanager.konfigdialog.AbstractUnoDialog;
+import de.petanqueturniermanager.spielerdb.MeinVerein;
 import de.petanqueturniermanager.spielerdb.SpielerDbException;
 import de.petanqueturniermanager.spielerdb.VereinDatensatz;
 import de.petanqueturniermanager.spielerdb.VereinRepository;
 import de.petanqueturniermanager.spielerdb.VereinRepository.DuplikatException;
 import de.petanqueturniermanager.spielerdb.VereinRepository.InBenutzungException;
-import de.petanqueturniermanager.spielerdb.VereinsName;
 
 /**
  * Verwaltung der Vereins-Stammdaten: Liste mit allen Vereinen + Buttons für
@@ -139,8 +139,9 @@ public final class VereinVerwaltenDialog extends AbstractUnoDialog {
             return;
         }
         try {
+            boolean meinVerein = istMeinVerein(sel.get());
             vereinRepo.update(nr, eingabe.get());
-            if (istMeinVerein(sel.get())) {
+            if (meinVerein) {
                 // sonst entstünde bei der nächsten Vorbelegung ein Verein mit dem alten Namen
                 vereinRepo.findById(nr).ifPresent(umbenannt -> GlobalProperties.get().setMeinVerein(umbenannt.name()));
             }
@@ -197,10 +198,8 @@ public final class VereinVerwaltenDialog extends AbstractUnoDialog {
     }
 
     /** Ist {@code verein} der in den globalen Einstellungen eingetragene „Mein Verein“? */
-    private static boolean istMeinVerein(VereinDatensatz verein) {
-        String meinVerein = GlobalProperties.get().getMeinVerein();
-        return !meinVerein.isEmpty()
-                && VereinsName.bereinige(meinVerein).equalsIgnoreCase(VereinsName.bereinige(verein.name()));
+    private boolean istMeinVerein(VereinDatensatz verein) throws SpielerDbException {
+        return MeinVerein.bezeichnet(vereinRepo, GlobalProperties.get().getMeinVerein(), verein);
     }
 
     private Optional<VereinDatensatz> ausgewaehlt() {

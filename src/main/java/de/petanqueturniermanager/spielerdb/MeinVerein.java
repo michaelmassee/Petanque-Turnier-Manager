@@ -30,6 +30,17 @@ public final class MeinVerein {
 	}
 
 	/**
+	 * Bezeichnet der eingestellte Name {@code name} den Verein {@code verein}? Entscheidend ist der Verein, den
+	 * {@link #finde} liefert – nicht die bereinigte Form: Neben „Boule-Club: West“ kann es „Boule-Club West“ geben,
+	 * beide haben dieselbe bereinigte Form, „Mein Verein“ ist aber nur einer davon.
+	 */
+	public static boolean bezeichnet(VereinRepository repo, String name, VereinDatensatz verein)
+			throws SpielerDbException {
+		Integer nr = verein.nr();
+		return nr != null && finde(repo, name).map(VereinDatensatz::nr).filter(nr::equals).isPresent();
+	}
+
+	/**
 	 * Findet den Verein oder legt ihn an.
 	 *
 	 * @return leer, wenn der bereinigte Name leer ist

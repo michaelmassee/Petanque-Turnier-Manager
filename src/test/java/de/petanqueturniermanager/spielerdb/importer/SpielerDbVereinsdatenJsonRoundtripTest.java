@@ -8,6 +8,9 @@ import static org.assertj.core.api.Assertions.assertThat;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.sql.PreparedStatement;
+import java.sql.ResultSet;
+import java.sql.Statement;
 import java.util.EnumSet;
 import java.util.Map;
 
@@ -173,6 +176,63 @@ class SpielerDbVereinsdatenJsonRoundtripTest {
 	}
 
 	@Test
+	void aktualisieren_laesstBeiUngueltigemLogoUndUnlesbarenBahnenDenBestandStehen() throws Exception {
+		VereinRepository zielVereine = new VereinRepository(ziel);
+		VereinDatenRepository zielDaten = new VereinDatenRepository(ziel);
+		VereinsmannschaftRepository zielMannschaften = new VereinsmannschaftRepository(ziel);
+		int falschesFormat = zielVereine.insert("BF Überherrn").nr();
+		int kaputtesBase64 = zielVereine.insert("BC Linden").nr();
+		zielDaten.speichereLogo(falschesFormat, LOGO);
+		zielDaten.speichereLogo(kaputtesBase64, LOGO);
+		zielMannschaften.speichereLieblingsbahnen(zielMannschaften.insert(falschesFormat, "Überherrn 1").nr(), "1-3");
+		Path datei = tmp.resolve("import.json");
+		Files.writeString(datei, """
+				{
+				  "meta": {"version": 1, "exportedAt": "2026-12-19T10:00:00Z"},
+				  "spieler": [],
+				  "vereine": [{"nr": 10, "name": "BF Überherrn"}, {"nr": 11, "name": "BC Linden"}],
+				  "vereinsmannschaften": [{"nr": 1, "vereinNr": 10, "name": "Überherrn 1", "lieblingsbahnen": "a-b"}],
+				  "vereinsdaten": [
+				    {"vereinNr": 10, "logo": {"mimeTyp": "image/gif", "daten": "AQIDBA=="}},
+				    {"vereinNr": 11, "logo": {"mimeTyp": "image/png", "daten": "kein Base64!"}}
+				  ],
+				  "labels": [],
+				  "spielerLabels": []
+				}
+				""", StandardCharsets.UTF_8);
+
+		importiere(datei);
+
+		assertThat(zielDaten.findLogo(falschesFormat)).as("ungültiges Format übersprungen").contains(LOGO);
+		assertThat(zielDaten.findLogo(kaputtesBase64)).as("unlesbares Logo übersprungen").contains(LOGO);
+		assertThat(zielMannschaften.findLieblingsbahnenDesVereins(falschesFormat))
+				.containsExactly(Map.entry("Überherrn 1", "1-3"));
+	}
+
+	@Test
+	void aktualisieren_benenntNichtAufDenNamenEinesAnderenVereinsUm() throws Exception {
+		VereinRepository zielVereine = new VereinRepository(ziel);
+		int ohneDoppelpunkt = zielVereine.insert("Boule-Club West").nr();
+		int mitDoppelpunkt = fuegeUnbereinigtEin("Boule-Club: West");
+		Path datei = tmp.resolve("import.json");
+		Files.writeString(datei, """
+				{
+				  "meta": {"version": 1, "exportedAt": "2026-12-19T10:00:00Z"},
+				  "spieler": [{"nr": 1, "vorname": "Anna", "nachname": "Arm", "vereinNr": 10}],
+				  "vereine": [{"nr": 10, "name": "Boule-Club: West"}],
+				  "labels": [],
+				  "spielerLabels": []
+				}
+				""", StandardCharsets.UTF_8);
+
+		importiere(datei);
+
+		assertThat(zielVereine.findById(mitDoppelpunkt)).map(VereinDatensatz::name).hasValue("Boule-Club: West");
+		assertThat(zielVereine.findById(ohneDoppelpunkt)).map(VereinDatensatz::name).hasValue("Boule-Club West");
+		assertThat(zielVereine.countSpieler(mitDoppelpunkt)).as("Spieler beim gemeinten Verein").isEqualTo(1);
+	}
+
+	@Test
 	void nurNeue_ueberschreibtVorhandeneVereinsdatenNicht() throws Exception {
 		int verein = new VereinRepository(quelle).insert("BF Überherrn").nr();
 		new VereinDatenRepository(quelle).speichereDaten(verein, DATEN);
@@ -203,6 +263,19 @@ class SpielerDbVereinsdatenJsonRoundtripTest {
 
 		assertThat(new VereinRepository(ziel).findAll()).extracting(VereinDatensatz::name)
 				.containsExactly("BF Überherrn");
+	}
+
+	/** Altbestand vor der Namensbereinigung: direkt per SQL, weil {@link VereinRepository#insert} bereinigt. */
+	private int fuegeUnbereinigtEin(String name) throws Exception {
+		try (PreparedStatement ps = ziel.getConnection().prepareStatement("INSERT INTO VEREIN (NAME) VALUES (?)",
+				Statement.RETURN_GENERATED_KEYS)) {
+			ps.setString(1, name);
+			ps.executeUpdate();
+			try (ResultSet keys = ps.getGeneratedKeys()) {
+				keys.next();
+				return keys.getInt(1);
+			}
+		}
 	}
 
 	private Path exportiere() throws Exception {

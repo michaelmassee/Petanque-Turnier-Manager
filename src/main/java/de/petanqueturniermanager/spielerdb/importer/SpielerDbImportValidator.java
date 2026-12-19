@@ -81,6 +81,8 @@ public final class SpielerDbImportValidator {
     /**
      * Vereinsdaten und Logos zu unbekannten Vereinen sowie Logos in anderem Format als PNG/JPEG oder über
      * {@value VereinLogo#MAX_BYTES} Bytes werden mit Warnung übersprungen, ebenso nicht lesbare Lieblingsbahnen.
+     * Übersprungene Logos und Lieblingsbahnen werden vermerkt, damit „Aktualisieren“ sie im Ziel nicht als fehlend
+     * löscht.
      */
     private static VereinsdatenBestand validiereVereinsdaten(VereinsdatenBestand roh, List<ValVerein> vereine,
             List<ValMannschaft> mannschaften, List<ImportWarnung> warnungen) {
@@ -96,6 +98,7 @@ public final class SpielerDbImportValidator {
             }
         }
         List<VereinDatenRepository.LogoEintrag> logos = new ArrayList<>();
+        Set<Integer> logosUebersprungen = new HashSet<>(roh.logosUebersprungen());
         for (VereinDatenRepository.LogoEintrag eintrag : roh.logos()) {
             VereinLogo logo = eintrag.logo();
             boolean gueltigesFormat = VereinLogo.MIME_PNG.equals(logo.mimeTyp())
@@ -104,16 +107,21 @@ public final class SpielerDbImportValidator {
                 warnungen.add(ImportWarnung.von("logo_verein_unbekannt", eintrag.vereinNr()));
             } else if (!gueltigesFormat || logo.daten().length > VereinLogo.MAX_BYTES) {
                 warnungen.add(ImportWarnung.von("logo_ungueltig", eintrag.vereinNr()));
+                logosUebersprungen.add(eintrag.vereinNr());
             } else {
                 logos.add(eintrag);
             }
         }
-        return new VereinsdatenBestand(daten, logos, validiereMannschaftsBahnen(roh.mannschaftsBahnen(),
-                mannschaften, warnungen), roh.vollstaendig());
+        Set<Integer> bahnenUebersprungen = new HashSet<>(roh.bahnenUebersprungen());
+        List<MannschaftsBahnen> bahnen = validiereMannschaftsBahnen(roh.mannschaftsBahnen(), mannschaften,
+                bahnenUebersprungen, warnungen);
+        return new VereinsdatenBestand(daten, logos, bahnen, roh.vollstaendig(), logosUebersprungen,
+                bahnenUebersprungen);
     }
 
+    /** Nicht lesbare Lieblingsbahnen kommen in {@code uebersprungen}: Sie bleiben im Ziel, statt geleert zu werden. */
     private static List<MannschaftsBahnen> validiereMannschaftsBahnen(List<MannschaftsBahnen> roh,
-            List<ValMannschaft> mannschaften, List<ImportWarnung> warnungen) {
+            List<ValMannschaft> mannschaften, Set<Integer> uebersprungen, List<ImportWarnung> warnungen) {
         Set<Integer> bekannteMannschaften = new HashSet<>();
         mannschaften.stream().map(ValMannschaft::altNr).filter(Objects::nonNull).forEach(bekannteMannschaften::add);
         List<MannschaftsBahnen> gueltige = new ArrayList<>();
@@ -122,6 +130,7 @@ public final class SpielerDbImportValidator {
                 warnungen.add(ImportWarnung.von("bahnen_mannschaft_unbekannt", eintrag.mannschaftNr()));
             } else if (!BahnSperrliste.istGueltig(eintrag.bahnen())) {
                 warnungen.add(ImportWarnung.von("bahnen_unlesbar", eintrag.bahnen(), eintrag.mannschaftNr()));
+                uebersprungen.add(eintrag.mannschaftNr());
             } else {
                 gueltige.add(eintrag);
             }

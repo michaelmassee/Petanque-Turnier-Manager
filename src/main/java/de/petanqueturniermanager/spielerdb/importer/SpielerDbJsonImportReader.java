@@ -8,8 +8,10 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Base64;
 import java.util.EnumSet;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
@@ -154,12 +156,13 @@ public final class SpielerDbJsonImportReader implements SpielerDbImportReader {
     /**
      * Vereinsdaten ({@code vereinsdaten[]}); fehlen sie, ist die Datei älter. Der Exporter schreibt Angaben, Logo und
      * Lieblingsbahnen nur, wenn sie gesetzt sind; mit dieser Sektion ist die Datei daher {@code vollstaendig}:
-     * Fehlendes ist in der Quelle leer.
+     * Fehlendes ist in der Quelle leer. Ein angegebenes, aber unlesbares Logo fehlt nicht, sondern ist übersprungen.
      */
     private static VereinsdatenBestand leseVereinsdaten(Path datei, JsonArray arr,
             List<MannschaftsBahnen> mannschaftsBahnen, boolean vollstaendig) throws SpielerDbException {
         List<VereinDatenRepository.Eintrag> daten = new ArrayList<>();
         List<VereinDatenRepository.LogoEintrag> logos = new ArrayList<>();
+        Set<Integer> logosUnlesbar = new HashSet<>();
         for (int i = 0; i < arr.size(); i++) {
             JsonObject o = pflichtObjekt(datei, arr, i, "vereinsdaten");
             Integer vereinNr = nullableInt(o, "vereinNr");
@@ -172,9 +175,20 @@ public final class SpielerDbJsonImportReader implements SpielerDbImportReader {
             Integer anzahlBahnen = nullableInt(o, "anzahlBahnen");
             daten.add(new VereinDatenRepository.Eintrag(vereinNr, vereinDaten,
                     new VereinBahnen(anzahlBahnen == null ? 0 : anzahlBahnen, text(o, "gesperrteBahnen"))));
-            leseLogo(o).ifPresent(logo -> logos.add(new VereinDatenRepository.LogoEintrag(vereinNr, logo)));
+            Optional<VereinLogo> logo = leseLogo(o);
+            if (logo.isPresent()) {
+                logos.add(new VereinDatenRepository.LogoEintrag(vereinNr, logo.get()));
+            } else if (hatLogoAngabe(o)) {
+                logosUnlesbar.add(vereinNr);
+            }
         }
-        return new VereinsdatenBestand(daten, logos, mannschaftsBahnen, vollstaendig);
+        return new VereinsdatenBestand(daten, logos, mannschaftsBahnen, vollstaendig, logosUnlesbar, Set.of());
+    }
+
+    /** Steht in der Datei ein Logo – auch ein unlesbares? Ein solches darf das Logo im Ziel nicht löschen. */
+    private static boolean hatLogoAngabe(JsonObject verein) {
+        JsonElement el = verein.get("logo");
+        return el != null && !el.isJsonNull();
     }
 
     /** Logo als {@code {mimeTyp, daten}} mit Base64-Daten; unlesbare Angaben werden übergangen. */

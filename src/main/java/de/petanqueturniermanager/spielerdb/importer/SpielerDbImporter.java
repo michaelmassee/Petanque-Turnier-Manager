@@ -130,7 +130,8 @@ public final class SpielerDbImporter {
 
     /**
      * Vereine werden über ihren bereinigten Namen wiedererkannt ({@link VereinRepository#findByName}), auch wenn sie
-     * in der DB noch unbereinigt (z. B. mit doppeltem Leerzeichen) stehen. Läuft auf derselben Verbindung, also in der
+     * in der DB noch unbereinigt (z. B. mit doppeltem Leerzeichen) stehen. „Aktualisieren“ schreibt den bereinigten
+     * Namen, sofern er nicht einem anderen Verein gehört. Läuft auf derselben Verbindung, also in der
      * Import-Transaktion.
      */
     private void verarbeiteVereine(Connection con, List<ValVerein> vereine,
@@ -142,7 +143,9 @@ public final class SpielerDbImporter {
             if (bestehend.isPresent()) {
                 int nr = bestehend.get();
                 if (modus == ImportModus.AKTUALISIEREN) {
-                    aktualisiereVereinName(con, nr, name);
+                    if (istNameFrei(repo, name, nr)) {
+                        aktualisiereVereinName(con, nr, name);
+                    }
                     counter.vereineAktualisiert++;
                 } else {
                     counter.vereineUebersprungen++;
@@ -154,6 +157,15 @@ public final class SpielerDbImporter {
                 mapping.merkeVerein(v.altNr(), neueNr);
             }
         }
+    }
+
+    /**
+     * Gehört {@code name} keinem anderen Verein als {@code nr}? Bei Altbeständen wie „Boule-Club: West“ neben
+     * „Boule-Club West“ ist die bereinigte Form des einen der Name des anderen; das Umbenennen verletzte dann die
+     * Eindeutigkeit und bräche den ganzen Import ab. Der Verein behält in dem Fall seinen Namen.
+     */
+    private static boolean istNameFrei(VereinRepository repo, String name, int nr) throws SpielerDbException {
+        return repo.findByName(name).map(VereinDatensatz::nr).map(belegt -> belegt == nr).orElse(true);
     }
 
     /**
@@ -234,16 +246,18 @@ public final class SpielerDbImporter {
 
     /**
      * Leert bei den Vereinen und Mannschaften der Datei, was dort fehlt: Angaben und Bahnen, Logo, Lieblingsbahnen.
-     * Was die Datei enthält, schreibt {@link #verarbeiteVereinsdaten} danach.
+     * Was die Datei enthält, schreibt {@link #verarbeiteVereinsdaten} danach. Ein übersprungenes (ungültiges) Logo
+     * oder übersprungene Lieblingsbahnen fehlen nicht, sondern bleiben unverändert.
      */
     private static void leereFehlendeVereinsdaten(ValidierteDaten daten, ImportIdMapping mapping,
             VereinDatenRepository repo, VereinsmannschaftRepository mannschaftRepo) throws SpielerDbException {
         VereinsdatenBestand bestand = daten.vereinsdaten();
         Set<Integer> mitDaten = new HashSet<>();
         bestand.daten().forEach(e -> mitDaten.add(e.vereinNr()));
-        Set<Integer> mitLogo = new HashSet<>();
+        // übersprungene Angaben stehen in der Datei, fehlen also nicht
+        Set<Integer> mitLogo = new HashSet<>(bestand.logosUebersprungen());
         bestand.logos().forEach(e -> mitLogo.add(e.vereinNr()));
-        Set<Integer> mitBahnen = new HashSet<>();
+        Set<Integer> mitBahnen = new HashSet<>(bestand.bahnenUebersprungen());
         bestand.mannschaftsBahnen().forEach(e -> mitBahnen.add(e.mannschaftNr()));
 
         for (ValVerein v : daten.vereine()) {
