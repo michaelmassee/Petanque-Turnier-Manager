@@ -9,6 +9,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.EnumSet;
+import java.util.Map;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -76,6 +77,44 @@ class SpielerDbVereinsdatenJsonRoundtripTest {
 		assertThat(zielDaten.findDaten(importiert.nr())).isEqualTo(DATEN);
 		assertThat(zielDaten.findBahnen(importiert.nr())).isEqualTo(new VereinBahnen(24, "3, 7-8"));
 		assertThat(zielDaten.findLogo(importiert.nr())).contains(LOGO);
+	}
+
+	@Test
+	void exportUndImport_uebernehmenLieblingsbahnenDerMannschaften() throws Exception {
+		int verein = new VereinRepository(quelle).insert("BF Überherrn").nr();
+		VereinsmannschaftRepository mannschaften = new VereinsmannschaftRepository(quelle);
+		mannschaften.speichereLieblingsbahnen(mannschaften.insert(verein, "Überherrn 1").nr(), "1-3");
+		mannschaften.insert(verein, "Überherrn 2");
+
+		importiere(exportiere());
+
+		int imZiel = new VereinRepository(ziel).findByName("BF Überherrn").orElseThrow().nr();
+		assertThat(new VereinsmannschaftRepository(ziel).findLieblingsbahnenDesVereins(imZiel))
+				.containsExactly(Map.entry("Überherrn 1", "1-3"));
+	}
+
+	@Test
+	void import_uebergehtNichtLesbareLieblingsbahnen() throws Exception {
+		Path datei = tmp.resolve("import.json");
+		Files.writeString(datei, """
+				{
+				  "meta": {"version": 1, "exportedAt": "2026-12-18T10:00:00Z"},
+				  "spieler": [],
+				  "vereine": [{"nr": 10, "name": "BF Überherrn"}],
+				  "vereinsmannschaften": [
+				    {"nr": 1, "vereinNr": 10, "name": "Erste", "lieblingsbahnen": "1-3"},
+				    {"nr": 2, "vereinNr": 10, "name": "Zweite", "lieblingsbahnen": "a-b"}
+				  ],
+				  "labels": [],
+				  "spielerLabels": []
+				}
+				""", StandardCharsets.UTF_8);
+
+		importiere(datei);
+
+		int imZiel = new VereinRepository(ziel).findByName("BF Überherrn").orElseThrow().nr();
+		assertThat(new VereinsmannschaftRepository(ziel).findLieblingsbahnenDesVereins(imZiel))
+				.containsExactly(Map.entry("Erste", "1-3"));
 	}
 
 	@Test

@@ -17,12 +17,14 @@ import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 import org.jspecify.annotations.Nullable;
 
+import de.petanqueturniermanager.spielerdb.MannschaftsBahnen;
 import de.petanqueturniermanager.spielerdb.SpielerDbConnection;
 import de.petanqueturniermanager.spielerdb.SpielerDbException;
 import de.petanqueturniermanager.spielerdb.VereinDaten;
 import de.petanqueturniermanager.spielerdb.VereinDatenRepository;
 import de.petanqueturniermanager.spielerdb.VereinsName;
 import de.petanqueturniermanager.spielerdb.VereinsdatenBestand;
+import de.petanqueturniermanager.spielerdb.VereinsmannschaftRepository;
 import de.petanqueturniermanager.spielerdb.importer.ValidierteDaten.ValLabel;
 import de.petanqueturniermanager.spielerdb.importer.ValidierteDaten.ValMannschaft;
 import de.petanqueturniermanager.spielerdb.importer.ValidierteDaten.ValSpieler;
@@ -210,6 +212,14 @@ public final class SpielerDbImporter {
             }
             if (ueberschreiben || !repo.findBahnen(vereinNr).istAngegeben()) {
                 repo.speichereBahnen(vereinNr, eintrag.bahnen());
+            }
+        }
+        VereinsmannschaftRepository mannschaftRepo = new VereinsmannschaftRepository(dbConn);
+        for (MannschaftsBahnen eintrag : bestand.mannschaftsBahnen()) {
+            Integer mannschaftNr = mapping.neueMannschaftNr(eintrag.mannschaftNr());
+            if (mannschaftNr != null
+                    && (ueberschreiben || mannschaftRepo.findLieblingsbahnen(mannschaftNr).isEmpty())) {
+                mannschaftRepo.speichereLieblingsbahnen(mannschaftNr, eintrag.bahnen());
             }
         }
         for (VereinDatenRepository.LogoEintrag eintrag : bestand.logos()) {

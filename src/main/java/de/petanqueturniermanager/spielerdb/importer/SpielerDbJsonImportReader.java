@@ -23,6 +23,7 @@ import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.google.gson.JsonSyntaxException;
 
+import de.petanqueturniermanager.spielerdb.MannschaftsBahnen;
 import de.petanqueturniermanager.spielerdb.SpielerDbException;
 import de.petanqueturniermanager.spielerdb.VereinBahnen;
 import de.petanqueturniermanager.spielerdb.VereinDaten;
@@ -75,11 +76,13 @@ public final class SpielerDbJsonImportReader implements SpielerDbImportReader {
                         : List.of();
 
         boolean mitMannschaften = entities.contains(ExportEntity.VEREINE);
-        List<RohMannschaft> mannschaften = mitMannschaften
-                ? leseMannschaften(datei, holeArrayOptional(datei, root, "vereinsmannschaften"))
-                : List.of();
+        JsonArray mannschaftenArray = mitMannschaften
+                ? holeArrayOptional(datei, root, "vereinsmannschaften")
+                : new JsonArray();
+        List<RohMannschaft> mannschaften = leseMannschaften(datei, mannschaftenArray);
         VereinsdatenBestand vereinsdaten = mitMannschaften
-                ? leseVereinsdaten(datei, holeArrayOptional(datei, root, "vereinsdaten"))
+                ? leseVereinsdaten(datei, holeArrayOptional(datei, root, "vereinsdaten"),
+                        leseMannschaftsBahnen(mannschaftenArray))
                 : VereinsdatenBestand.LEER;
         List<RohSpielerMannschaft> spielerMannschaften = mitMannschaften
                 ? leseSpielerMannschaften(spielerArray)
@@ -130,11 +133,28 @@ public final class SpielerDbJsonImportReader implements SpielerDbImportReader {
         return erg;
     }
 
+    /** Lieblingsbahnen aus {@code vereinsmannschaften[].lieblingsbahnen}; ältere Dateien haben keine. */
+    private static List<MannschaftsBahnen> leseMannschaftsBahnen(JsonArray mannschaften) {
+        List<MannschaftsBahnen> erg = new ArrayList<>();
+        for (JsonElement el : mannschaften) {
+            if (!el.isJsonObject()) {
+                continue;
+            }
+            JsonObject o = el.getAsJsonObject();
+            Integer nr = nullableInt(o, "nr");
+            String bahnen = text(o, "lieblingsbahnen").strip();
+            if (nr != null && !bahnen.isEmpty()) {
+                erg.add(new MannschaftsBahnen(nr, bahnen));
+            }
+        }
+        return erg;
+    }
+
     /**
      * Vereinsdaten ({@code vereinsdaten[]}); fehlen sie, ist die Datei älter und der Bestand leer.
      */
-    private static VereinsdatenBestand leseVereinsdaten(Path datei, JsonArray arr)
-            throws SpielerDbException {
+    private static VereinsdatenBestand leseVereinsdaten(Path datei, JsonArray arr,
+            List<MannschaftsBahnen> mannschaftsBahnen) throws SpielerDbException {
         List<VereinDatenRepository.Eintrag> daten = new ArrayList<>();
         List<VereinDatenRepository.LogoEintrag> logos = new ArrayList<>();
         for (int i = 0; i < arr.size(); i++) {
@@ -151,7 +171,7 @@ public final class SpielerDbJsonImportReader implements SpielerDbImportReader {
                     new VereinBahnen(anzahlBahnen == null ? 0 : anzahlBahnen, text(o, "gesperrteBahnen"))));
             leseLogo(o).ifPresent(logo -> logos.add(new VereinDatenRepository.LogoEintrag(vereinNr, logo)));
         }
-        return new VereinsdatenBestand(daten, logos);
+        return new VereinsdatenBestand(daten, logos, mannschaftsBahnen);
     }
 
     /** Logo als {@code {mimeTyp, daten}} mit Base64-Daten; unlesbare Angaben werden übergangen. */

@@ -13,7 +13,9 @@ import java.util.ArrayList;
 import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
+import java.util.SortedSet;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 
@@ -24,6 +26,7 @@ import com.sun.star.table.CellVertJustify2;
 
 import de.petanqueturniermanager.algorithmen.common.Anwurf;
 import de.petanqueturniermanager.algorithmen.training.TrainingAuslosungErgebnis;
+import de.petanqueturniermanager.algorithmen.training.TrainingBahnVergabe;
 import de.petanqueturniermanager.algorithmen.training.TrainingAuslosungException;
 import de.petanqueturniermanager.algorithmen.training.TrainingFormation;
 import de.petanqueturniermanager.algorithmen.training.TrainingRunde;
@@ -109,6 +112,9 @@ public class TrainingAuslosen extends AbstractTrainingSheetRunner {
 				.map(TrainingTeilnehmerZeile::alsTeilnehmer).toList();
 		TrainingKonfigurationSheet konfiguration = getKonfigurationSheet();
 		TrainingAuslosungErgebnis ergebnis = auslosen(anwesende, konfiguration.getAnzahlSpiele());
+		Map<String, SortedSet<Integer>> lieblingsbahnen = mitLieblingsbahnen(konfiguration.getSpielrundeSpielbahn())
+				? TrainingLieblingsbahnen.ausDb(getWorkingSpreadsheet())
+				: Map.of();
 
 		processBoxinfo("processbox.erstelle.sheet", SheetNamen.trainingAuslosung());
 		NewSheet blatt = NewSheet.from(this, SheetNamen.trainingAuslosung(),
@@ -127,7 +133,7 @@ public class TrainingAuslosen extends AbstractTrainingSheetRunner {
 		for (TrainingRunde runde : ergebnis.runden()) {
 			String titel = mehrereSpiele ? I18n.get("training.auslosung.titel.spiel", datum, runde.nr())
 					: I18n.get("training.auslosung.titel", datum);
-			letzteZeile = schreibeBlock(konfiguration, runde.spiele(), titelZeile, titel);
+			letzteZeile = schreibeBlock(konfiguration, runde, titelZeile, titel, lieblingsbahnen);
 			int ersteSpielzeile = letzteZeile - runde.spiele().size() + 1;
 			if (runde.nr() == 1) {
 				merkePositionen(runde.spiele(), ersteSpielzeile, formationenInSpiel1);
@@ -309,13 +315,17 @@ public class TrainingAuslosen extends AbstractTrainingSheetRunner {
 	 *
 	 * @return letzte Spielzeile des Blocks
 	 */
-	private int schreibeBlock(TrainingKonfigurationSheet konfiguration, List<TrainingSpiel> spiele, int titelZeile,
-			String titel) throws GenerateException {
+	private int schreibeBlock(TrainingKonfigurationSheet konfiguration, TrainingRunde runde, int titelZeile,
+			String titel, Map<String, SortedSet<Integer>> lieblingsbahnen) throws GenerateException {
+		List<TrainingSpiel> spiele = runde.spiele();
 		int ersteSpielzeile = titelZeile + (ERSTE_SPIELZEILE - ZEILE_TITEL);
 		int letzteZeile = ersteSpielzeile + spiele.size() - 1;
 		schreibeKopf(konfiguration, titelZeile, titel);
 		schreibeSpiele(spiele, ersteSpielzeile, konfiguration.isAnwurfAuslosen());
 		schreibeBahnen(konfiguration, spiele, titelZeile, ersteSpielzeile, letzteZeile);
+		if (!lieblingsbahnen.isEmpty()) {
+			schreibeLieblingsbahnen(konfiguration, runde, ersteSpielzeile, lieblingsbahnen);
+		}
 		formatiereSpiele(konfiguration, titelZeile, ersteSpielzeile, letzteZeile);
 		if (titelZeile > ZEILE_TITEL) {
 			getSheetHelper().setRowProperty(getXSpreadSheet(), titelZeile, NEUE_SEITE, true);
@@ -426,6 +436,25 @@ public class TrainingAuslosen extends AbstractTrainingSheetRunner {
 		spielrundeHelper(konfiguration).datenErsteSpalte(konfiguration.getSpielrundeSpielbahn(), ersteSpielzeile,
 				letzteZeile, SPALTE_BAHN, titelZeile, konfiguration.getSpielRundeHeaderFarbe(),
 				BahnBelegung.ganzeRunde(konfiguration.getBahnVorrat(), spielfrei));
+	}
+
+	/** Lieblingsbahnen gelten nur, wenn der PTM die Bahnen vergibt (durchnummerieren oder zufällig). */
+	private static boolean mitLieblingsbahnen(SpielrundeSpielbahn modus) {
+		return modus == SpielrundeSpielbahn.N || modus == SpielrundeSpielbahn.R;
+	}
+
+	/** Ersetzt die Bahnen des Blocks durch die Vergabe nach Lieblingsbahnen ({@link TrainingBahnVergabe}). */
+	private void schreibeLieblingsbahnen(TrainingKonfigurationSheet konfiguration, TrainingRunde runde,
+			int ersteSpielzeile, Map<String, SortedSet<Integer>> lieblingsbahnen) throws GenerateException {
+		RangeData daten = new RangeData();
+		for (Optional<Integer> bahn : TrainingBahnVergabe.vergib(runde.spiele(), runde.nr(),
+				konfiguration.getBahnVorrat(), lieblingsbahnen,
+				konfiguration.getSpielrundeSpielbahn() == SpielrundeSpielbahn.R)) {
+			RowData zeile = daten.addNewRow();
+			bahn.ifPresentOrElse(zeile::newInt, zeile::newEmpty);
+		}
+		RangeHelper.from(this, daten.getRangePosition(Position.from(SPALTE_BAHN, ersteSpielzeile)))
+				.setDataInRange(daten);
 	}
 
 	/** Rahmen, Zeilenhöhe, Zebra-Farben und Anwurf-Format wie in der Supermêlée-Spielrunde. */

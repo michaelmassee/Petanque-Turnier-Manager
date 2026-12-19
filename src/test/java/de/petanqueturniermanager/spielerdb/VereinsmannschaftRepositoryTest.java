@@ -7,6 +7,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.util.List;
+import java.util.Map;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -70,6 +71,29 @@ class VereinsmannschaftRepositoryTest {
         assertThatThrownBy(() -> repo.update(zweite, "erste")).isInstanceOf(DuplikatException.class);
         repo.update(zweite, "Dritte");
         assertThat(repo.findById(zweite)).get().extracting(VereinsmannschaftDatensatz::name).isEqualTo("Dritte");
+    }
+
+    @Test
+    void lieblingsbahnen_speichernAendernLoeschenUndMitDerMannschaftWeg() throws Exception {
+        int erste = repo.insert(ueberherrn, "Überherrn 1").nr();
+        int zweite = repo.insert(ueberherrn, "Überherrn 2").nr();
+        int fremde = repo.insert(saarlouis, "Saarlouis 1").nr();
+        assertThat(repo.findLieblingsbahnen(erste)).isEmpty();
+
+        repo.speichereLieblingsbahnen(erste, " 1-3 ");
+        repo.speichereLieblingsbahnen(zweite, "4, 5");
+        repo.speichereLieblingsbahnen(fremde, "9");
+        repo.speichereLieblingsbahnen(zweite, "6");
+
+        assertThat(repo.findLieblingsbahnen(erste)).isEqualTo("1-3");
+        assertThat(repo.findLieblingsbahnenDesVereins(ueberherrn))
+                .containsExactly(Map.entry("Überherrn 1", "1-3"), Map.entry("Überherrn 2", "6"));
+        assertThat(repo.findAlleLieblingsbahnen()).hasSize(3);
+
+        repo.speichereLieblingsbahnen(zweite, "  ");
+        repo.delete(erste);
+        assertThat(repo.findLieblingsbahnenDesVereins(ueberherrn)).isEmpty();
+        assertThat(repo.findAlleLieblingsbahnen()).containsExactly(new MannschaftsBahnen(fremde, "9"));
     }
 
     @Test

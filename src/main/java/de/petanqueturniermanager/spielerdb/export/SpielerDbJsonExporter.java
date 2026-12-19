@@ -7,6 +7,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Base64;
 import java.util.EnumSet;
+import java.util.HashMap;
 import java.util.Map;
 import java.util.TreeMap;
 
@@ -114,13 +115,19 @@ public final class SpielerDbJsonExporter implements SpielerDbExporter {
         return arr;
     }
 
+    /** Mannschaften mit ihren Lieblingsbahnen ({@code lieblingsbahnen}, nur wenn eingetragen). */
     private static JsonArray baueMannschaftenArray(SpielerDbExportData data) {
+        Map<Integer, String> bahnen = new HashMap<>();
+        data.vereinsdaten().mannschaftsBahnen().forEach(b -> bahnen.put(b.mannschaftNr(), b.bahnen()));
         JsonArray arr = new JsonArray();
         for (VereinsmannschaftDatensatz m : data.mannschaften()) {
             JsonObject o = new JsonObject();
             addNullableInt(o, "nr", m.nr());
             o.addProperty("vereinNr", m.vereinNr());
             o.addProperty("name", m.name());
+            if (m.nr() != null && bahnen.containsKey(m.nr())) {
+                o.addProperty("lieblingsbahnen", bahnen.get(m.nr()));
+            }
             arr.add(o);
         }
         return arr;

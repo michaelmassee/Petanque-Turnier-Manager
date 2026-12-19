@@ -39,6 +39,9 @@ final class NameEingabeDialog extends AbstractUnoDialog {
                 "spielerdb.label.name");
         static final Texte MANNSCHAFT = new Texte("spielerdb.mannschaft.titel.neu",
                 "spielerdb.mannschaft.titel.bearbeiten", "spielerdb.mannschaft.name");
+        /** Lieblingsbahnen einer Mannschaft; immer vorbelegt, also immer der Bearbeiten-Titel. */
+        static final Texte LIEBLINGSBAHNEN = new Texte("spielerdb.mannschaft.bahnen.titel",
+                "spielerdb.mannschaft.bahnen.titel", "spielerdb.mannschaft.bahnen");
     }
 
     private final Texte texte;

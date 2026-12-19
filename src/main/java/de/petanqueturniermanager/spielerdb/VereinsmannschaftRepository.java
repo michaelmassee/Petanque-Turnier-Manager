@@ -9,7 +9,9 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 /**
@@ -114,6 +116,76 @@ public final class VereinsmannschaftRepository {
             }
         } catch (SQLException e) {
             throw new SpielerDbException("Vereinsmannschaft-Delete fehlgeschlagen: nr=" + nr, e);
+        }
+    }
+
+    /** @return die Lieblingsbahnen der Mannschaft, leer wenn keine eingetragen sind */
+    public String findLieblingsbahnen(int nr) throws SpielerDbException {
+        try (PreparedStatement ps = connection.prepareStatement(
+                "SELECT BAHNEN FROM VEREINSMANNSCHAFT_BAHNEN WHERE MANNSCHAFT_NR = ?")) {
+            ps.setInt(1, nr);
+            try (ResultSet rs = ps.executeQuery()) {
+                return rs.next() ? rs.getString(1) : "";
+            }
+        } catch (SQLException e) {
+            throw new SpielerDbException("Lieblingsbahnen laden fehlgeschlagen: mannschaftNr=" + nr, e);
+        }
+    }
+
+    /** Speichert die Lieblingsbahnen (Text wie eingegeben, ohne Randleerzeichen); leer löscht sie. */
+    public void speichereLieblingsbahnen(int nr, String bahnen) throws SpielerDbException {
+        String norm = bahnen.strip();
+        try {
+            if (norm.isEmpty()) {
+                try (PreparedStatement ps = connection.prepareStatement(
+                        "DELETE FROM VEREINSMANNSCHAFT_BAHNEN WHERE MANNSCHAFT_NR = ?")) {
+                    ps.setInt(1, nr);
+                    ps.executeUpdate();
+                }
+                return;
+            }
+            try (PreparedStatement ps = connection.prepareStatement(
+                    "INSERT INTO VEREINSMANNSCHAFT_BAHNEN (MANNSCHAFT_NR, BAHNEN) VALUES (?, ?) "
+                            + "ON CONFLICT(MANNSCHAFT_NR) DO UPDATE SET BAHNEN = excluded.BAHNEN")) {
+                ps.setInt(1, nr);
+                ps.setString(2, norm);
+                ps.executeUpdate();
+            }
+        } catch (SQLException e) {
+            throw new SpielerDbException("Lieblingsbahnen speichern fehlgeschlagen: mannschaftNr=" + nr, e);
+        }
+    }
+
+    /** Alle eingetragenen Lieblingsbahnen, für den Export. */
+    public List<MannschaftsBahnen> findAlleLieblingsbahnen() throws SpielerDbException {
+        try (PreparedStatement ps = connection.prepareStatement(
+                "SELECT MANNSCHAFT_NR, BAHNEN FROM VEREINSMANNSCHAFT_BAHNEN ORDER BY MANNSCHAFT_NR");
+                ResultSet rs = ps.executeQuery()) {
+            List<MannschaftsBahnen> ergebnis = new ArrayList<>();
+            while (rs.next()) {
+                ergebnis.add(new MannschaftsBahnen(rs.getInt(1), rs.getString(2)));
+            }
+            return ergebnis;
+        } catch (SQLException e) {
+            throw new SpielerDbException("Lieblingsbahnen laden fehlgeschlagen", e);
+        }
+    }
+
+    /** @return Lieblingsbahnen der Mannschaften eines Vereins, Schlüssel ist der Mannschaftsname */
+    public Map<String, String> findLieblingsbahnenDesVereins(int vereinNr) throws SpielerDbException {
+        try (PreparedStatement ps = connection.prepareStatement("SELECT m.NAME, b.BAHNEN FROM VEREINSMANNSCHAFT m "
+                + "JOIN VEREINSMANNSCHAFT_BAHNEN b ON b.MANNSCHAFT_NR = m.NR WHERE m.VEREIN_NR = ? "
+                + "ORDER BY JAVA_LOWER(m.NAME)")) {
+            ps.setInt(1, vereinNr);
+            Map<String, String> ergebnis = new LinkedHashMap<>();
+            try (ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    ergebnis.put(rs.getString(1), rs.getString(2));
+                }
+            }
+            return ergebnis;
+        } catch (SQLException e) {
+            throw new SpielerDbException("Lieblingsbahnen laden fehlgeschlagen: vereinNr=" + vereinNr, e);
         }
     }
 

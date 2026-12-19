@@ -37,6 +37,13 @@ gilt für jeden Schreibpfad (Dialog, Import). Pflege: `VereinsmannschaftVerwalte
 `SpielerErfassenDialog`, Filter im `SpielerSucheDialog`. JSON-Export/-Import und Backup enthalten die
 Mannschaften (gehören zu `ExportEntity.VEREINE`, ältere JSON ohne Sektion bleiben lesbar); CSV/Calc nicht.
 
+**Lieblingsbahnen:** Tabelle `VEREINSMANNSCHAFT_BAHNEN` (Mannschaft → Text in Sperrlisten-Syntax, Cascade),
+`VereinsmannschaftRepository.findLieblingsbahnen/speichereLieblingsbahnen/findLieblingsbahnenDesVereins`, gepflegt
+über den Knopf „Lieblingsbahnen“ im `VereinsmannschaftVerwaltenDialog` (Prüfung `BahnSperrliste.istGueltig`, leer
+löscht). JSON: `vereinsmannschaften[].lieblingsbahnen`, transportiert über `VereinsdatenBestand.mannschaftsBahnen`;
+der Import übernimmt sie wie Vereinsdaten (überschreibt nur bei „Aktualisieren“ oder wenn leer), unlesbare oder zu
+unbekannten Mannschaften mit Warnung übersprungen.
+
 ## Blatt „Teilnehmer“ (`TrainingTeilnehmerBlatt`)
 
 Aufgebaut wie eine Meldeliste: Kopf je Spalte über Zeile 1–2 verbunden, Daten ab Zeile 3. Der Titel (Verein ·
@@ -169,6 +176,13 @@ löst zusätzlich die generische Rolle `AKTUELLE_SPIELRUNDE` im Training auf das
 Turnier-Konfiguration des Monitors funktioniert ohne Umstellen). Gerendert wird der Druckbereich, also alle Spiele
 samt Bilanz; das Blatt „Teilnehmer“ hat bewusst keinen Resolver.
 
+**Lieblingsbahnen** (`TrainingLieblingsbahnen`, `TrainingBahnVergabe`): nur im Bahnmodus N/R. Beim Auslosen frisch
+aus der Spieler-DB für den gemerkten Verein (`PTM Training Verein`); DB nicht erreichbar oder Eintrag unlesbar →
+ohne. Je Begegnung erst eine freie Bahn aus dem Bereich der vorrangigen Mannschaft (Spiel 1 und 3: A, Spiel 2: B),
+dann aus dem der anderen; die übrigen Begegnungen bekommen die restlichen freien Bahnen aufsteigend (N) bzw.
+zufällig (R), reicht der Vorrat nicht, Bahnen darüber. Gesperrte Bahnen und Bahnen außerhalb des Vorrats nie; ohne
+Vorrat ab 1. Gäste haben keinen Bereich. Die Bahnspalte wird nach `datenErsteSpalte` überschrieben.
+
 ## Auslosungsregeln (`TrainingsAuslosung`)
 
 1. **Feste Formationen**: gleicher Eintrag in „Formation“ **innerhalb einer Mannschaft** (jeder Spielführer
@@ -203,5 +217,5 @@ Zufall über `RandomSource` (Seed im Test).
 
 ## Bewusst später
 
-Online-Zugang der Spielführer (PTM-Online, Freigabe, API-Abruf), Lieblingsbahn,
+Online-Zugang der Spielführer (PTM-Online, Freigabe, API-Abruf),
 VIP-Spiele, Gegner selbst wählen, Schalter „frei gemischt“.

@@ -4,6 +4,7 @@
 package de.petanqueturniermanager.spielerdb.ui;
 
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 
@@ -22,6 +23,7 @@ import com.sun.star.lang.XMultiComponentFactory;
 import com.sun.star.lang.XMultiServiceFactory;
 import com.sun.star.uno.XComponentContext;
 
+import de.petanqueturniermanager.algorithmen.common.BahnSperrliste;
 import de.petanqueturniermanager.helper.Lo;
 import de.petanqueturniermanager.helper.i18n.I18n;
 import de.petanqueturniermanager.helper.msgbox.MessageBox;
@@ -105,12 +107,15 @@ public final class VereinsmannschaftVerwaltenDialog extends AbstractUnoDialog {
         controls.button("btnBearbeiten", I18n.get("spielerdb.verein.btn.bearbeiten"), BTN_X, by, BTN_W, BTN_H);
         by += 18;
         controls.button("btnLoeschen", I18n.get("spielerdb.verein.btn.loeschen"), BTN_X, by, BTN_W, BTN_H);
+        by += 18;
+        controls.button("btnBahnen", I18n.get("spielerdb.mannschaft.btn.bahnen"), BTN_X, by, BTN_W, BTN_H);
         controls.button("btnSchliessen", I18n.get("spielerdb.suche.btn.schliessen"),
                 BTN_X, H - 22, BTN_W, BTN_H, (short) PushButtonType.OK_value);
 
         controls.registriereActionListener("btnNeu", this::beimNeu);
         controls.registriereActionListener("btnBearbeiten", this::beimBearbeiten);
         controls.registriereActionListener("btnLoeschen", this::beimLoeschen);
+        controls.registriereActionListener("btnBahnen", this::beimLieblingsbahnen);
         controls.registriereListBoxAuswahl("lstVerein", this::ladeListe, () -> { /* Doppelklick ohne Aktion */ });
         // Doppelklick auf Liste → Umbenennen
         controls.registriereListBoxAuswahl("lstMannschaften", () -> { /* selection only */ }, this::beimBearbeiten);
@@ -160,8 +165,13 @@ public final class VereinsmannschaftVerwaltenDialog extends AbstractUnoDialog {
         c.enabled("btnNeu", vereinNr.isPresent());
         try {
             aktuelleListe = vereinNr.isEmpty() ? List.of() : mannschaftRepo.findByVerein(vereinNr.get());
-            c.setzeListItems("lstMannschaften",
-                    aktuelleListe.stream().map(VereinsmannschaftDatensatz::name).toArray(String[]::new));
+            Map<String, String> bahnen = vereinNr.isEmpty() ? Map.of()
+                    : mannschaftRepo.findLieblingsbahnenDesVereins(vereinNr.get());
+            c.setzeListItems("lstMannschaften", aktuelleListe.stream()
+                    .map(m -> bahnen.containsKey(m.name())
+                            ? I18n.get("spielerdb.mannschaft.bahnen.liste", m.name(), bahnen.get(m.name()))
+                            : m.name())
+                    .toArray(String[]::new));
         } catch (SpielerDbException e) {
             logger.error("Vereinsmannschaften laden fehlgeschlagen", e);
             zeigeFehler(I18n.get("spielerdb.fehler.dbinit", e.getMessage()));
@@ -234,6 +244,33 @@ public final class VereinsmannschaftVerwaltenDialog extends AbstractUnoDialog {
         } catch (SpielerDbException e) {
             logger.error("Vereinsmannschaft löschen fehlgeschlagen", e);
             zeigeFehler(e.getMessage());
+        }
+    }
+
+    /** Lieblingsbahnen fürs Training, Schreibweise wie die Bahn-Sperrliste; leer löscht sie. */
+    private void beimLieblingsbahnen() {
+        Optional<VereinsmannschaftDatensatz> sel = ausgewaehlt();
+        if (sel.isEmpty() || sel.get().nr() == null) {
+            return;
+        }
+        int nr = sel.get().nr();
+        try {
+            Optional<String> eingabe = new NameEingabeDialog(xContext, NameEingabeDialog.Texte.LIEBLINGSBAHNEN,
+                    mannschaftRepo.findLieblingsbahnen(nr)).zeigen().map(String::strip);
+            if (eingabe.isEmpty()) {
+                return;
+            }
+            if (!BahnSperrliste.istGueltig(eingabe.get())) {
+                zeigeFehler(I18n.get("spielerdb.fehler.mannschaft_bahnen", eingabe.get()));
+                return;
+            }
+            mannschaftRepo.speichereLieblingsbahnen(nr, eingabe.get());
+            ladeListe();
+        } catch (SpielerDbException e) {
+            logger.error("Lieblingsbahnen speichern fehlgeschlagen", e);
+            zeigeFehler(e.getMessage());
+        } catch (com.sun.star.uno.Exception e) {
+            logger.error("Lieblingsbahnen-Dialog fehlgeschlagen", e);
         }
     }
 

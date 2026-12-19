@@ -296,6 +296,15 @@ public final class SpielerDbConnection implements AutoCloseable {
                 )
                 """);
         st.execute("CREATE INDEX IF NOT EXISTS IDX_SM_MANNSCHAFT ON SPIELER_MANNSCHAFT(MANNSCHAFT_NR)");
+        // Lieblingsbahnen fürs Training; eigene Tabelle statt ALTER TABLE, verschwindet mit der Mannschaft
+        st.execute("""
+                CREATE TABLE IF NOT EXISTS VEREINSMANNSCHAFT_BAHNEN (
+                  MANNSCHAFT_NR INTEGER PRIMARY KEY,
+                  BAHNEN VARCHAR(250) NOT NULL,
+                  CONSTRAINT FK_VMB_MANNSCHAFT FOREIGN KEY (MANNSCHAFT_NR)
+                    REFERENCES VEREINSMANNSCHAFT(NR) ON DELETE CASCADE
+                )
+                """);
         st.execute("""
                 CREATE TRIGGER IF NOT EXISTS TRG_SM_EIGENER_VEREIN
                 BEFORE INSERT ON SPIELER_MANNSCHAFT

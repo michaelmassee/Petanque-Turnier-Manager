@@ -11,6 +11,8 @@ import java.util.Set;
 
 import org.jspecify.annotations.Nullable;
 
+import de.petanqueturniermanager.algorithmen.common.BahnSperrliste;
+import de.petanqueturniermanager.spielerdb.MannschaftsBahnen;
 import de.petanqueturniermanager.spielerdb.SpielerDbException;
 import de.petanqueturniermanager.spielerdb.VereinDatenRepository;
 import de.petanqueturniermanager.spielerdb.VereinLogo;
@@ -69,17 +71,18 @@ public final class SpielerDbImportValidator {
         if (!fehler.isEmpty()) {
             throw new SpielerDbValidationException(fehler);
         }
-        VereinsdatenBestand vereinsdaten = validiereVereinsdaten(roh.vereinsdaten(), vereine, warnungen);
+        VereinsdatenBestand vereinsdaten = validiereVereinsdaten(roh.vereinsdaten(), vereine, mannschaften,
+                warnungen);
         return new ValidierteDaten(spieler, vereine, labels, junction, mannschaften, spielerMannschaften,
                 vereinsdaten, warnungen);
     }
 
     /**
      * Vereinsdaten und Logos zu unbekannten Vereinen sowie Logos in anderem Format als PNG/JPEG oder über
-     * {@value VereinLogo#MAX_BYTES} Bytes werden mit Warnung übersprungen.
+     * {@value VereinLogo#MAX_BYTES} Bytes werden mit Warnung übersprungen, ebenso nicht lesbare Lieblingsbahnen.
      */
     private static VereinsdatenBestand validiereVereinsdaten(VereinsdatenBestand roh, List<ValVerein> vereine,
-            List<ImportWarnung> warnungen) {
+            List<ValMannschaft> mannschaften, List<ImportWarnung> warnungen) {
         Set<Integer> bekannteVereine = new HashSet<>();
         vereine.stream().map(ValVerein::altNr).filter(Objects::nonNull).forEach(bekannteVereine::add);
 
@@ -107,7 +110,27 @@ public final class SpielerDbImportValidator {
                 logos.add(eintrag);
             }
         }
-        return new VereinsdatenBestand(daten, logos);
+        return new VereinsdatenBestand(daten, logos, validiereMannschaftsBahnen(roh.mannschaftsBahnen(),
+                mannschaften, warnungen));
+    }
+
+    private static List<MannschaftsBahnen> validiereMannschaftsBahnen(List<MannschaftsBahnen> roh,
+            List<ValMannschaft> mannschaften, List<ImportWarnung> warnungen) {
+        Set<Integer> bekannteMannschaften = new HashSet<>();
+        mannschaften.stream().map(ValMannschaft::altNr).filter(Objects::nonNull).forEach(bekannteMannschaften::add);
+        List<MannschaftsBahnen> gueltige = new ArrayList<>();
+        for (MannschaftsBahnen eintrag : roh) {
+            if (!bekannteMannschaften.contains(eintrag.mannschaftNr())) {
+                warnungen.add(new ImportWarnung("Lieblingsbahnen verweisen auf unbekannte Mannschaft nr="
+                        + eintrag.mannschaftNr() + " — übersprungen"));
+            } else if (!BahnSperrliste.istGueltig(eintrag.bahnen())) {
+                warnungen.add(new ImportWarnung("Lieblingsbahnen „" + eintrag.bahnen() + "“ der Mannschaft nr="
+                        + eintrag.mannschaftNr() + " nicht lesbar — übersprungen"));
+            } else {
+                gueltige.add(eintrag);
+            }
+        }
+        return gueltige;
     }
 
     private static List<ValMannschaft> validiereMannschaften(List<RohMannschaft> roh, List<ValVerein> vereine,
