@@ -7,6 +7,7 @@ import java.sql.SQLException;
 import java.sql.Statement;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.Optional;
 
 /**
@@ -36,12 +37,29 @@ public final class VereinRepository {
     }
 
     /**
-     * Case-insensitiver Lookup über den bereinigten Namen ({@link VereinsName}); findet
-     * auch ältere, unbereinigt gespeicherte Namen über ihren getrimmten Wortlaut.
+     * Case-insensitiver Lookup über den bereinigten Namen ({@link VereinsName}). Findet auch ältere,
+     * unbereinigt gespeicherte Namen (z. B. „Boule  Club“ mit doppeltem Leerzeichen), indem deren
+     * bereinigte Form verglichen wird. Bleibt vom Namen nach der Bereinigung nichts übrig, zählt sein
+     * getrimmter Wortlaut.
      */
     public Optional<VereinDatensatz> findByName(String name) throws SpielerDbException {
-        Optional<VereinDatensatz> bereinigt = findeExakt(VereinsName.bereinige(name));
-        return bereinigt.isPresent() ? bereinigt : findeExakt(name.strip());
+        String bereinigt = VereinsName.bereinige(name);
+        if (bereinigt.isEmpty()) {
+            return findeExakt(name.strip());
+        }
+        Optional<VereinDatensatz> exakt = findeExakt(bereinigt);
+        return exakt.isPresent() ? exakt : findeUnbereinigtGespeichert(bereinigt);
+    }
+
+    /** Sucht einen Altbestands-Namen, dessen bereinigte Form dem bereinigten Suchnamen entspricht. */
+    private Optional<VereinDatensatz> findeUnbereinigtGespeichert(String bereinigt) throws SpielerDbException {
+        String gesucht = bereinigt.toLowerCase(Locale.ROOT);
+        for (VereinDatensatz verein : findAll()) {
+            if (VereinsName.bereinige(verein.name()).toLowerCase(Locale.ROOT).equals(gesucht)) {
+                return Optional.of(verein);
+            }
+        }
+        return Optional.empty();
     }
 
     private Optional<VereinDatensatz> findeExakt(String norm) throws SpielerDbException {

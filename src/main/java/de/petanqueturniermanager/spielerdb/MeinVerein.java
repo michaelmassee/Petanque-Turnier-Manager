@@ -7,8 +7,9 @@ import java.util.Optional;
 
 /**
  * Abgleich der globalen Einstellung „Mein Verein“ mit der Spieler-DB. Gespeichert wird nur der Name; er wird
- * bereinigt ({@link VereinsName}) und ohne Groß-/Kleinschreibung mit den Vereinen der DB verglichen. Fehlt der
- * Verein in der DB, wird er angelegt.
+ * bereinigt ({@link VereinsName}) und ohne Groß-/Kleinschreibung mit den – ebenfalls bereinigten – Vereinsnamen der
+ * DB verglichen, sodass auch unbereinigt gespeicherte Altnamen gefunden werden. Fehlt der Verein in der DB, wird er
+ * angelegt.
  */
 public final class MeinVerein {
 

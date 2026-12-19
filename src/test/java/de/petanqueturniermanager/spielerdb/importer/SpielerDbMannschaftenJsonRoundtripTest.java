@@ -85,6 +85,77 @@ class SpielerDbMannschaftenJsonRoundtripTest {
     }
 
     @Test
+    void aktualisieren_uebernimmtEntfernteZuordnung() throws Exception {
+        int verein = new VereinRepository(quelle).insert("Boulefreunde Überherrn").nr();
+        int mannschaft = new VereinsmannschaftRepository(quelle).insert(verein, "Überherrn 1").nr();
+        SpielerRepository spieler = new SpielerRepository(quelle);
+        SpielerDatensatz volker = spieler.insert(
+                SpielerDatensatz.neu("Volker", "Test", verein, List.of(), null).mitMannschaft(mannschaft));
+        importiere(exportiereQuelle());
+        assertThat(new SpielerRepository(ziel).findAll()).extracting(SpielerMitVerein::mannschaftName)
+                .containsExactly("Überherrn 1");
+
+        spieler.update(volker.mitMannschaft(null));
+        importiere(exportiereQuelle());
+
+        assertThat(new SpielerRepository(ziel).findAll()).extracting(SpielerMitVerein::mannschaftName)
+                .containsOnlyNulls();
+    }
+
+    @Test
+    void alteDateiOhneMannschaften_laesstBestehendeZuordnungStehen() throws Exception {
+        importiere(schreibe(dateiMitMannschaftNr("7")));
+
+        importiere(schreibe("""
+                {
+                  "meta": {"version": 1, "exportedAt": "2026-05-07T10:00:00Z"},
+                  "spieler": [{"nr": 1, "vorname": "Volker", "nachname": "Test", "vereinNr": 10}],
+                  "vereine": [{"nr": 10, "name": "Boulefreunde Überherrn"}],
+                  "labels": [],
+                  "spielerLabels": []
+                }
+                """));
+
+        assertThat(new SpielerRepository(ziel).findAll()).extracting(SpielerMitVerein::mannschaftName)
+                .containsExactly("Überherrn 1");
+    }
+
+    @Test
+    void nurNeue_laesstBestehendeZuordnungStehen() throws Exception {
+        Path mit = schreibe(dateiMitMannschaftNr("7"));
+        importiere(mit);
+
+        Path ohne = schreibe(dateiMitMannschaftNr("null"));
+        ImportRequest request = new ImportRequest(SpielerDbDateiFormat.JSON, ALLES, ohne, ImportModus.NUR_NEUE, false);
+        new SpielerDbImporter(ziel).importiere(
+                new SpielerDbImportValidator().validiere(new SpielerDbJsonImportReader().read(request)), request);
+
+        assertThat(new SpielerRepository(ziel).findAll()).extracting(SpielerMitVerein::mannschaftName)
+                .containsExactly("Überherrn 1");
+    }
+
+    @Test
+    void aktualisieren_erkenntUnbereinigtGespeichertenVerein() throws Exception {
+        try (var ps = ziel.getConnection().prepareStatement("INSERT INTO VEREIN (NAME) VALUES ('Boule  Club')")) {
+            ps.executeUpdate();
+        }
+        Path datei = schreibe("""
+                {
+                  "meta": {"version": 1, "exportedAt": "2026-12-17T10:00:00Z"},
+                  "spieler": [],
+                  "vereine": [{"nr": 10, "name": "Boule Club"}],
+                  "labels": [],
+                  "spielerLabels": []
+                }
+                """);
+
+        ImportErgebnis ergebnis = importiere(datei);
+
+        assertThat(ergebnis.vereineEingefuegt()).isZero();
+        assertThat(new VereinRepository(ziel).findAll()).extracting(v -> v.name()).containsExactly("Boule Club");
+    }
+
+    @Test
     void erneuterImport_legtNichtsDoppeltAn() throws Exception {
         Path datei = schreibe("""
                 {
@@ -141,6 +212,28 @@ class SpielerDbMannschaftenJsonRoundtripTest {
         assertThat(ergebnis.mannschaftenEingefuegt()).isZero();
         assertThat(ergebnis.spielerEingefuegt()).isEqualTo(1);
         assertThat(ergebnis.warnungen()).hasSize(2);
+    }
+
+    private Path exportiereQuelle() throws Exception {
+        Path datei = tmp.resolve("export.json");
+        new SpielerDbJsonExporter().export(new SpielerDbExportLoader(new SpielerRepository(quelle),
+                new VereinRepository(quelle), new LabelRepository(quelle), new VereinsmannschaftRepository(quelle),
+                new VereinDatenRepository(quelle)).lade(ALLES, null),
+                new ExportRequest(SpielerDbDateiFormat.JSON, ALLES, new AllExportFilter(), datei));
+        return datei;
+    }
+
+    private static String dateiMitMannschaftNr(String mannschaftNr) {
+        return """
+                {
+                  "meta": {"version": 1, "exportedAt": "2026-12-17T10:00:00Z"},
+                  "spieler": [{"nr": 1, "vorname": "Volker", "nachname": "Test", "vereinNr": 10, "mannschaftNr": %s}],
+                  "vereine": [{"nr": 10, "name": "Boulefreunde Überherrn"}],
+                  "vereinsmannschaften": [{"nr": 7, "vereinNr": 10, "name": "Überherrn 1"}],
+                  "labels": [],
+                  "spielerLabels": []
+                }
+                """.formatted(mannschaftNr);
     }
 
     private Path schreibe(String json) throws Exception {

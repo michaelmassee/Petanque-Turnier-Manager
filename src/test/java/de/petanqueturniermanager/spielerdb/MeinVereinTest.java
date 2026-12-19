@@ -5,6 +5,10 @@ package de.petanqueturniermanager.spielerdb;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import java.sql.PreparedStatement;
+import java.sql.ResultSet;
+import java.sql.Statement;
+
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -36,6 +40,20 @@ class MeinVereinTest {
 	}
 
 	@Test
+	void unbereinigtGespeicherterAltname_wirdWiedererkanntNichtNeuAngelegt() throws Exception {
+		int altNr = fuegeUnbereinigtEin("Boule  Club");
+
+		var abgleich = MeinVerein.stelleSicher(repo, "Boule Club");
+
+		assertThat(abgleich).hasValueSatisfying(a -> {
+			assertThat(a.angelegt()).isFalse();
+			assertThat(a.verein().nr()).isEqualTo(altNr);
+		});
+		assertThat(MeinVerein.finde(repo, "boule club")).map(VereinDatensatz::nr).hasValue(altNr);
+		assertThat(repo.findAll()).hasSize(1);
+	}
+
+	@Test
 	void fehlenderVerein_wirdBereinigtAngelegt() throws Exception {
 		var abgleich = MeinVerein.stelleSicher(repo, " BF\tÜberherrn!! ");
 
@@ -58,5 +76,18 @@ class MeinVereinTest {
 	void finde_legtNichtsAn() throws Exception {
 		assertThat(MeinVerein.finde(repo, "BC Linden")).isEmpty();
 		assertThat(repo.findAll()).isEmpty();
+	}
+
+	/** Altbestand vor der Namensbereinigung: direkt per SQL, weil {@link VereinRepository#insert} bereinigt. */
+	private int fuegeUnbereinigtEin(String name) throws Exception {
+		try (PreparedStatement ps = conn.getConnection().prepareStatement("INSERT INTO VEREIN (NAME) VALUES (?)",
+				Statement.RETURN_GENERATED_KEYS)) {
+			ps.setString(1, name);
+			ps.executeUpdate();
+			try (ResultSet keys = ps.getGeneratedKeys()) {
+				keys.next();
+				return keys.getInt(1);
+			}
+		}
 	}
 }

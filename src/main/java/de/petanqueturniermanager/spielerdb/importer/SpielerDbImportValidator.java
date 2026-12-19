@@ -180,7 +180,8 @@ public final class SpielerDbImportValidator {
         });
         List<ValSpielerMannschaft> erg = new ArrayList<>(roh.spielerMannschaften().size());
         for (RohSpielerMannschaft z : roh.spielerMannschaften()) {
-            if (!bekannteSpieler.contains(z.spielerNr()) || !bekannteMannschaften.contains(z.mannschaftNr())) {
+            boolean mannschaftBekannt = z.mannschaftNr() == null || bekannteMannschaften.contains(z.mannschaftNr());
+            if (!bekannteSpieler.contains(z.spielerNr()) || !mannschaftBekannt) {
                 warnungen.add(new ImportWarnung("Mannschafts-Zuordnung spielerNr=" + z.spielerNr()
                         + ", mannschaftNr=" + z.mannschaftNr() + " verweist auf Unbekanntes — übersprungen"));
                 continue;

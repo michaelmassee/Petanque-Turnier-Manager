@@ -90,6 +90,9 @@ public record ImportRohdaten(
             @Nullable Integer vereinNr,
             String name) { }
 
-    /** Zuordnung Spieler → Vereinsmannschaft, beide als alte NRs der Datei. */
-    public record RohSpielerMannschaft(int spielerNr, int mannschaftNr) { }
+    /**
+     * Zuordnung Spieler → Vereinsmannschaft, beide als alte NRs der Datei. {@code mannschaftNr == null} heißt: Der
+     * Spieler ist in der Quelle ausdrücklich keiner Mannschaft zugeordnet.
+     */
+    public record RohSpielerMannschaft(int spielerNr, @Nullable Integer mannschaftNr) { }
 }

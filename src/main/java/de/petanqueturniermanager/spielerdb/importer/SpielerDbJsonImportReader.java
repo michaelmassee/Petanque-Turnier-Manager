@@ -44,7 +44,8 @@ import de.petanqueturniermanager.spielerdb.importer.ImportRohdaten.RohVerein;
  * Symmetrisch zu {@code SpielerDbJsonExporter}. Fehlt eine Sektion für eine
  * Scope-Entity, schlägt der Reader hart fehl. Ausnahme: Vereinsmannschaften und
  * die {@code mannschaftNr} der Spieler sind optional, damit Dateien älterer
- * Versionen ohne Mannschaften weiter lesbar bleiben.
+ * Versionen ohne Mannschaften weiter lesbar bleiben; deren bestehende Zuordnungen
+ * im Ziel bleiben unangetastet.
  */
 public final class SpielerDbJsonImportReader implements SpielerDbImportReader {
 
@@ -84,7 +85,7 @@ public final class SpielerDbJsonImportReader implements SpielerDbImportReader {
                 ? leseVereinsdaten(datei, holeArrayOptional(datei, root, "vereinsdaten"),
                         leseMannschaftsBahnen(mannschaftenArray))
                 : VereinsdatenBestand.LEER;
-        List<RohSpielerMannschaft> spielerMannschaften = mitMannschaften
+        List<RohSpielerMannschaft> spielerMannschaften = mitMannschaften && root.has("vereinsmannschaften")
                 ? leseSpielerMannschaften(spielerArray)
                 : List.of();
 
@@ -198,16 +199,28 @@ public final class SpielerDbJsonImportReader implements SpielerDbImportReader {
         return wert == null ? "" : wert;
     }
 
-    /** Zuordnungen aus {@code spieler[].mannschaftNr}; Spieler ohne NR oder ohne Mannschaft fehlen. */
+    /**
+     * Zuordnungen aus {@code spieler[].mannschaftNr}; nur für Dateien mit Sektion {@code vereinsmannschaften}. Dort
+     * steht die Zuordnung jedes Spielers vollständig in der Datei: Ein fehlendes oder leeres Feld bedeutet „ohne
+     * Mannschaft“ (der Exporter lässt {@code null} weg) und wird mitgeliefert, damit „Aktualisieren“ eine in der
+     * Quelle entfernte Zuordnung auch im Ziel entfernt. Unlesbare Angaben und Spieler ohne NR entfallen.
+     */
     private static List<RohSpielerMannschaft> leseSpielerMannschaften(JsonArray spieler) {
         List<RohSpielerMannschaft> erg = new ArrayList<>();
         for (JsonElement el : spieler) {
             if (!el.isJsonObject()) {
                 continue;
             }
-            Integer spielerNr = nullableInt(el.getAsJsonObject(), "nr");
-            Integer mannschaftNr = nullableInt(el.getAsJsonObject(), "mannschaftNr");
-            if (spielerNr != null && mannschaftNr != null) {
+            JsonObject o = el.getAsJsonObject();
+            Integer spielerNr = nullableInt(o, "nr");
+            if (spielerNr == null) {
+                continue;
+            }
+            JsonElement mannschaft = o.get("mannschaftNr");
+            Integer mannschaftNr = nullableInt(o, "mannschaftNr");
+            if (mannschaft == null || mannschaft.isJsonNull()) {
+                erg.add(new RohSpielerMannschaft(spielerNr, null));
+            } else if (mannschaftNr != null) {
                 erg.add(new RohSpielerMannschaft(spielerNr, mannschaftNr));
             }
         }

@@ -62,5 +62,6 @@ public record ValidierteDaten(
     /** Vereinsmannschaft mit alter NR und alter Vereins-NR aus der Datei. */
     public record ValMannschaft(@Nullable Integer altNr, int altVereinNr, String name) { }
 
-    public record ValSpielerMannschaft(int altSpielerNr, int altMannschaftNr) { }
+    /** {@code altMannschaftNr == null}: Spieler ist in der Quelle ausdrücklich ohne Mannschaft. */
+    public record ValSpielerMannschaft(int altSpielerNr, @Nullable Integer altMannschaftNr) { }
 }

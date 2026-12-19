@@ -22,6 +22,8 @@ import de.petanqueturniermanager.spielerdb.SpielerDbConnection;
 import de.petanqueturniermanager.spielerdb.SpielerDbException;
 import de.petanqueturniermanager.spielerdb.VereinDaten;
 import de.petanqueturniermanager.spielerdb.VereinDatenRepository;
+import de.petanqueturniermanager.spielerdb.VereinDatensatz;
+import de.petanqueturniermanager.spielerdb.VereinRepository;
 import de.petanqueturniermanager.spielerdb.VereinsName;
 import de.petanqueturniermanager.spielerdb.VereinsdatenBestand;
 import de.petanqueturniermanager.spielerdb.VereinsmannschaftRepository;
@@ -122,15 +124,17 @@ public final class SpielerDbImporter {
 
     // ---- Vereine -----------------------------------------------------------
 
-    private static void verarbeiteVereine(Connection con, List<ValVerein> vereine,
-            ImportIdMapping mapping, Counter counter, ImportModus modus) throws SQLException {
+    /**
+     * Vereine werden über ihren bereinigten Namen wiedererkannt ({@link VereinRepository#findByName}), auch wenn sie
+     * in der DB noch unbereinigt (z. B. mit doppeltem Leerzeichen) stehen. Läuft auf derselben Verbindung, also in der
+     * Import-Transaktion.
+     */
+    private void verarbeiteVereine(Connection con, List<ValVerein> vereine,
+            ImportIdMapping mapping, Counter counter, ImportModus modus) throws SQLException, SpielerDbException {
+        VereinRepository repo = new VereinRepository(dbConn);
         for (ValVerein v : vereine) {
             String name = bereinigterName(v.name());
-            Optional<Integer> bestehend = findeVereinByName(con, name);
-            if (bestehend.isEmpty()) {
-                // ältere, unbereinigt gespeicherte Namen über ihren Wortlaut finden
-                bestehend = findeVereinByName(con, v.name().strip());
-            }
+            Optional<Integer> bestehend = repo.findByName(v.name()).map(VereinDatensatz::nr);
             if (bestehend.isPresent()) {
                 int nr = bestehend.get();
                 if (modus == ImportModus.AKTUALISIEREN) {
@@ -155,17 +159,6 @@ public final class SpielerDbImporter {
     private static String bereinigterName(String name) {
         String bereinigt = VereinsName.bereinige(name);
         return bereinigt.isEmpty() ? name.strip() : bereinigt;
-    }
-
-    private static Optional<Integer> findeVereinByName(Connection con, String name) throws SQLException {
-        // JAVA_LOWER statt LOWER: SQLites LOWER kennt nur ASCII, „Überherrn“ würde sonst nicht wiedererkannt.
-        String sql = "SELECT NR FROM VEREIN WHERE JAVA_LOWER(NAME) = JAVA_LOWER(?)";
-        try (PreparedStatement ps = con.prepareStatement(sql)) {
-            ps.setString(1, name);
-            try (ResultSet rs = ps.executeQuery()) {
-                return rs.next() ? Optional.of(rs.getInt(1)) : Optional.empty();
-            }
-        }
     }
 
     private static int insertVerein(Connection con, String name) throws SQLException {
@@ -277,31 +270,54 @@ public final class SpielerDbImporter {
         }
     }
 
+    /**
+     * Schreibt die Mannschafts-Zuordnungen. Beim Aktualisieren ersetzt die Datei die bestehende Zuordnung; eine
+     * ausdrücklich fehlende Mannschaft ({@code altMannschaftNr == null}) entfernt sie. Sonst bleiben bestehende
+     * Zuordnungen unangetastet.
+     */
     private static void verarbeiteMannschaftZuordnungen(Connection con, List<ValSpielerMannschaft> zuordnungen,
             ImportIdMapping mapping, Counter counter, List<ImportWarnung> warnungen, ImportModus modus)
             throws SQLException {
-        String sql = (modus == ImportModus.AKTUALISIEREN ? "INSERT OR REPLACE" : "INSERT OR IGNORE")
+        boolean aktualisieren = modus == ImportModus.AKTUALISIEREN;
+        String sql = (aktualisieren ? "INSERT OR REPLACE" : "INSERT OR IGNORE")
                 + " INTO SPIELER_MANNSCHAFT (SPIELER_NR, MANNSCHAFT_NR) VALUES (?, ?)";
-        try (PreparedStatement ps = con.prepareStatement(sql)) {
+        try (PreparedStatement zuordnen = con.prepareStatement(sql);
+                PreparedStatement entfernen = con.prepareStatement(
+                        "DELETE FROM SPIELER_MANNSCHAFT WHERE SPIELER_NR = ?")) {
             for (ValSpielerMannschaft z : zuordnungen) {
                 Integer sNr = mapping.neueSpielerNr(z.altSpielerNr());
-                Integer mNr = mapping.neueMannschaftNr(z.altMannschaftNr());
-                if (sNr == null || mNr == null) {
+                if (sNr == null) {
                     continue;
                 }
-                ps.setInt(1, sNr);
-                ps.setInt(2, mNr);
-                try {
-                    counter.mannschaftZuordnungen += ps.executeUpdate();
-                } catch (SQLException e) {
-                    if (!istMannschaftAusFremdemVerein(e)) {
-                        throw e;
+                Integer altMannschaftNr = z.altMannschaftNr();
+                if (altMannschaftNr == null) {
+                    if (aktualisieren) {
+                        entfernen.setInt(1, sNr);
+                        entfernen.executeUpdate();
                     }
-                    logger.debug("Mannschafts-Zuordnung abgelehnt", e);
-                    warnungen.add(new ImportWarnung("Spieler-NR " + sNr
-                            + ": Mannschaft gehört zu einem anderen Verein — Zuordnung übersprungen"));
+                    continue;
+                }
+                Integer mNr = mapping.neueMannschaftNr(altMannschaftNr);
+                if (mNr != null) {
+                    ordneZu(zuordnen, sNr, mNr, counter, warnungen);
                 }
             }
+        }
+    }
+
+    private static void ordneZu(PreparedStatement zuordnen, int sNr, int mNr, Counter counter,
+            List<ImportWarnung> warnungen) throws SQLException {
+        zuordnen.setInt(1, sNr);
+        zuordnen.setInt(2, mNr);
+        try {
+            counter.mannschaftZuordnungen += zuordnen.executeUpdate();
+        } catch (SQLException e) {
+            if (!istMannschaftAusFremdemVerein(e)) {
+                throw e;
+            }
+            logger.debug("Mannschafts-Zuordnung abgelehnt", e);
+            warnungen.add(new ImportWarnung("Spieler-NR " + sNr
+                    + ": Mannschaft gehört zu einem anderen Verein — Zuordnung übersprungen"));
         }
     }
 
