@@ -151,11 +151,10 @@ public class SpielrundeHelper {
 			sheet.processBoxinfo("processbox.bahnen.ueberlauf", bahnSpalte.anzahlUeberlauf());
 		}
 
-		// Formatiere Daten Spalte
-		// erste Spalte, mit prüfung auf doppelte nummer
-
+		// Doppelte Nummer rot, geprüft nur innerhalb der Runde: Stehen mehrere Runden untereinander auf einem Blatt
+		// (Training-Auslosung), wiederholen sich die Bahnen von Block zu Block.
 		FehlerStyle fehlerStyle = new FehlerStyle();
-		String conditionfindDoppelt = "COUNTIF(" + posErsteDatenZelle.getSpalteAddressWith$() + ";"
+		String conditionfindDoppelt = "COUNTIF(" + rangeErsteSpalte.getAddressWith$() + ";"
 				+ ConditionalFormatHelper.FORMULA_CURRENT_CELL + ")>1";
 		String conditionNotEmpty = ConditionalFormatHelper.FORMULA_CURRENT_CELL + "<>\"\"";
 		String formulaFindDoppelteSpielrNr = "AND(" + conditionfindDoppelt + ";" + conditionNotEmpty + ")";

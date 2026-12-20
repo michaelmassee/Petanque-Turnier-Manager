@@ -151,6 +151,7 @@ public class TrainingAuslosen extends AbstractTrainingSheetRunner {
 			titelZeile = letzteZeile + ABSTAND_ZWISCHEN_SPIELEN;
 		}
 		setzeSpielerSpaltenbreiten();
+		wennNurDoublettenDannDritteSpalteAusblenden(ergebnis);
 		int bilanzZeile = schreibeBilanz(ergebnis, letzteZeile);
 		int nichtEingeteiltZeile = schreibeNichtEingeteilt(bilanzZeile + 1, spielerSpiel1,
 				Lo.qi(XNamed.class, teilnehmerBlatt).getName());
@@ -399,6 +400,19 @@ public class TrainingAuslosen extends AbstractTrainingSheetRunner {
 		XSpreadsheet sheet = getXSpreadSheet();
 		for (int spalte = ERSTE_SPALTE_A; spalte <= LETZTE_SPALTE; spalte++) {
 			getSheetHelper().setColumnWidth(sheet, spalte, BREITE_SPIELER);
+		}
+	}
+
+	/**
+	 * Wie in der Supermêlée-Spielrunde: Ohne Triplette blendet das Blatt die Spalte des dritten Spielers beider
+	 * Mannschaften aus.
+	 */
+	private void wennNurDoublettenDannDritteSpalteAusblenden(TrainingAuslosungErgebnis ergebnis)
+			throws GenerateException {
+		if (ergebnis.anzahlTripletten() == 0) {
+			XSpreadsheet sheet = getXSpreadSheet();
+			getSheetHelper().setColumnVisible(sheet, ERSTE_SPALTE_B - 1, false);
+			getSheetHelper().setColumnVisible(sheet, LETZTE_SPALTE, false);
 		}
 	}
 

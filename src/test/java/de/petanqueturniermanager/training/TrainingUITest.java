@@ -331,6 +331,45 @@ public class TrainingUITest extends BaseCalcUITest {
 				.containsExactlyInAnyOrderElementsOf(formationenAus(spielzeilen()));
 		assertThat(spiel2).extracting(zeile -> zeile.get(TrainingAuslosen.SPALTE_BAHN).getIntVal(0))
 				.as("Bahnen je Spiel neu").containsExactly(1, 2, 3);
+		for (int zeile : new int[] { TrainingAuslosen.ERSTE_SPIELZEILE, ersteZeileSpiel2 }) {
+			assertThat(FehlerregelAuswertung.greift(blatt, TrainingAuslosen.SPALTE_BAHN, zeile))
+					.as("dieselbe Bahn in einem anderen Spiel ist nicht doppelt").isFalse();
+		}
+	}
+
+	@Test
+	public void nurDoublettenBlendetDieSpalteDesDrittenSpielersAus() throws Exception {
+		vorbereiten(ersteAnwesend(8));
+
+		new TrainingAuslosen(wkingSpreadsheet).doRun();
+
+		assertThat(formationenAus(spielzeilen())).as("8 Spieler ergeben nur Doubletten").hasSize(4)
+				.allSatisfy(formation -> assertThat(formation).hasSize(TrainingFormation.DOUBLETTE));
+		XSpreadsheet blatt = auslosungsBlatt();
+		assertThat(spalteSichtbar(blatt, TrainingAuslosen.ERSTE_SPALTE_B - 1)).as("dritter Spieler A").isFalse();
+		assertThat(spalteSichtbar(blatt, TrainingAuslosen.LETZTE_SPALTE)).as("dritter Spieler B").isFalse();
+		assertThat(spalteSichtbar(blatt, TrainingAuslosen.ERSTE_SPALTE_B)).as("erster Spieler B").isTrue();
+	}
+
+	@Test
+	public void mitTriplettenBleibtDieSpalteDesDrittenSpielersSichtbar() throws Exception {
+		vorbereiten(ersteAnwesend(10));
+
+		new TrainingAuslosen(wkingSpreadsheet).doRun();
+
+		assertThat(formationenAus(spielzeilen())).as("10 Spieler ergeben Tripletten")
+				.anySatisfy(formation -> assertThat(formation).hasSize(TrainingFormation.TRIPLETTE));
+		XSpreadsheet blatt = auslosungsBlatt();
+		assertThat(spalteSichtbar(blatt, TrainingAuslosen.ERSTE_SPALTE_B - 1)).as("dritter Spieler A").isTrue();
+		assertThat(spalteSichtbar(blatt, TrainingAuslosen.LETZTE_SPALTE)).as("dritter Spieler B").isTrue();
+	}
+
+	/** Vereinsspieler, die ersten {@code anzahl} davon anwesend. */
+	private static List<TrainingTeilnehmerZeile> ersteAnwesend(int anzahl) {
+		List<TrainingTeilnehmerZeile> zeilen = vereinsspieler();
+		return IntStream.range(0, zeilen.size())
+				.mapToObj(index -> index < anzahl ? zeilen.get(index).mitAnwesenheit(true, "") : zeilen.get(index))
+				.toList();
 	}
 
 	@Test
