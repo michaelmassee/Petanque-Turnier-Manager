@@ -11,8 +11,6 @@ import java.util.stream.Collectors;
 import com.sun.star.container.XNamed;
 import com.sun.star.sheet.XSpreadsheet;
 
-import de.petanqueturniermanager.basesheet.konfiguration.BasePropertiesSpalte;
-import de.petanqueturniermanager.basesheet.meldeliste.TurnierSystem;
 import de.petanqueturniermanager.comp.WorkingSpreadsheet;
 import de.petanqueturniermanager.exception.GenerateException;
 import de.petanqueturniermanager.helper.DocumentPropertiesHelper;
@@ -24,7 +22,8 @@ import de.petanqueturniermanager.helper.sheet.NewSheet;
 import de.petanqueturniermanager.helper.sheet.SheetMetadataHelper;
 
 /**
- * Menü „Start (neuer Trainingstag)“: markiert das Dokument als Training, merkt sich Verein, gewählte Mannschaften
+ * Menü „Start (neuer Trainingstag)“: markiert das Dokument als Training (erst nach einer eventuellen
+ * Überschreib-Rückfrage), merkt sich Verein, gewählte Mannschaften
  * und die Namen aller Vereinsmannschaften (Auswahl der Spalte „Mannschaft“) und baut
  * das Blatt „Teilnehmer“ aus der Spieler-DB neu auf – Anwesend und Formation leer, ohne Gäste. Eine vorhandene
  * Auslosung wird gelöscht.
@@ -50,6 +49,16 @@ public class TrainingTagVorbereiten extends AbstractTrainingSheetRunner {
 		return teilnehmerBlatt();
 	}
 
+	/**
+	 * Die Konfiguration (Turniersystem „Training“, Seitenvorlagen) wird erst nach der Überschreib-Rückfrage
+	 * aktualisiert: Lehnt der Anwender das Ersetzen eines fremden Blatts „Teilnehmer“ ab, bleibt das Dokument
+	 * unverändert und wird nicht zum Trainingsdokument.
+	 */
+	@Override
+	protected boolean isUpdateKonfigurationSheetBeforeDoRun() {
+		return false;
+	}
+
 	@Override
 	protected void fuehreAus() throws GenerateException {
 		processBoxinfo("processbox.erstelle.sheet", SheetNamen.trainingTeilnehmer());
@@ -58,6 +67,7 @@ public class TrainingTagVorbereiten extends AbstractTrainingSheetRunner {
 			// fremdes Blatt gleichen Namens, Überschreiben abgelehnt: nichts verändern
 			return;
 		}
+		getKonfigurationSheet().update();
 		merkeAuswahl();
 		loescheAuslosung();
 		String datum = LocalDate.now().format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM));
@@ -72,9 +82,11 @@ public class TrainingTagVorbereiten extends AbstractTrainingSheetRunner {
 	 * Namens (ohne Training-Metadaten) wird nur nach der üblichen Überschreib-Rückfrage ersetzt.
 	 */
 	private NewSheet erstelleTeilnehmerBlatt() throws GenerateException {
+		// nurLesend: vor der Rückfrage darf das Lesen der Tab-Farbe keine fehlende Property im Dokument anlegen
+		int tabFarbe = DocumentPropertiesHelper.nurLesend(() -> getKonfigurationSheet().getMeldelisteTabFarbe());
 		NewSheet neu = NewSheet.from(this, SheetNamen.trainingTeilnehmer(),
 				SheetMetadataHelper.SCHLUESSEL_TRAINING_TEILNEHMER).pos(DefaultSheetPos.TRAINING_TEILNEHMER)
-				.tabColor(getKonfigurationSheet().getMeldelisteTabFarbe()).hideGrid().setDocVersionWhenNew()
+				.tabColor(tabFarbe).hideGrid().setDocVersionWhenNew()
 				.setActiv();
 		if (!hatFremdesBlattGleichenNamens()) {
 			neu.useIfExist();
@@ -101,8 +113,6 @@ public class TrainingTagVorbereiten extends AbstractTrainingSheetRunner {
 
 	private void merkeAuswahl() {
 		DocumentPropertiesHelper eigenschaften = new DocumentPropertiesHelper(getWorkingSpreadsheet());
-		eigenschaften.setIntProperty(BasePropertiesSpalte.KONFIG_PROP_NAME_TURNIERSYSTEM,
-				TurnierSystem.TRAINING.getId());
 		eigenschaften.setIntProperty(PROPERTY_VEREIN, vorbereitung.vereinNr());
 		eigenschaften.setStringProperty(PROPERTY_MANNSCHAFTEN,
 				vorbereitung.mannschaftNrs().stream().map(String::valueOf).collect(Collectors.joining(",")));
