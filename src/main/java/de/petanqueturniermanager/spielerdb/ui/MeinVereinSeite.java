@@ -37,7 +37,6 @@ import de.petanqueturniermanager.spielerdb.VereinBahnen;
 import de.petanqueturniermanager.spielerdb.VereinDatenRepository;
 import de.petanqueturniermanager.spielerdb.VereinDatensatz;
 import de.petanqueturniermanager.spielerdb.VereinRepository;
-import de.petanqueturniermanager.spielerdb.VereinsName;
 import de.petanqueturniermanager.spielerdb.VereinsmannschaftRepository;
 
 /**
@@ -88,12 +87,30 @@ public final class MeinVereinSeite {
 		if (vereinNr == null) {
 			return;
 		}
+		if (!zeigtBahnenVon(vereinNr)) {
+			logger.warn("Bahnen nicht gespeichert: angezeigt Verein {}, gespeichert Verein {}",
+					angezeigterVerein.map(VereinDatensatz::nr).orElse(null), vereinNr);
+			zeigeMeldung(MessageBoxTypeEnum.WARN_OK,
+					I18n.get("konfig.mein.verein.bahnen.nicht.gespeichert", verein.get().name()));
+			return;
+		}
 		try {
 			speichereBahnen(container, new VereinDatenRepository(SpielerDbConnection.getInstance()), vereinNr);
 		} catch (SpielerDbException e) {
 			logger.error("Angaben zu Mein Verein konnten nicht gespeichert werden", e);
 			zeigeMeldung(MessageBoxTypeEnum.ERROR_OK, I18n.get("spielerdb.fehler.dbinit", e.getMessage()));
 		}
+	}
+
+	/**
+	 * Stehen in den Feldern die Bahnen dieses Vereins? Sonst würden die Bahnen eines anderen Vereins über seine
+	 * geschrieben. Ohne angezeigten Verein gilt das nur für einen gerade neu angelegten – ein schon vorhandener, den die
+	 * beim Öffnen geladene Liste nicht kannte, hätte sonst seine Bahnen mit leeren Feldern überschrieben.
+	 */
+	private boolean zeigtBahnenVon(int vereinNr) {
+		return angezeigterVerein.map(VereinDatensatz::nr)
+				.map(angezeigt -> angezeigt == vereinNr)
+				.orElseGet(() -> vereine.stream().noneMatch(v -> Integer.valueOf(vereinNr).equals(v.nr())));
 	}
 
 	private void speichereBahnen(XControlContainer container, VereinDatenRepository repo, int vereinNr)
@@ -137,16 +154,9 @@ public final class MeinVereinSeite {
 		}
 	}
 
-	/** Gleicher Wortlaut hat Vorrang vor gleicher bereinigter Form – wie {@code VereinRepository.findByName}. */
+	/** Dieselbe Auflösung wie beim Speichern ({@link VereinRepository#waehle}), damit beide denselben Verein treffen. */
 	private Optional<VereinDatensatz> findeInListe(String name) {
-		String wortlaut = name.strip();
-		Optional<VereinDatensatz> gleich = vereine.stream().filter(v -> v.name().equalsIgnoreCase(wortlaut))
-				.findFirst();
-		if (gleich.isPresent()) {
-			return gleich;
-		}
-		String bereinigt = VereinsName.bereinige(name);
-		return vereine.stream().filter(v -> VereinsName.bereinige(v.name()).equalsIgnoreCase(bereinigt)).findFirst();
+		return VereinRepository.waehle(vereine, name);
 	}
 
 	private void beimMannschaftenVerwalten() {

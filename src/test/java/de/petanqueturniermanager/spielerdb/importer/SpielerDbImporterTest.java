@@ -186,6 +186,41 @@ class SpielerDbImporterTest {
         assertThat(vereinRepo.findAll().get(0).name()).isEqualTo("BC LINDEN");
     }
 
+    @Test
+    void importInLeereDb_haeltVereineMitGleicherBereinigterFormGetrennt() throws Exception {
+        pruefeGetrennteVereine(List.of(new RohVerein(10, "Boule-Club: West"), new RohVerein(11, "Boule-Club West")));
+    }
+
+    @Test
+    void importInLeereDb_haeltVereineGetrenntAuchInUmgekehrterReihenfolge() throws Exception {
+        pruefeGetrennteVereine(List.of(new RohVerein(11, "Boule-Club West"), new RohVerein(10, "Boule-Club: West")));
+    }
+
+    @Test
+    void aktualisieren_mitUnbereinigtemAltbestand_legtZweitenVereinAn() throws Exception {
+        try (var st = conn.getConnection().createStatement()) {
+            st.executeUpdate("INSERT INTO VEREIN (NAME) VALUES ('Boule-Club: West')");
+        }
+        pruefeGetrennteVereine(List.of(new RohVerein(11, "Boule-Club West"), new RohVerein(10, "Boule-Club: West")));
+        pruefeGetrennteVereine(List.of(new RohVerein(10, "Boule-Club: West"), new RohVerein(11, "Boule-Club West")));
+    }
+
+    /** Je ein „Hans Müller“ in beiden Vereinen: Beide Vereine und beide Spieler bleiben erhalten. */
+    private void pruefeGetrennteVereine(List<RohVerein> vereine) throws Exception {
+        ImportRohdaten roh = new ImportRohdaten(
+                List.of(new RohSpieler(1, "Hans", "Müller", 10, "Boule-Club: West", null),
+                        new RohSpieler(2, "Hans", "Müller", 11, "Boule-Club West", null)),
+                vereine,
+                List.of(),
+                List.of());
+        importiere(roh, ImportModus.AKTUALISIEREN, false);
+
+        assertThat(vereinRepo.findAll()).extracting(VereinDatensatz::name)
+                .containsExactlyInAnyOrder("Boule-Club: West", "Boule-Club West");
+        assertThat(spielerRepo.findAll()).extracting(SpielerMitVerein::vereinName)
+                .containsExactlyInAnyOrder("Boule-Club: West", "Boule-Club West");
+    }
+
     private ImportErgebnis importiere(ImportRohdaten roh, ImportModus modus, boolean dryRun)
             throws Exception {
         ValidierteDaten vd = new SpielerDbImportValidator().validiere(roh);

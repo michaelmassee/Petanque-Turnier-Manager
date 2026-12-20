@@ -129,43 +129,101 @@ public final class SpielerDbImporter {
     // ---- Vereine -----------------------------------------------------------
 
     /**
-     * Vereine werden über ihren bereinigten Namen wiedererkannt ({@link VereinRepository#findByName}), auch wenn sie
-     * in der DB noch unbereinigt (z. B. mit doppeltem Leerzeichen) stehen. „Aktualisieren“ schreibt den bereinigten
-     * Namen, sofern er nicht einem anderen Verein gehört. Läuft auf derselben Verbindung, also in der
-     * Import-Transaktion.
+     * Vereine werden über ihren Namen wiedererkannt ({@link VereinRepository#findByName}), auch wenn sie in der DB noch
+     * unbereinigt (z. B. mit doppeltem Leerzeichen) stehen. Jeder Verein der Datei bekommt einen eigenen DB-Verein:
+     * „Boule-Club: West“ und „Boule-Club West“ haben dieselbe bereinigte Form, bleiben aber getrennt – sonst fielen
+     * ihre Spieler (z. B. je ein „Hans Müller“) stillschweigend zusammen. Deshalb werden zuerst alle Vereine mit
+     * gleichem gespeicherten Wortlaut zugeordnet, danach die übrigen über die bereinigte Form; ein schon vergebener
+     * DB-Verein wird kein zweites Mal genommen. Läuft auf derselben Verbindung, also in der Import-Transaktion.
      */
     private void verarbeiteVereine(Connection con, List<ValVerein> vereine,
             ImportIdMapping mapping, Counter counter, ImportModus modus) throws SQLException, SpielerDbException {
-        VereinRepository repo = new VereinRepository(dbConn);
+        VereinZuordnung zuordnung = new VereinZuordnung(con, new VereinRepository(dbConn), vereine, mapping, counter,
+                modus);
+        List<ValVerein> offen = new ArrayList<>();
         for (ValVerein v : vereine) {
-            String name = bereinigterName(v.name());
-            Optional<Integer> bestehend = repo.findByName(v.name()).map(VereinDatensatz::nr);
-            if (bestehend.isPresent()) {
-                int nr = bestehend.get();
-                if (modus == ImportModus.AKTUALISIEREN) {
-                    if (istNameFrei(repo, name, nr)) {
-                        aktualisiereVereinName(con, nr, name);
-                    }
-                    counter.vereineAktualisiert++;
-                } else {
-                    counter.vereineUebersprungen++;
-                }
-                mapping.merkeVerein(v.altNr(), nr);
-            } else {
-                int neueNr = insertVerein(con, name);
-                counter.vereineEingefuegt++;
-                mapping.merkeVerein(v.altNr(), neueNr);
+            if (!zuordnung.uebernimm(v, zuordnung.repo.findByWortlaut(v.name()))) {
+                offen.add(v);
+            }
+        }
+        for (ValVerein v : offen) {
+            if (!zuordnung.uebernimm(v, zuordnung.repo.findByName(v.name()))) {
+                zuordnung.legeAn(v);
             }
         }
     }
 
-    /**
-     * Gehört {@code name} keinem anderen Verein als {@code nr}? Bei Altbeständen wie „Boule-Club: West“ neben
-     * „Boule-Club West“ ist die bereinigte Form des einen der Name des anderen; das Umbenennen verletzte dann die
-     * Eindeutigkeit und bräche den ganzen Import ab. Der Verein behält in dem Fall seinen Namen.
-     */
-    private static boolean istNameFrei(VereinRepository repo, String name, int nr) throws SpielerDbException {
-        return repo.findByName(name).map(VereinDatensatz::nr).map(belegt -> belegt == nr).orElse(true);
+    /** Zustand der Vereins-Zuordnung eines Imports: welche DB-Vereine schon vergeben sind. */
+    private static final class VereinZuordnung {
+
+        private final Connection con;
+        private final VereinRepository repo;
+        private final List<ValVerein> vereine;
+        private final ImportIdMapping mapping;
+        private final Counter counter;
+        private final ImportModus modus;
+        private final Set<Integer> vergeben = new HashSet<>();
+
+        VereinZuordnung(Connection con, VereinRepository repo, List<ValVerein> vereine, ImportIdMapping mapping,
+                Counter counter, ImportModus modus) {
+            this.con = con;
+            this.repo = repo;
+            this.vereine = vereine;
+            this.mapping = mapping;
+            this.counter = counter;
+            this.modus = modus;
+        }
+
+        /** Ordnet {@code v} dem gefundenen DB-Verein zu, sofern er nicht schon einem anderen Verein gehört. */
+        boolean uebernimm(ValVerein v, Optional<VereinDatensatz> gefunden) throws SQLException, SpielerDbException {
+            Integer nr = gefunden.map(VereinDatensatz::nr).filter(n -> !vergeben.contains(n)).orElse(null);
+            if (nr == null) {
+                return false;
+            }
+            vergeben.add(nr);
+            if (modus == ImportModus.AKTUALISIEREN) {
+                String name = bereinigterName(v.name());
+                if (istNameFrei(name, nr) && !gehoertAnderemDateiVerein(name, v)) {
+                    aktualisiereVereinName(con, nr, name);
+                }
+                counter.vereineAktualisiert++;
+            } else {
+                counter.vereineUebersprungen++;
+            }
+            mapping.merkeVerein(v.altNr(), nr);
+            return true;
+        }
+
+        /**
+         * Legt {@code v} neu an, mit bereinigtem Namen. Ist der schon vergeben oder Name eines anderen Vereins der
+         * Datei, bleibt die Schreibweise der Datei erhalten – so wie beide Vereine in der Quelle nebeneinander standen.
+         */
+        void legeAn(ValVerein v) throws SQLException, SpielerDbException {
+            String name = bereinigterName(v.name());
+            if (repo.findByWortlaut(name).isPresent() || gehoertAnderemDateiVerein(name, v)) {
+                name = v.name().strip();
+            }
+            int neueNr = insertVerein(con, name);
+            vergeben.add(neueNr);
+            counter.vereineEingefuegt++;
+            mapping.merkeVerein(v.altNr(), neueNr);
+        }
+
+        /**
+         * Gehört {@code name} keinem anderen Verein als {@code nr}? Bei Altbeständen wie „Boule-Club: West“ neben
+         * „Boule-Club West“ ist die bereinigte Form des einen der Name des anderen; das Umbenennen verletzte dann die
+         * Eindeutigkeit und bräche den ganzen Import ab. Der Verein behält in dem Fall seinen Namen.
+         */
+        private boolean istNameFrei(String name, int nr) throws SpielerDbException {
+            return repo.findByName(name).map(VereinDatensatz::nr).map(belegt -> belegt == nr).orElse(true);
+        }
+
+        /** Trägt ein anderer Verein der Datei genau diesen Namen? Dann ist er für {@code v} tabu. */
+        private boolean gehoertAnderemDateiVerein(String name, ValVerein v) {
+            String schluessel = SpielerMatchKeyNormalizer.vereinSchluessel(name);
+            return vereine.stream().anyMatch(andere -> andere != v
+                    && SpielerMatchKeyNormalizer.vereinSchluessel(andere.name()).equals(schluessel));
+        }
     }
 
     /**

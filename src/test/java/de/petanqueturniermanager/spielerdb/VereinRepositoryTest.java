@@ -75,6 +75,19 @@ class VereinRepositoryTest {
         assertThat(gelesen.mannschaftNr()).isEqualTo(mannschaft);
     }
 
+    @Test
+    void waehle_bereinigterWortlautHatVorrangVorBereinigtemAltnamen() throws Exception {
+        int altname = fuegeUnbereinigtEin("Boule  Club");
+        VereinDatensatz bereinigt = repo.insert("Boule Club");
+        List<VereinDatensatz> liste = repo.findAll();
+
+        // wie die Optionsseite „Mein Verein“ (Liste) und der Speicherpfad (DB): beide denselben Verein
+        assertThat(VereinRepository.waehle(liste, "Boule Club!")).map(VereinDatensatz::nr).hasValue(bereinigt.nr());
+        assertThat(repo.findByName("Boule Club!")).map(VereinDatensatz::nr).hasValue(bereinigt.nr());
+        assertThat(VereinRepository.waehle(liste, "Boule  Club")).map(VereinDatensatz::nr).hasValue(altname);
+        assertThat(repo.findByName("Boule  Club")).map(VereinDatensatz::nr).hasValue(altname);
+    }
+
     /** Altbestand vor der Namensbereinigung: direkt per SQL, weil {@link VereinRepository#insert} bereinigt. */
     private int fuegeUnbereinigtEin(String name) throws Exception {
         try (PreparedStatement ps = conn.getConnection().prepareStatement(

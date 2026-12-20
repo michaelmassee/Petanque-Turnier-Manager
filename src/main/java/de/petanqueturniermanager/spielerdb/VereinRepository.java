@@ -37,16 +37,31 @@ public final class VereinRepository {
     }
 
     /**
-     * Case-insensitiver Lookup in drei Stufen, die erste passende gewinnt:
+     * Case-insensitiver Lookup in drei Stufen, die erste passende gewinnt (siehe {@link #waehle}). Alle Pfade, die
+     * einen Vereinsnamen auflösen – auch die Optionsseite „Mein Verein“ auf ihrer geladenen Liste –, nutzen dieselbe
+     * Regel, damit Anzeige und Speichern denselben Verein treffen.
+     */
+    public Optional<VereinDatensatz> findByName(String name) throws SpielerDbException {
+        return waehle(findAll(), name);
+    }
+
+    /** Nur Stufe 1 von {@link #waehle}: gespeicherter Wortlaut (getrimmt, ohne Groß-/Kleinschreibung). */
+    public Optional<VereinDatensatz> findByWortlaut(String name) throws SpielerDbException {
+        return findeGleich(findAll(), name.strip());
+    }
+
+    /**
+     * Wählt aus {@code vereine} den Verein zu {@code name}, case-insensitiv in drei Stufen, die erste passende gewinnt:
      * <ol>
      * <li>gespeicherter Wortlaut (getrimmt) – so bleibt „Boule-Club: West“ bei sich, auch wenn es daneben „Boule-Club
      * West“ gibt, dessen Name die bereinigte Form von „Boule-Club: West“ ist;</li>
-     * <li>bereinigter Name ({@link VereinsName});</li>
-     * <li>bereinigte Form gespeicherter Altnamen (z. B. „Boule  Club“ mit doppeltem Leerzeichen).</li>
+     * <li>bereinigter Name ({@link VereinsName}) als gespeicherter Wortlaut;</li>
+     * <li>bereinigte Form gespeicherter Altnamen (z. B. „Boule  Club“ mit doppeltem Leerzeichen); bei mehreren der
+     * erste in der Reihenfolge von {@link #findAll}.</li>
      * </ol>
      */
-    public Optional<VereinDatensatz> findByName(String name) throws SpielerDbException {
-        Optional<VereinDatensatz> wortlaut = findeExakt(name.strip());
+    public static Optional<VereinDatensatz> waehle(List<VereinDatensatz> vereine, String name) {
+        Optional<VereinDatensatz> wortlaut = findeGleich(vereine, name.strip());
         if (wortlaut.isPresent()) {
             return wortlaut;
         }
@@ -54,37 +69,22 @@ public final class VereinRepository {
         if (bereinigt.isEmpty()) {
             return Optional.empty();
         }
-        Optional<VereinDatensatz> exakt = findeExakt(bereinigt);
-        return exakt.isPresent() ? exakt : findeUnbereinigtGespeichert(bereinigt);
-    }
-
-    /** Sucht einen Altbestands-Namen, dessen bereinigte Form dem bereinigten Suchnamen entspricht. */
-    private Optional<VereinDatensatz> findeUnbereinigtGespeichert(String bereinigt) throws SpielerDbException {
-        String gesucht = bereinigt.toLowerCase(Locale.ROOT);
-        for (VereinDatensatz verein : findAll()) {
-            if (VereinsName.bereinige(verein.name()).toLowerCase(Locale.ROOT).equals(gesucht)) {
-                return Optional.of(verein);
-            }
+        Optional<VereinDatensatz> exakt = findeGleich(vereine, bereinigt);
+        if (exakt.isPresent()) {
+            return exakt;
         }
-        return Optional.empty();
+        String gesucht = bereinigt.toLowerCase(Locale.ROOT);
+        return vereine.stream()
+                .filter(v -> VereinsName.bereinige(v.name()).toLowerCase(Locale.ROOT).equals(gesucht))
+                .findFirst();
     }
 
-    private Optional<VereinDatensatz> findeExakt(String norm) throws SpielerDbException {
-        if (norm.isEmpty()) {
+    private static Optional<VereinDatensatz> findeGleich(List<VereinDatensatz> vereine, String name) {
+        if (name.isEmpty()) {
             return Optional.empty();
         }
-        String sql = "SELECT NR, NAME FROM VEREIN WHERE JAVA_LOWER(NAME) = JAVA_LOWER(?)";
-        try (PreparedStatement ps = connection.prepareStatement(sql)) {
-            ps.setString(1, norm);
-            try (ResultSet rs = ps.executeQuery()) {
-                if (rs.next()) {
-                    return Optional.of(new VereinDatensatz(rs.getInt("NR"), rs.getString("NAME")));
-                }
-                return Optional.empty();
-            }
-        } catch (SQLException e) {
-            throw new SpielerDbException("Verein-Lookup fehlgeschlagen: " + norm, e);
-        }
+        String gesucht = name.toLowerCase(Locale.ROOT);
+        return vereine.stream().filter(v -> v.name().toLowerCase(Locale.ROOT).equals(gesucht)).findFirst();
     }
 
     public Optional<VereinDatensatz> findById(int nr) throws SpielerDbException {
