@@ -53,16 +53,43 @@ public class TrainingTagVorbereiten extends AbstractTrainingSheetRunner {
 	@Override
 	protected void fuehreAus() throws GenerateException {
 		processBoxinfo("processbox.erstelle.sheet", SheetNamen.trainingTeilnehmer());
+		NewSheet teilnehmer = erstelleTeilnehmerBlatt();
+		if (!istEigenesTeilnehmerBlatt(teilnehmer.getSheet())) {
+			// fremdes Blatt gleichen Namens, Überschreiben abgelehnt: nichts verändern
+			return;
+		}
 		merkeAuswahl();
 		loescheAuslosung();
-		NewSheet teilnehmer = NewSheet.from(this, SheetNamen.trainingTeilnehmer(),
-				SheetMetadataHelper.SCHLUESSEL_TRAINING_TEILNEHMER).pos(DefaultSheetPos.TRAINING_TEILNEHMER)
-				.tabColor(getKonfigurationSheet().getMeldelisteTabFarbe()).hideGrid().useIfExist().setDocVersionWhenNew().setActiv().create();
 		String datum = LocalDate.now().format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM));
 		TrainingTeilnehmerBlatt.schreibeKopf(blatt(teilnehmer.getSheet()),
 				I18n.get("training.teilnehmer.titel", vorbereitung.vereinName(), datum));
 		TrainingTeilnehmerBlatt.schreibeDaten(blatt(teilnehmer.getSheet()), vorbereitung.zeilen(),
 				vorbereitung.vereinsmannschaften());
+	}
+
+	/**
+	 * Das eigene Teilnehmer-Blatt wird ohne Rückfrage weiterverwendet und neu befüllt. Ein fremdes Blatt gleichen
+	 * Namens (ohne Training-Metadaten) wird nur nach der üblichen Überschreib-Rückfrage ersetzt.
+	 */
+	private NewSheet erstelleTeilnehmerBlatt() throws GenerateException {
+		NewSheet neu = NewSheet.from(this, SheetNamen.trainingTeilnehmer(),
+				SheetMetadataHelper.SCHLUESSEL_TRAINING_TEILNEHMER).pos(DefaultSheetPos.TRAINING_TEILNEHMER)
+				.tabColor(getKonfigurationSheet().getMeldelisteTabFarbe()).hideGrid().setDocVersionWhenNew()
+				.setActiv();
+		if (!hatFremdesBlattGleichenNamens()) {
+			neu.useIfExist();
+		}
+		return neu.create();
+	}
+
+	private boolean hatFremdesBlattGleichenNamens() throws GenerateException {
+		XSpreadsheet gleichnamig = getSheetHelper().findByName(SheetNamen.trainingTeilnehmer());
+		return gleichnamig != null && !istEigenesTeilnehmerBlatt(gleichnamig);
+	}
+
+	private boolean istEigenesTeilnehmerBlatt(XSpreadsheet sheet) {
+		return sheet != null && SheetMetadataHelper.istRegistriertesSheet(dokument(), sheet,
+				SheetMetadataHelper.SCHLUESSEL_TRAINING_TEILNEHMER);
 	}
 
 	private void loescheAuslosung() throws GenerateException {

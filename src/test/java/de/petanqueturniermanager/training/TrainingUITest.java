@@ -223,6 +223,20 @@ public class TrainingUITest extends BaseCalcUITest {
 	}
 
 	@Test
+	public void fremdesBlattTeilnehmerWirdNurNachRueckfrageErsetztNichtWeiterverwendet() throws Exception {
+		XSpreadsheet fremd = sheetHlp.newIfNotExist(SheetNamen.trainingTeilnehmer(), (short) 0);
+		setzeText(fremd, 20, 40, "eigene Notiz");
+
+		// Im Test beantwortet die MessageBox die Überschreib-Rückfrage mit Ja.
+		vorbereiten(vereinsspieler());
+
+		XSpreadsheet blatt = teilnehmerBlatt();
+		assertThat(TrainingTeilnehmerBlatt.lese(blatt, doc)).isEqualTo(vereinsspieler());
+		assertThat(sheetHlp.getTextFromCell(blatt, Position.from(20, 40)))
+				.as("fremdes Blatt ersetzt, nicht weiterverwendet").isEmpty();
+	}
+
+	@Test
 	public void spielfuehrerDateiAusfuellenEinlesenGaesteUndAuslosen() throws Exception {
 		vorbereiten(vereinsspieler());
 

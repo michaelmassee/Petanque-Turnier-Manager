@@ -92,4 +92,16 @@ class I18nTest {
         I18n.init(null); // zweiter Aufruf muss ignoriert werden
         assertThat(I18n.get("msg.caption.abbruch")).isEqualTo(ersterWert);
     }
+
+    @Test
+    void getInAllenSprachen_liefertJedeMitgelieferteUebersetzung_unabhaengigVonDerOberflaeche() {
+        I18n.initFuerTest(Locale.ENGLISH);
+        assertThat(I18n.getInAllenSprachen("training.mannschaft.gast"))
+                .containsExactlyInAnyOrder("Gast", "Guest", "Invité", "Invitado");
+    }
+
+    @Test
+    void getInAllenSprachen_unbekannterSchluessel_istLeer() {
+        assertThat(I18n.getInAllenSprachen("schluessel.gibt.es.nicht")).isEmpty();
+    }
 }

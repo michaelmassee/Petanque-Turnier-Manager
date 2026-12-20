@@ -13,7 +13,8 @@ import de.petanqueturniermanager.helper.i18n.I18n;
 /**
  * Eine Zeile des Blatts „Teilnehmer“.
  *
- * @param mannschaft Vereinsmannschaft aus der Spieler-DB; „Gast“ kennzeichnet einen Gastbouler
+ * @param mannschaft Vereinsmannschaft aus der Spieler-DB; „Gast“ (in jeder mitgelieferten Sprache) oder leer kennzeichnet
+ *                   einen Gastbouler. Eine Gast-Bezeichnung einer anderen Sprache wird auf die aktuelle vereinheitlicht.
  * @param vorname    Vorname aus der Spieler-DB
  * @param nachname   Nachname aus der Spieler-DB
  * @param anwesend   am Trainingstag anwesend
@@ -27,8 +28,13 @@ public record TrainingTeilnehmerZeile(String mannschaft, String vorname, String 
 	/** Kennzeichnet eine Zeile ohne Spieler aus der DB; die DB vergibt Nummern ab 1. */
 	public static final int OHNE_SPIELER_NR = 0;
 
+	private static final String GAST_SCHLUESSEL = "training.mannschaft.gast";
+
 	public TrainingTeilnehmerZeile {
 		mannschaft = requireNonNull(mannschaft).strip();
+		if (istGastBezeichnung(mannschaft)) {
+			mannschaft = gastBezeichnung();
+		}
 		vorname = requireNonNull(vorname).strip();
 		nachname = requireNonNull(nachname).strip();
 		formation = requireNonNull(formation).strip();
@@ -41,11 +47,19 @@ public record TrainingTeilnehmerZeile(String mannschaft, String vorname, String 
 
 	/** Bezeichnung der Gastbouler in der Spalte „Mannschaft“. */
 	public static String gastBezeichnung() {
-		return I18n.get("training.mannschaft.gast");
+		return I18n.get(GAST_SCHLUESSEL);
+	}
+
+	/**
+	 * Ob der Text eine Gast-Bezeichnung ist – in jeder mitgelieferten Sprache, damit ein unter deutscher Oberfläche
+	 * eingetragener „Gast“ auch nach einem Sprachwechsel als Gast gilt.
+	 */
+	private static boolean istGastBezeichnung(String text) {
+		return I18n.getInAllenSprachen(GAST_SCHLUESSEL).stream().anyMatch(text::equalsIgnoreCase);
 	}
 
 	public boolean istGast() {
-		return mannschaft.isEmpty() || mannschaft.equalsIgnoreCase(gastBezeichnung());
+		return mannschaft.isEmpty() || istGastBezeichnung(mannschaft);
 	}
 
 	/** Die Mannschaft, für Gäste die Bezeichnung „Gast“ – auch wenn die Zelle leer ist. */

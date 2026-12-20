@@ -5,10 +5,15 @@ package de.petanqueturniermanager.helper.i18n;
 
 import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
+import java.util.LinkedHashSet;
+import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.MissingResourceException;
 import java.util.PropertyResourceBundle;
 import java.util.ResourceBundle;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 import org.apache.logging.log4j.LogManager;
@@ -30,6 +35,10 @@ public final class I18n {
     private static final Logger logger = LogManager.getLogger(I18n.class);
     private static final String BUNDLE = "de/petanqueturniermanager/i18n/messages";
     private static final AtomicBoolean initialisiert = new AtomicBoolean(false);
+    /** Alle mitgelieferten Sprachen; {@link Locale#ROOT} steht für {@code messages.properties} (Deutsch). */
+    private static final List<Locale> MITGELIEFERTE_SPRACHEN = List.of(Locale.ROOT, Locale.ENGLISH, Locale.FRENCH,
+            Locale.of("nl"), Locale.of("es"));
+    private static final Map<String, Set<String>> UEBERSETZUNGEN_ALLER_SPRACHEN = new ConcurrentHashMap<>();
     private static volatile ResourceBundle bundle;
     private static volatile ResourceBundle fallback;
 
@@ -107,6 +116,29 @@ public final class I18n {
      */
     public static String get(String key, Object... args) {
         return formatiere(get(key), args);
+    }
+
+    /**
+     * Liefert den Text eines Schlüssels in allen mitgelieferten Sprachen, unabhängig von der aktuellen Oberfläche.
+     * Gedacht für das Wiedererkennen von Texten, die in einer anderen Sprache ins Dokument geschrieben wurden.
+     *
+     * @param key I18n-Schlüssel
+     * @return alle vorhandenen Übersetzungen; leer, wenn der Schlüssel in keiner Sprache existiert
+     */
+    public static Set<String> getInAllenSprachen(String key) {
+        return UEBERSETZUNGEN_ALLER_SPRACHEN.computeIfAbsent(key, I18n::ladeInAllenSprachen);
+    }
+
+    private static Set<String> ladeInAllenSprachen(String key) {
+        var utf8 = utf8Control();
+        Set<String> texte = new LinkedHashSet<>();
+        for (Locale sprache : MITGELIEFERTE_SPRACHEN) {
+            ResourceBundle sprachBundle = ResourceBundle.getBundle(BUNDLE, sprache, utf8);
+            if (sprachBundle.containsKey(key)) {
+                texte.add(sprachBundle.getString(key));
+            }
+        }
+        return Set.copyOf(texte);
     }
 
     /**
