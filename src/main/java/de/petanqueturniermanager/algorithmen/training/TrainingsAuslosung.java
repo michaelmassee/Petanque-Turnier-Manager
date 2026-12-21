@@ -47,7 +47,7 @@ public final class TrainingsAuslosung {
 
 	/** Zufällige Einteilungen in Formationen je Runde, wenn es frühere Runden gibt. */
 	private static final int VERSUCHE_AUFTEILUNG = 20;
-	/** Zufällige Kandidatenreihenfolgen der Paarung je Einteilung, wenn es frühere Runden gibt. */
+	/** Startpaarungen des Tausch-Verfahrens je Einteilung, wenn es frühere Runden und viele Formationen gibt. */
 	private static final int VERSUCHE_PAARUNG = 20;
 	/** Zufällige Aufteilungen der Freien einer Mannschaft, wenn es frühere Runden gibt. */
 	private static final int VERSUCHE_MANNSCHAFT = 30;
@@ -483,49 +483,35 @@ public final class TrainingsAuslosung {
 		return wiederholungen;
 	}
 
-	/** Spielerpaare beider Formationen, die schon gegeneinander gespielt haben. */
-	private static int gegnerWiederholungen(TrainingFormation a, TrainingFormation b, TrainingVerlauf verlauf) {
-		int wiederholungen = 0;
-		for (TrainingTeilnehmer x : a.mitglieder()) {
-			for (TrainingTeilnehmer y : b.mitglieder()) {
-				if (verlauf.gegner(x.nr(), y.nr()) > 0) {
-					wiederholungen++;
-				}
-			}
-		}
-		return wiederholungen;
-	}
-
 	// ── Paarung ─────────────────────────────────────────────────────────────────────────────
 
 	/**
-	 * Paart die spielbaren Formationen einer Einteilung. Die bevorzugte Paarung ({@link #bevorzugtePaarung}) gibt die
-	 * Reihenfolge der Gegnerkandidaten vor; {@link WiederholungsarmePaarung} vermeidet darauf exakt minimal
-	 * Begegnungen, in denen sich Spieler schon als Gegner gegenüberstanden. Gibt es frühere Runden, gewinnt von
-	 * mehreren zufälligen Reihenfolgen die beste.
+	 * Paart die spielbaren Formationen einer Einteilung mit den geringsten Kosten ({@link TrainingPaarungOptimierer}):
+	 * zuerst wenige Spielerpaare, die schon Gegner waren, dann wenig Doublette gegen Triplette, dann wenig Spiele
+	 * innerhalb einer Mannschaft. Startpunkte des Tausch-Verfahrens bei vielen Formationen liefert die bevorzugte
+	 * Paarung ({@link #bevorzugtePaarung}), auf der {@link WiederholungsarmePaarung} bekannte Begegnungen meidet.
 	 */
 	private Kandidat paare(Aufteilung aufteilung, int mitspieler, TrainingVerlauf verlauf) {
-		int versuche = verlauf.istLeer() ? 1 : VERSUCHE_PAARUNG;
-		BiPredicate<TrainingFormation, TrainingFormation> schonGegner = (a, b) -> gegnerWiederholungen(a, b,
-				verlauf) > 0;
-		Kandidat bester = null;
-		for (int versuch = 0; versuch < versuche; versuch++) {
-			List<TrainingFormation> reihenfolge = new ArrayList<>();
-			for (TrainingFormation[] paar : bevorzugtePaarung(aufteilung.spielbar())) {
-				reihenfolge.add(paar[0]);
-				reihenfolge.add(paar[1]);
-			}
-			List<TrainingFormation[]> paarungen = paareMinimal(reihenfolge, schonGegner);
-			int gegner = paarungen.stream().mapToInt(paar -> gegnerWiederholungen(paar[0], paar[1], verlauf)).sum();
-			List<TrainingSpiel> spiele = alsSpiele(paarungen, List.of());
-			Kandidat kandidat = new Kandidat(aufteilung, paarungen, new Bewertung(mitspieler, gegner,
-					spiele.stream().filter(TrainingSpiel::istDoubletteGegenTriplette).count(),
-					spiele.stream().filter(TrainingSpiel::istInnerhalbEinerMannschaft).count()));
-			if (bester == null || kandidat.bewertung().compareTo(bester.bewertung()) < 0) {
-				bester = kandidat;
-			}
+		TrainingPaarungOptimierer optimierer = new TrainingPaarungOptimierer(verlauf, random);
+		BiPredicate<TrainingFormation, TrainingFormation> schonGegner = (a, b) -> optimierer.gegnerpaare(a, b) > 0;
+		List<TrainingFormation[]> paarungen = optimierer.paare(aufteilung.spielbar(),
+				() -> startPaarung(aufteilung.spielbar(), schonGegner), verlauf.istLeer() ? 1 : VERSUCHE_PAARUNG);
+		int gegner = paarungen.stream().mapToInt(paar -> optimierer.gegnerpaare(paar[0], paar[1])).sum();
+		List<TrainingSpiel> spiele = alsSpiele(paarungen, List.of());
+		return new Kandidat(aufteilung, paarungen, new Bewertung(mitspieler, gegner,
+				spiele.stream().filter(TrainingSpiel::istDoubletteGegenTriplette).count(),
+				spiele.stream().filter(TrainingSpiel::istInnerhalbEinerMannschaft).count()));
+	}
+
+	/** Bevorzugte Paarung als Kandidatenreihenfolge, darauf bekannte Begegnungen gemieden. */
+	private List<TrainingFormation[]> startPaarung(List<TrainingFormation> spielbar,
+			BiPredicate<TrainingFormation, TrainingFormation> schonGegner) {
+		List<TrainingFormation> reihenfolge = new ArrayList<>();
+		for (TrainingFormation[] paar : bevorzugtePaarung(spielbar)) {
+			reihenfolge.add(paar[0]);
+			reihenfolge.add(paar[1]);
 		}
-		return Objects.requireNonNull(bester);
+		return paareMinimal(reihenfolge, schonGegner);
 	}
 
 	private static List<TrainingSpiel> alsSpiele(List<TrainingFormation[]> paarungen,

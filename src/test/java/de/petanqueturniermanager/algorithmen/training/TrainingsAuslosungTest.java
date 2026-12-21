@@ -357,6 +357,32 @@ class TrainingsAuslosungTest {
 		assertThat(runden.get(1).gegnerWiederholungen()).as("bei vier Spielern unvermeidbar").isEqualTo(2);
 	}
 
+	/**
+	 * Gezählt werden wiederholte Spielerpaare, nicht wiederholte Begegnungen: Eine Begegnung mit vier bekannten
+	 * Gegnerpaaren ist schlechter als zwei Begegnungen mit je einem.
+	 */
+	@Test
+	void minimiertWiederholteGegnerpaareNichtWiederholteBegegnungen() throws Exception {
+		List<TrainingTeilnehmer> a = festeFormationen("A", 2);
+		List<TrainingTeilnehmer> b = festeFormationen("B", 2);
+		List<TrainingTeilnehmer> c = festeFormationen("C", 2);
+		List<TrainingTeilnehmer> d = festeFormationen("D", 2);
+		TrainingVerlauf verlauf = TrainingVerlauf.leer();
+		verlauf.trageSpielEin(nummern(a), nummern(b));
+		verlauf.trageSpielEin(List.of(a.get(0).nr()), List.of(c.get(0).nr()));
+		verlauf.trageSpielEin(List.of(b.get(0).nr()), List.of(d.get(0).nr()));
+		verlauf.trageSpielEin(List.of(a.get(1).nr()), List.of(d.get(1).nr()));
+		verlauf.trageSpielEin(List.of(b.get(1).nr()), List.of(c.get(1).nr()));
+		List<TrainingTeilnehmer> anwesende = Stream.of(a, b, c, d).flatMap(List::stream).toList();
+
+		for (long seed = 1; seed <= 20; seed++) {
+			RandomSource.setSeed(seed);
+			TrainingRunde runde = new TrainingsAuslosung().auslosen(2, anwesende, verlauf).runde();
+
+			assertThat(runde.gegnerWiederholungen()).as("Seed %d: %s", seed, runde).isEqualTo(2);
+		}
+	}
+
 	@Test
 	void festeFormationZaehltNichtAlsMitspielerWiederholung() throws Exception {
 		List<TrainingTeilnehmer> anwesende = new ArrayList<>(festeFormationen("A", 2));
@@ -539,6 +565,10 @@ class TrainingsAuslosungTest {
 			}
 		}
 		return paare;
+	}
+
+	private static List<Integer> nummern(List<TrainingTeilnehmer> spieler) {
+		return spieler.stream().map(TrainingTeilnehmer::nr).toList();
 	}
 
 	/** Stammspieler mit fortlaufender Spieler-Nr. */

@@ -206,12 +206,14 @@ Vorrat ab 1. Gäste haben keinen Bereich. Die Bahnspalte wird nach `datenErsteSp
    unvermeidbare Spiele innerhalb einer Mannschaft nennt die Bilanz.
 6. **Jede Runde neu aus den aktuell Anwesenden** (`TrainingsAuslosung.auslosen(rundeNr, anwesende, verlauf)`):
    Feste Formationen bleiben fest, automatische Formationen werden je Runde neu gebildet. Gibt es frühere Runden,
-   gewinnt unter mehreren zufälligen Einteilungen (20, je Mannschaft 30 Aufteilungen der Freien) und je Einteilung
-   20 Paarungs-Reihenfolgen die beste nach dieser Rangfolge: (a) Formationsregeln 1–5 (immer erfüllt),
-   (b) wenige **Mitspieler-Wiederholungen** (Spielerpaare, die schon zusammen spielten; gewollte feste Partner zählen
-   nicht), (c) wenige **Gegner-Wiederholungen** je Spielerpaar (zwei Formationen gelten für
-   `WiederholungsarmePaarung` als „schon gespielt“, wenn irgendein Spielerpaar schon Gegner war), (d) wenig
-   Doublette gegen Triplette, (e) wenig Spiele innerhalb einer Mannschaft. Folge der Rangfolge: Um Gegner-Wiederholungen
+   gewinnt unter mehreren zufälligen Einteilungen (20, je Mannschaft 30 Aufteilungen der Freien) die beste nach
+   dieser Rangfolge: (a) Formationsregeln 1–5 (immer erfüllt), (b) wenige **Mitspieler-Wiederholungen**
+   (Spielerpaare, die schon zusammen spielten; gewollte feste Partner zählen nicht), (c) wenige
+   **Gegner-Wiederholungen**, gezählt als wiederholte **Spielerpaare** – nicht als wiederholte Begegnungen: eine
+   Begegnung mit vier bekannten Gegnerpaaren ist schlechter als zwei mit je einem –, (d) wenig Doublette gegen
+   Triplette, (e) wenig Spiele innerhalb einer Mannschaft. Die Paarung je Einteilung (`TrainingPaarungOptimierer`)
+   minimiert (c)–(e) als gewichtete Kosten je Begegnung: bis 14 Formationen exakt (DP über Teilmengen), darüber per
+   Paartausch ausgehend von 20 Startpaarungen (bevorzugte Paarung + `WiederholungsarmePaarung`). Folge der Rangfolge: Um Gegner-Wiederholungen
    zu vermeiden, spielen ab Runde 2 auch Formationen derselben Mannschaft gegeneinander (Bilanz-Hinweis). Die Bilanz
    nennt unvermeidbare Mitspieler- und Gegner-Wiederholungen. Abwesende aus früheren Runden zählen in der Historie
    mit, werden aber nicht eingeteilt. Abgesichert durch einen Zufallstest über 100 Tage mit je 4 Runden und
