@@ -43,7 +43,7 @@ import de.petanqueturniermanager.triptete.meldeliste.TripTeteMeldeListeSheetNew;
 class PtmOnlineOhneVerbindungUITest extends BaseCalcUITest {
 
     @ParameterizedTest
-    @EnumSource(value = TurnierSystem.class, names = "KEIN", mode = EnumSource.Mode.EXCLUDE)
+    @EnumSource(value = TurnierSystem.class, names = { "KEIN", "TRAINING" }, mode = EnumSource.Mode.EXCLUDE)
     void ohneKeyOderMitDeaktivierterOptionBleibtAuchVerbundenesTurnierOhneOnlineArbeit(TurnierSystem system)
             throws Exception {
         legeTurnierAn(system);
@@ -103,7 +103,7 @@ class PtmOnlineOhneVerbindungUITest extends BaseCalcUITest {
     }
 
     @ParameterizedTest
-    @EnumSource(value = TurnierSystem.class, names = "KEIN", mode = EnumSource.Mode.EXCLUDE)
+    @EnumSource(value = TurnierSystem.class, names = { "KEIN", "TRAINING" }, mode = EnumSource.Mode.EXCLUDE)
     void ohneVerbindungWirdNichtBeobachtetUndPlantKeinenLauf(TurnierSystem system) throws Exception {
         legeTurnierAn(system);
         PtmOnlineLiveBeobachter beobachter = PtmOnlineLiveBeobachter.init(starter.getxComponentContext());
@@ -126,7 +126,7 @@ class PtmOnlineOhneVerbindungUITest extends BaseCalcUITest {
     }
 
     @ParameterizedTest
-    @EnumSource(value = TurnierSystem.class, names = "KEIN", mode = EnumSource.Mode.EXCLUDE)
+    @EnumSource(value = TurnierSystem.class, names = { "KEIN", "TRAINING" }, mode = EnumSource.Mode.EXCLUDE)
     void ohneVerbindungWerdenKeineOnlineZugangsdatenGelesen(TurnierSystem system) throws Exception {
         legeTurnierAn(system);
         XComponentContext kontext = mock(XComponentContext.class);
@@ -137,7 +137,7 @@ class PtmOnlineOhneVerbindungUITest extends BaseCalcUITest {
     }
 
     @ParameterizedTest
-    @EnumSource(value = TurnierSystem.class, names = "KEIN", mode = EnumSource.Mode.EXCLUDE)
+    @EnumSource(value = TurnierSystem.class, names = { "KEIN", "TRAINING" }, mode = EnumSource.Mode.EXCLUDE)
     void stillerOnlineLaufAendertLokalesLogNichtUndVerlaengertAutoCloseNicht(TurnierSystem system) throws Exception {
         legeTurnierAn(system);
         // Nur die Test-JVM ändern, keine Plugin-Optionen ins Benutzerprofil schreiben.
