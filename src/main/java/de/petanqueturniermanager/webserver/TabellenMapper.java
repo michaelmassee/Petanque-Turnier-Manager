@@ -176,6 +176,7 @@ public class TabellenMapper {
             Arrays.fill(zeile, "");
         }
 
+        Map<Integer, Integer> spaltenBreiten = ermittleSpaltenBreiten(sheet, bereich, numSpalten);
         Map<String, ZelleModel> zellenMap = new LinkedHashMap<>();
         Map<Long, CellRangeAddress> mergeCache = new HashMap<>();
         for (int r = 0; r < numZeilen; r++) {
@@ -193,6 +194,7 @@ public class TabellenMapper {
                     XPropertySet props = Lo.qi(XPropertySet.class, cell);
 
                     int colspan = 1;
+                    int sichtbarerColspan = 1;
                     int rowspan = 1;
 
                     // Merge-Erkennung via Cursor: zuverlässiger als IsMerged-Property
@@ -218,6 +220,7 @@ public class TabellenMapper {
                         colspan = mergeAdresse.EndColumn - absCol + 1;
                         rowspan = mergeAdresse.EndRow - absRow + 1;
                         markiereSlaves(gitterRaw, r, c, rowspan, colspan, numZeilen, numSpalten);
+                        sichtbarerColspan = sichtbareSpalten(spaltenBreiten, c, colspan);
                     }
 
                     String id = TabelleModel.zelleId(r, c);
@@ -225,7 +228,7 @@ public class TabellenMapper {
 
                     String wert = extrahiereZellwert(cell);
 
-                    zellenMap.put(id, new ZelleModel(id, wert, extrahiereStil(props, colspan, rowspan)));
+                    zellenMap.put(id, new ZelleModel(id, wert, extrahiereStil(props, sichtbarerColspan, rowspan)));
 
                 } catch (Exception e) {
                     logger.debug("Fehler beim Mappen von Zelle [{},{}]", r, c, e);
@@ -239,13 +242,35 @@ public class TabellenMapper {
                 numZeilen, numSpalten,
                 rohGitterZuListe(gitterRaw, numZeilen),
                 zellenMap,
-                ermittleSpaltenBreiten(sheet, bereich, numSpalten),
+                spaltenBreiten,
                 ermittleZeilenHoehen(sheet, bereich, numZeilen),
                 bereich.StartRow,
                 bereich.StartColumn,
                 ermittleKopfZeilenAnzahl(sheet, bereich),
                 kopfFuss[0], kopfFuss[1], kopfFuss[2],
                 kopfFuss[3], kopfFuss[4], kopfFuss[5]);
+    }
+
+    /**
+     * Zählt die sichtbaren Spalten einer Verbundzelle. Ausgeblendete Spalten (Breite 0) lassen alle
+     * Renderer weg; ein {@code colspan} über sie hinweg würde die Zelle sonst über zu viele sichtbare
+     * Spalten strecken (z.B. ausgeblendete dritte Spielerspalte bei Doublette: „Mannschaft A“ ragte in
+     * Mannschaft B hinein).
+     *
+     * @param spaltenBreiten Breiten je Spalte relativ zum Bereich, 0 = ausgeblendet
+     * @param ersteSpalte    erste Spalte der Verbundzelle relativ zum Bereich
+     * @param colspan        Anzahl Spalten der Verbundzelle inklusive ausgeblendeter
+     * @return mindestens 1
+     */
+    static int sichtbareSpalten(Map<Integer, Integer> spaltenBreiten, int ersteSpalte, int colspan) {
+        int sichtbar = 0;
+        for (int c = ersteSpalte; c < ersteSpalte + colspan; c++) {
+            Integer breite = spaltenBreiten.get(c);
+            if (breite == null || breite != 0) {
+                sichtbar++;
+            }
+        }
+        return Math.max(1, sichtbar);
     }
 
     /**

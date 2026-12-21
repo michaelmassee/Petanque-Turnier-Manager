@@ -2,13 +2,14 @@ package de.petanqueturniermanager.webserver;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import java.util.Map;
+
 import org.junit.jupiter.api.Test;
 
 import com.sun.star.table.CellRangeAddress;
 
 /**
- * Unit-Tests für {@link TabellenMapper#schneide(CellRangeAddress, CellRangeAddress)}.
- * Reine Arithmetik, kein UNO-Kontext nötig.
+ * Unit-Tests für die UNO-freien Rechenteile von {@link TabellenMapper}.
  */
 class TabellenMapperTest {
 
@@ -68,5 +69,23 @@ class TabellenMapperTest {
         range.EndRow = endRow;
         range.EndColumn = endColumn;
         return range;
+    }
+
+    @Test
+    void sichtbareSpalten_ausgeblendeteSpalteZaehltNichtMit() {
+        // Doublette: Mannschaft A über C..E, E (dritter Spieler) ausgeblendet
+        Map<Integer, Integer> breiten = Map.of(0, 2500, 1, 2500, 2, 0, 3, 2500);
+
+        assertThat(TabellenMapper.sichtbareSpalten(breiten, 0, 3)).isEqualTo(2);
+    }
+
+    @Test
+    void sichtbareSpalten_unbekannteBreiteGiltAlsSichtbar() {
+        assertThat(TabellenMapper.sichtbareSpalten(Map.of(), 0, 3)).isEqualTo(3);
+    }
+
+    @Test
+    void sichtbareSpalten_alleAusgeblendetLiefertEins() {
+        assertThat(TabellenMapper.sichtbareSpalten(Map.of(0, 0, 1, 0), 0, 2)).isEqualTo(1);
     }
 }
