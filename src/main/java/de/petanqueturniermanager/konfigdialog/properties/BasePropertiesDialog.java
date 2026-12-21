@@ -5,8 +5,9 @@ package de.petanqueturniermanager.konfigdialog.properties;
 
 import static com.google.common.base.Preconditions.checkNotNull;
 
+import java.util.Comparator;
 import java.util.List;
-import java.util.concurrent.atomic.AtomicInteger;
+import java.util.function.Predicate;
 
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
@@ -61,9 +62,17 @@ abstract class BasePropertiesDialog extends AbstractUnoDialog {
      * Bewusst klein gewählt, damit der Dialog eher zu hoch als abgeschnitten ist.
      */
     private static final double PIXEL_JE_DIALOGEINHEIT_NOTNAGEL = 1.5;
+    /** Breite der eigenen Scrollleiste in Dialogeinheiten. */
+    private static final int SCROLLBAR_BREITE = 10;
+    /** Breite der Scrollleiste in Pixeln, falls der Peer keine Einheitenumrechnung liefert. */
+    private static final int SCROLLBAR_BREITE_NOTNAGEL_PIXEL = 16;
+    /** Höchstens dieser Anteil der Bildschirm-Arbeitsfläche, Rest für Titelleiste und Fensterrahmen. */
+    private static final int ANTEIL_ARBEITSFLAECHE_PROZENT = 85;
+    private static final int ZEILEN_ABSTAND = 2;
 
     WorkingSpreadsheet currentSpreadsheet;
-    Layout layout;
+    private Layout layout;
+    private ScrollbarerDialogInhalt scrollbarerInhalt;
 
     public BasePropertiesDialog(WorkingSpreadsheet currentSpreadsheet) {
         super(checkNotNull(currentSpreadsheet).getxContext());
@@ -127,39 +136,32 @@ abstract class BasePropertiesDialog extends AbstractUnoDialog {
             xWindow.addWindowListener(windowAdapter);
         }
 
-        int margin = 2;
-        layout = new VerticalLayout(0, margin);
+        layout = new VerticalLayout(0, ZEILEN_ABSTAND);
 
-        // Felder hinzufügen
         GuiFactoryCreateParam guiFactoryCreateParam = new GuiFactoryCreateParam(
                 mcf, xContext, xToolkit, peer);
-        List<ConfigProperty<?>> konfigProperties =
-                KonfigurationSingleton.getKonfigProperties(currentSpreadsheet);
-
         AddConfigElementsToWindow addConfigElementsToWindow =
                 new AddConfigElementsToWindow(guiFactoryCreateParam, currentSpreadsheet, layout);
-        AtomicInteger anzElementen = new AtomicInteger(0);
+        List<ConfigProperty<?>> konfigProperties =
+                KonfigurationSingleton.getKonfigProperties(currentSpreadsheet);
         if (konfigProperties != null) {
             var stream = konfigProperties.stream().filter(getKonfigFieldFilter());
             var comparator = getKonfigFieldComparator();
             if (comparator != null) {
                 stream = stream.sorted(comparator);
             }
-            stream.forEach(konfigprop -> {
-                addConfigElementsToWindow.addPropToPanel(konfigprop);
-                anzElementen.addAndGet(1);
-            });
+            stream.forEach(addConfigElementsToWindow::addPropToPanel);
         }
 
         erstelleNachHauptFelder(guiFactoryCreateParam, addConfigElementsToWindow);
 
-        // Höhe anpassen
-        int dialogHeight = berechneDialogHoehe(inDialogEinheiten(peer, layout.getHeight() + (BORDER * 2)));
-        try {
-            dlgProps.setPropertyValue("Height", Integer.valueOf(dialogHeight));
-        } catch (Exception e) {
-            logger.error(e.getMessage(), e);
-        }
+        XUnitConversion umrechnung = Lo.qi(XUnitConversion.class, peer);
+        scrollbarerInhalt = ScrollbarerDialogInhalt.erstelle(guiFactoryCreateParam, layout, BORDER,
+                scrollBarBreiteInPixel(umrechnung));
+
+        int inhaltHoehe = inDialogEinheiten(umrechnung, layout.getHeight() + (BORDER * 2));
+        int hoechstHoehe = inDialogEinheiten(umrechnung, xToolkit.getWorkArea().Height);
+        dlgProps.setPropertyValue("Height", Integer.valueOf(berechneDialogHoehe(inhaltHoehe, hoechstHoehe)));
     }
 
     /**
@@ -167,8 +169,7 @@ abstract class BasePropertiesDialog extends AbstractUnoDialog {
      * hat, hängt von Systemschrift und Skalierung ab (z.B. Linux Mint anders als Windows) – daher
      * über den Dialog-Peer statt mit einem festen Faktor.
      */
-    private static int inDialogEinheiten(XWindowPeer peer, int hoeheInPixel) {
-        XUnitConversion umrechnung = Lo.qi(XUnitConversion.class, peer);
+    private static int inDialogEinheiten(XUnitConversion umrechnung, int hoeheInPixel) {
         if (umrechnung != null) {
             try {
                 return umrechnung.convertSizeToLogic(new Size(0, hoeheInPixel), MeasureUnit.APPFONT).Height;
@@ -179,13 +180,29 @@ abstract class BasePropertiesDialog extends AbstractUnoDialog {
         return (int) Math.ceil(hoeheInPixel / PIXEL_JE_DIALOGEINHEIT_NOTNAGEL);
     }
 
+    private static int scrollBarBreiteInPixel(XUnitConversion umrechnung) {
+        if (umrechnung != null) {
+            try {
+                return umrechnung.convertSizeToPixel(new Size(SCROLLBAR_BREITE, 0), MeasureUnit.APPFONT).Width;
+            } catch (com.sun.star.lang.IllegalArgumentException e) {
+                logger.error(e.getMessage(), e);
+            }
+        }
+        return SCROLLBAR_BREITE_NOTNAGEL_PIXEL;
+    }
+
     /**
-     * Ergänzt die Layout-Höhe (in Dialogeinheiten) um eine Reserve für den unteren Rand und
-     * begrenzt sie auf den zulässigen Bereich.
+     * Dialoghöhe in Dialogeinheiten: Inhalt plus Reserve für den unteren Rand, höchstens ein Anteil der
+     * Bildschirm-Arbeitsfläche (Platz für Titelleiste und Fensterrahmen). Passt der Inhalt nicht hinein,
+     * scrollt der Dialog ({@link ScrollbarerDialogInhalt}).
+     *
+     * @param inhaltHoehe       Höhe der Layout-Zeilen in Dialogeinheiten
+     * @param arbeitsflaecheHoehe Höhe der Bildschirm-Arbeitsfläche in Dialogeinheiten
      */
-    static int berechneDialogHoehe(int layoutHoeheInDialogEinheiten) {
-        int hoehe = layoutHoeheInDialogEinheiten + DIALOG_UNTERE_SICHERHEITSRESERVE;
-        return Math.min(Math.max(hoehe, DIALOG_MIN_HEIGHT), DIALOG_MAX_HEIGHT);
+    static int berechneDialogHoehe(int inhaltHoehe, int arbeitsflaecheHoehe) {
+        int hoechstHoehe = Math.min(DIALOG_MAX_HEIGHT, arbeitsflaecheHoehe * ANTEIL_ARBEITSFLAECHE_PROZENT / 100);
+        int hoehe = inhaltHoehe + DIALOG_UNTERE_SICHERHEITSRESERVE;
+        return Math.max(Math.min(hoehe, hoechstHoehe), DIALOG_MIN_HEIGHT);
     }
 
     /**
@@ -202,39 +219,40 @@ abstract class BasePropertiesDialog extends AbstractUnoDialog {
      */
     protected abstract String getTitle();
 
-    protected final void doLayout(WindowEvent windowEvent) {
-        try {
-            if (layout != null) {
-                Rectangle posSizeParent = new Rectangle(BORDER, BORDER,
-                        windowEvent.Width - (BORDER * 2),
-                        windowEvent.Height - (BORDER * 2));
-                layout.layout(posSizeParent);
-            }
-        } catch (Exception e) {
-            logger.error(e.getMessage(), e);
+    private void doLayout(WindowEvent windowEvent) {
+        if (scrollbarerInhalt != null) {
+            scrollbarerInhalt.groesseGeaendert(windowEvent.Width, windowEvent.Height);
+        } else if (layout != null) {
+            layout.layout(new Rectangle(BORDER, BORDER, windowEvent.Width - (BORDER * 2),
+                    windowEvent.Height - (BORDER * 2)));
         }
     }
 
     private final AbstractWindowListener windowAdapter = new AbstractWindowListener() {
         @Override
         public void windowResized(WindowEvent windowEvent) {
-            doLayout(windowEvent);
+            try {
+                doLayout(windowEvent);
+            } catch (RuntimeException e) {
+                logger.error(e.getMessage(), e);
+            }
         }
 
         @Override
         public void disposing(EventObject event) {
             currentSpreadsheet = null;
             layout = null;
+            scrollbarerInhalt = null;
         }
     };
 
-    protected abstract java.util.function.Predicate<ConfigProperty<?>> getKonfigFieldFilter();
+    protected abstract Predicate<ConfigProperty<?>> getKonfigFieldFilter();
 
     /**
      * Optionale Sortier-Reihenfolge der gefilterten Properties; {@code null} = Original-Reihenfolge
      * der konfigurierten {@code KONFIG_PROPERTIES}-Liste beibehalten.
      */
-    protected java.util.Comparator<ConfigProperty<?>> getKonfigFieldComparator() {
+    protected Comparator<ConfigProperty<?>> getKonfigFieldComparator() {
         return null;
     }
 }
