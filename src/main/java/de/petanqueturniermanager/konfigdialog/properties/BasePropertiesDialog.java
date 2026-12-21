@@ -12,9 +12,11 @@ import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 
 import com.sun.star.awt.Rectangle;
+import com.sun.star.awt.Size;
 import com.sun.star.awt.WindowEvent;
 import com.sun.star.awt.XDialog;
 import com.sun.star.awt.XToolkit;
+import com.sun.star.awt.XUnitConversion;
 import com.sun.star.awt.XWindow;
 import com.sun.star.awt.XWindowPeer;
 import com.sun.star.beans.XPropertySet;
@@ -22,11 +24,13 @@ import com.sun.star.container.XNameContainer;
 import com.sun.star.lang.EventObject;
 import com.sun.star.lang.XMultiComponentFactory;
 import com.sun.star.lang.XMultiServiceFactory;
+import com.sun.star.util.MeasureUnit;
 
 import de.petanqueturniermanager.basesheet.konfiguration.KonfigurationSingleton;
 import de.petanqueturniermanager.comp.WorkingSpreadsheet;
 import de.petanqueturniermanager.comp.adapter.AbstractWindowListener;
 import de.petanqueturniermanager.helper.DocumentPropertiesHelper;
+import de.petanqueturniermanager.helper.Lo;
 import de.petanqueturniermanager.helper.i18n.I18n;
 import de.petanqueturniermanager.helper.msgbox.MessageBox;
 import de.petanqueturniermanager.helper.msgbox.MessageBoxTypeEnum;
@@ -50,8 +54,13 @@ abstract class BasePropertiesDialog extends AbstractUnoDialog {
     private static final int DIALOG_MAX_HEIGHT = 600;
     private static final int DIALOG_WIDTH = 200;
     private static final int BORDER = 5;
-    /** Reserve für die letzte Control-Zeile und den unteren Dialogrand. */
-    private static final int DIALOG_UNTERE_SICHERHEITSRESERVE = 20;
+    /** Reserve in Dialogeinheiten für den unteren Dialogrand. */
+    private static final int DIALOG_UNTERE_SICHERHEITSRESERVE = 10;
+    /**
+     * Notnagel, falls der Peer keine Einheitenumrechnung liefert: Pixel je Dialogeinheit (vertikal).
+     * Bewusst klein gewählt, damit der Dialog eher zu hoch als abgeschnitten ist.
+     */
+    private static final double PIXEL_JE_DIALOGEINHEIT_NOTNAGEL = 1.5;
 
     WorkingSpreadsheet currentSpreadsheet;
     Layout layout;
@@ -113,7 +122,7 @@ abstract class BasePropertiesDialog extends AbstractUnoDialog {
     ) throws com.sun.star.uno.Exception {
 
         // Window-Adapter für Resize (xDialog ist dasselbe UNO-Objekt wie xControl)
-        XWindow xWindow = de.petanqueturniermanager.helper.Lo.qi(XWindow.class, xDialog);
+        XWindow xWindow = Lo.qi(XWindow.class, xDialog);
         if (xWindow != null) {
             xWindow.addWindowListener(windowAdapter);
         }
@@ -145,7 +154,7 @@ abstract class BasePropertiesDialog extends AbstractUnoDialog {
         erstelleNachHauptFelder(guiFactoryCreateParam, addConfigElementsToWindow);
 
         // Höhe anpassen
-        int dialogHeight = berechneDialogHoehe(layout.getHeight());
+        int dialogHeight = berechneDialogHoehe(inDialogEinheiten(peer, layout.getHeight() + (BORDER * 2)));
         try {
             dlgProps.setPropertyValue("Height", Integer.valueOf(dialogHeight));
         } catch (Exception e) {
@@ -154,13 +163,29 @@ abstract class BasePropertiesDialog extends AbstractUnoDialog {
     }
 
     /**
-     * Rechnet die Bildschirmhöhe der Layout-Zeilen in LibreOffice-Dialogeinheiten um.
-     * Die Reserve verhindert, dass die unterste Zeile bei verschiedenen Desktop-Skalierungen
-     * am unteren Dialogrand abgeschnitten wird.
+     * Rechnet eine Pixelhöhe in Dialogeinheiten (APPFONT) um. Wie viele Pixel eine Dialogeinheit
+     * hat, hängt von Systemschrift und Skalierung ab (z.B. Linux Mint anders als Windows) – daher
+     * über den Dialog-Peer statt mit einem festen Faktor.
      */
-    static int berechneDialogHoehe(int layoutHoehe) {
-        int inDialogEinheiten = (int) Math.ceil(layoutHoehe / 3.0) + DIALOG_UNTERE_SICHERHEITSRESERVE;
-        return Math.min(Math.max(inDialogEinheiten, DIALOG_MIN_HEIGHT), DIALOG_MAX_HEIGHT);
+    private static int inDialogEinheiten(XWindowPeer peer, int hoeheInPixel) {
+        XUnitConversion umrechnung = Lo.qi(XUnitConversion.class, peer);
+        if (umrechnung != null) {
+            try {
+                return umrechnung.convertSizeToLogic(new Size(0, hoeheInPixel), MeasureUnit.APPFONT).Height;
+            } catch (com.sun.star.lang.IllegalArgumentException e) {
+                logger.error(e.getMessage(), e);
+            }
+        }
+        return (int) Math.ceil(hoeheInPixel / PIXEL_JE_DIALOGEINHEIT_NOTNAGEL);
+    }
+
+    /**
+     * Ergänzt die Layout-Höhe (in Dialogeinheiten) um eine Reserve für den unteren Rand und
+     * begrenzt sie auf den zulässigen Bereich.
+     */
+    static int berechneDialogHoehe(int layoutHoeheInDialogEinheiten) {
+        int hoehe = layoutHoeheInDialogEinheiten + DIALOG_UNTERE_SICHERHEITSRESERVE;
+        return Math.min(Math.max(hoehe, DIALOG_MIN_HEIGHT), DIALOG_MAX_HEIGHT);
     }
 
     /**

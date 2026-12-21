@@ -7,14 +7,15 @@ import org.junit.jupiter.api.Test;
 class BasePropertiesDialogTest {
 
 	@Test
-	void reserviertUnterDerLetztenKonfigurationszeileEineVolleDialogzeile() {
-		// 13 sichtbare Standardzeilen mit den Abständen des VerticalLayout.
-		int layoutHoehe = (13 * 29) + (13 * 2);
-
-		int dialogHoehe = BasePropertiesDialog.berechneDialogHoehe(layoutHoehe);
-
-		assertThat(dialogHoehe)
+	void ergaenztUnterDerLetztenKonfigurationszeileEineReserve() {
+		assertThat(BasePropertiesDialog.berechneDialogHoehe(200))
 				.as("Die letzte Konfigurationszeile braucht eine Sicherheitsreserve am unteren Rand")
-				.isEqualTo((int) Math.ceil(layoutHoehe / 3.0) + 20);
+				.isGreaterThan(200);
+	}
+
+	@Test
+	void begrenztAufMindestUndHoechstHoehe() {
+		assertThat(BasePropertiesDialog.berechneDialogHoehe(0)).isEqualTo(30);
+		assertThat(BasePropertiesDialog.berechneDialogHoehe(5000)).isEqualTo(600);
 	}
 }
