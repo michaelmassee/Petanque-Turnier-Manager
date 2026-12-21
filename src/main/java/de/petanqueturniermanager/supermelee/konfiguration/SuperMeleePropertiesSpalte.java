@@ -174,9 +174,6 @@ public class SuperMeleePropertiesSpalte extends BasePropertiesSpalte implements 
 				.setDefaultVal(true)
 				.setDescription("config.desc.supermelee.spieltagrangliste.rundensummen"));
 
-		KONFIG_PROPERTIES.add(ConfigProperty.from(ConfigPropertyType.COLOR, KONFIG_PROP_TAB_COLOR_SUPERMELEE_TEAM_PAARUNGEN)
-				.setDefaultVal(SheetTabFarben.SUPERMELEE_TEAM_PAARUNGEN)
-				.setDescription("config.desc.tab.farbe.supermelee.team.paarungen").tabFarbe());
 
 
 		// Spieltag Header
@@ -383,7 +380,7 @@ public class SuperMeleePropertiesSpalte extends BasePropertiesSpalte implements 
 
 	@Override
 	public int getSupermeleeTeamPaarungenTabFarbe() {
-		return readIntProperty(KONFIG_PROP_TAB_COLOR_SUPERMELEE_TEAM_PAARUNGEN);
+		return globaleTabFarbe(KONFIG_PROP_TAB_COLOR_SUPERMELEE_TEAM_PAARUNGEN, SheetTabFarben.SUPERMELEE_TEAM_PAARUNGEN);
 	}
 
 	@Override

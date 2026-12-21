@@ -106,9 +106,6 @@ public class KaskadePropertiesSpalte extends TeamAnzeigePropertiesSpalte {
         KONFIG_PROPERTIES.add(ConfigProperty.from(ConfigPropertyType.STRING, KONFIG_PROP_KO_FELDER_ERSTELLT)
                 .setDefaultVal("N").intern());
 
-        KONFIG_PROPERTIES.add(ConfigProperty.from(ConfigPropertyType.COLOR, "Tab-Farbe Kaskaden-KO")
-                .setDefaultVal(SheetTabFarben.KO_TURNIERBAUM)
-                .setDescription("config.desc.tab.farbe.kaskade").tabFarbe());
         KoPropertiesSpalte.addKoBracketColorProperties(KONFIG_PROPERTIES);
     }
 
@@ -185,7 +182,7 @@ public class KaskadePropertiesSpalte extends TeamAnzeigePropertiesSpalte {
      * Konfigurierbare Tab-Farbe für die Kaskaden-KO KO-Feld-Sheets.
      */
     public int getKaskadenTabFarbe() {
-        return readIntProperty(KONFIG_PROP_KASKADEN_TAB_FARBE);
+        return globaleTabFarbe(KONFIG_PROP_KASKADEN_TAB_FARBE, SheetTabFarben.KO_TURNIERBAUM);
     }
 
     /**
@@ -251,7 +248,7 @@ public class KaskadePropertiesSpalte extends TeamAnzeigePropertiesSpalte {
         setStringProperty(KONFIG_PROP_KO_FELDER_ERSTELLT, erstellt ? "J" : "N");
     }
 
-    public int getKoTurnierbaumTabFarbe()       { return readIntProperty(KoPropertiesSpalte.KONFIG_PROP_TAB_COLOR_KO_TURNIERBAUM); }
+    public int getKoTurnierbaumTabFarbe()       { return globaleTabFarbe(KoPropertiesSpalte.KONFIG_PROP_TAB_COLOR_KO_TURNIERBAUM, SheetTabFarben.KO_TURNIERBAUM); }
     public int getTurnierbaumHeaderFarbe()      { return readIntProperty(KoPropertiesSpalte.KONFIG_PROP_TURNIERBAUM_COLOR_HEADER); }
     public int getTurnierbaumTeamAFarbe()       { return readIntProperty(KoPropertiesSpalte.KONFIG_PROP_TURNIERBAUM_COLOR_TEAM_A); }
     public int getTurnierbaumTeamBFarbe()       { return readIntProperty(KoPropertiesSpalte.KONFIG_PROP_TURNIERBAUM_COLOR_TEAM_B); }

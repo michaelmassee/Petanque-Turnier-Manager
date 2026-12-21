@@ -33,8 +33,6 @@ public class MaastrichterPropertiesSpalte extends SchweizerPropertiesSpalte {
 
 	static {
 		KONFIG_PROPERTIES.addAll(SchweizerPropertiesSpalte.KONFIG_PROPERTIES);
-		KONFIG_PROPERTIES.add(ConfigProperty.from(ConfigPropertyType.COLOR, KONFIG_PROP_TAB_COLOR_CADRAGE)
-				.setDefaultVal(SheetTabFarben.FORME_CADRAGE).tabFarbe());
 		KONFIG_PROPERTIES.add(ConfigProperty.from(ConfigPropertyType.INTEGER, KONFIG_PROP_ANZ_VORRUNDEN)
 				.setDefaultVal(3).setDescription("config.desc.maastrichter.anz.vorrunden"));
 		KONFIG_PROPERTIES.add(ConfigProperty.from(ConfigPropertyType.INTEGER, KONFIG_PROP_MAX_TEAMS_KO_PHASE)
@@ -144,8 +142,8 @@ public class MaastrichterPropertiesSpalte extends SchweizerPropertiesSpalte {
 		setStringProperty(KONFIG_PROP_GRUPPEN_MODUS, modus.name());
 	}
 
-	public int getCadrageTabFarbe()             { return readIntProperty(KONFIG_PROP_TAB_COLOR_CADRAGE); }
-	public int getKoTurnierbaumTabFarbe()       { return readIntProperty(KoPropertiesSpalte.KONFIG_PROP_TAB_COLOR_KO_TURNIERBAUM); }
+	public int getCadrageTabFarbe()             { return globaleTabFarbe(KONFIG_PROP_TAB_COLOR_CADRAGE, SheetTabFarben.FORME_CADRAGE); }
+	public int getKoTurnierbaumTabFarbe()       { return globaleTabFarbe(KoPropertiesSpalte.KONFIG_PROP_TAB_COLOR_KO_TURNIERBAUM, SheetTabFarben.KO_TURNIERBAUM); }
 	public int getTurnierbaumHeaderFarbe()      { return readIntProperty(KoPropertiesSpalte.KONFIG_PROP_TURNIERBAUM_COLOR_HEADER); }
 	public int getTurnierbaumTeamAFarbe()       { return readIntProperty(KoPropertiesSpalte.KONFIG_PROP_TURNIERBAUM_COLOR_TEAM_A); }
 	public int getTurnierbaumTeamBFarbe()       { return readIntProperty(KoPropertiesSpalte.KONFIG_PROP_TURNIERBAUM_COLOR_TEAM_B); }

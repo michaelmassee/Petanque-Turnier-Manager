@@ -186,21 +186,6 @@ public abstract class BasePropertiesSpalte implements IPropertiesSpalte {
 			addTurnierListenProps(KONFIG_PROPERTIES);
 		}
 
-		KONFIG_PROPERTIES.add(ConfigProperty.from(ConfigPropertyType.COLOR, KONFIG_PROP_TAB_COLOR_MELDELISTE)
-				.setDefaultVal(SheetTabFarben.MELDELISTE)
-				.setDescription("config.desc.tab.farbe.meldeliste").tabFarbe());
-		KONFIG_PROPERTIES.add(ConfigProperty.from(ConfigPropertyType.COLOR, KONFIG_PROP_TAB_COLOR_TEILNEHMER)
-				.setDefaultVal(SheetTabFarben.TEILNEHMER)
-				.setDescription("config.desc.tab.farbe.teilnehmer").tabFarbe());
-		KONFIG_PROPERTIES.add(ConfigProperty.from(ConfigPropertyType.COLOR, KONFIG_PROP_TAB_COLOR_SPIELRUNDE)
-				.setDefaultVal(SheetTabFarben.SPIELRUNDE)
-				.setDescription("config.desc.tab.farbe.spielrunde").tabFarbe());
-		KONFIG_PROPERTIES.add(ConfigProperty.from(ConfigPropertyType.COLOR, KONFIG_PROP_TAB_COLOR_RANGLISTE)
-				.setDefaultVal(SheetTabFarben.RANGLISTE)
-				.setDescription("config.desc.tab.farbe.rangliste").tabFarbe());
-		KONFIG_PROPERTIES.add(ConfigProperty.from(ConfigPropertyType.COLOR, KONFIG_PROP_TAB_COLOR_DIREKTVERGLEICH)
-				.setDefaultVal(SheetTabFarben.DIREKTVERGLEICH)
-				.setDescription("config.desc.tab.farbe.direktvergleich").tabFarbe());
 	}
 
 	private static void addTurnierListenProps(List<ConfigProperty<?>> KONFIG_PROPERTIES) {
@@ -532,10 +517,7 @@ public abstract class BasePropertiesSpalte implements IPropertiesSpalte {
 	 * @return gespeicherter Wert oder Fallback-Default
 	 */
 	public int readIntProperty(String key) {
-		int hardcodedDefault = getHardcodedDefault(key);
-		int effectiveDefault = istTabFarbProp(key)
-				? GlobalProperties.get().getTabFarbe(key, hardcodedDefault)
-				: hardcodedDefault;
+		int effectiveDefault = getHardcodedDefault(key);
 		// Fehlende Property einmalig mit dem Konfig-Default in die UserDefinedProperties
 		// schreiben — sonst bleibt der Default nur Code-seitig sichtbar, und externe Leser
 		// (z.B. PTM.ALG.INTPROPERTY in Calc-Formeln) bekaemen weiter 0 statt des echten
@@ -549,9 +531,15 @@ public abstract class BasePropertiesSpalte implements IPropertiesSpalte {
 		return defaultVal == null ? 0 : (Integer) defaultVal;
 	}
 
-	private boolean istTabFarbProp(String key) {
-		return getKonfigProperties().stream()
-				.anyMatch(p -> p.getKey().equals(key) && p.isTabFarbe());
+	/**
+	 * Tab-Farben gibt es nur global (Extras &gt; Optionen &gt; PétTurnMngr &gt; Tab-Farben), nie im Dokument: kein
+	 * Dokument-Property, keine Anzeige im Konfigurationsdialog.
+	 *
+	 * @param key      Schlüssel der Tab-Farbe in der globalen Konfiguration
+	 * @param standard Farbe, falls global nichts gespeichert ist
+	 */
+	protected static int globaleTabFarbe(String key, int standard) {
+		return GlobalProperties.get().getTabFarbe(key, standard);
 	}
 
 	/**
@@ -718,27 +706,27 @@ public abstract class BasePropertiesSpalte implements IPropertiesSpalte {
 
 	@Override
 	public int getMeldelisteTabFarbe() {
-		return readIntProperty(KONFIG_PROP_TAB_COLOR_MELDELISTE);
+		return globaleTabFarbe(KONFIG_PROP_TAB_COLOR_MELDELISTE, SheetTabFarben.MELDELISTE);
 	}
 
 	@Override
 	public int getTeilnehmerTabFarbe() {
-		return readIntProperty(KONFIG_PROP_TAB_COLOR_TEILNEHMER);
+		return globaleTabFarbe(KONFIG_PROP_TAB_COLOR_TEILNEHMER, SheetTabFarben.TEILNEHMER);
 	}
 
 	@Override
 	public int getSpielrundeTabFarbe() {
-		return readIntProperty(KONFIG_PROP_TAB_COLOR_SPIELRUNDE);
+		return globaleTabFarbe(KONFIG_PROP_TAB_COLOR_SPIELRUNDE, SheetTabFarben.SPIELRUNDE);
 	}
 
 	@Override
 	public int getRanglisteTabFarbe() {
-		return readIntProperty(KONFIG_PROP_TAB_COLOR_RANGLISTE);
+		return globaleTabFarbe(KONFIG_PROP_TAB_COLOR_RANGLISTE, SheetTabFarben.RANGLISTE);
 	}
 
 	@Override
 	public int getDirektvergleichTabFarbe() {
-		return readIntProperty(KONFIG_PROP_TAB_COLOR_DIREKTVERGLEICH);
+		return globaleTabFarbe(KONFIG_PROP_TAB_COLOR_DIREKTVERGLEICH, SheetTabFarben.DIREKTVERGLEICH);
 	}
 
 	@Override

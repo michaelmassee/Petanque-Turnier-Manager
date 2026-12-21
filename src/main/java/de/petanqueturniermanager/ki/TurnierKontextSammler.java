@@ -62,7 +62,7 @@ final class TurnierKontextSammler {
 
     /** Positivliste: sichtbare Einstellung mit festem Wertebereich – kein Freitext, keine Farbe, kein interner Zustand. */
     static boolean istSendbar(ConfigProperty<?> property) {
-        if (property.isIntern() || property.isTabFarbe()) {
+        if (property.isIntern()) {
             return false;
         }
         return switch (property.getType()) {

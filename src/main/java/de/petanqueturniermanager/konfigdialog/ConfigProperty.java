@@ -24,7 +24,6 @@ public class ConfigProperty<V> {
 	private String description;
 	private String shortDescription;
 	private Object[] descriptionArgs;
-	private boolean tabFarbe;    // Tab-Farben-Dialog
 	private boolean intern;      // interner Zustand – nicht in Dialogen anzeigen
 	private Dialoggruppe dialoggruppe; // Dialog, in dem die Property angezeigt wird
 	private int kompaktesTextfeldBreite; // STRING: > 0 = einzeiliges Textfeld ohne Textarea-Edit-Button mit dieser Breite
@@ -35,7 +34,6 @@ public class ConfigProperty<V> {
 	protected ConfigProperty(ConfigPropertyType type, String key) {
 		this.type = checkNotNull(type);
 		this.key = checkNotNull(key);
-		tabFarbe = false;
 		intern = false;
 		dialoggruppe = Dialoggruppe.TURNIER;
 	}
@@ -93,15 +91,6 @@ public class ConfigProperty<V> {
 
 	public ConfigPropertyType getType() {
 		return this.type;
-	}
-
-	public ConfigProperty<V> tabFarbe() {
-		this.tabFarbe = true;
-		return this;
-	}
-
-	public final boolean isTabFarbe() {
-		return tabFarbe;
 	}
 
 	/**

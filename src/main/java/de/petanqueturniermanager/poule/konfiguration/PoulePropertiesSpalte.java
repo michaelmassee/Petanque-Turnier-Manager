@@ -103,12 +103,6 @@ public class PoulePropertiesSpalte extends TeamAnzeigePropertiesSpalte implement
                 .addAuswahl("J", "Ja").addAuswahl("N", "Nein")
                 .inDialog(Dialoggruppe.BAHNEN));
 
-        KONFIG_PROPERTIES.add(ConfigProperty.from(ConfigPropertyType.COLOR, KONFIG_PROP_TAB_COLOR_POULE_VORRUNDE)
-                .setDefaultVal(SheetTabFarben.POULE_VORRUNDE)
-                .setDescription("config.desc.tab.farbe.poule.vorrunde").tabFarbe());
-        KONFIG_PROPERTIES.add(ConfigProperty.from(ConfigPropertyType.COLOR, KONFIG_PROP_TAB_COLOR_POULE_VORRUNDEN_RANGL)
-                .setDefaultVal(SheetTabFarben.POULE_VORRUNDEN_RANGLISTE)
-                .setDescription("config.desc.tab.farbe.poule.vorrunden.rangliste").tabFarbe());
         KoPropertiesSpalte.addKoBracketTeamAnzeigeProperty(KONFIG_PROPERTIES);
         KoPropertiesSpalte.addKoBracketColorProperties(KONFIG_PROPERTIES);
     }
@@ -206,15 +200,15 @@ public class PoulePropertiesSpalte extends TeamAnzeigePropertiesSpalte implement
 
     @Override
     public int getPouleVorrundeTabFarbe() {
-        return readIntProperty(KONFIG_PROP_TAB_COLOR_POULE_VORRUNDE);
+        return globaleTabFarbe(KONFIG_PROP_TAB_COLOR_POULE_VORRUNDE, SheetTabFarben.POULE_VORRUNDE);
     }
 
     @Override
     public int getPouleVorrundenRanglisteTabFarbe() {
-        return readIntProperty(KONFIG_PROP_TAB_COLOR_POULE_VORRUNDEN_RANGL);
+        return globaleTabFarbe(KONFIG_PROP_TAB_COLOR_POULE_VORRUNDEN_RANGL, SheetTabFarben.POULE_VORRUNDEN_RANGLISTE);
     }
 
-    public int getKoTurnierbaumTabFarbe()       { return readIntProperty(KoPropertiesSpalte.KONFIG_PROP_TAB_COLOR_KO_TURNIERBAUM); }
+    public int getKoTurnierbaumTabFarbe()       { return globaleTabFarbe(KoPropertiesSpalte.KONFIG_PROP_TAB_COLOR_KO_TURNIERBAUM, SheetTabFarben.KO_TURNIERBAUM); }
     public int getTurnierbaumHeaderFarbe()      { return readIntProperty(KoPropertiesSpalte.KONFIG_PROP_TURNIERBAUM_COLOR_HEADER); }
     public int getTurnierbaumTeamAFarbe()       { return readIntProperty(KoPropertiesSpalte.KONFIG_PROP_TURNIERBAUM_COLOR_TEAM_A); }
     public int getTurnierbaumTeamBFarbe()       { return readIntProperty(KoPropertiesSpalte.KONFIG_PROP_TURNIERBAUM_COLOR_TEAM_B); }

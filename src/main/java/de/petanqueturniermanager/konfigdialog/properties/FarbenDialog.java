@@ -26,7 +26,7 @@ public class FarbenDialog extends BasePropertiesDialog {
 
 	@Override
 	protected Predicate<ConfigProperty<?>> getKonfigFieldFilter() {
-		return konfigprop -> konfigprop.getType() == ConfigPropertyType.COLOR && !konfigprop.isTabFarbe();
+		return konfigprop -> konfigprop.getType() == ConfigPropertyType.COLOR;
 	}
 
 	@Override

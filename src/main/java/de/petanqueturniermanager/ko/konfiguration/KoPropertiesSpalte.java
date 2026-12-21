@@ -119,9 +119,6 @@ public class KoPropertiesSpalte extends TeamAnzeigePropertiesSpalte {
 
 		addAnwurfAuslosenProp(KONFIG_PROPERTIES);
 
-		KONFIG_PROPERTIES.add(ConfigProperty.from(ConfigPropertyType.COLOR, KONFIG_PROP_TAB_COLOR_KO_TURNIERBAUM)
-				.setDefaultVal(SheetTabFarben.KO_TURNIERBAUM)
-				.setDescription("config.desc.tab.farbe.ko.turnierbaum").tabFarbe());
 
 		KONFIG_PROPERTIES.add(ConfigProperty.from(ConfigPropertyType.COLOR, KONFIG_PROP_TURNIERBAUM_COLOR_HEADER)
 				.setDefaultVal(0x2544DD).setDescription("config.desc.ko.turnierbaum.header"));
@@ -204,13 +201,10 @@ public class KoPropertiesSpalte extends TeamAnzeigePropertiesSpalte {
 	}
 
 	/**
-	 * Fügt die KO-Bracket-Farbproperties (Tab-Farbe, Header, Team A/B, Sieger, Bahn, 3. Platz)
+	 * Fügt die KO-Bracket-Farbproperties (Header, Team A/B, Sieger, Bahn, 3. Platz)
 	 * zur angegebenen Liste hinzu. Ermöglicht Wiederverwendung in anderen Turniersystemen.
 	 */
 	public static void addKoBracketColorProperties(List<ConfigProperty<?>> props) {
-		props.add(ConfigProperty.from(ConfigPropertyType.COLOR, KONFIG_PROP_TAB_COLOR_KO_TURNIERBAUM)
-				.setDefaultVal(SheetTabFarben.KO_TURNIERBAUM)
-				.setDescription("config.desc.tab.farbe.ko.turnierbaum").tabFarbe());
 		props.add(ConfigProperty.from(ConfigPropertyType.COLOR, KONFIG_PROP_TURNIERBAUM_COLOR_HEADER)
 				.setDefaultVal(0x2544DD).setDescription("config.desc.ko.turnierbaum.header"));
 		props.add(ConfigProperty.from(ConfigPropertyType.COLOR, KONFIG_PROP_TURNIERBAUM_COLOR_TEAM_A)
@@ -385,7 +379,7 @@ public class KoPropertiesSpalte extends TeamAnzeigePropertiesSpalte {
 	}
 
 	public int getKoTurnierbaumTabFarbe() {
-		return readIntProperty(KONFIG_PROP_TAB_COLOR_KO_TURNIERBAUM);
+		return globaleTabFarbe(KONFIG_PROP_TAB_COLOR_KO_TURNIERBAUM, SheetTabFarben.KO_TURNIERBAUM);
 	}
 
 	public int getTurnierbaumHeaderFarbe()      { return readIntProperty(KONFIG_PROP_TURNIERBAUM_COLOR_HEADER); }
