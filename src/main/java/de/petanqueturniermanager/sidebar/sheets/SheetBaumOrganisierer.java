@@ -108,7 +108,7 @@ public class SheetBaumOrganisierer {
                 var einrueckung = (gruppe == SheetGruppe.SUPERMELEE || gruppe == SheetGruppe.LIGA
                         || gruppe == SheetGruppe.SCHWEIZER || gruppe == SheetGruppe.KO
                         || gruppe == SheetGruppe.FORMULEX || gruppe == SheetGruppe.JGJ
-                        || gruppe == SheetGruppe.TRIPTETE) ? "" : "  ";
+                        || gruppe == SheetGruppe.TRIPTETE || gruppe == SheetGruppe.TRAINING) ? "" : "  ";
                 var nichtGewertet = istNichtGewertet(xDoc, sheet, schluessel, vorhandeneSchluessel);
                 var knoten = knoten(sheet, schluessel, einrueckung, nichtGewertet);
                 if (knoten != null) {
@@ -201,6 +201,10 @@ public class SheetBaumOrganisierer {
             } else if (gruppe == SheetGruppe.JGJ) {
                 var allgemeinKnoten = gruppenMap.getOrDefault(SheetGruppe.ALLGEMEIN, List.of());
                 ergebnis.addAll(jgjEintraege(knoten, allgemeinKnoten, kollabierteUnterGruppen));
+                verbrauchteGruppen.add(SheetGruppe.ALLGEMEIN);
+            } else if (gruppe == SheetGruppe.TRAINING) {
+                var allgemeinKnoten = gruppenMap.getOrDefault(SheetGruppe.ALLGEMEIN, List.of());
+                ergebnis.addAll(trainingEintraege(knoten, allgemeinKnoten));
                 verbrauchteGruppen.add(SheetGruppe.ALLGEMEIN);
             } else {
                 var expandiert = !kollabiert.contains(gruppe);
@@ -299,6 +303,21 @@ public class SheetBaumOrganisierer {
                 .map(k -> new BlattKnoten(blattName(k), k.metadatenSchluessel()))
                 .forEach(ergebnis::add);
 
+        return ergebnis;
+    }
+
+    /**
+     * Baut die flache Eintrags-Liste für Training-Blätter auf (ohne Gruppen-Header):
+     * Teilnehmer → Runden 1..n (numerisch sortiert) → übrige PTM-Blätter.
+     */
+    private List<BlattBaumEintrag> trainingEintraege(List<BlattKnoten> knoten, List<BlattKnoten> allgemeinKnoten) {
+        var ergebnis = new ArrayList<BlattBaumEintrag>();
+        knoten.stream()
+                .map(k -> new BlattKnoten(blattName(k), k.metadatenSchluessel()))
+                .forEach(ergebnis::add);
+        allgemeinKnoten.stream()
+                .map(k -> new BlattKnoten(blattName(k), k.metadatenSchluessel()))
+                .forEach(ergebnis::add);
         return ergebnis;
     }
 

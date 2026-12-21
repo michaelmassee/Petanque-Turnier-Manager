@@ -10,8 +10,8 @@ import de.petanqueturniermanager.training.TrainingBefehle;
 /**
  * Toolbar-Strategie für das Training (kein Turnier).
  * <ul>
- *   <li>{@link #weiter} → Auslosen</li>
- *   <li>{@link #neuAuslosen} → Auslosen; eine vorhandene Auslosung wird nach Rückfrage überschrieben</li>
+ *   <li>{@link #weiter} → nächste Runde auslosen (eigenes Blatt)</li>
+ *   <li>{@link #neuAuslosen} → aktuelle (letzte) Runde nach Rückfrage neu auslosen</li>
  *   <li>{@link #checkin} → Blatt „Teilnehmer“ (die Anwesenheitsliste des Trainingstags) neu schreiben</li>
  *   <li>{@link #naechsterSpieltag} → Start (neuer Trainingstag), mit Rückfrage</li>
  * </ul>
@@ -24,12 +24,12 @@ public class TrainingToolbarStrategie implements ITurnierSystemToolbarStrategie 
 
     @Override
     public void weiter(WorkingSpreadsheet ws) throws Exception {
-        TrainingBefehle.auslosen(ws);
+        TrainingBefehle.naechsteRunde(ws);
     }
 
     @Override
     public void neuAuslosen(WorkingSpreadsheet ws) throws Exception {
-        TrainingBefehle.auslosen(ws);
+        TrainingBefehle.letzteRundeNeuAuslosen(ws);
     }
 
     @Override

@@ -27,9 +27,6 @@ public interface ITrainingPropertiesSpalte extends IPropertiesSpalte, IBahnVorra
 
 	SpielrundeSpielbahn getSpielrundeSpielbahn();
 
-	/** Spiele des Trainingstags mit denselben Formationen (1 bis 3). */
-	int getAnzahlSpiele();
-
 	String getKopfZeileLinks();
 
 	String getKopfZeileMitte();

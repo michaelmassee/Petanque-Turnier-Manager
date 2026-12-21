@@ -94,7 +94,9 @@ class TrainingBahnVergabeTest {
 
 	@Test
 	void gaesteHabenKeinenBereich() {
-		TrainingFormation gast = new TrainingFormation("Gast", List.of("G1", "G2"), false, true);
+		TrainingFormation gast = new TrainingFormation("Gast",
+				List.of(TrainingTeilnehmer.gast(1, "G1", "Gast", ""), TrainingTeilnehmer.gast(2, "G2", "Gast", "")), false,
+				true);
 		TrainingSpiel spiel = new TrainingSpiel(1, gast, formation(ZWEI));
 
 		assertThat(TrainingBahnVergabe.vergib(List.of(spiel), 1, DREIZEHN_OHNE_2, Map.of("Gast", Set.of(9)), false))
@@ -110,6 +112,7 @@ class TrainingBahnVergabeTest {
 	}
 
 	private static TrainingFormation formation(String mannschaft) {
-		return new TrainingFormation(mannschaft, List.of(mannschaft + " A", mannschaft + " B"), false, false);
+		return new TrainingFormation(mannschaft, List.of(TrainingTeilnehmer.stammspieler(1, mannschaft + " A", mannschaft, ""),
+				TrainingTeilnehmer.stammspieler(2, mannschaft + " B", mannschaft, "")), false, false);
 	}
 }

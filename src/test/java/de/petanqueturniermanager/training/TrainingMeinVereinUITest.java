@@ -30,7 +30,6 @@ import de.petanqueturniermanager.helper.DocumentPropertiesHelper;
 import de.petanqueturniermanager.helper.Lo;
 import de.petanqueturniermanager.helper.position.RangePosition;
 import de.petanqueturniermanager.helper.sheet.RangeHelper;
-import de.petanqueturniermanager.helper.sheet.SheetMetadataHelper;
 import de.petanqueturniermanager.helper.sheet.rangedata.RangeData;
 import de.petanqueturniermanager.spielerdb.SpielerDbConnection;
 import de.petanqueturniermanager.spielerdb.VereinBahnen;
@@ -121,14 +120,12 @@ public class TrainingMeinVereinUITest extends BaseCalcUITest {
 		}
 		new TrainingTagVorbereiten(wkingSpreadsheet, new TrainingVorbereitung(vereinNr, MEIN_VEREIN, List.of(),
 				List.of("Testverein 1", "Testverein 2"), anwesende)).doRun();
-		new TrainingKonfigurationSheet(wkingSpreadsheet).setAnzahlSpiele(1);
 
-		new TrainingAuslosen(wkingSpreadsheet).doRun();
+		new TrainingRundeAuslosen(wkingSpreadsheet, TrainingRundeAuslosen.Modus.NAECHSTE_RUNDE).doRun();
 
-		XSpreadsheet blatt = SheetMetadataHelper.findeSheet(doc, SheetMetadataHelper.SCHLUESSEL_TRAINING_AUSLOSUNG)
-				.orElseThrow();
-		RangeData bahnen = RangeHelper.from(blatt, doc, RangePosition.from(TrainingAuslosen.SPALTE_BAHN,
-				TrainingAuslosen.ERSTE_SPIELZEILE, TrainingAuslosen.SPALTE_BAHN, TrainingAuslosen.ERSTE_SPIELZEILE + 1))
+		XSpreadsheet blatt = TrainingRunden.finde(doc, 1).orElseThrow();
+		RangeData bahnen = RangeHelper.from(blatt, doc, RangePosition.from(TrainingRundeAuslosen.SPALTE_BAHN,
+				TrainingRundeAuslosen.ERSTE_SPIELZEILE, TrainingRundeAuslosen.SPALTE_BAHN, TrainingRundeAuslosen.ERSTE_SPIELZEILE + 1))
 				.getDataFromRange();
 		assertThat(bahnen).as("jede Begegnung hat Testverein 1 dabei").extracting(zeile -> zeile.get(0).getIntVal(0))
 				.allMatch(bahn -> bahn >= 10 && bahn <= 12).doesNotHaveDuplicates();

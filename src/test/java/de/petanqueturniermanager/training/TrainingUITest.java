@@ -24,7 +24,6 @@ import com.sun.star.container.XIndexAccess;
 import com.sun.star.container.XNameAccess;
 import com.sun.star.frame.XStorable;
 import com.sun.star.lang.XComponent;
-import com.sun.star.sheet.ValidationAlertStyle;
 import com.sun.star.sheet.ValidationType;
 import com.sun.star.sheet.XHeaderFooterContent;
 import com.sun.star.sheet.XSpreadsheet;
@@ -54,7 +53,6 @@ import de.petanqueturniermanager.helper.random.RandomSource;
 import de.petanqueturniermanager.helper.sheet.FehlerregelAuswertung;
 import de.petanqueturniermanager.helper.sheet.RangeHelper;
 import de.petanqueturniermanager.helper.sheet.SheetHelper;
-import de.petanqueturniermanager.helper.sheet.SheetMetadataHelper;
 import de.petanqueturniermanager.helper.sheet.blattschutz.BlattschutzManager;
 import de.petanqueturniermanager.helper.sheet.rangedata.RangeData;
 import de.petanqueturniermanager.helper.sheet.rangedata.RowData;
@@ -67,7 +65,7 @@ import de.petanqueturniermanager.webserver.ZelleModel;
 
 /**
  * Ablauf des Menüs „Training“ im echten Calc: Trainingstag aus der Spieler-DB vorbereiten (die DB-Abfrage selbst
- * liefert hier der Test), Spielführer-Dateien erstellen, ausgefüllt einlesen, Gäste übernehmen und auslosen.
+ * liefert hier der Test), Spielführer-Dateien erstellen, ausgefüllt einlesen, Gäste übernehmen und Runden auslosen.
  */
 public class TrainingUITest extends BaseCalcUITest {
 
@@ -181,7 +179,7 @@ public class TrainingUITest extends BaseCalcUITest {
 						TrainingTeilnehmerBlatt.MAX_SPIELER_JE_FORMATION));
 		assertThat(sheetHlp.getTextFromCell(blatt,
 				Position.from(TrainingTeilnehmerBlatt.SPALTE_HINWEIS, zweiteMannschaft))).isEmpty();
-		assertThatThrownBy(() -> new TrainingAuslosen(wkingSpreadsheet).doRun())
+		assertThatThrownBy(this::naechsteRunde)
 				.isInstanceOf(GenerateException.class).hasMessageContaining(MANNSCHAFT_1)
 				.hasMessageContaining(SheetNamen.trainingTeilnehmer());
 	}
@@ -209,17 +207,19 @@ public class TrainingUITest extends BaseCalcUITest {
 	}
 
 	@Test
-	public void neuerTrainingstagLoeschtAnwesenheitGaesteUndAuslosung() throws Exception {
+	public void neuerTrainingstagLoeschtAnwesenheitGaesteUndAlleRunden() throws Exception {
 		vorbereiten(vereinsspieler());
 		markiereMannschaftAnwesend(MANNSCHAFT_1);
 		new TrainingGaesteUebernehmen(wkingSpreadsheet).uebernehme(List.of(new TrainingDbEintrag(99, "Gerd", "Gast", "")));
-		new TrainingAuslosen(wkingSpreadsheet).doRun();
-		assertThat(auslosungsBlattVorhanden()).isTrue();
+		naechsteRunde();
+		naechsteRunde();
+		assertThat(TrainingRunden.letzteRundeNr(doc)).isEqualTo(2);
 
 		vorbereiten(vereinsspieler());
 
 		assertThat(TrainingTeilnehmerBlatt.lese(teilnehmerBlatt(), doc)).isEqualTo(vereinsspieler());
-		assertThat(auslosungsBlattVorhanden()).isFalse();
+		assertThat(TrainingRunden.letzteRundeNr(doc)).isZero();
+		assertThat(sheetHlp.findByName(SheetNamen.trainingRunde(1))).isNull();
 	}
 
 	@Test
@@ -271,7 +271,7 @@ public class TrainingUITest extends BaseCalcUITest {
 				.isEqualTo(new TrainingTeilnehmerZeile(TrainingTeilnehmerZeile.gastBezeichnung(), "Gast", "A", true, "",
 						99));
 
-		new TrainingAuslosen(wkingSpreadsheet).doRun();
+		naechsteRunde();
 
 		assertThat(ausgeloste()).containsExactlyInAnyOrder("Eins 1", "Eins 2", "Eins 3", "Eins 6",
 				"Zwei 1", "Zwei 2", "Zwei 3", "Zwei 4", "Zwei 5", "Zwei 6", "Gast A");
@@ -285,83 +285,138 @@ public class TrainingUITest extends BaseCalcUITest {
 		markiereMannschaftAnwesend(MANNSCHAFT_2);
 		new TrainingKonfigurationSheet(wkingSpreadsheet).setAnwurfAuslosen(true);
 
-		new TrainingAuslosen(wkingSpreadsheet).doRun();
+		naechsteRunde();
 
-		XSpreadsheet blatt = auslosungsBlatt();
+		XSpreadsheet blatt = letzteRunde();
 		List<RowData> spiele = spielzeilen();
 		assertThat(spiele).as("12 Spieler ergeben 3 Spiele").hasSize(3);
 		for (int index = 0; index < spiele.size(); index++) {
 			RowData zeile = spiele.get(index);
-			assertThat(zeile.get(TrainingAuslosen.SPALTE_BAHN).getIntVal(0)).as("Bahn durchnummeriert")
+			assertThat(zeile.get(TrainingRundeAuslosen.SPALTE_BAHN).getIntVal(0)).as("Bahn durchnummeriert")
 					.isEqualTo(index + 1);
-			assertThat(text(zeile, TrainingAuslosen.SPALTE_ANWURF)).as("Anwurf").isIn("A", "B");
+			assertThat(text(zeile, TrainingRundeAuslosen.SPALTE_ANWURF)).as("Anwurf").isIn("A", "B");
 		}
-		assertThat(sheetHlp.getTextFromCell(blatt, Position.from(TrainingAuslosen.SPALTE_ANWURF,
-				TrainingAuslosen.ZEILE_TITEL))).isEqualTo(AnwurfSpalte.SYMBOL);
-		assertThat(spalteSichtbar(blatt, TrainingAuslosen.SPALTE_ANWURF)).as("Anwurf-Spalte sichtbar").isTrue();
-		for (int spalte = TrainingAuslosen.SPALTE_BAHN; spalte <= TrainingAuslosen.LETZTE_SPALTE; spalte++) {
-			assertThat(zelle(blatt, spalte, TrainingAuslosen.ERSTE_SPIELZEILE).getPropertyValue("HoriJustify"))
+		assertThat(sheetHlp.getTextFromCell(blatt, Position.from(TrainingRundeAuslosen.SPALTE_ANWURF,
+				TrainingRundeAuslosen.ZEILE_TITEL))).isEqualTo(AnwurfSpalte.SYMBOL);
+		assertThat(spalteSichtbar(blatt, TrainingRundeAuslosen.SPALTE_ANWURF)).as("Anwurf-Spalte sichtbar").isTrue();
+		for (int spalte = TrainingRundeAuslosen.SPALTE_BAHN; spalte <= TrainingRundeAuslosen.LETZTE_SPALTE; spalte++) {
+			assertThat(zelle(blatt, spalte, TrainingRundeAuslosen.ERSTE_SPIELZEILE).getPropertyValue("HoriJustify"))
 					.as("Spalte %d zentriert", spalte).isEqualTo(CellHoriJustify.CENTER);
 		}
 	}
 
 	@Test
-	public void zweiSpieleUntereinanderMitDenselbenFormationenUndSeitenumbruch() throws Exception {
+	public void jedeRundeAufEigenemBlattOhneWiederholteMitspieler() throws Exception {
 		vorbereiten(vereinsspieler());
 		markiereMannschaftAnwesend(MANNSCHAFT_1);
 		markiereMannschaftAnwesend(MANNSCHAFT_2);
 
-		new TrainingAuslosen(wkingSpreadsheet).doRun();
+		naechsteRunde();
+		naechsteRunde();
+		naechsteRunde();
 
-		XSpreadsheet blatt = auslosungsBlatt();
-		int spieleJeBlock = spielzeilen().size();
-		assertThat(spieleJeBlock).as("12 Spieler ergeben 3 Spiele").isEqualTo(3);
-		int titelSpiel2 = TrainingAuslosen.ERSTE_SPIELZEILE + spieleJeBlock + 1;
-		int ersteZeileSpiel2 = titelSpiel2 + (TrainingAuslosen.ERSTE_SPIELZEILE - TrainingAuslosen.ZEILE_TITEL);
-		assertThat(sheetHlp.getTextFromCell(blatt, Position.from(TrainingAuslosen.ERSTE_SPALTE_A,
-				TrainingAuslosen.ZEILE_TITEL))).endsWith("1");
-		assertThat(sheetHlp.getTextFromCell(blatt, Position.from(TrainingAuslosen.ERSTE_SPALTE_A, titelSpiel2)))
-				.endsWith("2");
-		assertThat(sheetHlp.getRowPropertySet(blatt, titelSpiel2).getPropertyValue("IsStartOfNewPage"))
-				.as("Spiel 2 beginnt auf einer neuen Seite").isEqualTo(true);
-
-		List<RowData> spiel2 = spielzeilen(ersteZeileSpiel2);
-		assertThat(spiel2).hasSize(spieleJeBlock);
-		assertThat(formationenAus(spiel2)).as("dieselben Formationen")
-				.containsExactlyInAnyOrderElementsOf(formationenAus(spielzeilen()));
-		assertThat(spiel2).extracting(zeile -> zeile.get(TrainingAuslosen.SPALTE_BAHN).getIntVal(0))
-				.as("Bahnen je Spiel neu").containsExactly(1, 2, 3);
-		for (int zeile : new int[] { TrainingAuslosen.ERSTE_SPIELZEILE, ersteZeileSpiel2 }) {
-			assertThat(FehlerregelAuswertung.greift(blatt, TrainingAuslosen.SPALTE_BAHN, zeile))
-					.as("dieselbe Bahn in einem anderen Spiel ist nicht doppelt").isFalse();
+		assertThat(TrainingRunden.letzteRundeNr(doc)).isEqualTo(3);
+		String[] blattnamen = doc.getSheets().getElementNames();
+		assertThat(blattnamen).startsWith(SheetNamen.trainingTeilnehmer(), SheetNamen.trainingRunde(1),
+				SheetNamen.trainingRunde(2), SheetNamen.trainingRunde(3));
+		for (int nr = 1; nr <= 3; nr++) {
+			XSpreadsheet blatt = rundenBlatt(nr);
+			assertThat(sheetHlp.getTextFromCell(blatt, Position.from(TrainingRundeAuslosen.ERSTE_SPALTE_A,
+					TrainingRundeAuslosen.ZEILE_TITEL))).endsWith(" " + nr);
+			assertThat(ausgeloste(blatt)).as("Runde %d", nr).hasSize(12);
+			for (int spalte = TrainingRundeAuslosen.ERSTE_SPALTE_NR; spalte <= TrainingRundeAuslosen.LETZTE_SPALTE_NR;
+					spalte++) {
+				assertThat(spalteSichtbar(blatt, spalte)).as("Spieler-Nr ausgeblendet").isFalse();
+			}
+			assertThat(bilanz(blatt, nr)).as("Runde %d", nr)
+					.doesNotContain(I18n.get("training.bilanz.mitspieler", "").strip());
 		}
+		assertThat(spielzeilen(rundenBlatt(2))).extracting(zeile -> zeile.get(TrainingRundeAuslosen.SPALTE_BAHN)
+				.getIntVal(0)).as("Bahnen je Runde neu").containsExactly(1, 2, 3);
+	}
+
+	@Test
+	public void aktuelleRundeNeuAuslosenErsetztNurDieLetzteRunde() throws Exception {
+		vorbereiten(vereinsspieler());
+		markiereMannschaftAnwesend(MANNSCHAFT_1);
+		markiereMannschaftAnwesend(MANNSCHAFT_2);
+		naechsteRunde();
+		naechsteRunde();
+		List<List<String>> runde1 = formationenAus(spielzeilen(rundenBlatt(1)));
+
+		// Im Test beantwortet die MessageBox die Rückfrage „neu erstellen?“ mit Ja.
+		new TrainingRundeAuslosen(wkingSpreadsheet, TrainingRundeAuslosen.Modus.LETZTE_RUNDE_NEU).doRun();
+
+		assertThat(TrainingRunden.letzteRundeNr(doc)).isEqualTo(2);
+		assertThat(formationenAus(spielzeilen(rundenBlatt(1)))).as("Runde 1 bleibt").isEqualTo(runde1);
+		assertThat(doc.getSheets().getElementNames()).startsWith(SheetNamen.trainingTeilnehmer(),
+				SheetNamen.trainingRunde(1), SheetNamen.trainingRunde(2));
+	}
+
+	@Test
+	public void neuAuslosenOhneRundeLegtDieErsteAn() throws Exception {
+		vorbereiten(vereinsspieler());
+		markiereMannschaftAnwesend(MANNSCHAFT_1);
+
+		new TrainingRundeAuslosen(wkingSpreadsheet, TrainingRundeAuslosen.Modus.LETZTE_RUNDE_NEU).doRun();
+
+		assertThat(TrainingRunden.letzteRundeNr(doc)).isOne();
+	}
+
+	@Test
+	public void zuspaetkommerSpieltAbDerNaechstenRunde() throws Exception {
+		vorbereiten(ersteAnwesend(8));
+		naechsteRunde();
+		vorbereitetMitAnwesenheit(ersteAnwesend(9));
+
+		naechsteRunde();
+
+		assertThat(ausgeloste(rundenBlatt(1))).hasSize(8).doesNotContain("Zwei 3");
+		assertThat(ausgeloste(rundenBlatt(2))).hasSize(9).contains("Zwei 3");
+	}
+
+	@Test
+	public void zweiteRundeEntsprichtDerReferenz() throws Exception {
+		vorbereiten(vereinsspieler());
+		markiereMannschaftAnwesend(MANNSCHAFT_1);
+		markiereMannschaftAnwesend(MANNSCHAFT_2);
+		naechsteRunde();
+		naechsteRunde();
+
+		XSpreadsheet blatt = rundenBlatt(2);
+		RangePosition bereich = RangePosition.from(TrainingRundeAuslosen.SPALTE_BAHN,
+				TrainingRundeAuslosen.ERSTE_SPIELZEILE, TrainingRundeAuslosen.LETZTE_SPALTE_NR,
+				TrainingRundeAuslosen.ERSTE_SPIELZEILE + 2);
+		RangeData daten = RangeHelper.from(blatt, doc, bereich).getDataFromRange();
+		// writeToJson("training-runde-2.json", bereich, blatt, doc);
+		validateWithJson(daten, getClass().getResourceAsStream("training-runde-2.json"));
 	}
 
 	@Test
 	public void nurDoublettenBlendetDieSpalteDesDrittenSpielersAus() throws Exception {
 		vorbereiten(ersteAnwesend(8));
 
-		new TrainingAuslosen(wkingSpreadsheet).doRun();
+		naechsteRunde();
 
 		assertThat(formationenAus(spielzeilen())).as("8 Spieler ergeben nur Doubletten").hasSize(4)
 				.allSatisfy(formation -> assertThat(formation).hasSize(TrainingFormation.DOUBLETTE));
-		XSpreadsheet blatt = auslosungsBlatt();
-		assertThat(spalteSichtbar(blatt, TrainingAuslosen.ERSTE_SPALTE_B - 1)).as("dritter Spieler A").isFalse();
-		assertThat(spalteSichtbar(blatt, TrainingAuslosen.LETZTE_SPALTE)).as("dritter Spieler B").isFalse();
-		assertThat(spalteSichtbar(blatt, TrainingAuslosen.ERSTE_SPALTE_B)).as("erster Spieler B").isTrue();
+		XSpreadsheet blatt = letzteRunde();
+		assertThat(spalteSichtbar(blatt, TrainingRundeAuslosen.ERSTE_SPALTE_B - 1)).as("dritter Spieler A").isFalse();
+		assertThat(spalteSichtbar(blatt, TrainingRundeAuslosen.LETZTE_SPALTE)).as("dritter Spieler B").isFalse();
+		assertThat(spalteSichtbar(blatt, TrainingRundeAuslosen.ERSTE_SPALTE_B)).as("erster Spieler B").isTrue();
 	}
 
 	@Test
 	public void mitTriplettenBleibtDieSpalteDesDrittenSpielersSichtbar() throws Exception {
 		vorbereiten(ersteAnwesend(10));
 
-		new TrainingAuslosen(wkingSpreadsheet).doRun();
+		naechsteRunde();
 
 		assertThat(formationenAus(spielzeilen())).as("10 Spieler ergeben Tripletten")
 				.anySatisfy(formation -> assertThat(formation).hasSize(TrainingFormation.TRIPLETTE));
-		XSpreadsheet blatt = auslosungsBlatt();
-		assertThat(spalteSichtbar(blatt, TrainingAuslosen.ERSTE_SPALTE_B - 1)).as("dritter Spieler A").isTrue();
-		assertThat(spalteSichtbar(blatt, TrainingAuslosen.LETZTE_SPALTE)).as("dritter Spieler B").isTrue();
+		XSpreadsheet blatt = letzteRunde();
+		assertThat(spalteSichtbar(blatt, TrainingRundeAuslosen.ERSTE_SPALTE_B - 1)).as("dritter Spieler A").isTrue();
+		assertThat(spalteSichtbar(blatt, TrainingRundeAuslosen.LETZTE_SPALTE)).as("dritter Spieler B").isTrue();
 	}
 
 	/** Vereinsspieler, die ersten {@code anzahl} davon anwesend. */
@@ -373,104 +428,64 @@ public class TrainingUITest extends BaseCalcUITest {
 	}
 
 	@Test
-	public void webserverZeigtDieGanzeAuslosungMitAllenSpielen() throws Exception {
+	public void webserverZeigtDieHoechsteRunde() throws Exception {
 		vorbereiten(vereinsspieler());
 		markiereMannschaftAnwesend(MANNSCHAFT_1);
 		markiereMannschaftAnwesend(MANNSCHAFT_2);
-		new TrainingAuslosen(wkingSpreadsheet).doRun();
+		naechsteRunde();
+		naechsteRunde();
 
-		for (String rolle : List.of("TRAINING_AUSLOSUNG", "AKTUELLE_SPIELRUNDE")) {
+		for (String rolle : List.of("TRAINING_RUNDE", "AKTUELLE_SPIELRUNDE")) {
 			XSpreadsheet blatt = SheetResolverFactory.erstellen(rolle).resolve(wkingSpreadsheet).orElseThrow();
-			assertThat(SheetHelper.istGleichesBlatt(blatt, auslosungsBlatt())).as(rolle).isTrue();
+			assertThat(SheetHelper.istGleichesBlatt(blatt, rundenBlatt(2))).as(rolle).isTrue();
 
 			TabelleModel tabelle = new TabellenMapper().map(blatt, doc);
 			List<String> werte = tabelle.getZellen().values().stream().map(ZelleModel::wert).filter(Objects::nonNull)
 					.toList();
-			assertThat(werte).as(rolle).anyMatch(w -> w.endsWith(" 1")).anyMatch(w -> w.endsWith(" 2"));
 			List<String> namen = werte.stream().filter(w -> w.startsWith("Eins ") || w.startsWith("Zwei ")).toList();
-			assertThat(namen).as("%s: jeder Spieler in beiden Spielen", rolle).hasSize(24);
+			assertThat(namen).as("%s: jeder Spieler einmal", rolle).hasSize(12);
 		}
 	}
 
 	@Test
-	public void spielerInSpiel1TauschenGiltInAllenSpielen() throws Exception {
+	public void rundenblattHatKeineEingabezellen() throws Exception {
 		vorbereiten(vereinsspieler());
 		markiereMannschaftAnwesend(MANNSCHAFT_1);
 		markiereMannschaftAnwesend(MANNSCHAFT_2);
-		new TrainingAuslosen(wkingSpreadsheet).doRun();
+		naechsteRunde();
 
-		XSpreadsheet blatt = auslosungsBlatt();
-		assertThat(Lo.qi(XProtectable.class, blatt).isProtected()).as("ohne Turniermodus").isFalse();
-		int erste = TrainingAuslosen.ERSTE_SPIELZEILE;
-		int spieleJeBlock = spielzeilen().size();
-		int ersteZeileSpiel2 = erste + spieleJeBlock + 1 + (erste - TrainingAuslosen.ZEILE_TITEL);
-		assertThat(gesperrt(blatt, TrainingAuslosen.ERSTE_SPALTE_A, erste)).as("Spiel 1 editierbar").isFalse();
-		assertThat(gesperrt(blatt, TrainingAuslosen.LETZTE_SPALTE, erste)).as("dritte Zelle frei für Zuspätkommer")
-				.isFalse();
-		assertThat(gesperrt(blatt, TrainingAuslosen.ERSTE_SPALTE_A, ersteZeileSpiel2)).as("Spiel 2 gesperrt").isTrue();
-		assertThat(Lo.qi(XCell.class, blatt.getCellByPosition(TrainingAuslosen.ERSTE_SPALTE_A, ersteZeileSpiel2))
-				.getFormula()).as("Spiel 2 verweist auf Spiel 1").startsWith("=");
-		XPropertySet gueltigkeit = Lo.qi(XPropertySet.class,
-				zelle(blatt, TrainingAuslosen.ERSTE_SPALTE_A, erste).getPropertyValue("Validation"));
-		assertThat(gueltigkeit.getPropertyValue("Type")).isEqualTo(ValidationType.LIST);
-		assertThat(gueltigkeit.getPropertyValue("ErrorAlertStyle")).as("fremde Namen nur mit Warnung")
-				.isEqualTo(ValidationAlertStyle.WARNING);
-
-		// erster Spieler von A mit erstem Spieler von B tauschen
-		String spielerA = sheetHlp.getTextFromCell(blatt, Position.from(TrainingAuslosen.ERSTE_SPALTE_A, erste));
-		String spielerB = sheetHlp.getTextFromCell(blatt, Position.from(TrainingAuslosen.ERSTE_SPALTE_B, erste));
-		setzeText(blatt, TrainingAuslosen.ERSTE_SPALTE_A, erste, spielerB);
-		setzeText(blatt, TrainingAuslosen.ERSTE_SPALTE_B, erste, spielerA);
-		recalcAll();
-
-		List<List<String>> spiel1 = formationenAus(spielzeilen());
-		assertThat(formationenAus(spielzeilen(ersteZeileSpiel2))).containsExactlyInAnyOrderElementsOf(spiel1);
-		assertThat(spiel1).anyMatch(f -> f.contains(spielerB) && !f.contains(spielerA));
-		assertThat(FehlerregelAuswertung.greift(blatt, TrainingAuslosen.ERSTE_SPALTE_A, erste)).isFalse();
-		assertThat(nichtEingeteilt(blatt, ersteZeileSpiel2 + spieleJeBlock + 1)).isEmpty();
+		XSpreadsheet blatt = rundenBlatt(1);
+		int erste = TrainingRundeAuslosen.ERSTE_SPIELZEILE;
+		for (int spalte = TrainingRundeAuslosen.SPALTE_BAHN; spalte <= TrainingRundeAuslosen.LETZTE_SPALTE; spalte++) {
+			assertThat(gesperrt(blatt, spalte, erste)).as("Spalte %d gesperrt", spalte).isTrue();
+			assertThat(gueltigkeitsTyp(blatt, spalte, erste)).as("Spalte %d ohne Auswahl", spalte)
+					.isEqualTo(ValidationType.ANY);
+		}
 	}
 
 	@Test
-	public void doppeltEingetragenWirdRotUndDerFehlendeStehtUnterDerBilanz() throws Exception {
-		vorbereiten(vereinsspieler());
-		markiereMannschaftAnwesend(MANNSCHAFT_1);
-		markiereMannschaftAnwesend(MANNSCHAFT_2);
-		new TrainingKonfigurationSheet(wkingSpreadsheet).setAnzahlSpiele(1);
-		new TrainingAuslosen(wkingSpreadsheet).doRun();
-
-		XSpreadsheet blatt = auslosungsBlatt();
-		int erste = TrainingAuslosen.ERSTE_SPIELZEILE;
-		String verdraengt = sheetHlp.getTextFromCell(blatt, Position.from(TrainingAuslosen.ERSTE_SPALTE_B, erste));
-		String doppelt = sheetHlp.getTextFromCell(blatt, Position.from(TrainingAuslosen.ERSTE_SPALTE_A, erste));
-		setzeText(blatt, TrainingAuslosen.ERSTE_SPALTE_B, erste, doppelt);
-		recalcAll();
-
-		assertThat(FehlerregelAuswertung.greift(blatt, TrainingAuslosen.ERSTE_SPALTE_A, erste)).isTrue();
-		assertThat(FehlerregelAuswertung.greift(blatt, TrainingAuslosen.ERSTE_SPALTE_B, erste)).isTrue();
-		assertThat(FehlerregelAuswertung.greift(blatt, TrainingAuslosen.ERSTE_SPALTE_A, erste + 1)).isFalse();
-		assertThat(nichtEingeteilt(blatt, erste + spielzeilen().size() + 1)).endsWith(verdraengt);
-	}
-
-	@Test
-	public void turniermodusSchuetztTeilnehmerUndAuslosungBisAufDieEingabezellen() throws Exception {
+	public void turniermodusSchuetztTeilnehmerBisAufDieEingabezellenUndRundenVollstaendig() throws Exception {
 		vorbereiten(vereinsspieler());
 		markiereMannschaftAnwesend(MANNSCHAFT_1);
 		markiereMannschaftAnwesend(MANNSCHAFT_2);
 		TurnierModus.get().setAktivForTest(true);
 		try {
 			try (var _ = BlattschutzManager.get().scopeFuer(TurnierSystem.TRAINING, wkingSpreadsheet)) {
-				new TrainingAuslosen(wkingSpreadsheet).doRun();
+				naechsteRunde();
+			}
+			try (var _ = BlattschutzManager.get().scopeFuer(TurnierSystem.TRAINING, wkingSpreadsheet)) {
+				naechsteRunde();
 			}
 			XSpreadsheet teilnehmer = teilnehmerBlatt();
-			XSpreadsheet auslosung = auslosungsBlatt();
 			assertThat(Lo.qi(XProtectable.class, teilnehmer).isProtected()).as("Teilnehmer").isTrue();
-			assertThat(Lo.qi(XProtectable.class, auslosung).isProtected()).as("Auslosung").isTrue();
 			assertThat(gesperrt(teilnehmer, TrainingTeilnehmerBlatt.SPALTE_NACHNAME)).isTrue();
 			assertThat(gesperrt(teilnehmer, TrainingTeilnehmerBlatt.SPALTE_ANWESEND)).isFalse();
-			int erste = TrainingAuslosen.ERSTE_SPIELZEILE;
-			int ersteZeileSpiel2 = erste + spielzeilen().size() + 1 + (erste - TrainingAuslosen.ZEILE_TITEL);
-			assertThat(gesperrt(auslosung, TrainingAuslosen.ERSTE_SPALTE_A, erste)).as("Spiel 1").isFalse();
-			assertThat(gesperrt(auslosung, TrainingAuslosen.ERSTE_SPALTE_A, ersteZeileSpiel2)).as("Spiel 2").isTrue();
+			for (int nr = 1; nr <= 2; nr++) {
+				XSpreadsheet runde = rundenBlatt(nr);
+				assertThat(Lo.qi(XProtectable.class, runde).isProtected()).as("Runde %d", nr).isTrue();
+				assertThat(gesperrt(runde, TrainingRundeAuslosen.ERSTE_SPALTE_A, TrainingRundeAuslosen.ERSTE_SPIELZEILE))
+						.as("Runde %d", nr).isTrue();
+			}
 
 			// Checkin und Gäste schreiben im Turniermodus, danach ist wieder alles geschützt
 			try (var _ = BlattschutzManager.get().scopeFuer(TurnierSystem.TRAINING, wkingSpreadsheet)) {
@@ -491,10 +506,10 @@ public class TrainingUITest extends BaseCalcUITest {
 		vorbereiten(vereinsspieler());
 		markiereMannschaftAnwesend(MANNSCHAFT_1);
 
-		new TrainingAuslosen(wkingSpreadsheet).doRun();
+		naechsteRunde();
 
-		assertThat(spielzeilen()).extracting(zeile -> text(zeile, TrainingAuslosen.SPALTE_ANWURF)).containsOnly("");
-		assertThat(spalteSichtbar(auslosungsBlatt(), TrainingAuslosen.SPALTE_ANWURF)).isFalse();
+		assertThat(spielzeilen()).extracting(zeile -> text(zeile, TrainingRundeAuslosen.SPALTE_ANWURF)).containsOnly("");
+		assertThat(spalteSichtbar(letzteRunde(), TrainingRundeAuslosen.SPALTE_ANWURF)).isFalse();
 	}
 
 	@Test
@@ -505,7 +520,7 @@ public class TrainingUITest extends BaseCalcUITest {
 				TrainingTeilnehmerZeile.OHNE_SPIELER_NR));
 		vorbereiten(zeilen);
 
-		assertThatThrownBy(() -> new TrainingAuslosen(wkingSpreadsheet).doRun())
+		assertThatThrownBy(this::naechsteRunde)
 				.isInstanceOf(GenerateException.class)
 				.hasMessageContaining("Von Hand")
 				.hasMessageContaining(" " + TrainingTeilnehmerBlatt.zeileFuerMeldung(zeilen.size() - 1));
@@ -534,30 +549,53 @@ public class TrainingUITest extends BaseCalcUITest {
 		List<TrainingTeilnehmerZeile> zeilen = TrainingTeilnehmerBlatt.lese(teilnehmerBlatt(), doc).stream()
 				.map(t -> t.gehoertZu(mannschaft) ? t.mitAnwesenheit(true, "") : t).toList();
 		XSpreadsheet blatt = teilnehmerBlatt();
-		TrainingTeilnehmerBlatt.schreibeDaten(new TrainingAuslosen(wkingSpreadsheet).blatt(blatt), zeilen, VEREINSMANNSCHAFTEN);
+		TrainingTeilnehmerBlatt.schreibeDaten(runner().blatt(blatt), zeilen, VEREINSMANNSCHAFTEN);
 	}
 
 	private XSpreadsheet teilnehmerBlatt() {
 		return TrainingTeilnehmerBlatt.finde(doc).orElseThrow();
 	}
 
-	private boolean auslosungsBlattVorhanden() {
-		return SheetMetadataHelper.findeSheet(doc, SheetMetadataHelper.SCHLUESSEL_TRAINING_AUSLOSUNG).isPresent();
+	private void naechsteRunde() throws GenerateException {
+		new TrainingRundeAuslosen(wkingSpreadsheet, TrainingRundeAuslosen.Modus.NAECHSTE_RUNDE).doRun();
 	}
 
-	private XSpreadsheet auslosungsBlatt() {
-		return SheetMetadataHelper.findeSheet(doc, SheetMetadataHelper.SCHLUESSEL_TRAINING_AUSLOSUNG).orElseThrow();
+	/** Schreibt die Zeilen ins vorhandene Blatt „Teilnehmer“, ohne einen neuen Trainingstag zu beginnen. */
+	private void vorbereitetMitAnwesenheit(List<TrainingTeilnehmerZeile> zeilen) throws GenerateException {
+		TrainingTeilnehmerBlatt.schreibeDaten(runner().blatt(teilnehmerBlatt()), zeilen, VEREINSMANNSCHAFTEN);
 	}
 
-	/** Spielzeilen von Spiel 1 bis zur ersten leeren Zeile, Spalten Bahn bis letzter Spieler B. */
+	private TrainingRundeAuslosen runner() {
+		return new TrainingRundeAuslosen(wkingSpreadsheet, TrainingRundeAuslosen.Modus.NAECHSTE_RUNDE);
+	}
+
+	private XSpreadsheet rundenBlatt(int nr) {
+		return TrainingRunden.finde(doc, nr).orElseThrow();
+	}
+
+	/** Das Blatt der letzten Runde. */
+	private XSpreadsheet letzteRunde() {
+		return rundenBlatt(TrainingRunden.letzteRundeNr(doc));
+	}
+
+	/** Spielzeilen der letzten Runde. */
 	private List<RowData> spielzeilen() {
-		return spielzeilen(TrainingAuslosen.ERSTE_SPIELZEILE);
+		return spielzeilen(letzteRunde());
 	}
 
-	private List<RowData> spielzeilen(int ersteZeile) {
-		RangeData daten = RangeHelper.from(auslosungsBlatt(), doc, RangePosition.from(TrainingAuslosen.SPALTE_BAHN,
-				ersteZeile, TrainingAuslosen.LETZTE_SPALTE, ersteZeile + 20)).getDataFromRange();
-		return daten.stream().takeWhile(zeile -> !text(zeile, TrainingAuslosen.ERSTE_SPALTE_A).isEmpty()).toList();
+	/** Spielzeilen bis zur ersten leeren Zeile, Spalten Bahn bis letzter Spieler B. */
+	private List<RowData> spielzeilen(XSpreadsheet blatt) {
+		int ersteZeile = TrainingRundeAuslosen.ERSTE_SPIELZEILE;
+		RangeData daten = RangeHelper.from(blatt, doc, RangePosition.from(TrainingRundeAuslosen.SPALTE_BAHN,
+				ersteZeile, TrainingRundeAuslosen.LETZTE_SPALTE, ersteZeile + 20)).getDataFromRange();
+		return daten.stream().takeWhile(zeile -> !text(zeile, TrainingRundeAuslosen.ERSTE_SPALTE_A).isEmpty())
+				.toList();
+	}
+
+	/** Bilanz der Runde, eine Leerzeile unter der letzten Spielzeile. */
+	private String bilanz(XSpreadsheet blatt, int nr) {
+		int bilanzZeile = TrainingRundeAuslosen.ERSTE_SPIELZEILE + spielzeilen(rundenBlatt(nr)).size() + 1;
+		return sheetHlp.getTextFromCell(blatt, Position.from(TrainingRundeAuslosen.SPALTE_BAHN, bilanzZeile));
 	}
 
 	/** Formationen eines Spiels als sortierte Namenslisten, unabhängig von Seite und Reihenfolge. */
@@ -565,7 +603,7 @@ public class TrainingUITest extends BaseCalcUITest {
 		String spielfrei = I18n.get("training.auslosung.spielfrei");
 		List<List<String>> formationen = new ArrayList<>();
 		for (RowData zeile : zeilen) {
-			for (int erste : new int[] { TrainingAuslosen.ERSTE_SPALTE_A, TrainingAuslosen.ERSTE_SPALTE_B }) {
+			for (int erste : new int[] { TrainingRundeAuslosen.ERSTE_SPALTE_A, TrainingRundeAuslosen.ERSTE_SPALTE_B }) {
 				List<String> namen = IntStream.range(erste, erste + TrainingFormation.TRIPLETTE)
 						.mapToObj(spalte -> text(zeile, spalte)).filter(n -> !n.isEmpty() && !n.equals(spielfrei))
 						.sorted().toList();
@@ -578,10 +616,14 @@ public class TrainingUITest extends BaseCalcUITest {
 	}
 
 	private List<String> ausgeloste() {
+		return ausgeloste(letzteRunde());
+	}
+
+	private List<String> ausgeloste(XSpreadsheet blatt) {
 		String spielfrei = I18n.get("training.auslosung.spielfrei");
 		List<String> eingeteilt = new ArrayList<>();
-		for (RowData zeile : spielzeilen()) {
-			for (int spalte = TrainingAuslosen.ERSTE_SPALTE_A; spalte <= TrainingAuslosen.LETZTE_SPALTE; spalte++) {
+		for (RowData zeile : spielzeilen(blatt)) {
+			for (int spalte = TrainingRundeAuslosen.ERSTE_SPALTE_A; spalte <= TrainingRundeAuslosen.LETZTE_SPALTE; spalte++) {
 				String name = text(zeile, spalte);
 				if (!name.isEmpty() && !name.equals(spielfrei)) {
 					eingeteilt.add(name);
@@ -598,11 +640,6 @@ public class TrainingUITest extends BaseCalcUITest {
 
 	private static void setzeText(XSpreadsheet blatt, int spalte, int zeile, String text) throws Exception {
 		Lo.qi(XCell.class, blatt.getCellByPosition(spalte, zeile)).setFormula(text);
-	}
-
-	/** Text des Hinweises „Nicht eingeteilt“, eine Zeile unter der Bilanz. */
-	private String nichtEingeteilt(XSpreadsheet blatt, int bilanzZeile) {
-		return sheetHlp.getTextFromCell(blatt, Position.from(TrainingAuslosen.SPALTE_BAHN, bilanzZeile + 1));
 	}
 
 	private static boolean gesperrt(XSpreadsheet blatt, int spalte) throws Exception {

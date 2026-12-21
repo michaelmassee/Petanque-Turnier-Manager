@@ -6,7 +6,6 @@ package de.petanqueturniermanager.training.konfiguration;
 import java.util.ArrayList;
 import java.util.List;
 
-import de.petanqueturniermanager.algorithmen.training.TrainingsAuslosung;
 import de.petanqueturniermanager.basesheet.konfiguration.BasePropertiesSpalte;
 import de.petanqueturniermanager.basesheet.spielrunde.SpielrundeSpielbahn;
 import de.petanqueturniermanager.helper.ISheet;
@@ -31,8 +30,6 @@ public class TrainingPropertiesSpalte extends BasePropertiesSpalte implements IT
 	static final String KONFIG_PROP_SPIELRUNDE_COLOR_BACK_UNGERADE = "Spielrunde Hintergrund Ungerade";
 	static final String KONFIG_PROP_SPIELRUNDE_COLOR_BACK_HEADER = "Spielrunde Header";
 	static final String KONFIG_PROP_SPIELRUNDE_SPIELBAHN = "Spielrunde Spielbahn";
-	static final String KONFIG_PROP_ANZAHL_SPIELE = "Training Anzahl Spiele";
-	static final int DEFAULT_ANZAHL_SPIELE = 2;
 
 	private static final String KONFIG_PROP_KOPF_ZEILE_LINKS = "Kopfzeile Links";
 	private static final String KONFIG_PROP_KOPF_ZEILE_MITTE = "Kopfzeile Mitte";
@@ -40,14 +37,6 @@ public class TrainingPropertiesSpalte extends BasePropertiesSpalte implements IT
 
 	static {
 		ADDBasePropOhneTurnierListen(KONFIG_PROPERTIES);
-
-		AuswahlConfigProperty anzahlSpiele = (AuswahlConfigProperty) AuswahlConfigProperty.from(KONFIG_PROP_ANZAHL_SPIELE)
-				.setDefaultVal(String.valueOf(DEFAULT_ANZAHL_SPIELE)).setDescription("config.desc.training.anzahl.spiele")
-				.setShortDescription("config.label.training.anzahl.spiele");
-		anzahlSpiele.addAuswahl("1", I18n.get("config.auswahl.training.ein.spiel"));
-		anzahlSpiele.addAuswahl("2", I18n.get("config.auswahl.training.zwei.spiele"));
-		anzahlSpiele.addAuswahl("3", I18n.get("config.auswahl.training.drei.spiele"));
-		KONFIG_PROPERTIES.add(anzahlSpiele);
 
 		KONFIG_PROPERTIES.add(HeaderFooterConfigProperty.from(KONFIG_PROP_KOPF_ZEILE_LINKS)
 				.setDescription("config.desc.header.links"));
@@ -112,20 +101,6 @@ public class TrainingPropertiesSpalte extends BasePropertiesSpalte implements IT
 	@Override
 	public SpielrundeSpielbahn getSpielrundeSpielbahn() {
 		return readEnumProperty(KONFIG_PROP_SPIELRUNDE_SPIELBAHN, SpielrundeSpielbahn.class, SpielrundeSpielbahn.N);
-	}
-
-	@Override
-	public int getAnzahlSpiele() {
-		String wert = readStringProperty(KONFIG_PROP_ANZAHL_SPIELE);
-		try {
-			return Math.clamp(Integer.parseInt(wert.strip()), 1, TrainingsAuslosung.MAX_SPIELE);
-		} catch (NumberFormatException e) {
-			return DEFAULT_ANZAHL_SPIELE;
-		}
-	}
-
-	public void setAnzahlSpiele(int anzahl) {
-		setStringProperty(KONFIG_PROP_ANZAHL_SPIELE, String.valueOf(anzahl));
 	}
 
 	@Override

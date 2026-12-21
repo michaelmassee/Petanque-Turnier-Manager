@@ -90,8 +90,19 @@ public final class TrainingBefehle {
 		new TrainingTagVorbereiten(ws, ladeSpieler(conn.get(), auswahl.get())).backUpDocument().start();
 	}
 
-	public static void auslosen(WorkingSpreadsheet ws) throws GenerateException {
-		new TrainingAuslosen(ws).testTurnierSystem(TurnierSystem.TRAINING).backUpDocument().start();
+	/** Lost die Runde nach der letzten aus und legt dafür ein eigenes Blatt an. */
+	public static void naechsteRunde(WorkingSpreadsheet ws) throws GenerateException {
+		rundeAuslosen(ws, TrainingRundeAuslosen.Modus.NAECHSTE_RUNDE);
+	}
+
+	/** Lost die letzte Runde nach Rückfrage neu aus; ohne Runde wie {@link #naechsteRunde}. */
+	public static void letzteRundeNeuAuslosen(WorkingSpreadsheet ws) throws GenerateException {
+		rundeAuslosen(ws, TrainingRundeAuslosen.Modus.LETZTE_RUNDE_NEU);
+	}
+
+	private static void rundeAuslosen(WorkingSpreadsheet ws, TrainingRundeAuslosen.Modus modus)
+			throws GenerateException {
+		new TrainingRundeAuslosen(ws, modus).testTurnierSystem(TurnierSystem.TRAINING).backUpDocument().start();
 	}
 
 	/** Toolbar „Checkin“: das Blatt „Teilnehmer“ als Anwesenheitsliste neu schreiben und anzeigen. */

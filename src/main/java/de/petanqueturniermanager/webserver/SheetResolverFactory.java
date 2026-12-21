@@ -109,7 +109,7 @@ public final class SheetResolverFactory {
                 new TeilnehmerSheetResolver(I18n.get("webserver.resolver.teilnehmer"))));
 
         // ── System-spezifische Spezial-Blätter (echte Parallel-Sub-Blätter) ─────
-        RESOLVER_MAP.put("TRAINING_AUSLOSUNG", fuer(SheetResolverFactory::trainingAuslosung, TRAINING));
+        RESOLVER_MAP.put("TRAINING_RUNDE", fuer(SheetResolverFactory::trainingRunde, TRAINING));
         RESOLVER_MAP.put("SUPERMELEE_ENDRANGLISTE", fuer(() ->
                 new MetadatenSheetResolver(
                         SheetMetadataHelper.SCHLUESSEL_SUPERMELEE_ENDRANGLISTE,
@@ -271,14 +271,15 @@ public final class SheetResolverFactory {
         m.put(JGJ, new MetadatenSheetResolver(SheetMetadataHelper.SCHLUESSEL_JGJ_SPIELPLAN, name));
         m.put(LIGA, new MetadatenSheetResolver(SheetMetadataHelper.SCHLUESSEL_LIGA_SPIELPLAN, name));
         m.put(TRIPTETE, new MetadatenSheetResolver(SheetMetadataHelper.SCHLUESSEL_TRIPTETE_SPIELPLAN, name));
-        // Training: alle Spiele des Tages stehen auf einem Blatt; eine Turnier-Konfiguration zeigt es ohne Umstellen.
-        m.put(TRAINING, new MetadatenSheetResolver(SheetMetadataHelper.SCHLUESSEL_TRAINING_AUSLOSUNG, name));
+        // Training: die höchste Runde; eine Turnier-Konfiguration des Monitors zeigt sie ohne Umstellen.
+        m.put(TRAINING, new MetadatenPrefixSheetResolver(SheetMetadataHelper.SCHLUESSEL_TRAINING_RUNDE_PREFIX,
+                SheetMetadataHelper.SCHLUESSEL_SUFFIX, name));
         return m;
     }
 
-    private static SheetResolver trainingAuslosung() {
-        return new MetadatenSheetResolver(SheetMetadataHelper.SCHLUESSEL_TRAINING_AUSLOSUNG,
-                I18n.get("webserver.resolver.training.auslosung"));
+    private static SheetResolver trainingRunde() {
+        return new MetadatenPrefixSheetResolver(SheetMetadataHelper.SCHLUESSEL_TRAINING_RUNDE_PREFIX,
+                SheetMetadataHelper.SCHLUESSEL_SUFFIX, I18n.get("webserver.resolver.training.runde"));
     }
 
     private static Map<TurnierSystem, SheetResolver> meldelisteDelegates() {

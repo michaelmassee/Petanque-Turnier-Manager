@@ -29,7 +29,7 @@ class TrainingPropertiesSpalteTest {
 	@Test
 	void trainingZeigtKeineEinstellungenFuerMeldelisteUndMehrspaltigeTeilnehmerliste() {
 		assertThat(schluessel(TrainingPropertiesSpalte.KONFIG_PROPERTIES)).doesNotContainAnyElementsOf(NUR_TURNIER)
-				.contains(TrainingPropertiesSpalte.KONFIG_PROP_ANZAHL_SPIELE);
+				.contains(TrainingPropertiesSpalte.KONFIG_PROP_SPIELRUNDE_SPIELBAHN).doesNotContain("Training Anzahl Spiele");
 	}
 
 	@Test

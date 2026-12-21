@@ -23,11 +23,10 @@ import de.petanqueturniermanager.BaseCalcUITest;
 import de.petanqueturniermanager.exception.GenerateException;
 import de.petanqueturniermanager.helper.Lo;
 import de.petanqueturniermanager.helper.random.RandomSource;
-import de.petanqueturniermanager.helper.sheet.SheetMetadataHelper;
 
 /**
  * Gäste aus der Spieler-DB übernehmen im echten Calc – der Lauf nach dem Such-Dialog (den Dialog selbst kann der Test
- * nicht bedienen): Position im Blatt, Formate und Schutz der neuen Zeilen, Bilanz, erneute Übernahme, Auslosung.
+ * nicht bedienen): Position im Blatt, Formate und Schutz der neuen Zeilen, Bilanz, erneute Übernahme, erste Runde.
  */
 public class TrainingGaesteUebernehmenUITest extends BaseCalcUITest {
 
@@ -128,10 +127,9 @@ public class TrainingGaesteUebernehmenUITest extends BaseCalcUITest {
 		uebernehme(new TrainingDbEintrag(60, "Gerd", "Gast", ""), new TrainingDbEintrag(61, "Gina", "Gast", ""),
 				new TrainingDbEintrag(62, "Gustav", "Gast", ""), new TrainingDbEintrag(63, "Grete", "Gast", ""));
 
-		new TrainingAuslosen(wkingSpreadsheet).doRun();
+		new TrainingRundeAuslosen(wkingSpreadsheet, TrainingRundeAuslosen.Modus.NAECHSTE_RUNDE).doRun();
 
-		assertThat(SheetMetadataHelper.findeSheet(doc, SheetMetadataHelper.SCHLUESSEL_TRAINING_AUSLOSUNG))
-				.isPresent();
+		assertThat(TrainingRunden.finde(doc, 1)).isPresent();
 	}
 
 	// ── Hilfen ───────────────────────────────────────────────────────────────────────────────
@@ -160,7 +158,7 @@ public class TrainingGaesteUebernehmenUITest extends BaseCalcUITest {
 						: t)
 				.toList();
 		XSpreadsheet blatt = teilnehmerBlatt();
-		TrainingTeilnehmerBlatt.schreibeDaten(new TrainingAuslosen(wkingSpreadsheet).blatt(blatt), mitFormation, VEREINSMANNSCHAFTEN);
+		TrainingTeilnehmerBlatt.schreibeDaten(new TrainingRundeAuslosen(wkingSpreadsheet, TrainingRundeAuslosen.Modus.NAECHSTE_RUNDE).blatt(blatt), mitFormation, VEREINSMANNSCHAFTEN);
 	}
 
 	private XSpreadsheet teilnehmerBlatt() {

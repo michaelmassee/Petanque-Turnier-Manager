@@ -258,7 +258,8 @@ public class ProtocolHandler extends WeakBase implements XDispatchProvider, XDis
 	public static final String CMD_TRAINING_VORBEREITEN = "training_vorbereiten";
 	public static final String CMD_TRAINING_DATEIEN_ERSTELLEN = "training_spielfuehrer_dateien_erstellen";
 	public static final String CMD_TRAINING_DATEIEN_EINLESEN = "training_spielfuehrer_dateien_einlesen";
-	public static final String CMD_TRAINING_AUSLOSEN = "training_auslosen";
+	public static final String CMD_TRAINING_NAECHSTE_RUNDE = "training_naechste_runde";
+	public static final String CMD_TRAINING_RUNDE_NEU_AUSLOSEN = "training_runde_neu_auslosen";
 	// SuperMelee
 	public static final String CMD_NEUE_MELDELISTE = "neue_meldeliste";
 	public static final String CMD_UPDATE_MELDELISTE = "update_meldeliste";
@@ -1024,8 +1025,11 @@ public class ProtocolHandler extends WeakBase implements XDispatchProvider, XDis
 				break;
 			// ------------------------------
 			// Training (Spielführer-Dateien: Ordner-/Dateiauswahl in behandleDialogBefehl, vor der ProcessBox)
-			case CMD_TRAINING_AUSLOSEN:
-				TrainingBefehle.auslosen(ws);
+			case CMD_TRAINING_NAECHSTE_RUNDE:
+				TrainingBefehle.naechsteRunde(ws);
+				break;
+			case CMD_TRAINING_RUNDE_NEU_AUSLOSEN:
+				TrainingBefehle.letzteRundeNeuAuslosen(ws);
 				break;
 			// ------------------------------
 			// SuperMelee
@@ -2444,7 +2448,7 @@ public class ProtocolHandler extends WeakBase implements XDispatchProvider, XDis
 			// Training: Vorbereiten nur in leerem oder Trainings-Dokument, Rest nur im Training
 			case CMD_TRAINING_VORBEREITEN                   -> ts == TurnierSystem.KEIN || ts == TurnierSystem.TRAINING;
 			case CMD_TRAINING_DATEIEN_ERSTELLEN, CMD_TRAINING_DATEIEN_EINLESEN,
-				 CMD_TRAINING_AUSLOSEN                      -> ts == TurnierSystem.TRAINING;
+				 CMD_TRAINING_NAECHSTE_RUNDE, CMD_TRAINING_RUNDE_NEU_AUSLOSEN -> ts == TurnierSystem.TRAINING;
 			// SuperMelee: neues Turnier nur wenn keins aktiv
 			case CMD_NEUE_MELDELISTE                        -> ts == TurnierSystem.KEIN;
 			// SuperMelee-Aktionen: nur wenn SuperMelee aktiv

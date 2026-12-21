@@ -111,7 +111,7 @@ public enum SheetGruppe {
 
     TRAINING("enum.turniersystem.training", List.of(
             "__PTM_TRAINING_TEILNEHMER__",
-            "__PTM_TRAINING_AUSLOSUNG__"
+            "__PTM_TRAINING_RUNDE_"
     )),
 
     ALLGEMEIN("sidebar.sheets.gruppe.allgemein", List.of(

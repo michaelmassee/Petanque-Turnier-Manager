@@ -89,7 +89,7 @@ public record TrainingTeilnehmerZeile(String mannschaft, String vorname, String 
 	}
 
 	TrainingTeilnehmer alsTeilnehmer() {
-		return istGast() ? TrainingTeilnehmer.gast(name(), gastBezeichnung(), formation)
-				: TrainingTeilnehmer.stammspieler(name(), mannschaft, formation);
+		return istGast() ? TrainingTeilnehmer.gast(spielerNr, name(), gastBezeichnung(), formation)
+				: TrainingTeilnehmer.stammspieler(spielerNr, name(), mannschaft, formation);
 	}
 }

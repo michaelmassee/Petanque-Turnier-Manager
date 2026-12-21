@@ -61,6 +61,22 @@ class SheetBaumOrganisiererTest {
 	}
 
 	@Test
+	void trainingIstEineFlacheListeOhneGruppenkopf() {
+		var map = new EnumMap<SheetGruppe, List<BlattKnoten>>(SheetGruppe.class);
+		map.put(SheetGruppe.TRAINING, List.of(knoten(SheetMetadataHelper.SCHLUESSEL_TRAINING_TEILNEHMER),
+				knoten(SheetMetadataHelper.schluesselTrainingRunde(1)),
+				knoten(SheetMetadataHelper.schluesselTrainingRunde(2))));
+		map.put(SheetGruppe.ALLGEMEIN, List.of(knoten(SheetMetadataHelper.SCHLUESSEL_PLANUNGSRECHNER)));
+
+		var eintraege = new SheetBaumOrganisierer().eintraegeMitKopfAufbauen(map, Set.of(), Set.of(), Set.of());
+
+		assertThat(eintraege).allMatch(BlattKnoten.class::isInstance);
+		assertThat(angezeigteSchluessel(map)).containsExactly(SheetMetadataHelper.SCHLUESSEL_TRAINING_TEILNEHMER,
+				SheetMetadataHelper.schluesselTrainingRunde(1), SheetMetadataHelper.schluesselTrainingRunde(2),
+				SheetMetadataHelper.SCHLUESSEL_PLANUNGSRECHNER);
+	}
+
+	@Test
 	void durchgestrichenSetztNachJedemZeichenDenDurchstrich() {
 		assertThat(SheetBaumOrganisierer.durchgestrichen("R 2")).isEqualTo("R\u0336 \u0336" + "2\u0336");
 		assertThat(SheetBaumOrganisierer.durchgestrichen("Ä")).as("Umlaut bleibt ein Zeichen").isEqualTo("Ä\u0336");

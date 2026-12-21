@@ -107,14 +107,29 @@
 							</node>
 							<node oor:name="D3A7" oor:op="replace">
 								<prop oor:name="Title">
-									<value xml:lang="de">Auslosen</value>
-									<value xml:lang="en">Draw</value>
-									<value xml:lang="es">Sortear</value>
-									<value xml:lang="fr">Tirer au sort</value>
-									<value xml:lang="nl">Loten</value>
+									<value xml:lang="de">Nächste Runde auslosen</value>
+									<value xml:lang="en">Draw next round</value>
+									<value xml:lang="es">Sortear la siguiente ronda</value>
+									<value xml:lang="fr">Tirer la manche suivante</value>
+									<value xml:lang="nl">Volgende ronde loten</value>
 								</prop>
 								<prop oor:name="URL">
-									<value>ptm:training_auslosen</value>
+									<value>ptm:training_naechste_runde</value>
+								</prop>
+								<prop oor:name="Target" oor:type="xs:string">
+									<value>_self</value>
+								</prop>
+							</node>
+							<node oor:name="D3A8" oor:op="replace">
+								<prop oor:name="Title">
+									<value xml:lang="de">Aktuelle Runde neu auslosen</value>
+									<value xml:lang="en">Re-draw current round</value>
+									<value xml:lang="es">Rehacer el sorteo de la ronda actual</value>
+									<value xml:lang="fr">Refaire le tirage de la manche en cours</value>
+									<value xml:lang="nl">Huidige ronde opnieuw loten</value>
+								</prop>
+								<prop oor:name="URL">
+									<value>ptm:training_runde_neu_auslosen</value>
 								</prop>
 								<prop oor:name="Target" oor:type="xs:string">
 									<value>_self</value>

@@ -25,8 +25,8 @@ import de.petanqueturniermanager.helper.sheet.SheetMetadataHelper;
  * Menü „Start (neuer Trainingstag)“: markiert das Dokument als Training (erst nach einer eventuellen
  * Überschreib-Rückfrage), merkt sich Verein, gewählte Mannschaften
  * und die Namen aller Vereinsmannschaften (Auswahl der Spalte „Mannschaft“) und baut
- * das Blatt „Teilnehmer“ aus der Spieler-DB neu auf – Anwesend und Formation leer, ohne Gäste. Eine vorhandene
- * Auslosung wird gelöscht.
+ * das Blatt „Teilnehmer“ aus der Spieler-DB neu auf – Anwesend und Formation leer, ohne Gäste. Alle vorhandenen
+ * Runden werden gelöscht.
  */
 public class TrainingTagVorbereiten extends AbstractTrainingSheetRunner {
 
@@ -69,7 +69,7 @@ public class TrainingTagVorbereiten extends AbstractTrainingSheetRunner {
 		}
 		getKonfigurationSheet().update();
 		merkeAuswahl();
-		loescheAuslosung();
+		loescheRunden();
 		String datum = LocalDate.now().format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM));
 		TrainingTeilnehmerBlatt.schreibeKopf(blatt(teilnehmer.getSheet()),
 				I18n.get("training.teilnehmer.titel", vorbereitung.vereinName(), datum));
@@ -104,10 +104,10 @@ public class TrainingTagVorbereiten extends AbstractTrainingSheetRunner {
 				SheetMetadataHelper.SCHLUESSEL_TRAINING_TEILNEHMER);
 	}
 
-	private void loescheAuslosung() throws GenerateException {
-		var auslosung = SheetMetadataHelper.findeSheet(dokument(), SheetMetadataHelper.SCHLUESSEL_TRAINING_AUSLOSUNG);
-		if (auslosung.isPresent()) {
-			getSheetHelper().removeSheet(Lo.qi(XNamed.class, auslosung.get()).getName());
+	/** Ein neuer Trainingstag beginnt ohne Runden. */
+	private void loescheRunden() throws GenerateException {
+		for (XSpreadsheet runde : TrainingRunden.alle(dokument())) {
+			getSheetHelper().removeSheet(Lo.qi(XNamed.class, runde).getName());
 		}
 	}
 

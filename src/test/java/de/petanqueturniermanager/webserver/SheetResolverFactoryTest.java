@@ -71,18 +71,18 @@ class SheetResolverFactoryTest {
     }
 
     @Test
-    void trainingZeigtAuslosungAlsEigenenEintragUndAlsAktuelleSpielrunde() {
-        assertThat(SheetResolverFactory.sheetTypenFuer(TurnierSystem.TRAINING)).contains("TRAINING_AUSLOSUNG");
-        assertThat(SheetResolverFactory.sheetTypenFuer(TurnierSystem.SCHWEIZER)).doesNotContain("TRAINING_AUSLOSUNG");
-        assertThat(SheetResolverFactory.erstellen("TRAINING_AUSLOSUNG"))
-                .isInstanceOfSatisfying(MetadatenSheetResolver.class, resolver -> assertThat(
-                        resolver.metadatenSchluesselFuerTest())
-                        .isEqualTo(SheetMetadataHelper.SCHLUESSEL_TRAINING_AUSLOSUNG));
+    void trainingZeigtDieHoechsteRundeAlsEigenenEintragUndAlsAktuelleSpielrunde() {
+        assertThat(SheetResolverFactory.sheetTypenFuer(TurnierSystem.TRAINING)).contains("TRAINING_RUNDE");
+        assertThat(SheetResolverFactory.sheetTypenFuer(TurnierSystem.SCHWEIZER)).doesNotContain("TRAINING_RUNDE");
+        assertThat(SheetResolverFactory.erstellen("TRAINING_RUNDE"))
+                .isInstanceOfSatisfying(MetadatenPrefixSheetResolver.class, resolver -> assertThat(
+                        resolver.schluesselPrefixFuerTest())
+                        .isEqualTo(SheetMetadataHelper.SCHLUESSEL_TRAINING_RUNDE_PREFIX));
         var spielrunde = (AktivesSystemSheetResolver) SheetResolverFactory.erstellen("AKTUELLE_SPIELRUNDE");
         assertThat(spielrunde.delegateFuerTest(TurnierSystem.TRAINING))
-                .isInstanceOfSatisfying(MetadatenSheetResolver.class, delegate -> assertThat(
-                        delegate.metadatenSchluesselFuerTest())
-                        .isEqualTo(SheetMetadataHelper.SCHLUESSEL_TRAINING_AUSLOSUNG));
+                .isInstanceOfSatisfying(MetadatenPrefixSheetResolver.class, delegate -> assertThat(
+                        delegate.schluesselPrefixFuerTest())
+                        .isEqualTo(SheetMetadataHelper.SCHLUESSEL_TRAINING_RUNDE_PREFIX));
     }
 
     @Test

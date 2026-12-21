@@ -6,12 +6,13 @@ Anlass: Issue #47 (mehrere Ligamannschaften, Gastbouler, Spielführer testen For
 Untermenü **„Training“** im Hauptmenü „PétTurnMngr“ hinter den Turniersystemen, abgesetzt durch einen Trenner
 (`Addons_D2_Separator.xcu`, `Addons_D3_Training.xcu`). Aufbau wie bei den Turnieren: „Start (neuer Trainingstag)“ ·
 „Spielsystem-Beschreibung“ (`ptm:training_wiki`) · Trenner · Spielführer-Dateien erstellen/einlesen · Trenner ·
-Auslosen. Turniersystem `TurnierSystem.TRAINING` mit Konfiguration und Turniermodus wie die Turniere. Code: `training/`,
+Nächste Runde auslosen (`ptm:training_naechste_runde`) · Aktuelle Runde neu auslosen
+(`ptm:training_runde_neu_auslosen`). Turniersystem `TurnierSystem.TRAINING` mit Konfiguration und Turniermodus wie die Turniere. Code: `training/`,
 Algorithmus `algorithmen/training/`. Anwender-Doku: Wiki-Seite
 [Training](https://github.com/michaelmassee/Petanque-Turnier-Manager/wiki/Training).
 
-**Toolbar** (`TrainingToolbarStrategie`), jeder Button mit derselben Bedeutung wie in den Turnieren: Weiter und Neu
-auslosen → Auslosen; Spieler-DB übernehmen → Gäste; Checkin → Blatt „Teilnehmer“ (die Anwesenheitsliste) neu
+**Toolbar** (`TrainingToolbarStrategie`), jeder Button mit derselben Bedeutung wie in den Turnieren: Weiter → nächste
+Runde auslosen, Neu auslosen → aktuelle (letzte) Runde neu auslosen; Spieler-DB übernehmen → Gäste; Checkin → Blatt „Teilnehmer“ (die Anwesenheitsliste) neu
 schreiben und anzeigen (`TrainingTeilnehmerAktualisieren`); Spieltag-Leiste (`TurnierSystem.hatSpieltagLeiste()`)
 „Nächster Spieltag“ → Start (neuer Trainingstag), im `ProtocolHandler` vor der ProcessBox, weil Dialoge folgen;
 Meldeliste aktualisieren, Teilnehmer, Abschluss, Vorrunden-Rangliste und Gesamtrangliste zeigen „nicht
@@ -20,10 +21,9 @@ führen Training am Ende der Liste und öffnen den Dialog für einen neuen Train
 
 **Turniermodus und Blattschutz** wie bei den Turnieren: `TrainingBlattschutzKonfiguration` in der
 `BlattschutzRegistry`, geschützt nur bei eingeschaltetem Turniermodus; die Option „Turniermodus automatisch
-aktivieren“ gilt auch hier. Editierbar bleiben im Blatt „Teilnehmer“ Mannschaft, Anwesend und Formation, in „Training
-Auslosung“ die Spielerzellen von Spiel 1 ohne die Zellen neben „spielfrei“ und im Bahnmodus L die Bahnspalte
-(`TrainingAuslosen.editierbareBereiche` erkennt die Blöcke am Layout). `AbstractTrainingSheetRunner.doRun()` entsperrt
-beide Blätter im Scope vorab (Datengültigkeit und Zellschutz lösen kein Lazy-Entsperren aus);
+aktivieren“ gilt auch hier. Editierbar bleiben im Blatt „Teilnehmer“ Mannschaft, Anwesend und Formation; die
+Rundenblätter sind vollständig gesperrt (`SheetSchutzInfo.vollGesperrt`). `AbstractTrainingSheetRunner.doRun()`
+entsperrt alle Training-Blätter im Scope vorab (Datengültigkeit und Zellschutz lösen kein Lazy-Entsperren aus);
 `TrainingGaesteUebernehmen` öffnet den Scope selbst (`BlattschutzManager.scopeFuer`). Ohne Turniermodus sind die
 Blätter ungeschützt; die Zellen tragen trotzdem Editierfarbe und `IsLocked` wie im Turniermodus.
 
@@ -74,7 +74,7 @@ Spielerzahl der Mannschaft ÷ 2).
    `SpielerRepository.findByMannschaft`, die Namen aller Vereinsmannschaften über
    `VereinsmannschaftRepository.findByVerein` (Main-Thread), dann der Runner: setzt `TRAINING`, merkt die Auswahl
    und die Namen (`PTM Training Vereinsmannschaften`, zeilenweise; `TrainingMannschaften`),
-   löscht die Auslosung und baut das Blatt neu auf (Anwesend/Formation leer, ohne Gäste).
+   löscht alle Rundenblätter und baut das Blatt neu auf (Anwesend/Formation leer, ohne Gäste).
 2. **Spielführer-Dateien erstellen**: Ordnerdialog, je Mannschaft des Blatts „Teilnehmer“ eine ODS
    („Training – &lt;Mannschaft&gt;.ods“, `TrainingSpielfuehrerDatei`). Einfaches Calc-Dokument ohne Makros/PTM:
    Kopfzelle „Mannschaft:“ plus Property `PTM Training Mannschaft`, Hinweiszeile, Vorname | Nachname | Anwesend | Formation
@@ -100,9 +100,9 @@ Spielerzahl der Mannschaft ÷ 2).
    Verein, steht aber nicht im Blatt → mit ihr ans Ende (das Schreiben ordnet ein); sonst Gast am Ende; immer
    anwesend. Kein Rückschreiben
    in die DB, kein freies Eintragen.
-5. **Auslosen**: Blatt „Training Auslosung“ im Layout einer Supermêlée-Spielrunde, ohne Ergebnisspalten (siehe
-   unten). Ein anwesender Spieler ohne Spieler-Nr bricht mit Zeilenangabe ab. Vorhandene Auslosung wird nach
-   Rückfrage überschrieben.
+5. **Runden auslosen**: Jede Runde ein eigenes Blatt „Training n. Runde“ im Layout einer Supermêlée-Spielrunde,
+   ohne Ergebnisspalten (siehe unten), beliebig viele Runden. Ein anwesender Spieler ohne Spieler-Nr bricht mit
+   Zeilenangabe ab.
 
 ## Vorgaben von „Mein Verein“
 
@@ -111,7 +111,7 @@ Einstellungen, der Rest in der Spieler-DB (`VEREIN_DETAIL`, `VEREIN_LOGO`; JSON-
 `VereinsdatenBestand`). Bahnen: `BasePropertiesSpalte.getAnzahlBahnen/getGesperrteBahnen` übernehmen sie, solange
 das Dokument noch keine Property „Anzahl Bahnen“ hat (`MeinVereinVorgaben.bahnen`). Logo: `TrainingLogo` setzt es
 über `PageStyleHelper.setKopfzeilenLogo` links in die Kopfzeile der Seitenvorlagen „PTM Training Teilnehmer“ und
-„PetTurnMngr“ (Auslosung); ohne Logo wird es entfernt. UITests setzen „Mein Verein“ über
+„PetTurnMngr“ (Rundenblätter); ohne Logo wird es entfernt. UITests setzen „Mein Verein“ über
 `GlobalProperties.setMeinVereinFuerTest` leer und nutzen für die Spieler-DB `SpielerDbConnection.setzeInstanzFuerTest`.
 
 ## Spieler umsetzen
@@ -136,49 +136,47 @@ Training-Befehl aktualisiert vor dem Lauf Turniersystem und Seitenvorlagen (`Abs
 PTM-Online- und Export-Dialog gibt es im Training nicht (`TurnierSystem.istTurnier()`).
 
 - Basis-Properties (`ADDBaseProp` ohne Rangliste): Fußzeilen, Spielrunden-Footer, Editierfarbe, Meldelisten-Farben,
-  Tab-Farben. Das Blatt „Teilnehmer“ nutzt Meldelisten-Farben und -Tabfarbe, die Auslosung die Spielrunden-Tabfarbe.
+  Tab-Farben. Das Blatt „Teilnehmer“ nutzt Meldelisten-Farben und -Tabfarbe, die Rundenblätter die Spielrunden-Tabfarbe.
 - Kopfzeilen links/Mitte/rechts, Spielrunde-Farben (gleiche Schlüssel wie Supermêlée).
 - **Bahnspalte** `Spielrunde Spielbahn`, Default **N** (durchnummerieren), plus Bahnvorrat/Sperrliste.
 - **Anwurf auslosen** (Default aus).
-- **Training Anzahl Spiele** (`TrainingPropertiesSpalte.getAnzahlSpiele`, Auswahl 1–3, Default **2**, Dialog Turnier):
-  Spiele des Tages mit denselben Formationen.
 
 Die Spielführer-Datei ist ein eigenes Dokument ohne Training-Konfiguration und bleibt bei den Standardfarben
 (`TrainingFormat`).
 
-## Blatt „Training Auslosung“ (`TrainingAuslosen`)
+## Rundenblätter „Training n. Runde“ (`TrainingRundeAuslosen`, `TrainingRunden`)
+
+Wie bei Supermêlée bekommt jede Runde ein eigenes Blatt, beliebig viele (Metadaten-Schlüssel
+`__PTM_TRAINING_RUNDE_<n>__`, `SheetNamen.trainingRunde(n)`, Position hinter „Teilnehmer“ in Rundenfolge).
+**„Nächste Runde auslosen“** (`Modus.NAECHSTE_RUNDE`) legt die Runde nach der höchsten an, **„Aktuelle Runde neu
+auslosen“** (`Modus.LETZTE_RUNDE_NEU`) ersetzt nur die letzte nach der Rückfrage von `NewSheet` (ohne Runde wie
+„Nächste Runde“). Einzelne Runden löschen gibt es nicht; „Start (neuer Trainingstag)“ löscht alle.
 
 Ohne Gitter, Layout wie die Supermêlée-Spielrunde: Spalte Bahn (Modus aus der Konfiguration, spielfrei belegt keine
 Bahn) | Anwurf `●` (A/B, spielfrei leer; ohne „Anwurf auslosen“ leer und ausgeblendet) | Mannschaft A: 3 Spieler |
-Mannschaft B: 3 Spieler. Titel „Training – Datum“ über den Spielerspalten, Zebra in den Spielrunde-Farben,
+Mannschaft B: 3 Spieler. Titel „Training – Datum · Runde n“ über den Spielerspalten, Zebra in den Spielrunde-Farben,
 Zeilenhöhe und Rahmen wie die Spielrunde. Keine Vereinsmannschaft und keine Markierung fester Formationen.
-Spielfrei steht bei Spieler B1. Die Spalten des dritten Spielers bleiben immer sichtbar (freie Zelle für Zuspätkommer). Eine Leerzeile
-unter der Tabelle steht die Bilanz; der Druckbereich reicht bis zur Bilanz, darunter der Spielrunden-Footer.
+Spielfrei steht bei Spieler B1. Ohne Triplette werden die Spalten des dritten Spielers ausgeblendet. Eine Leerzeile
+unter der Tabelle steht die Bilanz der Runde; der Druckbereich reicht bis zur Bilanz, darunter der Spielrunden-Footer.
 
-**Mehrere Spiele:** Jedes Spiel des Tages ist ein eigener Block (Titel „Training – Datum · Spiel n“, bei nur einem
-Spiel ohne Nummer, Kopf, Spielzeilen), getrennt durch eine Leerzeile. Ab Spiel 2 trägt die Titelzeile
-`IsStartOfNewPage` → jedes Spiel beginnt auf einer neuen Druckseite. Bahn und Anwurf je Spiel neu. Die gemeinsame
-Bilanz steht unter dem letzten Block, Auffälligkeiten je Spiel mit Präfix „Spiel n:“. „Neu auslosen“ lost immer
-den ganzen Tag neu aus (Formationen und alle Spiele).
+**Spieler-Nr ausgeblendet:** Rechts neben den Spielern (Spalten I–N) stehen je Spielerzelle die Spieler-Nr, erst
+Mannschaft A, dann B; spielfrei = B leer. Nur sie identifiziert einen Spieler über die Runden (Namen können doppelt
+sein). `TrainingRunden.leseVerlauf` liest daraus die Runden 1 … n-1 als `TrainingVerlauf` (Mitspieler-, Gegner- und
+Spielfrei-Zählung); das Rundenblatt ist die einzige Quelle der Historie.
 
-**Spieler verschieben:** Im Turniermodus geschützt wie „Teilnehmer“. Editierbar (Editierfarbe, entsperrt) sind
-nur die Spielerzellen von Spiel 1, ohne die Zellen neben „spielfrei“; im Bahnmodus L zusätzlich die Bahnspalte.
-Spiel 1 ist die Quelle der Formationen: Spiel 2/3 schreiben je Spielerzelle `=$C$5&""` auf dieselbe Formation in
-Spiel 1 (`schreibeVerweiseAufSpiel1`), ein Tausch gilt so in allen Spielen. Gültigkeit:
-`DatengueltigkeitHelper.setzeTextVorschlagsliste` mit allen Namen des Blatts „Teilnehmer“, fremde Namen nur mit
-Warnung (später dazugekommene Gäste). Fehlerregel `doppeltEingeteiltBedingung`: Name mehrfach in den Spielerzellen
-von Spiel 1 → rot. Unter der Bilanz Array-Formel `nichtEingeteiltFormel`: anwesende Teilnehmer, die in Spiel 1
-fehlen („Nicht eingeteilt: …“), sonst leer. Zuspätkommer: im Blatt „Teilnehmer“ anwesend setzen, dann in eine freie
-dritte Zelle von Spiel 1 eintragen.
+**Nicht editierbar:** Die Rundenblätter haben keine Eingabezellen, keine Auswahllisten und keine Fehlerregeln.
+Korrigiert wird im Blatt „Teilnehmer“ (Anwesend, Formation, Mannschaft) und danach die aktuelle Runde neu ausgelost.
+Zuspätkommer: im Blatt „Teilnehmer“ anwesend setzen, sie spielen ab der nächsten Runde.
 
-**Webserver:** `SheetResolverFactory` kennt den Schlüssel `TRAINING_AUSLOSUNG` (nur im Training angeboten) und
-löst zusätzlich die generische Rolle `AKTUELLE_SPIELRUNDE` im Training auf das Auslosungsblatt auf (eine
-Turnier-Konfiguration des Monitors funktioniert ohne Umstellen). Gerendert wird der Druckbereich, also alle Spiele
+**Webserver:** `SheetResolverFactory` kennt den Schlüssel `TRAINING_RUNDE` (nur im Training angeboten, „Aktuelle
+Trainingsrunde“) und löst zusätzlich die generische Rolle `AKTUELLE_SPIELRUNDE` im Training auf die höchste Runde auf
+(`MetadatenPrefixSheetResolver`; eine Turnier-Konfiguration des Monitors funktioniert ohne Umstellen). Gerendert wird
+der Druckbereich, also die Spiele
 samt Bilanz; das Blatt „Teilnehmer“ hat bewusst keinen Resolver.
 
 **Lieblingsbahnen** (`TrainingLieblingsbahnen`, `TrainingBahnVergabe`): nur im Bahnmodus N/R. Beim Auslosen frisch
 aus der Spieler-DB für den gemerkten Verein (`PTM Training Verein`); DB nicht erreichbar oder Eintrag unlesbar →
-ohne. Je Begegnung erst eine freie Bahn aus dem Bereich der vorrangigen Mannschaft (Spiel 1 und 3: A, Spiel 2: B),
+ohne. Je Begegnung erst eine freie Bahn aus dem Bereich der vorrangigen Mannschaft (ungerade Runden: A, gerade Runden: B),
 dann aus dem der anderen; die übrigen Begegnungen bekommen die restlichen freien Bahnen aufsteigend (N) bzw.
 zufällig (R), reicht der Vorrat nicht, Bahnen darüber. Gesperrte Bahnen und Bahnen außerhalb des Vorrats nie; ohne
 Vorrat ab 1. Gäste haben keinen Bereich. Die Bahnspalte wird nach `datenErsteSpalte` überschrieben.
@@ -201,15 +199,23 @@ Vorrat ab 1. Gäste haben keinen Bereich. Die Bahnspalte wird nach `datenErsteSp
    festen Formationen (`TrainingsAuslosungTest`).
 4. **Ungerade Formationszahl**: eine automatische Doublette wird aufgelöst, ihre Spieler stocken zwei andere
    Doubletten auf (die beiden Tripletten spielen dann gegeneinander). Hilfsweise werden zwei Tripletten zu
-   drei Doubletten. Geht beides nicht, hat eine Formation **spielfrei** (Bilanz-Hinweis).
+   drei Doubletten. Geht beides nicht, hat eine Formation **spielfrei** (Bilanz-Hinweis): die, deren Spieler bisher am
+   seltensten spielfrei waren (Maximum je Spieler), bei Gleichstand die kleinere, sonst zufällig.
 5. **Paarung**: zuerst gleiche Größe (Triplette gegen Triplette), dann Gegner aus einer anderen Mannschaft
    (größte gegen zweitgrößte Mannschaft). Doublette gegen Triplette nur bei ungerader Triplettenzahl;
    unvermeidbare Spiele innerhalb einer Mannschaft nennt die Bilanz.
-6. **Weitere Spiele** (`TrainingRunde`, ab Spiel 2): dieselben Formationsobjekte, nur die Gegner wechseln.
-   Spielfrei hat die Formation, die bisher am seltensten spielfrei war (Gleichstand zufällig). Gepaart wird über
-   `WiederholungsarmePaarung` (exakt minimale Zahl Wiederholungen); die bevorzugte Paarung der ersten Runde liefert
-   die Kandidatenreihenfolge. Aus 200 zufälligen Reihenfolgen gewinnt die beste nach Wiederholungen, dann Doublette
-   gegen Triplette, dann innerhalb einer Mannschaft. Unvermeidbare Wiederholungen nennt die Bilanz.
+6. **Jede Runde neu aus den aktuell Anwesenden** (`TrainingsAuslosung.auslosen(rundeNr, anwesende, verlauf)`):
+   Feste Formationen bleiben fest, automatische Formationen werden je Runde neu gebildet. Gibt es frühere Runden,
+   gewinnt unter mehreren zufälligen Einteilungen (20, je Mannschaft 30 Aufteilungen der Freien) und je Einteilung
+   20 Paarungs-Reihenfolgen die beste nach dieser Rangfolge: (a) Formationsregeln 1–5 (immer erfüllt),
+   (b) wenige **Mitspieler-Wiederholungen** (Spielerpaare, die schon zusammen spielten; gewollte feste Partner zählen
+   nicht), (c) wenige **Gegner-Wiederholungen** je Spielerpaar (zwei Formationen gelten für
+   `WiederholungsarmePaarung` als „schon gespielt“, wenn irgendein Spielerpaar schon Gegner war), (d) wenig
+   Doublette gegen Triplette, (e) wenig Spiele innerhalb einer Mannschaft. Folge der Rangfolge: Um Gegner-Wiederholungen
+   zu vermeiden, spielen ab Runde 2 auch Formationen derselben Mannschaft gegeneinander (Bilanz-Hinweis). Die Bilanz
+   nennt unvermeidbare Mitspieler- und Gegner-Wiederholungen. Abwesende aus früheren Runden zählen in der Historie
+   mit, werden aber nicht eingeteilt. Abgesichert durch einen Zufallstest über 100 Tage mit je 4 Runden und
+   wechselnder Anwesenheit.
 7. Mindestens 4 Anwesende. **Genau 7 Anwesende gehen mathematisch nicht auf** (zwei Formationen fassen
    höchstens 6, vier brauchen mindestens 8): ein Spiel Doublette gegen Triplette, eine Doublette spielfrei.
 

@@ -1,0 +1,115 @@
+/*
+ * Erstellung 2026 / Michael Massee
+ */
+package de.petanqueturniermanager.training;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import java.util.Arrays;
+import java.util.List;
+import java.util.Locale;
+
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.Test;
+
+import de.petanqueturniermanager.algorithmen.training.TrainingAuslosungErgebnis;
+import de.petanqueturniermanager.algorithmen.training.TrainingFormation;
+import de.petanqueturniermanager.algorithmen.training.TrainingRunde;
+import de.petanqueturniermanager.algorithmen.training.TrainingSpiel;
+import de.petanqueturniermanager.algorithmen.training.TrainingTeilnehmer;
+import de.petanqueturniermanager.algorithmen.training.TrainingVerlauf;
+import de.petanqueturniermanager.helper.i18n.I18n;
+import de.petanqueturniermanager.helper.position.RangePosition;
+import de.petanqueturniermanager.helper.sheet.SheetMetadataHelper;
+import de.petanqueturniermanager.helper.sheet.rangedata.RangeData;
+import de.petanqueturniermanager.helper.sheet.rangedata.RowData;
+
+class TrainingRundeAuslosenTest {
+
+	@BeforeAll
+	static void initI18n() {
+		I18n.initFuerTest(Locale.GERMAN);
+	}
+
+	@Test
+	void teilnehmerEditierbarSindMannschaftAnwesendUndFormation() {
+		int erste = TrainingTeilnehmerBlatt.ERSTE_DATENZEILE;
+		assertThat(adressen(TrainingBlattschutzKonfiguration.teilnehmerBereiche(3))).containsExactly(
+				RangePosition.from(TrainingTeilnehmerBlatt.SPALTE_MANNSCHAFT, erste,
+						TrainingTeilnehmerBlatt.SPALTE_MANNSCHAFT, erste + 2).getAddress(),
+				RangePosition.from(TrainingTeilnehmerBlatt.SPALTE_ANWESEND, erste,
+						TrainingTeilnehmerBlatt.SPALTE_FORMATION, erste + 2).getAddress());
+		assertThat(TrainingBlattschutzKonfiguration.teilnehmerBereiche(0)).isEmpty();
+	}
+
+	@Test
+	void spielerNrStehtAusgeblendetRechtsNebenDenSpielern() {
+		assertThat(TrainingRundeAuslosen.ERSTE_SPALTE_NR).isEqualTo(TrainingRundeAuslosen.LETZTE_SPALTE + 1);
+		assertThat(TrainingRunden.nrBereich().getAddress()).startsWith("I3:N");
+	}
+
+	@Test
+	void verlaufLiestBegegnungenBisZurErstenLeerenZeile() {
+		RangeData daten = new RangeData();
+		daten.add(zeile(1, 2, "", 3, 4, 5));
+		daten.add(zeile(6, 7, "", "", "", ""));
+		daten.add(zeile("", "", "", "", "", ""));
+		daten.add(zeile(8, 9, "", 10, 11, ""));
+		TrainingVerlauf verlauf = TrainingVerlauf.leer();
+
+		TrainingRunden.trageEin(daten, verlauf);
+
+		assertThat(verlauf.istLeer()).isFalse();
+		assertThat(verlauf.mitspieler(1, 2)).isOne();
+		assertThat(verlauf.mitspieler(4, 5)).isOne();
+		assertThat(verlauf.gegner(2, 5)).isOne();
+		assertThat(verlauf.mitspieler(6, 7)).isOne();
+		assertThat(verlauf.spielfrei(6)).isOne();
+		assertThat(verlauf.spielfrei(1)).isZero();
+		assertThat(verlauf.mitspieler(8, 9)).as("nach der Leerzeile endet die Runde").isZero();
+	}
+
+	@Test
+	void rundenNrAusDemMetadatenSchluessel() {
+		assertThat(TrainingRunden.rundeNrAusSchluessel(SheetMetadataHelper.schluesselTrainingRunde(12))).isEqualTo(12);
+		assertThat(TrainingRunden.rundeNrAusSchluessel(SheetMetadataHelper.SCHLUESSEL_TRAINING_RUNDE_PREFIX + "x__"))
+				.isZero();
+	}
+
+	@Test
+	void bilanzNenntWiederholungenUndSpielfrei() {
+		TrainingFormation a = formation("A", 1, 2);
+		TrainingFormation b = formation("B", 3, 4);
+		TrainingFormation frei = formation("A", 5, 6);
+		TrainingRunde runde = new TrainingRunde(2,
+				List.of(new TrainingSpiel(1, a, b), new TrainingSpiel(2, frei, null)), 3, 1);
+
+		String bilanz = TrainingRundeAuslosen.bilanz(new TrainingAuslosungErgebnis(runde, 6, List.of(), List.of()));
+
+		assertThat(bilanz).isEqualTo("6 Spieler · 3 Doubletten · 0 Tripletten · 1 Mitspieler-Paare wie in einer "
+				+ "früheren Runde · 3 Gegner-Paare wie in einer früheren Runde · Es geht nicht auf: eine Formation hat "
+				+ "spielfrei");
+	}
+
+	@Test
+	void bilanzOhneAuffaelligkeitenNurMitKennzahlen() {
+		TrainingRunde runde = new TrainingRunde(1,
+				List.of(new TrainingSpiel(1, formation("A", 1, 2), formation("B", 3, 4))), 0, 0);
+
+		assertThat(TrainingRundeAuslosen.bilanz(new TrainingAuslosungErgebnis(runde, 4, List.of(), List.of())))
+				.isEqualTo("4 Spieler · 2 Doubletten · 0 Tripletten");
+	}
+
+	private static TrainingFormation formation(String mannschaft, int... nummern) {
+		return new TrainingFormation(mannschaft, Arrays.stream(nummern)
+				.mapToObj(nr -> TrainingTeilnehmer.stammspieler(nr, "S" + nr, mannschaft, "")).toList(), false, false);
+	}
+
+	private static List<String> adressen(List<RangePosition> bereiche) {
+		return bereiche.stream().map(RangePosition::getAddress).toList();
+	}
+
+	private static RowData zeile(Object... werte) {
+		return new RowData(werte);
+	}
+}

@@ -70,6 +70,10 @@ public class MetadatenPrefixSheetResolver implements SheetResolver {
         }
     }
 
+    String schluesselPrefixFuerTest() {
+        return schluesselPrefix;
+    }
+
     @Override
     public String getAnzeigeName() {
         return anzeigeName;

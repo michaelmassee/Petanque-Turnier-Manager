@@ -37,7 +37,6 @@ import de.petanqueturniermanager.helper.position.Position;
 import de.petanqueturniermanager.helper.position.RangePosition;
 import de.petanqueturniermanager.helper.random.RandomSource;
 import de.petanqueturniermanager.helper.sheet.RangeHelper;
-import de.petanqueturniermanager.helper.sheet.SheetMetadataHelper;
 import de.petanqueturniermanager.helper.sheet.rangedata.RangeData;
 import de.petanqueturniermanager.helper.sheet.rangedata.RowData;
 
@@ -199,7 +198,7 @@ public class TrainingSpielfuehrerDateienEinlesenUITest extends BaseCalcUITest {
 						MANNSCHAFT_2, MANNSCHAFT_2, MANNSCHAFT_2, MANNSCHAFT_2, MANNSCHAFT_2, MANNSCHAFT_2);
 		assertThat(blatt.get(5).name()).as("am Anfang seiner neuen Mannschaft").isEqualTo("Eins 1");
 
-		new TrainingAuslosen(wkingSpreadsheet).doRun();
+		new TrainingRundeAuslosen(wkingSpreadsheet, TrainingRundeAuslosen.Modus.NAECHSTE_RUNDE).doRun();
 
 		assertThat(auslosungsZeileMit("Eins 1")).as("feste Formation in der neuen Mannschaft").contains("Zwei 1");
 	}
@@ -238,7 +237,7 @@ public class TrainingSpielfuehrerDateienEinlesenUITest extends BaseCalcUITest {
 
 	private void markiereAlleAnwesend() throws Exception {
 		XSpreadsheet blatt = teilnehmerBlatt();
-		TrainingTeilnehmerBlatt.schreibeDaten(new TrainingAuslosen(wkingSpreadsheet).blatt(blatt),
+		TrainingTeilnehmerBlatt.schreibeDaten(new TrainingRundeAuslosen(wkingSpreadsheet, TrainingRundeAuslosen.Modus.NAECHSTE_RUNDE).blatt(blatt),
 				vereinsspieler().stream().map(t -> t.mitAnwesenheit(true, "")).toList(), VEREINSMANNSCHAFTEN);
 	}
 
@@ -248,10 +247,9 @@ public class TrainingSpielfuehrerDateienEinlesenUITest extends BaseCalcUITest {
 		return teilnehmerBlatt().getCellByPosition(spalte, TrainingTeilnehmerBlatt.ERSTE_DATENZEILE + index);
 	}
 
-	/** Die Texte der Zeile im Blatt „Training Auslosung“, in der {@code name} steht. */
+	/** Die Texte der Zeile im Blatt der ersten Runde, in der {@code name} steht. */
 	private List<String> auslosungsZeileMit(String name) throws Exception {
-		XSpreadsheet auslosung = SheetMetadataHelper
-				.findeSheet(doc, SheetMetadataHelper.SCHLUESSEL_TRAINING_AUSLOSUNG).orElseThrow();
+		XSpreadsheet auslosung = TrainingRunden.finde(doc, 1).orElseThrow();
 		RangeData daten = RangeHelper.from(auslosung, doc, RangePosition.from(0, 0, 15, 60)).getDataFromRange();
 		for (RowData zeile : daten) {
 			List<String> texte = zeile.stream().map(zelle -> zelle.getStringVal() == null ? "" : zelle.getStringVal())

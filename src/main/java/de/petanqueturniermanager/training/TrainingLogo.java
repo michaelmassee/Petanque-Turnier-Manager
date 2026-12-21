@@ -10,7 +10,7 @@ import de.petanqueturniermanager.spielerdb.MeinVereinVorgaben;
 import de.petanqueturniermanager.spielerdb.VereinLogo;
 
 /**
- * Logo von „Mein Verein“ für die Druckkopfzeile der Blätter „Teilnehmer“ und „Training Auslosung“; ohne Logo
+ * Logo von „Mein Verein“ für die Druckkopfzeile der Blätter „Teilnehmer“ und der Rundenblätter; ohne Logo
  * bleibt die Kopfzeile wie bisher.
  */
 public final class TrainingLogo {

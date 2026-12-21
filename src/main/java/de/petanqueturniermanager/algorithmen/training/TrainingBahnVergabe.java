@@ -17,7 +17,7 @@ import de.petanqueturniermanager.helper.random.RandomSource;
 
 /**
  * Bahnen eines Trainingsspiels mit Lieblingsbahnen der Vereinsmannschaften. Jede Begegnung bekommt zuerst eine
- * freie Bahn aus dem Bereich der vorrangigen Mannschaft (Spiel 1, 3: Mannschaft A; Spiel 2: Mannschaft B), dann aus
+ * freie Bahn aus dem Bereich der vorrangigen Mannschaft (ungerade Runden: Mannschaft A; gerade Runden: Mannschaft B), dann aus
  * dem Bereich der anderen, sonst eine übrige Bahn – aufsteigend oder zufällig wie der Bahnmodus. Gesperrte Bahnen und
  * Bahnen außerhalb des Vorrats werden nie vergeben; reichen die Bahnen nicht, geht es über dem Vorrat weiter. Gäste
  * haben keinen Bereich, spielfreie Formationen keine Bahn.
@@ -29,19 +29,19 @@ public final class TrainingBahnVergabe {
 
 	/**
 	 * @param spiele      Begegnungen in Zeilenreihenfolge
-	 * @param spielNr     Nummer des Spiels am Tag (ab 1), bestimmt die vorrangige Mannschaft
+	 * @param rundeNr     Nummer der Runde am Tag (ab 1), bestimmt die vorrangige Mannschaft
 	 * @param vorrat      Bahnen des Platzes
 	 * @param bereiche    Lieblingsbahnen je Mannschaft (Name wie im Blatt, Groß-/Kleinschreibung egal)
 	 * @param zufaellig   {@code true} im Bahnmodus „zufällig“, sonst aufsteigend
 	 * @return Bahn je Zeile; leer für spielfrei
 	 */
-	public static List<Optional<Integer>> vergib(List<TrainingSpiel> spiele, int spielNr, BahnVorrat vorrat,
+	public static List<Optional<Integer>> vergib(List<TrainingSpiel> spiele, int rundeNr, BahnVorrat vorrat,
 			Map<String, ? extends Set<Integer>> bereiche, boolean zufaellig) {
 		Map<String, Set<Integer>> nachSchluessel = new HashMap<>();
 		bereiche.forEach((name, bahnen) -> nachSchluessel.put(TrainingTeilnehmer.normalisiere(name), bahnen));
 		int anzPartien = (int) spiele.stream().filter(s -> !s.istSpielfrei()).count();
 		TreeSet<Integer> frei = new TreeSet<>(verfuegbareBahnen(vorrat, nachSchluessel, anzPartien));
-		boolean vorrangB = spielNr % 2 == 0;
+		boolean vorrangB = rundeNr % 2 == 0;
 
 		List<Optional<Integer>> bahnen = new ArrayList<>(Collections.nCopies(spiele.size(), Optional.empty()));
 		List<Integer> ohneBereich = new ArrayList<>();
