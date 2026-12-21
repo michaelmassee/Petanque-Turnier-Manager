@@ -17,17 +17,28 @@ import de.petanqueturniermanager.model.Spieler;
 class SpielrundeDelegateTest {
 
     @Test
-    void rundeNurAusDoublettenIstDoubletteRunde() throws AlgorithmenException {
+    void rundeNurAusDoublettenHatAufKeinerSeiteTriplette() throws AlgorithmenException {
         var runde = rundeMitTeamgroessen(2, 2, 2, 2);
 
-        assertThat(SpielrundeDelegate.istNurDoubletteRunde(runde)).isTrue();
+        assertThat(SpielrundeDelegate.hatTripletteAufSeite(runde, SpielrundeDelegate.SEITE_A)).isFalse();
+        assertThat(SpielrundeDelegate.hatTripletteAufSeite(runde, SpielrundeDelegate.SEITE_B)).isFalse();
     }
 
     @Test
-    void rundeMitEinemTripletteIstKeineDoubletteRunde() throws AlgorithmenException {
-        var runde = rundeMitTeamgroessen(2, 2, 3, 3);
+    void doubletteGegenTripletteNurAufSeiteB() throws AlgorithmenException {
+        // Spiel 1: 2 gegen 2, Spiel 2: 2 gegen 3 – Team A bleibt reine Doublette
+        var runde = rundeMitTeamgroessen(2, 2, 2, 3);
 
-        assertThat(SpielrundeDelegate.istNurDoubletteRunde(runde)).isFalse();
+        assertThat(SpielrundeDelegate.hatTripletteAufSeite(runde, SpielrundeDelegate.SEITE_A)).isFalse();
+        assertThat(SpielrundeDelegate.hatTripletteAufSeite(runde, SpielrundeDelegate.SEITE_B)).isTrue();
+    }
+
+    @Test
+    void triplettenAufBeidenSeiten() throws AlgorithmenException {
+        var runde = rundeMitTeamgroessen(3, 3, 2, 2);
+
+        assertThat(SpielrundeDelegate.hatTripletteAufSeite(runde, SpielrundeDelegate.SEITE_A)).isTrue();
+        assertThat(SpielrundeDelegate.hatTripletteAufSeite(runde, SpielrundeDelegate.SEITE_B)).isTrue();
     }
 
     private static MeleeSpielRunde rundeMitTeamgroessen(int... groessen) throws AlgorithmenException {

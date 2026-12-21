@@ -136,7 +136,7 @@ public class TrainingRundeAuslosen extends AbstractTrainingSheetRunner {
 		int letzteZeile = schreibeRunde(konfiguration, ergebnis.runde(),
 				I18n.get("training.auslosung.titel", datum, rundeNr), lieblingsbahnen);
 		setzeSpaltenbreitenUndNrAusblenden();
-		wennNurDoublettenDannDritteSpalteAusblenden(ergebnis);
+		dritteSpalteOhneTripletteAusblenden(ergebnis.runde().spiele());
 		druckbereichDefinieren(schreibeBilanz(ergebnis, letzteZeile));
 	}
 
@@ -225,16 +225,25 @@ public class TrainingRundeAuslosen extends AbstractTrainingSheetRunner {
 	}
 
 	/**
-	 * Wie in der Supermêlée-Spielrunde: Ohne Triplette blendet das Blatt die Spalte des dritten Spielers beider
-	 * Mannschaften aus.
+	 * Wie in der Supermêlée-Spielrunde: Je Mannschaftsseite wird die Spalte des dritten Spielers ausgeblendet, wenn auf
+	 * dieser Seite keine Triplette steht. Beide Seiten getrennt, denn eine einzelne Triplette steht nur auf einer.
 	 */
-	private void wennNurDoublettenDannDritteSpalteAusblenden(TrainingAuslosungErgebnis ergebnis)
-			throws GenerateException {
-		if (ergebnis.anzahlTripletten() == 0) {
-			XSpreadsheet sheet = getXSpreadSheet();
+	private void dritteSpalteOhneTripletteAusblenden(List<TrainingSpiel> spiele) throws GenerateException {
+		XSpreadsheet sheet = getXSpreadSheet();
+		if (!hatTripletteInMannschaftA(spiele)) {
 			getSheetHelper().setColumnVisible(sheet, ERSTE_SPALTE_B - 1, false);
+		}
+		if (!hatTripletteInMannschaftB(spiele)) {
 			getSheetHelper().setColumnVisible(sheet, LETZTE_SPALTE, false);
 		}
+	}
+
+	static boolean hatTripletteInMannschaftA(List<TrainingSpiel> spiele) {
+		return spiele.stream().anyMatch(spiel -> spiel.a().istTriplette());
+	}
+
+	static boolean hatTripletteInMannschaftB(List<TrainingSpiel> spiele) {
+		return spiele.stream().anyMatch(spiel -> spiel.b().filter(TrainingFormation::istTriplette).isPresent());
 	}
 
 	// ── Spiele ──────────────────────────────────────────────────────────────────────────────

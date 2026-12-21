@@ -112,4 +112,22 @@ class TrainingRundeAuslosenTest {
 	private static RowData zeile(Object... werte) {
 		return new RowData(werte);
 	}
+
+	@Test
+	void dritteSpalteJeMannschaftsseiteNachTriplette() {
+		// Mannschaft A nur Doubletten, eine Triplette steht bei Mannschaft B
+		List<TrainingSpiel> spiele = List.of(new TrainingSpiel(1, formation("A", 1, 2), formation("B", 3, 4)),
+				new TrainingSpiel(2, formation("A", 5, 6), formation("B", 7, 8, 9)));
+
+		assertThat(TrainingRundeAuslosen.hatTripletteInMannschaftA(spiele)).isFalse();
+		assertThat(TrainingRundeAuslosen.hatTripletteInMannschaftB(spiele)).isTrue();
+	}
+
+	@Test
+	void spielfreieTripletteZaehltBeiMannschaftA() {
+		List<TrainingSpiel> spiele = List.of(new TrainingSpiel(1, formation("A", 1, 2, 3), null));
+
+		assertThat(TrainingRundeAuslosen.hatTripletteInMannschaftA(spiele)).isTrue();
+		assertThat(TrainingRundeAuslosen.hatTripletteInMannschaftB(spiele)).isFalse();
+	}
 }

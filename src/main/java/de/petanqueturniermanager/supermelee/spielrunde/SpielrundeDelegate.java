@@ -81,6 +81,10 @@ class SpielrundeDelegate implements SpielrundeSheetKonstanten {
 
 	private static final Logger logger = LogManager.getLogger(SpielrundeDelegate.class);
 
+	/** Index-Rest der Teams auf der Seite Team A bzw. Team B (Teams stehen paarweise in der Runde). */
+	static final int SEITE_A = 0;
+	static final int SEITE_B = 1;
+
 	private final ISpielrundeSheet sheet;
 	private final SuperMeleeKonfigurationSheet konfigurationSheet;
 	private final MeldeListeSheet_Update meldeListe;
@@ -298,7 +302,7 @@ class SpielrundeDelegate implements SpielrundeSheetKonstanten {
 		vertikaleErgbnisseFormulaEinfuegen(meleeSpielRunde);
 		datenErsteSpalte();
 		datenformatieren(sheet.getXSpreadSheet());
-		wennNurDoubletteRundeDannSpaltenAusblenden(sheet.getXSpreadSheet(), meleeSpielRunde);
+		dritteSpalteOhneTripletteAusblenden(sheet.getXSpreadSheet(), meleeSpielRunde);
 		printBereichDefinieren(sheet.getXSpreadSheet());
 		if (konfigurationSheet.getSpielrundePlan()) {
 			new SpielrundePlan(sheet.getWorkingSpreadsheet()).generate();
@@ -764,22 +768,37 @@ class SpielrundeDelegate implements SpielrundeSheetKonstanten {
 	}
 
 	/**
-	 * Blendet die Spalten des dritten Spielers aus, wenn die ausgeloste Runde nur Doubletten enthält. Maßgeblich ist
-	 * die Runde selbst, nicht die Doublette-Rückfrage: Auch ohne „Gleiche Paarungen“ ergibt etwa der Doublette-Modus
-	 * mit einer durch 4 teilbaren Spielerzahl nur Doubletten.
+	 * Blendet je Seite (Team A / Team B) die Spalte des dritten Spielers aus, wenn auf dieser Seite kein Team einen
+	 * dritten Spieler hat. Beide Seiten getrennt: Bei Doublette gegen Triplette steht die Triplette nur auf einer.
+	 * Maßgeblich ist die Runde selbst, nicht die Doublette-Rückfrage: Auch ohne „Gleiche Paarungen“ ergibt etwa der
+	 * Doublette-Modus mit einer durch 4 teilbaren Spielerzahl nur Doubletten.
 	 */
-	private void wennNurDoubletteRundeDannSpaltenAusblenden(XSpreadsheet xsheet, MeleeSpielRunde spielRunde)
+	private void dritteSpalteOhneTripletteAusblenden(XSpreadsheet xsheet, MeleeSpielRunde spielRunde)
 			throws GenerateException {
-		if (istNurDoubletteRunde(spielRunde)) {
-			sheet.processBoxinfo("processbox.meldungen.ausblenden");
+		boolean dritteSpalteA = hatTripletteAufSeite(spielRunde, SEITE_A);
+		boolean dritteSpalteB = hatTripletteAufSeite(spielRunde, SEITE_B);
+		if (dritteSpalteA && dritteSpalteB) {
+			return;
+		}
+		sheet.processBoxinfo("processbox.meldungen.ausblenden");
+		if (!dritteSpalteA) {
 			sheet.getSheetHelper().setColumnVisible(xsheet, ERSTE_SPALTE_RUNDESPIELPLAN + 2, false);
+		}
+		if (!dritteSpalteB) {
 			sheet.getSheetHelper().setColumnVisible(xsheet, ERSTE_SPALTE_RUNDESPIELPLAN + 5, false);
 		}
 	}
 
-	/** Kein Team der Runde hat einen dritten Spieler. */
-	static boolean istNurDoubletteRunde(MeleeSpielRunde spielRunde) {
-		return spielRunde.teams().stream().allMatch(team -> team.size() <= 2);
+	/**
+	 * Ob auf einer Seite ein Team einen dritten Spieler hat. Die Teams der Runde stehen paarweise hintereinander:
+	 * gerader Index = Team A, ungerader Index = Team B.
+	 *
+	 * @param seite {@link #SEITE_A} oder {@link #SEITE_B}
+	 */
+	static boolean hatTripletteAufSeite(MeleeSpielRunde spielRunde, int seite) {
+		List<Team> teams = spielRunde.teams();
+		return IntStream.range(0, teams.size()).filter(index -> index % 2 == seite)
+				.anyMatch(index -> teams.get(index).size() > 2);
 	}
 
 	private void datenformatieren(XSpreadsheet xsheet) throws GenerateException {
