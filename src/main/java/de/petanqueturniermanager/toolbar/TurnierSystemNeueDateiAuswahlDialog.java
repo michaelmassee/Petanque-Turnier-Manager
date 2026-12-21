@@ -14,6 +14,7 @@ import com.sun.star.frame.XModel;
 import com.sun.star.sheet.XSpreadsheetDocument;
 
 import de.petanqueturniermanager.comp.OfficeDocumentHelper;
+import de.petanqueturniermanager.comp.ProtocolHandler;
 import de.petanqueturniermanager.comp.WorkingSpreadsheet;
 import de.petanqueturniermanager.helper.Lo;
 import de.petanqueturniermanager.helper.i18n.I18n;
@@ -44,17 +45,14 @@ public class TurnierSystemNeueDateiAuswahlDialog extends TurnierSystemAuswahlDia
 
     @Override
     protected void beiOkGeklickt() throws Exception {
-        if (listBox == null) {
+        var auswahl = ausgewaehltesTurnierSystem();
+        if (auswahl.isEmpty()) {
             return;
         }
-        short ausgewaehltIndex = listBox.getSelectedItemPos();
-        if (ausgewaehltIndex < 0 || ausgewaehltIndex >= AUSWAHL_SYSTEME.length) {
-            return;
-        }
-        TurnierSystem gewaehltesTurnierSystem = AUSWAHL_SYSTEME[ausgewaehltIndex];
+        TurnierSystem gewaehltesTurnierSystem = auswahl.get();
         logger.trace("[FOKUS-TRACE] beiOkGeklickt: System={} aufrufendesWs.doc={}",
                 gewaehltesTurnierSystem.getBezeichnung(),
-                de.petanqueturniermanager.comp.ProtocolHandler.beschreibeDokument(
+                ProtocolHandler.beschreibeDokument(
                         ws.getWorkingSpreadsheetDocument()));
 
         var xContext = ws.getxContext();
@@ -67,7 +65,7 @@ public class TurnierSystemNeueDateiAuswahlDialog extends TurnierSystemAuswahlDia
             return;
         }
         logger.trace("[FOKUS-TRACE] neues Dokument erstellt: {}",
-                de.petanqueturniermanager.comp.ProtocolHandler.beschreibeDokument(neuesDokument));
+                ProtocolHandler.beschreibeDokument(neuesDokument));
         WorkingSpreadsheet neuesWs = new WorkingSpreadsheet(xContext, neuesDokument);
         starteNeueTurnierInDokument(neuesWs, gewaehltesTurnierSystem);
         fokussiereDokument(neuesDokument);
@@ -97,7 +95,7 @@ public class TurnierSystemNeueDateiAuswahlDialog extends TurnierSystemAuswahlDia
         }
         logger.trace("[FOKUS-TRACE] fokussiereDokument: activate+toFront auf frame#{} (doc={})",
                 System.identityHashCode(frame),
-                de.petanqueturniermanager.comp.ProtocolHandler.beschreibeDokument(doc));
+                ProtocolHandler.beschreibeDokument(doc));
         frame.activate();
         XTopWindow topWindow = Lo.qi(XTopWindow.class, frame.getContainerWindow());
         if (topWindow != null) {

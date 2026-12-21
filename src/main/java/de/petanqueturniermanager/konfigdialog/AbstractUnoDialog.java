@@ -183,13 +183,18 @@ public abstract class AbstractUnoDialog {
         return props;
     }
 
-    /** Fügt eine Schaltfläche ein, {@code pushButtonType} aus {@code com.sun.star.awt.PushButtonType}. */
-    protected static void button(XMultiServiceFactory xMSF, XNameContainer cont, String name, String text,
+    /**
+     * Fügt eine Schaltfläche ein, {@code pushButtonType} aus {@code com.sun.star.awt.PushButtonType}.
+     *
+     * @return Modell der Schaltfläche, z.B. für {@code DefaultButton}
+     */
+    protected static XPropertySet button(XMultiServiceFactory xMSF, XNameContainer cont, String name, String text,
             Rahmen rahmen, short pushButtonType) throws com.sun.star.uno.Exception {
         XPropertySet props = modell(xMSF, "com.sun.star.awt.UnoControlButtonModel", rahmen);
         props.setPropertyValue("Label", text);
         props.setPropertyValue("PushButtonType", pushButtonType);
         cont.insertByName(name, props);
+        return props;
     }
 
     private static XPropertySet modell(XMultiServiceFactory xMSF, String service, Rahmen rahmen)

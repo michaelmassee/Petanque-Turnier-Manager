@@ -6,21 +6,26 @@ package de.petanqueturniermanager.toolbar;
 import java.text.Collator;
 import java.util.Arrays;
 import java.util.Comparator;
+import java.util.Optional;
 import java.util.stream.Stream;
 
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 
+import com.sun.star.awt.ActionEvent;
 import com.sun.star.awt.PushButtonType;
+import com.sun.star.awt.XActionListener;
 import com.sun.star.awt.XControl;
 import com.sun.star.awt.XControlContainer;
 import com.sun.star.awt.XDialog;
+import com.sun.star.awt.XDialog2;
 import com.sun.star.awt.XListBox;
 import com.sun.star.awt.XToolkit;
 import com.sun.star.awt.XWindowPeer;
 import com.sun.star.beans.XPropertySet;
 import com.sun.star.container.XNameContainer;
 import com.sun.star.lang.XMultiComponentFactory;
+import com.sun.star.lang.EventObject;
 import com.sun.star.lang.XMultiServiceFactory;
 
 import de.petanqueturniermanager.comp.WorkingSpreadsheet;
@@ -49,6 +54,7 @@ public class TurnierSystemAuswahlDialog extends AbstractUnoDialog {
 
     private static final Logger logger = LogManager.getLogger(TurnierSystemAuswahlDialog.class);
 
+    private static final String CTL_BESCHRIFTUNG  = "lblBeschriftung";
     private static final String CTL_LISTBOX       = "lbTurnierSystem";
     private static final String CTL_BTN_OK        = "btnOk";
     private static final String CTL_BTN_ABBRECHEN = "btnAbbrechen";
@@ -116,42 +122,46 @@ public class TurnierSystemAuswahlDialog extends AbstractUnoDialog {
             XPropertySet dlgProps, XDialog xDialog
     ) throws com.sun.star.uno.Exception {
 
-        // Beschriftung
-        fuegeFixedTextEin(xMSF, cont, "lblBeschriftung",
-                I18n.get("toolbar.start.dialog.beschriftung"),
-                5, 5, 148, 10);
+        label(xMSF, cont, CTL_BESCHRIFTUNG, I18n.get("toolbar.start.dialog.beschriftung"),
+                new Rahmen(5, 5, 148, 10), false);
 
-        // ListBox mit allen Turniersystemen
-        String[] bezeichnungen = new String[AUSWAHL_SYSTEME.length];
-        for (int i = 0; i < AUSWAHL_SYSTEME.length; i++) {
-            bezeichnungen[i] = AUSWAHL_SYSTEME[i].getBezeichnung();
-        }
-        fuegeListBoxEin(xMSF, cont, CTL_LISTBOX, bezeichnungen, 5, 18, 148, 60);
+        fuegeListBoxEin(xMSF, cont, new Rahmen(5, 18, 148, 60));
 
-        // Buttons
-        fuegeButtonEin(xMSF, cont, CTL_BTN_OK,        I18n.get("toolbar.start.dialog.ok"),        35,  88, 50, 14,
-                (short) PushButtonType.OK_value);
-        fuegeButtonEin(xMSF, cont, CTL_BTN_ABBRECHEN, I18n.get("toolbar.start.dialog.abbrechen"), 90,  88, 65, 14,
-                (short) PushButtonType.CANCEL_value);
+        // OK ist Standard-Schaltfläche: Enter (auch in der Liste) bestätigt die Auswahl
+        XPropertySet okButton = button(xMSF, cont, CTL_BTN_OK, I18n.get("toolbar.start.dialog.ok"),
+                new Rahmen(35, 88, 50, 14), (short) PushButtonType.OK_value);
+        okButton.setPropertyValue("DefaultButton", Boolean.TRUE);
+        button(xMSF, cont, CTL_BTN_ABBRECHEN, I18n.get("toolbar.start.dialog.abbrechen"),
+                new Rahmen(90, 88, 65, 14), (short) PushButtonType.CANCEL_value);
 
-        // ListBox-Referenz für beiOkGeklickt() merken
         XControlContainer xcc = Lo.qi(XControlContainer.class, xDialog);
         XControl ctrl = xcc.getControl(CTL_LISTBOX);
         listBox = ctrl != null ? Lo.qi(XListBox.class, ctrl) : null;
+        if (listBox != null) {
+            listBox.addActionListener(new DoppelklickBestaetigt(Lo.qi(XDialog2.class, xDialog)));
+        }
     }
 
     @Override
     protected void beiOkGeklickt() throws Exception {
-        if (listBox == null) {
+        var gewaehltesTurnierSystem = ausgewaehltesTurnierSystem();
+        if (gewaehltesTurnierSystem.isEmpty()) {
             return;
+        }
+        logger.info("Turnier-Start: {}", gewaehltesTurnierSystem.get().getBezeichnung());
+        starteNeueTurnierInDokument(ws, gewaehltesTurnierSystem.get());
+    }
+
+    /** Das in der Liste gewählte Turniersystem, leer ohne gültige Auswahl. */
+    protected Optional<TurnierSystem> ausgewaehltesTurnierSystem() {
+        if (listBox == null) {
+            return Optional.empty();
         }
         short ausgewaehltIndex = listBox.getSelectedItemPos();
         if (ausgewaehltIndex < 0 || ausgewaehltIndex >= AUSWAHL_SYSTEME.length) {
-            return;
+            return Optional.empty();
         }
-        TurnierSystem gewaehltesTurnierSystem = AUSWAHL_SYSTEME[ausgewaehltIndex];
-        logger.info("Turnier-Start: {}", gewaehltesTurnierSystem.getBezeichnung());
-        starteNeueTurnierInDokument(ws, gewaehltesTurnierSystem);
+        return Optional.of(AUSWAHL_SYSTEME[ausgewaehltIndex]);
     }
 
     protected static void starteNeueTurnierInDokument(WorkingSpreadsheet zielWs, TurnierSystem system)
@@ -172,48 +182,38 @@ public class TurnierSystemAuswahlDialog extends AbstractUnoDialog {
         }
     }
 
-    // ---------------------------------------------------------------
-    // Hilfsmethoden für Control-Erstellung
-    // ---------------------------------------------------------------
-
-    private void fuegeFixedTextEin(XMultiServiceFactory xMSF, XNameContainer cont,
-            String name, String label, int x, int y, int w, int h)
+    /** ListBox mit allen Turniersystemen, der erste Eintrag ist vorausgewählt. */
+    private static void fuegeListBoxEin(XMultiServiceFactory xMSF, XNameContainer cont, Rahmen rahmen)
             throws com.sun.star.uno.Exception {
-        Object model = xMSF.createInstance("com.sun.star.awt.UnoControlFixedTextModel");
-        XPropertySet props = Lo.qi(XPropertySet.class, model);
-        props.setPropertyValue("Label",     label);
-        props.setPropertyValue("PositionX", x);
-        props.setPropertyValue("PositionY", y);
-        props.setPropertyValue("Width",     w);
-        props.setPropertyValue("Height",    h);
-        cont.insertByName(name, model);
-    }
-
-    private void fuegeListBoxEin(XMultiServiceFactory xMSF, XNameContainer cont,
-            String name, String[] items, int x, int y, int w, int h)
-            throws com.sun.star.uno.Exception {
-        Object model = xMSF.createInstance("com.sun.star.awt.UnoControlListBoxModel");
-        XPropertySet props = Lo.qi(XPropertySet.class, model);
-        props.setPropertyValue("PositionX",      x);
-        props.setPropertyValue("PositionY",      y);
-        props.setPropertyValue("Width",          w);
-        props.setPropertyValue("Height",         h);
-        props.setPropertyValue("StringItemList", items);
+        String[] bezeichnungen = Arrays.stream(AUSWAHL_SYSTEME).map(TurnierSystem::getBezeichnung)
+                .toArray(String[]::new);
+        XPropertySet props = Lo.qi(XPropertySet.class,
+                xMSF.createInstance("com.sun.star.awt.UnoControlListBoxModel"));
+        props.setPropertyValue("PositionX", rahmen.x());
+        props.setPropertyValue("PositionY", rahmen.y());
+        props.setPropertyValue("Width", rahmen.breite());
+        props.setPropertyValue("Height", rahmen.hoehe());
+        props.setPropertyValue("StringItemList", bezeichnungen);
         props.setPropertyValue("MultiSelection", Boolean.FALSE);
-        cont.insertByName(name, model);
+        props.setPropertyValue("SelectedItems", new short[] { 0 });
+        cont.insertByName(CTL_LISTBOX, props);
     }
 
-    private void fuegeButtonEin(XMultiServiceFactory xMSF, XNameContainer cont,
-            String name, String label, int x, int y, int w, int h, short pushButtonType)
-            throws com.sun.star.uno.Exception {
-        Object model = xMSF.createInstance("com.sun.star.awt.UnoControlButtonModel");
-        XPropertySet props = Lo.qi(XPropertySet.class, model);
-        props.setPropertyValue("Label",          label);
-        props.setPropertyValue("PositionX",      x);
-        props.setPropertyValue("PositionY",      y);
-        props.setPropertyValue("Width",          w);
-        props.setPropertyValue("Height",         h);
-        props.setPropertyValue("PushButtonType", pushButtonType);
-        cont.insertByName(name, model);
+    /** Doppelklick auf einen Listeneintrag beendet den Dialog wie OK. */
+    private record DoppelklickBestaetigt(XDialog2 dialog) implements XActionListener {
+
+        private static final int ERGEBNIS_OK = 1;
+
+        @Override
+        public void actionPerformed(ActionEvent event) {
+            if (dialog != null) {
+                dialog.endDialog(ERGEBNIS_OK);
+            }
+        }
+
+        @Override
+        public void disposing(EventObject event) {
+            // Dialog wird nach execute() verworfen, nichts freizugeben
+        }
     }
 }
