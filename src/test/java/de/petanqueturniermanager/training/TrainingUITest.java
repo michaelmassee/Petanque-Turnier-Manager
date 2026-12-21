@@ -414,6 +414,8 @@ public class TrainingUITest extends BaseCalcUITest {
 
 		assertThat(formationenAus(spielzeilen())).as("10 Spieler ergeben Tripletten")
 				.anySatisfy(formation -> assertThat(formation).hasSize(TrainingFormation.TRIPLETTE));
+		assertThat(spielzeilen()).extracting(TrainingUITest::anzahlSpieler).as("wie Supermêlée: Doubletten zuerst")
+				.isSorted();
 		XSpreadsheet blatt = letzteRunde();
 		assertThat(spalteSichtbar(blatt, TrainingRundeAuslosen.ERSTE_SPALTE_B - 1)).as("dritter Spieler A").isTrue();
 		assertThat(spalteSichtbar(blatt, TrainingRundeAuslosen.LETZTE_SPALTE)).as("dritter Spieler B").isTrue();
@@ -631,6 +633,13 @@ public class TrainingUITest extends BaseCalcUITest {
 			}
 		}
 		return eingeteilt;
+	}
+
+	/** Spieler einer Spielzeile ohne „spielfrei“. */
+	private static int anzahlSpieler(RowData zeile) {
+		String spielfrei = I18n.get("training.auslosung.spielfrei");
+		return (int) IntStream.rangeClosed(TrainingRundeAuslosen.ERSTE_SPALTE_A, TrainingRundeAuslosen.LETZTE_SPALTE)
+				.mapToObj(spalte -> text(zeile, spalte)).filter(n -> !n.isEmpty() && !n.equals(spielfrei)).count();
 	}
 
 	private static String text(RowData zeile, int spalte) {

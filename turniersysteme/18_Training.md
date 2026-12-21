@@ -156,7 +156,9 @@ Ohne Gitter, Layout wie die Supermêlée-Spielrunde: Spalte Bahn (Modus aus der 
 Bahn) | Anwurf `●` (A/B, spielfrei leer; ohne „Anwurf auslosen“ leer und ausgeblendet) | Mannschaft A: 3 Spieler |
 Mannschaft B: 3 Spieler. Titel „Training – Datum · Runde n“ über den Spielerspalten, Zebra in den Spielrunde-Farben,
 Zeilenhöhe und Rahmen wie die Spielrunde. Keine Vereinsmannschaft und keine Markierung fester Formationen.
-Spielfrei steht bei Spieler B1. Ohne Triplette werden die Spalten des dritten Spielers ausgeblendet. Eine Leerzeile
+Zeilenreihenfolge wie in der Supermêlée-Spielrunde (`TrainingsAuslosung.sortiertWieSupermelee`): erst Doublette gegen
+Doublette, dann Doublette gegen Triplette (Doublette auf Seite A), dann Triplette gegen Triplette, innerhalb einer
+Gruppe zufällig; die Bahnvergabe folgt den Zeilen. Spielfrei steht in der letzten Zeile bei Spieler B1. Ohne Triplette werden die Spalten des dritten Spielers ausgeblendet. Eine Leerzeile
 unter der Tabelle steht die Bilanz der Runde; der Druckbereich reicht bis zur Bilanz, darunter der Spielrunden-Footer.
 
 **Spieler-Nr ausgeblendet:** Rechts neben den Spielern (Spalten I–N) stehen je Spielerzelle die Spieler-Nr, erst

@@ -383,6 +383,31 @@ class TrainingsAuslosungTest {
 		}
 	}
 
+	/** Wie in der Supermêlée-Spielrunde: D–D, dann D–T (Doublette auf Seite A), dann T–T, spielfrei am Ende. */
+	@Test
+	void begegnungenSortiertNachTeamgroesseWieSupermelee() throws Exception {
+		for (long seed = 1; seed <= 300; seed++) {
+			RandomSource.setSeed(seed);
+			Map<String, List<String>> feste = new HashMap<>();
+			List<TrainingTeilnehmer> anwesende = new ArrayList<>();
+			int anzahlMannschaften = 1 + RandomSource.nextInt(4);
+			for (int nr = 1; nr <= anzahlMannschaften; nr++) {
+				anwesende.addAll(mitFestenFormationen(nr + ". Mannschaft", 1 + RandomSource.nextInt(11), false, feste));
+			}
+			anwesende.addAll(mitFestenFormationen(GAST, RandomSource.nextInt(4), true, feste));
+			if (anwesende.size() < TrainingsAuslosung.MINDEST_ANWESENDE) {
+				continue;
+			}
+
+			List<TrainingSpiel> spiele = auslosen(anwesende).runde().spiele();
+
+			List<Integer> rang = spiele.stream().map(TrainingsAuslosungTest::rangWieSupermelee).toList();
+			assertThat(rang).as("Seed %d: %s", seed, spiele).isSorted();
+			assertThat(spiele).as("Seed %d", seed).filteredOn(TrainingSpiel::istDoubletteGegenTriplette)
+					.allSatisfy(s -> assertThat(s.a().istTriplette()).as("Doublette auf Seite A").isFalse());
+		}
+	}
+
 	@Test
 	void festeFormationZaehltNichtAlsMitspielerWiederholung() throws Exception {
 		List<TrainingTeilnehmer> anwesende = new ArrayList<>(festeFormationen("A", 2));
@@ -565,6 +590,14 @@ class TrainingsAuslosungTest {
 			}
 		}
 		return paare;
+	}
+
+	/** 0 = D–D, 1 = D–T, 2 = T–T, 3 = spielfrei. */
+	private static int rangWieSupermelee(TrainingSpiel spiel) {
+		if (spiel.istSpielfrei()) {
+			return 3;
+		}
+		return (spiel.a().istTriplette() ? 1 : 0) + (spiel.b().orElseThrow().istTriplette() ? 1 : 0);
 	}
 
 	private static List<Integer> nummern(List<TrainingTeilnehmer> spieler) {

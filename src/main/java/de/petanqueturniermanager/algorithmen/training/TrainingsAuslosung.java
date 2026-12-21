@@ -174,12 +174,31 @@ public final class TrainingsAuslosung {
 			}
 		}
 		Kandidat gewinner = Objects.requireNonNull(bester);
-		List<TrainingFormation[]> paarungen = new ArrayList<>(gewinner.paarungen());
-		Collections.shuffle(paarungen, random);
+		List<TrainingFormation[]> paarungen = sortiertWieSupermelee(gewinner.paarungen());
 		TrainingRunde runde = new TrainingRunde(rundeNr, alsSpiele(paarungen, gewinner.aufteilung().ohneGegner()),
 				gewinner.bewertung().gegner(), gewinner.bewertung().mitspieler());
 		return new TrainingAuslosungErgebnis(runde, anwesende.size(),
 				gewinner.aufteilung().ohneVollstaendigeFormation(), gewinner.aufteilung().zuFesterFormation());
+	}
+
+	/**
+	 * Zeilenreihenfolge wie in der Supermêlée-Spielrunde, aufsteigend nach Teamgröße: erst Doublette gegen Doublette,
+	 * dann Doublette gegen Triplette (die Doublette auf Seite A), dann Triplette gegen Triplette; innerhalb einer
+	 * Gruppe zufällig. Spielfrei hängt {@link #alsSpiele} danach ans Ende.
+	 */
+	private List<TrainingFormation[]> sortiertWieSupermelee(List<TrainingFormation[]> paarungen) {
+		List<TrainingFormation[]> sortiert = new ArrayList<>();
+		for (TrainingFormation[] paar : paarungen) {
+			boolean tripletteVorn = paar[0].istTriplette() && !paar[1].istTriplette();
+			sortiert.add(tripletteVorn ? new TrainingFormation[] { paar[1], paar[0] } : paar);
+		}
+		Collections.shuffle(sortiert, random);
+		sortiert.sort(Comparator.comparingInt(TrainingsAuslosung::anzahlTripletten));
+		return sortiert;
+	}
+
+	private static int anzahlTripletten(TrainingFormation[] paar) {
+		return (paar[0].istTriplette() ? 1 : 0) + (paar[1].istTriplette() ? 1 : 0);
 	}
 
 	// ── Einteilung in Formationen ───────────────────────────────────────────────────────────
