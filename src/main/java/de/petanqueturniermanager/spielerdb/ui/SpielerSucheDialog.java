@@ -295,6 +295,7 @@ public final class SpielerSucheDialog extends AbstractUnoDialog {
         if (istUebernahmeModus()) {
             controls.button("btnUebernehmen", uebernehmenLabel(), BTN_X, by, BTN_W, BTN_H);
             controls.enabled("btnUebernehmen", false);
+            controls.alsStandardButton("btnUebernehmen");
             by += 18;
         }
         controls.button("btnNeu", I18n.get("spielerdb.suche.btn.neu"), BTN_X, by, BTN_W, BTN_H);

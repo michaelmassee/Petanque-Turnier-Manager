@@ -248,6 +248,22 @@ final class UnoControlsHelper {
         }
     }
 
+    /**
+     * Macht einen Button zum Standard-Button des Dialogs: Enter löst ihn aus, auch wenn
+     * der Fokus im Suchfeld oder in einer Liste steht (VCL reicht RETURN dorthin weiter).
+     */
+    void alsStandardButton(String name) {
+        XControl ctrl = xcc.getControl(name);
+        if (ctrl == null) {
+            return;
+        }
+        try {
+            Lo.qi(XPropertySet.class, ctrl.getModel()).setPropertyValue("DefaultButton", Boolean.TRUE);
+        } catch (com.sun.star.uno.Exception e) {
+            logger.warn("DefaultButton konnte nicht gesetzt werden für '{}': {}", name, e.getMessage());
+        }
+    }
+
     /** Blendet ein Control ein oder aus (wirkt auch vor dem Anzeigen des Dialogs). */
     void sichtbar(String name, boolean sichtbar) {
         XControl ctrl = xcc.getControl(name);
