@@ -94,6 +94,7 @@ public final class SpielerSucheDialog extends AbstractUnoDialog {
     /** Unterkante der Trefferliste; die Team-Auswahl endet bündig damit. */
     private static final int LISTEN_UNTERKANTE = LIST_Y + LIST_H;
     private static final int TEAM_LIST_MIN_H = 30;
+    private static final int BLOCK_ABSTAND = 6;
     private static final int FOOTER_Y = LISTEN_UNTERKANTE + 2;
     private static final int FOOTER_H = 10;
     private static final int SCHLIESSEN_W = 60, SCHLIESSEN_H = 14;
@@ -211,6 +212,17 @@ public final class SpielerSucheDialog extends AbstractUnoDialog {
     }
 
     private boolean istUebernahmeModus() { return ziel != null; }
+
+    /**
+     * Oberkante des rechten Button-Blocks: unter der Ziel-Auswahl, sonst unter der
+     * Filter-Checkbox, im Verwaltungs-Modus ganz oben auf Höhe des Suchfelds.
+     */
+    private int obereKanteButtonBlock() {
+        if (ziele.size() > 1) {
+            return LBLFILTER_Y + LBLFILTER_H + BLOCK_ABSTAND;
+        }
+        return istUebernahmeModus() ? VEREIN_Y : SUCH_FELD_Y;
+    }
     /** Ob eines der wählbaren Ziele Teamblöcke sammelt – dann wird das Sammel-Panel angelegt. */
     private boolean hatBlockZiel() {
         return ziele.stream().anyMatch(z -> z.ziel().getFormation().getAnzSpieler() > 1);
@@ -278,8 +290,8 @@ public final class SpielerSucheDialog extends AbstractUnoDialog {
         // Trefferliste
         controls.listBox("lstTreffer", LIST_X, LIST_Y, LIST_W, LIST_H);
 
-        // Buttons rechts
-        int by = LIST_Y;
+        // Buttons rechts: direkt unter dem, was oben rechts schon steht
+        int by = obereKanteButtonBlock();
         if (istUebernahmeModus()) {
             controls.button("btnUebernehmen", uebernehmenLabel(), BTN_X, by, BTN_W, BTN_H);
             controls.enabled("btnUebernehmen", false);
