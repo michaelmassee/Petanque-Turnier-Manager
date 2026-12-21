@@ -130,9 +130,10 @@ class PtmOnlineAuslosungsausschlussTest extends BasePtmOnlineZusammenspielTest {
                     Person.gast("Voll" + i, "Dritter") };
             vollstaendig.put(online.anmelden(turnierId, team), team);
         }
-        String idZuZweit = online.anmelden(turnierId, TEAM_ZU_ZWEIT);
+        lokaleMeldung(TEAM_ZU_ZWEIT);
         verbinden();
         abgleichen();
+        String idZuZweit = onlineAnmeldungVon(TEAM_ZU_ZWEIT).get("id").getAsString();
         assertThat(lokaleMeldungen()).as("alle Online-Anmeldungen übernommen").hasSize(aufbau.anzahlTeams() + 1);
         warteBis("Spieleinstellungen des Dokuments online", this::spieleinstellungenWieImDokument);
         for (int zeile : lokaleMeldungen().keySet()) {

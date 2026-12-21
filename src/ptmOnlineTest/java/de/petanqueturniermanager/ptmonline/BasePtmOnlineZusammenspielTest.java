@@ -318,6 +318,26 @@ abstract class BasePtmOnlineZusammenspielTest extends BaseCalcUITest {
         return namen;
     }
 
+    /** Namen „Vorname Nachname“ aller Personen einer Online-Anmeldung. */
+    protected static Set<String> personen(JsonObject anmeldung) {
+        Set<String> namen = new TreeSet<>();
+        for (String praefix : List.of("", "partner", "partner2")) {
+            String vorname = praefix.isEmpty() ? "firstName" : praefix + "FirstName";
+            String nachname = praefix.isEmpty() ? "lastName" : praefix + "LastName";
+            if (anmeldung.has(vorname) && !anmeldung.get(vorname).isJsonNull()) {
+                namen.add(anmeldung.get(vorname).getAsString() + " " + anmeldung.get(nachname).getAsString());
+            }
+        }
+        return namen;
+    }
+
+    /** Die Online-Anmeldung mit genau diesen Personen, z. B. die einer vor Ort erfassten und hochgeladenen Meldung. */
+    protected JsonObject onlineAnmeldungVon(Person... team) throws Exception {
+        Set<String> gesucht = namen(team);
+        return online.anmeldungen(turnierId).stream().filter(a -> personen(a).equals(gesucht)).findFirst()
+                .orElseThrow(() -> new AssertionError("Keine Online-Anmeldung mit " + gesucht));
+    }
+
     /** Konfliktarten der offenen Fälle in der Konfliktliste (Schlüssel „ART|uuid|ids“). */
     protected Set<KonfliktArt> konfliktArten() throws Exception {
         Set<KonfliktArt> arten = new TreeSet<>();

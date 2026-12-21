@@ -36,7 +36,10 @@ class PtmOnlineSchweizerZusammenspielTest extends BasePtmOnlineZusammenspielTest
             Person.gast("Ada", "Auer") };
     private static final Person[] TEAM_B = { Person.gast("Bert", "Berg"), Person.gast("Bea", "Busch"),
             Person.gast("Bodo", "Brand") };
-    /** Triplette zu zweit: zulässig, aber bis zur Auslosung unvollständig (E-20). */
+    /**
+     * Triplette zu zweit, vor Ort im Dokument erfasst: Online nur als Nachmeldung aus dem Dokument zulässig (E-59), dort
+     * als unvollständig angelegt und nicht ausgelost.
+     */
     private static final Person[] TEAM_ZU_ZWEIT = { Person.gast("Dora", "Dahl"), Person.gast("Dirk", "Decker") };
     private static final Person[] TEAM_VOR_ORT = { Person.gast("Lena", "Lokal"), Person.gast("Lars", "Lind"),
             Person.gast("Lea", "Lutz") };
@@ -45,7 +48,7 @@ class PtmOnlineSchweizerZusammenspielTest extends BasePtmOnlineZusammenspielTest
     void abgleichUebernimmtOnlineAnmeldungenUndLegtVorOrtErfassteOnlineAn() throws Exception {
         turnierAnlegen(Formation.TRIPLETTE, IN_EINEM_MONAT);
         String idA = online.anmelden(turnierId, TEAM_A);
-        String idZuZweit = online.anmelden(turnierId, TEAM_ZU_ZWEIT);
+        lokaleMeldung(TEAM_ZU_ZWEIT);
         lokaleMeldung(TEAM_VOR_ORT);
         verbinden();
 
@@ -54,18 +57,21 @@ class PtmOnlineSchweizerZusammenspielTest extends BasePtmOnlineZusammenspielTest
         assertThat(lokaleMeldungen().values()).as("Meldeliste: vor Ort erfasst + beide Online-Anmeldungen")
                 .containsExactlyInAnyOrder(namen(TEAM_VOR_ORT), namen(TEAM_A), namen(TEAM_ZU_ZWEIT));
         assertThat(mapping.istBereitsImportiert(idA)).isTrue();
-        assertThat(mapping.istBereitsImportiert(idZuZweit)).isTrue();
         List<JsonObject> anmeldungen = online.anmeldungen(turnierId);
-        assertThat(anmeldungen).as("vor Ort erfasste Meldung online angelegt").hasSize(3)
+        assertThat(anmeldungen).as("vor Ort erfasste Meldungen online angelegt").hasSize(3)
                 .extracting(PtmOnlineSchweizerZusammenspielTest::personen)
                 .containsExactlyInAnyOrder(namen(TEAM_VOR_ORT), namen(TEAM_A), namen(TEAM_ZU_ZWEIT));
         String uuidVorOrt = ziel.getOderErzeugeLokaleUuid(zeile(TEAM_VOR_ORT[0]));
         assertThat(anmeldungen).as("Online-Anlage mit der lokalen UUID als Idempotenzschlüssel (T-24)")
-                .filteredOn(a -> "document".equals(a.get("origin").getAsString())).singleElement()
-                .satisfies(a -> assertThat(a.get("localRegistrationUuid").getAsString()).isEqualTo(uuidVorOrt));
+                .filteredOn(a -> personen(a).equals(namen(TEAM_VOR_ORT))).singleElement()
+                .satisfies(a -> {
+                    assertThat(a.get("origin").getAsString()).isEqualTo("document");
+                    assertThat(a.get("localRegistrationUuid").getAsString()).isEqualTo(uuidVorOrt);
+                });
         assertThat(mapping.getLokaleUuid(idA)).as("Zuordnung im Dokument (T-04)")
                 .contains(ziel.getOderErzeugeLokaleUuid(zeile(TEAM_A[0])));
-        assertThat(anmeldung(anmeldungen, idZuZweit).get("incomplete").getAsBoolean()).isTrue();
+        assertThat(onlineAnmeldungVon(TEAM_ZU_ZWEIT).get("incomplete").getAsBoolean())
+                .as("vor Ort zu zweit erfasste Triplette online unvollständig (E-59)").isTrue();
 
         abgleichen();
 
@@ -129,9 +135,10 @@ class PtmOnlineSchweizerZusammenspielTest extends BasePtmOnlineZusammenspielTest
     void ersteRundeLostUnvollstaendigeNichtAusUndStartetDasTurnierOnline() throws Exception {
         turnierAnlegen(Formation.TRIPLETTE, IN_EINEM_MONAT);
         Map<String, Person[]> vollstaendig = vollstaendigeTeams(7);
-        String idZuZweit = online.anmelden(turnierId, TEAM_ZU_ZWEIT);
+        lokaleMeldung(TEAM_ZU_ZWEIT);
         verbinden();
         abgleichen();
+        String idZuZweit = onlineAnmeldungVon(TEAM_ZU_ZWEIT).get("id").getAsString();
         for (Person[] team : vollstaendig.values()) {
             einchecken(zeile(team[0]));
         }
@@ -415,15 +422,4 @@ class PtmOnlineSchweizerZusammenspielTest extends BasePtmOnlineZusammenspielTest
         return anmeldungen.stream().filter(a -> id.equals(a.get("id").getAsString())).findFirst().orElseThrow();
     }
 
-    private static Set<String> personen(JsonObject anmeldung) {
-        Set<String> namen = new java.util.TreeSet<>();
-        for (String praefix : List.of("", "partner", "partner2")) {
-            String vorname = praefix.isEmpty() ? "firstName" : praefix + "FirstName";
-            String nachname = praefix.isEmpty() ? "lastName" : praefix + "LastName";
-            if (anmeldung.has(vorname) && !anmeldung.get(vorname).isJsonNull()) {
-                namen.add(anmeldung.get(vorname).getAsString() + " " + anmeldung.get(nachname).getAsString());
-            }
-        }
-        return namen;
-    }
 }
