@@ -79,7 +79,7 @@ public final class SpielerSucheDialog extends AbstractUnoDialog {
     private static final Logger logger = LogManager.getLogger(SpielerSucheDialog.class);
 
     private static final int B = 540;
-    private static final int H = 290;
+    private static final int H = 302;
     private static final int SUCH_FELD_X = 8, SUCH_FELD_Y = 12, SUCH_FELD_W = 350, SUCH_FELD_H = 12;
     private static final int FILTER_X = 365, FILTER_Y = 14, FILTER_W = 170, FILTER_H = 10;
     private static final int VEREIN_LABEL_X = 8, VEREIN_LABEL_Y = 30, VEREIN_LABEL_W = 35;
@@ -91,8 +91,14 @@ public final class SpielerSucheDialog extends AbstractUnoDialog {
     private static final int LIST_X = 8, LIST_Y = 76, LIST_W = 350, LIST_H = 184;
     private static final int BTN_X = 365, BTN_W = 165, BTN_H = 14;
     private static final int MELDELISTE_STATUS_H = 14;
-    private static final int TEAM_LIST_H = 74;
-    private static final int FOOTER_Y = 262;
+    /** Unterkante der Trefferliste; die Team-Auswahl endet bündig damit. */
+    private static final int LISTEN_UNTERKANTE = LIST_Y + LIST_H;
+    private static final int TEAM_LIST_MIN_H = 30;
+    private static final int FOOTER_Y = LISTEN_UNTERKANTE + 2;
+    private static final int FOOTER_H = 10;
+    private static final int SCHLIESSEN_W = 60, SCHLIESSEN_H = 14;
+    private static final int SCHLIESSEN_X = B - SCHLIESSEN_W - 10;
+    private static final int SCHLIESSEN_Y = FOOTER_Y + FOOTER_H + 6;
     private static final int LIMIT_TREFFER = 200;
 
     private final SpielerRepository spielerRepo;
@@ -303,7 +309,8 @@ public final class SpielerSucheDialog extends AbstractUnoDialog {
             by += 18;
             // Sichtbare Liste der bereits gewählten Team-Mitglieder. Doppelklick
             // entfernt einen Eintrag wieder aus der Sammlung.
-            controls.listBox("lstTeamAuswahl", BTN_X, by, BTN_W, TEAM_LIST_H);
+            controls.listBox("lstTeamAuswahl", BTN_X, by, BTN_W,
+                    Math.max(TEAM_LIST_MIN_H, LISTEN_UNTERKANTE - by));
             controls.registriereListBoxAuswahl("lstTeamAuswahl",
                     () -> { /* Single-Click ohne Aktion */ },
                     this::beimTeamAuswahlDoppelklick);
@@ -312,16 +319,16 @@ public final class SpielerSucheDialog extends AbstractUnoDialog {
 
         // Hinweis-Text
         if (istUebernahmeModus()) {
-            controls.fixedText("lblHinweis", hinweisText(), LIST_X, FOOTER_Y, LIST_W, 10);
+            controls.fixedText("lblHinweis", hinweisText(), LIST_X, FOOTER_Y, LIST_W, FOOTER_H);
             // Inline-Erfolgs-Status (rechts unten, neben dem Hinweis-Text). Wird nach
             // erfolgreicher Übernahme von schreibeUndMelde() gesetzt und nach kurzer
             // Zeit automatisch wieder geleert. Ersetzt die früher modale INFO-MessageBox.
-            controls.fixedText("lblStatus", "", BTN_X, FOOTER_Y, BTN_W, 10);
+            controls.fixedText("lblStatus", "", BTN_X, FOOTER_Y, BTN_W, FOOTER_H);
         }
 
         // Schließen
         controls.button("btnSchliessen", I18n.get("spielerdb.suche.btn.schliessen"),
-                B - 70, H - 22, 60, 14, (short) PushButtonType.OK_value);
+                SCHLIESSEN_X, SCHLIESSEN_Y, SCHLIESSEN_W, SCHLIESSEN_H, (short) PushButtonType.OK_value);
 
         // Listener
         controls.registriereTextListener("txtSuche", this::beimSuchTextGeaendert);
