@@ -18,7 +18,7 @@ Werte und I18n-Schlüssel (`DatengueltigkeitHelper.Meldungen`).
 | Siege (Liga-Spielplan) | leer, ungleiche Siege Heim/Gast | Gleichstand **bleibt stehen**, beide Zellen rot (Liga kennt kein Unentschieden); Punkte H/G bleiben leer, Begegnung zählt nicht in der Rangliste | nur bedingte Formatierung, `LigaSpielPlanSheet.formelSiegeGleichstand` |
 | Spielbahn (manuell, Modus „L“) | leer, positive ganze Zahl, **beliebiger Text** | nur **Warnung**, bestätigbar | `DatengueltigkeitHelper.setzeBahnDatengueltigkeit` |
 | Mannschaft (Training, Blatt „Stammspieler“) | leer, Name aus dem Blatt „Mannschaften“ (inkl. „Gast“) | **abgelehnt** | `TrainingStammspielerBlatt.setzeAuswahllisten` → `DatengueltigkeitHelper.setzeListeAusBereich` |
-| Wunschgegner, Gegner-Formation (Training, Teilnehmer und Spielführer-Datei) | leer, Mannschaft bzw. „Gast“ / leer, Nummer | **abgelehnt**; unpassende Kombinationen bleiben stehen, rot mit Grund | `TrainingTeilnehmerBlatt.formatiereSpalten`, `TrainingSpielfuehrerDatei` → `setzeTextListe`, `setzeZahlenListe` |
+| Wunschgegner, Gegner-Formation (Training, Teilnehmer und Spielführer-Datei) | leer, Mannschaft bzw. „Gast“ / leer, Nummer | **abgelehnt**; unpassende oder schon vergebene Gegner bleiben im Blatt stehen, rot mit Grund (`PTM.TRAINING.WUNSCHHINWEIS`); die Datei prüft das nicht | `TrainingTeilnehmerBlatt.formatiereSpalten`, `TrainingSpielfuehrerDatei` → `setzeTextListe`, `setzeZahlenListe` |
 | Anwesend (Training, Stammspieler und Spielführer-Datei) | leer, `x` | **abgelehnt** | `TrainingStammspielerBlatt.setzeAuswahllisten`, `TrainingSpielfuehrerDatei` → `setzeTextListe` |
 
 Leere Zellen sind überall erlaubt (`IgnoreBlankCells`): leer bedeutet „nicht dabei“ bzw. „noch

@@ -4,46 +4,103 @@
 package de.petanqueturniermanager.training;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
+import java.util.stream.Collectors;
 
 import de.petanqueturniermanager.algorithmen.training.TrainingFormationsBezug;
 import de.petanqueturniermanager.algorithmen.training.TrainingWunsch;
+import de.petanqueturniermanager.helper.i18n.I18n;
 
 /**
- * Liest die Wunschgegner aus den Zeilen des Blatts „Teilnehmer“. Es zählen die Einträge der Anwesenden; je Formation
- * gilt der oberste gültige. Ungültige Einträge brechen nichts ab: Das Blatt zeigt sie rot mit Grund
- * ({@link TrainingWunschFormeln}, gleiche Regeln), die Bilanz der Runde nennt die Spieler.
+ * Liest und prüft die Wunschgegner aus den Zeilen des Blatts „Teilnehmer“ – die einzige Stelle für diese Regeln, für
+ * die Auslosung ebenso wie für die Rotmarkierung im Blatt ({@link TrainingWunschHinweis}). Es zählen die Einträge der
+ * Anwesenden, von oben nach unten: Je Formation gilt der oberste gültige Eintrag, und eine bestimmte Formation kann
+ * nur für eine andere Formation Wunschgegner sein. Ungültige Einträge brechen nichts ab.
  *
- * @param gueltige             höchstens ein Wunsch je Formation
- * @param nichtBeruecksichtigt Namen der Spieler, deren Eintrag nicht berücksichtigt wird
+ * @param gueltige höchstens ein Wunsch je Formation
+ * @param hinweise Grund je Zeilenindex, warum der Eintrag dieser Zeile nicht berücksichtigt wird
  */
-record TrainingWuensche(List<TrainingWunsch> gueltige, List<String> nichtBeruecksichtigt) {
+record TrainingWuensche(List<TrainingWunsch> gueltige, Map<Integer, String> hinweise) {
 
 	TrainingWuensche {
 		gueltige = List.copyOf(gueltige);
-		nichtBeruecksichtigt = List.copyOf(nichtBeruecksichtigt);
+		hinweise = Map.copyOf(hinweise);
 	}
 
 	static TrainingWuensche aus(List<TrainingTeilnehmerZeile> teilnehmer) {
+		Set<String> eingetrageneFormationen = teilnehmer.stream().map(zeile -> formationVon(zeile).schluessel())
+				.collect(Collectors.toUnmodifiableSet());
 		Map<String, TrainingWunsch> jeFormation = new LinkedHashMap<>();
-		List<String> nichtBeruecksichtigt = new ArrayList<>();
-		for (TrainingTeilnehmerZeile zeile : teilnehmer) {
+		Map<String, TrainingWunsch> jeZielFormation = new HashMap<>();
+		Map<Integer, String> hinweise = new HashMap<>();
+		for (int index = 0; index < teilnehmer.size(); index++) {
+			TrainingTeilnehmerZeile zeile = teilnehmer.get(index);
 			if (!zeile.anwesend() || zeile.wunsch().istLeer()) {
 				continue;
 			}
 			TrainingWunsch wunsch = alsWunsch(zeile);
-			if (!istGueltig(wunsch, teilnehmer)) {
-				nichtBeruecksichtigt.add(zeile.name());
+			Optional<String> hinweis = pruefeEintrag(wunsch, eingetrageneFormationen)
+					.or(() -> pruefeGegenAndere(wunsch, jeFormation, jeZielFormation));
+			if (hinweis.isPresent()) {
+				hinweise.put(index, hinweis.get());
 				continue;
 			}
-			TrainingWunsch bisheriger = jeFormation.putIfAbsent(wunsch.von().schluessel(), wunsch);
-			if (bisheriger != null && !bisheriger.ziel().schluessel().equals(wunsch.ziel().schluessel())) {
-				nichtBeruecksichtigt.add(zeile.name());
+			jeFormation.putIfAbsent(wunsch.von().schluessel(), wunsch);
+			if (wunsch.ziel().istBestimmteFormation()) {
+				jeZielFormation.putIfAbsent(wunsch.ziel().schluessel(), wunsch);
 			}
 		}
-		return new TrainingWuensche(List.copyOf(jeFormation.values()), nichtBeruecksichtigt);
+		return new TrainingWuensche(new ArrayList<>(jeFormation.values()), hinweise);
+	}
+
+	/** Namen der Spieler, deren Eintrag nicht berücksichtigt wird, in Blattreihenfolge. */
+	List<String> nichtBeruecksichtigt(List<TrainingTeilnehmerZeile> teilnehmer) {
+		return hinweise.keySet().stream().sorted().map(index -> teilnehmer.get(index).name()).toList();
+	}
+
+	/** Regeln, die nur den Eintrag selbst betreffen. Ein (noch) abwesender Gegner ist kein Fehler. */
+	private static Optional<String> pruefeEintrag(TrainingWunsch wunsch, Set<String> eingetrageneFormationen) {
+		TrainingFormationsBezug ziel = wunsch.ziel();
+		if (!wunsch.von().istBestimmteFormation()) {
+			return hinweis("ohne.formation");
+		}
+		if (ziel.mannschaft().isEmpty()) {
+			return hinweis("ohne.mannschaft");
+		}
+		if (!ziel.istBestimmteFormation()) {
+			return Optional.empty();
+		}
+		if (ziel.schluessel().equals(wunsch.von().schluessel())) {
+			return hinweis("eigene.formation");
+		}
+		return eingetrageneFormationen.contains(ziel.schluessel()) ? Optional.empty() : hinweis("formation.unbekannt");
+	}
+
+	/** Regeln gegenüber den weiter oben stehenden Einträgen. */
+	private static Optional<String> pruefeGegenAndere(TrainingWunsch wunsch, Map<String, TrainingWunsch> jeFormation,
+			Map<String, TrainingWunsch> jeZielFormation) {
+		TrainingWunsch eigener = jeFormation.get(wunsch.von().schluessel());
+		if (eigener != null) {
+			return eigener.ziel().schluessel().equals(wunsch.ziel().schluessel()) ? Optional.empty()
+					: hinweis("verschieden");
+		}
+		TrainingWunsch anderer = jeZielFormation.get(wunsch.ziel().schluessel());
+		return anderer == null ? Optional.empty()
+				: hinweis("vergeben", anzeige(wunsch.ziel()), anzeige(anderer.von()));
+	}
+
+	private static Optional<String> hinweis(String grund, Object... angaben) {
+		return Optional.of(I18n.get("training.hinweis.wunsch." + grund, angaben));
+	}
+
+	/** Eine feste Formation in Meldungen, z.&nbsp;B. „1. Mannschaft/2“. */
+	static String anzeige(TrainingFormationsBezug formation) {
+		return formation.mannschaft() + "/" + formation.formation();
 	}
 
 	private static TrainingWunsch alsWunsch(TrainingTeilnehmerZeile zeile) {
@@ -54,18 +111,5 @@ record TrainingWuensche(List<TrainingWunsch> gueltige, List<String> nichtBerueck
 
 	private static TrainingFormationsBezug formationVon(TrainingTeilnehmerZeile zeile) {
 		return new TrainingFormationsBezug(zeile.mannschaftOderGast(), zeile.istGast(), zeile.formation());
-	}
-
-	/**
-	 * Der Wünschende hat eine Formation, der Gegner eine Mannschaft; eine bestimmte Gegner-Formation ist eine andere
-	 * und im Blatt eingetragen – auch wenn ihre Spieler (noch) nicht anwesend sind.
-	 */
-	private static boolean istGueltig(TrainingWunsch wunsch, List<TrainingTeilnehmerZeile> teilnehmer) {
-		if (!wunsch.von().istBestimmteFormation() || wunsch.ziel().mannschaft().isEmpty()) {
-			return false;
-		}
-		String ziel = wunsch.ziel().schluessel();
-		return !wunsch.ziel().istBestimmteFormation() || (!ziel.equals(wunsch.von().schluessel())
-				&& teilnehmer.stream().anyMatch(zeile -> formationVon(zeile).schluessel().equals(ziel)));
 	}
 }

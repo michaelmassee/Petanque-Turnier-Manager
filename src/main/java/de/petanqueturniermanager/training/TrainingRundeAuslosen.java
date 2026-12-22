@@ -143,7 +143,7 @@ public class TrainingRundeAuslosen extends AbstractTrainingSheetRunner {
 		setzeSpaltenbreitenUndVerlaufAusblenden();
 		dritteSpalteOhneTripletteAusblenden(ergebnis.runde().spiele());
 		druckbereichDefinieren(schreibeBilanz(List.of(bilanz(ergebnis),
-				wunschBilanz(ergebnis, wuensche.nichtBeruecksichtigt())), letzteZeile));
+				wunschBilanz(ergebnis, wuensche.nichtBeruecksichtigt(teilnehmer))), letzteZeile));
 	}
 
 	/**
@@ -447,7 +447,7 @@ public class TrainingRundeAuslosen extends AbstractTrainingSheetRunner {
 
 	/** Die wünschenden Formationen, z.&nbsp;B. „1. Mannschaft/2, 2. Mannschaft/1“. */
 	private static String formationen(List<TrainingWunsch> wuensche) {
-		return wuensche.stream().map(wunsch -> wunsch.von().mannschaft() + "/" + wunsch.von().formation())
+		return wuensche.stream().map(wunsch -> TrainingWuensche.anzeige(wunsch.von()))
 				.collect(Collectors.joining(", "));
 	}
 

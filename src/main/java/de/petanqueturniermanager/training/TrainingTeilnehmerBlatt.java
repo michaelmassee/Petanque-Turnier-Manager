@@ -282,7 +282,7 @@ final class TrainingTeilnehmerBlatt {
 		String formelText = "\"" + text.replace(platzhalterNr, "\"&" + zelle(SPALTE_FORMATION) + "&\"")
 				.replace(platzhalterAnzahl, "\"&" + anzahlGleicheFormation(letzteDatenZeile) + "&\"") + "\"";
 		return "IF(" + formationZuGrossBedingung(letzteDatenZeile) + ";" + formelText + ";"
-				+ TrainingWunschFormeln.hinweisAusdruck(letzteDatenZeile) + ")";
+				+ TrainingWunschHinweis.formel(letzteDatenZeile) + ")";
 	}
 
 	private static String anzahlGleicheFormation(int letzteDatenZeile) {
@@ -330,7 +330,7 @@ final class TrainingTeilnehmerBlatt {
 				formationZuGrossBedingung(ERSTE_DATENZEILE + anzahlZeilen - 1));
 		TrainingFormat.editierbarMitFehlerregel(sheet, RangePosition.from(SPALTE_WUNSCHGEGNER, ERSTE_DATENZEILE,
 				SPALTE_GEGNER_FORMATION, ERSTE_DATENZEILE + anzahlZeilen - 1),
-				TrainingWunschFormeln.ungueltigBedingung(ERSTE_DATENZEILE + anzahlZeilen - 1));
+				TrainingWunschHinweis.ungueltigBedingung(ERSTE_DATENZEILE + anzahlZeilen - 1));
 		DatengueltigkeitHelper.setzeTextListe(sheet, spalte(SPALTE_WUNSCHGEGNER, anzahlZeilen), mannschaftsAuswahl,
 				WUNSCHGEGNER_MELDUNGEN);
 		DatengueltigkeitHelper.setzeZahlenListe(sheet, spalte(SPALTE_GEGNER_FORMATION, anzahlZeilen),

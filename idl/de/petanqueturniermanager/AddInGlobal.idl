@@ -81,6 +81,9 @@ module de { module petanqueturniermanager { module addin {
     any ptmuuidteamanzeige ([in] long teamnameAnzeigen, [in] long anzSpieler,
       [in] long vereinsnameAnzeigen, [in] string uuid,
       [in] com::sun::star::table::XCellRange bereich, [in] any spielerSpaltenVersatz);
+    // Index 39 – Training: warum der Wunschgegner einer Zeile (1-basiert) des Blatts "Teilnehmer" nicht gilt.
+    // Rechnet nur mit dem Bereich (Mannschaft bis Gegner-Formation), braucht daher keinen Caller.
+    string ptmtrainingwunschhinweis ([in] long zeile, [in] sequence< sequence< string > > teilnehmer);
   };
 
 }; }; };

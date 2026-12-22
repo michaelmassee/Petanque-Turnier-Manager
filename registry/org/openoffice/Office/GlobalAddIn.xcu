@@ -876,6 +876,58 @@
 				</node>
 
 
+				<node oor:name="ptmtrainingwunschhinweis" oor:op="replace">
+					<prop oor:name="DisplayName">
+						<value xml:lang="de">PTM.TRAINING.WUNSCHHINWEIS</value>
+						<value xml:lang="en">PTM.TRAINING.WUNSCHHINWEIS</value>
+						<value xml:lang="es">PTM.TRAINING.WUNSCHHINWEIS</value>
+						<value xml:lang="fr">PTM.TRAINING.WUNSCHHINWEIS</value>
+						<value xml:lang="nl">PTM.TRAINING.WUNSCHHINWEIS</value>
+					</prop>
+					<prop oor:name="Description">
+						<value xml:lang="de">Training: Grund, warum der Wunschgegner einer Zeile nicht berücksichtigt wird; leer, wenn er gilt.</value>
+						<value xml:lang="en">Training: reason why the preferred opponent of a row is ignored; empty if it is valid.</value>
+						<value xml:lang="es">Entrenamiento: motivo por el que no se tiene en cuenta el rival deseado de una fila; vacío si es válido.</value>
+						<value xml:lang="fr">Entraînement : raison pour laquelle l’adversaire souhaité d’une ligne est ignoré ; vide s’il est valable.</value>
+						<value xml:lang="nl">Training: reden waarom de gewenste tegenstander van een regel wordt genegeerd; leeg als die geldig is.</value>
+					</prop>
+					<node oor:name="Parameters">
+						<node oor:name="zeile" oor:op="replace">
+							<prop oor:name="DisplayName">
+								<value xml:lang="de">Zeile</value>
+								<value xml:lang="en">Row</value>
+								<value xml:lang="es">Fila</value>
+								<value xml:lang="fr">Ligne</value>
+								<value xml:lang="nl">Regel</value>
+							</prop>
+							<prop oor:name="Description">
+								<value xml:lang="de">Zeile im Bereich, ab 1.</value>
+								<value xml:lang="en">Row within the range, starting at 1.</value>
+								<value xml:lang="es">Fila dentro del rango, desde 1.</value>
+								<value xml:lang="fr">Ligne dans la plage, à partir de 1.</value>
+								<value xml:lang="nl">Regel binnen het bereik, vanaf 1.</value>
+							</prop>
+						</node>
+						<node oor:name="teilnehmer" oor:op="replace">
+							<prop oor:name="DisplayName">
+								<value xml:lang="de">Teilnehmer</value>
+								<value xml:lang="en">Participants</value>
+								<value xml:lang="es">Participantes</value>
+								<value xml:lang="fr">Participants</value>
+								<value xml:lang="nl">Deelnemers</value>
+							</prop>
+							<prop oor:name="Description">
+								<value xml:lang="de">Datenzeilen des Blatts „Teilnehmer“, Spalten Mannschaft bis Gegner-Formation.</value>
+								<value xml:lang="en">Data rows of the participants sheet, columns Team to Opp. formation.</value>
+								<value xml:lang="es">Filas de la hoja de participantes, columnas Equipo a Formación rival.</value>
+								<value xml:lang="fr">Lignes de la feuille des participants, colonnes Équipe à Formation adv.</value>
+								<value xml:lang="nl">Regels van het deelnemersblad, kolommen Team tot Formatie tegenst.</value>
+							</prop>
+						</node>
+					</node>
+					<prop oor:name="Category"><value>Add-In</value></prop>
+				</node>
+
 				<node oor:name="ptmuuidteamanzeige" oor:op="replace">
 					<prop oor:name="DisplayName">
 						<value xml:lang="de">PTM.ALG.UUID.TEAMANZEIGE</value>

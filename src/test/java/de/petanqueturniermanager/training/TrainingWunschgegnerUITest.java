@@ -7,6 +7,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.stream.IntStream;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -62,8 +63,8 @@ public class TrainingWunschgegnerUITest extends BaseCalcUITest {
 				zeile(M1, "2", "", "1"), // ohne Mannschaft
 				zeile(M1, "3", M1, "3"), // eigene Formation
 				zeile(M1, "4", M2, "3"), // gibt es nicht
-				zeile(M1, "5", M2, ""), // widerspricht der nächsten Zeile
-				zeile(M1, "5", gast, ""),
+				zeile(M1, "5", M2, ""), // gültig, der oberste der Formation
+				zeile(M1, "5", gast, ""), // widerspricht der Zeile darüber
 				zeile(M1, "6", "", "").mitAnwesenheit(false, "6").mitWunsch(new TrainingWunschEintrag(M1, "6")),
 				zeile(M1, "7", gast, "1"), // gültig
 				zeile(M2, "1", "", "").mitAnwesenheit(false, "1"),
@@ -71,9 +72,38 @@ public class TrainingWunschgegnerUITest extends BaseCalcUITest {
 				zeile(gast, "2", gast, "2"))); // eigene Formation
 		recalcAll();
 
-		String verschieden = "verschieden";
-		pruefeHinweise("", "ohne.formation", "ohne.mannschaft", "eigene.formation", "formation.unbekannt", verschieden,
-				verschieden, "", "", "", "", "eigene.formation");
+		pruefeHinweise("", "ohne.formation", "ohne.mannschaft", "eigene.formation", "formation.unbekannt", "",
+				"verschieden", "", "", "", "", "eigene.formation");
+	}
+
+	@Test
+	public void vergebenerWunschgegnerRotUndNachDemLoeschenFrei() throws Exception {
+		vorbereiten(List.of(zeile(M1, "1", M2, "1"), zeile(M1, "1", M2, "1"), zeile(M1, "2", M2, "1"),
+				zeile(M1, "2", M2, "1"), zeile(M2, "1", "", ""), zeile(M2, "1", "", ""), zeile(M2, "2", "", ""),
+				zeile(M2, "2", "", "")));
+		XSpreadsheet blatt = teilnehmerBlatt();
+		int erste = TrainingTeilnehmerBlatt.ERSTE_DATENZEILE;
+		String vergeben = I18n.get("training.hinweis.wunsch.vergeben", M2 + "/1", M1 + "/1");
+
+		assertThat(hinweise(4)).containsExactly("", "", vergeben, vergeben);
+		assertThat(FehlerregelAuswertung.greift(blatt, TrainingTeilnehmerBlatt.SPALTE_WUNSCHGEGNER, erste)).isFalse();
+		assertThat(FehlerregelAuswertung.greift(blatt, TrainingTeilnehmerBlatt.SPALTE_WUNSCHGEGNER, erste + 2)).isTrue();
+
+		naechsteRunde();
+		assertThat(gegnerNr(1, 1)).as("die oberste Formation bekommt ihn").containsExactly(5, 6);
+		assertThat(wunschBilanz(1)).contains(I18n.get("training.bilanz.wunsch.ungueltig", "Spieler 3, Spieler 4"));
+
+		// ohne Neuaufbau des Blatts: Formation 1 löscht ihren Eintrag, Calc rechnet nur wegen der Zelländerung neu
+		for (int zeile = erste; zeile <= erste + 1; zeile++) {
+			blatt.getCellByPosition(TrainingTeilnehmerBlatt.SPALTE_WUNSCHGEGNER, zeile).setFormula("");
+			blatt.getCellByPosition(TrainingTeilnehmerBlatt.SPALTE_GEGNER_FORMATION, zeile).setFormula("");
+		}
+		assertThat(hinweise(4)).containsExactly("", "", "", "");
+	}
+
+	private List<String> hinweise(int anzahl) {
+		return IntStream.range(0, anzahl).mapToObj(index -> sheetHlp.getTextFromCell(teilnehmerBlatt(), Position.from(
+				TrainingTeilnehmerBlatt.SPALTE_HINWEIS, TrainingTeilnehmerBlatt.ERSTE_DATENZEILE + index))).toList();
 	}
 
 	@Test

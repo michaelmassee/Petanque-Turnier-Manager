@@ -4,6 +4,7 @@
 package de.petanqueturniermanager.training;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.entry;
 
 import java.util.List;
 import java.util.Locale;
@@ -25,7 +26,7 @@ class TrainingWuenscheTest {
 		var wuensche = TrainingWuensche.aus(List.of(zeile("Anna", "1. M", "1", "2. M", ""),
 				zeile("Bert", "1. M", "1", "", ""), zeile("Carl", "2. M", "", "", "")));
 
-		assertThat(wuensche.nichtBeruecksichtigt()).isEmpty();
+		assertThat(wuensche.hinweise()).isEmpty();
 		assertThat(wuensche.gueltige()).singleElement().satisfies(wunsch -> {
 			assertThat(wunsch.von().schluessel()).isEqualTo("M|1. m|1");
 			assertThat(wunsch.ziel().schluessel()).isEqualTo("M|2. m|");
@@ -37,19 +38,24 @@ class TrainingWuenscheTest {
 		var wuensche = TrainingWuensche.aus(List.of(zeile("Anna", "1. M", "1", "Gast", ""),
 				zeile("Bert", "1. M", "2", "1. M", "1")));
 
-		assertThat(wuensche.nichtBeruecksichtigt()).isEmpty();
+		assertThat(wuensche.hinweise()).isEmpty();
 		assertThat(wuensche.gueltige()).extracting(wunsch -> wunsch.ziel().schluessel()).containsExactly("G||",
 				"M|1. m|1");
 	}
 
 	@Test
-	void ungueltigeEintraegeWerdenGenannt() {
-		var wuensche = TrainingWuensche.aus(List.of(zeile("OhneFormation", "1. M", "", "2. M", ""),
+	void jederUngueltigeEintragNenntSeinenGrund() {
+		List<TrainingTeilnehmerZeile> zeilen = List.of(zeile("OhneFormation", "1. M", "", "2. M", ""),
 				zeile("OhneMannschaft", "1. M", "1", "", "1"), zeile("Eigene", "1. M", "2", "1. m", "2"),
-				zeile("Unbekannt", "1. M", "3", "2. M", "9")));
+				zeile("Unbekannt", "1. M", "3", "2. M", "9"));
+
+		var wuensche = TrainingWuensche.aus(zeilen);
 
 		assertThat(wuensche.gueltige()).isEmpty();
-		assertThat(wuensche.nichtBeruecksichtigt()).containsExactly("OhneFormation", "OhneMannschaft", "Eigene",
+		assertThat(wuensche.hinweise()).containsOnly(entry(0, grund("ohne.formation")),
+				entry(1, grund("ohne.mannschaft")), entry(2, grund("eigene.formation")),
+				entry(3, grund("formation.unbekannt")));
+		assertThat(wuensche.nichtBeruecksichtigt(zeilen)).containsExactly("OhneFormation", "OhneMannschaft", "Eigene",
 				"Unbekannt");
 	}
 
@@ -60,7 +66,80 @@ class TrainingWuenscheTest {
 
 		assertThat(wuensche.gueltige()).singleElement()
 				.satisfies(wunsch -> assertThat(wunsch.ziel().mannschaft()).isEqualTo("2. M"));
-		assertThat(wuensche.nichtBeruecksichtigt()).containsExactly("Bert");
+		assertThat(wuensche.hinweise()).containsOnly(entry(1, grund("verschieden")));
+	}
+
+	/** Der gemeldete Fall: Formation 1 und 2 von Linden 1 tragen beide Linden 2/1 ein. */
+	@Test
+	void vergebeneGegnerFormationBehaeltDieObersteFormation() {
+		var wuensche = TrainingWuensche.aus(List.of(zeile("Nico", "Linden 1", "1", "Linden 2", "1"),
+				zeile("Basti", "Linden 1", "1", "Linden 2", "1"), zeile("Dagmar", "Linden 1", "2", "Linden 2", "1"),
+				zeile("Niklas", "Linden 1", "2", "linden 2", "1"), zeile("Dietmar", "Linden 2", "1", "", ""),
+				zeile("Sabine", "Linden 2", "1", "", "")));
+
+		String vergeben = "Linden 2/1 ist schon Wunschgegner von Linden 1/1";
+		assertThat(wuensche.hinweise()).containsOnlyKeys(2, 3).containsEntry(2, vergeben);
+		assertThat(wuensche.gueltige()).singleElement()
+				.satisfies(wunsch -> assertThat(wunsch.von().formation()).isEqualTo("1"));
+	}
+
+	@Test
+	void vergebenGiltAuchFuerGaesteUndUeberMannschaftenHinweg() {
+		var wuensche = TrainingWuensche.aus(List.of(zeile("Anna", "1. M", "1", "Gast", "1"),
+				zeile("Bert", "2. M", "1", "Gast", "1"), zeile("Gerd", "", "1", "", "")));
+
+		assertThat(wuensche.hinweise()).containsOnlyKeys(1);
+	}
+
+	@Test
+	void mannschaftOhneNummerIstNieVergeben() {
+		var wuensche = TrainingWuensche.aus(List.of(zeile("Anna", "1. M", "1", "2. M", ""),
+				zeile("Bert", "1. M", "2", "2. M", ""), zeile("Cora", "1. M", "3", "2. M", "1"),
+				zeile("Dora", "2. M", "1", "", "")));
+
+		assertThat(wuensche.hinweise()).isEmpty();
+		assertThat(wuensche.gueltige()).hasSize(3);
+	}
+
+	@Test
+	void gegnerMitEigenemAnderenWunschUndGegenseitigerWunschSindErlaubt() {
+		var wuensche = TrainingWuensche.aus(List.of(zeile("Anna", "1. M", "1", "2. M", "1"),
+				zeile("Bert", "2. M", "1", "3. M", "1"), zeile("Cora", "3. M", "1", "2. M", ""),
+				zeile("Dora", "1. M", "2", "1. M", "3"), zeile("Emil", "1. M", "3", "1. M", "2")));
+
+		assertThat(wuensche.hinweise()).isEmpty();
+	}
+
+	@Test
+	void abwesendeUndUngueltigeEintraegeVergebenNichts_danachIstDerGegnerFrei() {
+		var ungueltigWeilVerschieden = zeile("Bert", "1. M", "1", "2. M", "1");
+		var wuensche = TrainingWuensche.aus(List.of(
+				zeile("Abwesend", "1. M", "3", "2. M", "1").mitAnwesenheit(false, "3"),
+				zeile("Anna", "1. M", "1", "3. M", ""), ungueltigWeilVerschieden, zeile("Cora", "1. M", "2", "2. M", "1"),
+				zeile("Dora", "2. M", "1", "", "")));
+
+		assertThat(wuensche.hinweise()).containsOnly(entry(2, grund("verschieden")));
+		assertThat(wuensche.gueltige()).extracting(wunsch -> wunsch.von().formation()).containsExactly("1", "2");
+	}
+
+	@Test
+	void hinweisFormelLiestCalcBereich() {
+		String[][] bereich = { { "Linden 1", "Nico", "A", "x", "1", "Linden 2", "1" },
+				{ "Linden 1", "Dagmar", "G", "x", "2", "Linden 2", "1" }, { "Linden 2", "Dietmar", "G", "x", "1", null, "" } };
+
+		assertThat(TrainingWunschHinweis.fuerZeile(1, bereich)).isEmpty();
+		assertThat(TrainingWunschHinweis.fuerZeile(2, bereich))
+				.isEqualTo("Linden 2/1 ist schon Wunschgegner von Linden 1/1");
+		assertThat(TrainingWunschHinweis.fuerZeile(3, bereich)).isEmpty();
+		assertThat(TrainingWunschHinweis.fuerZeile(4, bereich)).as("außerhalb").isEmpty();
+		assertThat(TrainingWunschHinweis.fuerZeile(1, null)).isEmpty();
+		assertThat(TrainingWunschHinweis.fuerZeile(1, new String[][] { { "Linden 1" } })).as("zu schmal").isEmpty();
+	}
+
+	@Test
+	void hinweisFormelBeziehtSichAufDieEigeneZeile() {
+		assertThat(TrainingWunschHinweis.formel(14))
+				.isEqualTo("PTM.TRAINING.WUNSCHHINWEIS(ROW($A3)-ROW($A$3)+1;$A$3:$G$15)");
 	}
 
 	@Test
@@ -69,9 +148,13 @@ class TrainingWuenscheTest {
 
 		var wuensche = TrainingWuensche.aus(List.of(zeile("Anna", "1. M", "1", "2. M", "1"), abwesend));
 
-		assertThat(wuensche.nichtBeruecksichtigt()).isEmpty();
+		assertThat(wuensche.hinweise()).isEmpty();
 		assertThat(wuensche.gueltige()).singleElement()
 				.satisfies(wunsch -> assertThat(wunsch.von().mannschaft()).isEqualTo("1. M"));
+	}
+
+	private static String grund(String schluessel) {
+		return I18n.get("training.hinweis.wunsch." + schluessel);
 	}
 
 	private static TrainingTeilnehmerZeile zeile(String vorname, String mannschaft, String formation, String gegner,
