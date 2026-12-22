@@ -2031,31 +2031,31 @@ public class ProtocolHandler extends WeakBase implements XDispatchProvider, XDis
 			switch (command) {
 			case CMD_KONFIGURATION_TURNIER:
 			case CMD_KONFIGURATION_TURNIER_MENU:
-				new TurnierDialog(ws).createDialog();
+				new TurnierDialog(ws).oeffneDialog();
 				break;
 			case CMD_KONFIGURATION_PTMONLINE:
-				new PtmOnlineKonfigDialog(ws).createDialog();
+				new PtmOnlineKonfigDialog(ws).oeffneDialog();
 				break;
 			case CMD_KONFIGURATION_KOPFFUSSZEILEN:
-				new KopfFusszeilenDialog(ws).createDialog();
+				new KopfFusszeilenDialog(ws).oeffneDialog();
 				break;
 			case CMD_KONFIGURATION_SPIELRUNDE_FOOTER:
-				new SpielrundeFooterDialog(ws).createDialog();
+				new SpielrundeFooterDialog(ws).oeffneDialog();
 				break;
 			case CMD_KONFIGURATION_ZEITPLAN:
-				new ZeitplanDialog(ws).createDialog();
+				new ZeitplanDialog(ws).oeffneDialog();
 				break;
 			case CMD_KONFIGURATION_BAHNEN:
-				new BahnenDialog(ws).createDialog();
+				new BahnenDialog(ws).oeffneDialog();
 				break;
 			case CMD_KONFIGURATION_FARBEN:
-				new FarbenDialog(ws).createDialog();
+				new FarbenDialog(ws).oeffneDialog();
 				break;
 			case CMD_KONFIGURATION_UPDATE_ERSTELLT_MIT_VERSION:
 				new PluginVersionAktualisieren(ws, ts).start();
 				break;
 			case CMD_EXPORT_UPLOAD_KONFIGURATION:
-				new ExportUploadKonfigDialog(ws).createDialog();
+				new ExportUploadKonfigDialog(ws).oeffneDialog();
 				break;
 			default:
 				break;

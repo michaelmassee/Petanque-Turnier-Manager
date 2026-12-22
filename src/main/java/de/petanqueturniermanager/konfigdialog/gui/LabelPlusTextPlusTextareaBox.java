@@ -22,6 +22,7 @@ import com.sun.star.lang.EventObject;
 import com.sun.star.style.VerticalAlignment;
 
 import de.petanqueturniermanager.helper.Lo;
+import de.petanqueturniermanager.helper.i18n.I18n;
 import de.petanqueturniermanager.helper.StringTools;
 import de.petanqueturniermanager.sidebar.GuiFactory;
 import de.petanqueturniermanager.sidebar.GuiFactoryCreateParam;
@@ -75,8 +76,8 @@ public class LabelPlusTextPlusTextareaBox extends BaseField<LabelPlusTextPlusTex
 		{
 			Map<String, Object> props = new HashMap<>();
 			// props.putIfAbsent(GuiFactory.BACKGROUND_COLOR, Integer.valueOf(StringUtils.strip(StringUtils.strip("#e38029"), "#"), 16)); // 227, 128, 41 #e38029
-			XControl labelControl = GuiFactory.createLabel(getxMCF(), getxContext(), getToolkit(), getWindowPeer(), "",
-					BASE_RECTANGLE, props);
+			XControl labelControl = GuiFactory.createLabel(getGuiFactoryCreateParam(), "",
+					basisRechteck(), props);
 			label = Lo.qi(XFixedText.class, labelControl);
 			labelProperties = Lo.qi(XMultiPropertySet.class, labelControl.getModel());
 			getLayout().addControl(labelControl, 1);
@@ -91,7 +92,7 @@ public class LabelPlusTextPlusTextareaBox extends BaseField<LabelPlusTextPlusTex
 			props.putIfAbsent(GuiFactory.ENABLED, true);
 			props.putIfAbsent(GuiFactory.VERTICAL_ALIGN, VerticalAlignment.MIDDLE);
 
-			XControl textfieldControl = GuiFactory.createTextfield(getGuiFactoryCreateParam(), "", null, BASE_RECTANGLE,
+			XControl textfieldControl = GuiFactory.createTextfield(getGuiFactoryCreateParam(), "", null, basisRechteck(),
 					props);
 			field = Lo.qi(XTextComponent.class, textfieldControl);
 			setProperties(Lo.qi(XMultiPropertySet.class, textfieldControl.getModel()));
@@ -100,7 +101,7 @@ public class LabelPlusTextPlusTextareaBox extends BaseField<LabelPlusTextPlusTex
 		// ---------------------------------------
 		{
 			Map<String, Object> props = new HashMap<>();
-			props.putIfAbsent(GuiFactory.HELP_TEXT, "Bearbeiten");
+			props.putIfAbsent(GuiFactory.HELP_TEXT, I18n.get("konfig.feld.bearbeiten"));
 			props.putIfAbsent(GuiFactory.VERTICAL_ALIGN, VerticalAlignment.MIDDLE);
 			props.putIfAbsent("TextColor", Integer.valueOf(StringUtils.strip(StringUtils.strip("#e38029"), "#"), 16)); // 227, 128, 41 #e38029
 			// specifies the horizontal alignment of the text in the control.
@@ -109,10 +110,10 @@ public class LabelPlusTextPlusTextareaBox extends BaseField<LabelPlusTextPlusTex
 			props.putIfAbsent(GuiFactory.IMAGE_URL, getImageUrlDir() + btnImage);
 
 			// höhe wird nicht verändert
-			Rectangle btnRect = new Rectangle(BASE_RECTANGLE.X, BASE_RECTANGLE.Y, BASE_RECTANGLE.Width, 29);
+			Rectangle btnRect = basisRechteck();
 			XControl btnControl = GuiFactory.createButton(getGuiFactoryCreateParam(), null, this, btnRect, props);
 			btn = Lo.qi(XButton.class, btnControl);
-			eingabeLayout.addFixedWidthControl(btnControl, 29); // fest 29px breit
+			eingabeLayout.addFixedWidthControl(btnControl, skaliert(STANDARD_ZEILENHOEHE)); // quadratisch wie die Zeile
 		}
 		// ---------------------------------------
 	}

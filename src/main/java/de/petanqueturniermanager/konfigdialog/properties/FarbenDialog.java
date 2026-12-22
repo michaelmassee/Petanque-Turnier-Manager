@@ -16,7 +16,7 @@ import de.petanqueturniermanager.konfigdialog.ConfigPropertyType;
 /**
  * @author Michael Massee
  */
-public class FarbenDialog extends BasePropertiesDialog {
+public class FarbenDialog extends KonfigurationsBereich {
 
 	static final Logger logger = LogManager.getLogger(FarbenDialog.class);
 

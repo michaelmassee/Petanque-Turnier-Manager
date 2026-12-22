@@ -22,6 +22,7 @@ import com.sun.star.style.VerticalAlignment;
 import com.sun.star.uno.XComponentContext;
 
 import de.petanqueturniermanager.helper.Lo;
+import de.petanqueturniermanager.helper.i18n.I18n;
 import de.petanqueturniermanager.helper.StringTools;
 import de.petanqueturniermanager.sidebar.GuiFactory;
 import de.petanqueturniermanager.sidebar.GuiFactoryCreateParam;
@@ -61,8 +62,8 @@ public class LabelPlusBackgrColorAndColorChooser extends BaseField<LabelPlusBack
 		{
 			Map<String, Object> props = new HashMap<>();
 			// props.putIfAbsent("Align", (short) 2); // rechts
-			XControl labelControl = GuiFactory.createLabel(getxMCF(), getxContext(), getToolkit(), getWindowPeer(), "",
-					BASE_RECTANGLE, props);
+			XControl labelControl = GuiFactory.createLabel(getGuiFactoryCreateParam(), "",
+					basisRechteck(), props);
 			label = Lo.qi(XFixedText.class, labelControl);
 			labelProperties = Lo.qi(XMultiPropertySet.class, labelControl.getModel());
 			getLayout().addControl(labelControl, 1);
@@ -73,15 +74,15 @@ public class LabelPlusBackgrColorAndColorChooser extends BaseField<LabelPlusBack
 			props.putIfAbsent(GuiFactory.BORDER, (short) 2);
 			props.putIfAbsent(GuiFactory.BORDER_COLOR, 0); // 0 = black
 
-			XControl labelControl = GuiFactory.createLabel(getxMCF(), getxContext(), getToolkit(), getWindowPeer(), "",
-					BASE_RECTANGLE, props);
+			XControl labelControl = GuiFactory.createLabel(getGuiFactoryCreateParam(), "",
+					basisRechteck(), props);
 			setProperties(Lo.qi(XMultiPropertySet.class, labelControl.getModel()));
-			getLayout().addFixedWidthControl(labelControl, 70);
+			getLayout().addFixedWidthControl(labelControl, skaliert(70));
 		}
 		// ---------------------------------------
 		{
 			Map<String, Object> props = new HashMap<>();
-			props.putIfAbsent(GuiFactory.HELP_TEXT, "Farbauswahl");
+			props.putIfAbsent(GuiFactory.HELP_TEXT, I18n.get("konfig.feld.farbe"));
 			props.putIfAbsent(GuiFactory.VERTICAL_ALIGN, VerticalAlignment.MIDDLE);
 			// specifies the horizontal alignment of the text in the control.
 			props.putIfAbsent("Align", (short) 1); // 0=left, 1 = center, 2 = right
@@ -89,10 +90,10 @@ public class LabelPlusBackgrColorAndColorChooser extends BaseField<LabelPlusBack
 			props.putIfAbsent(GuiFactory.IMAGE_URL, getImageUrlDir() + btnImage);
 
 			// höhe wird nicht verändert
-			Rectangle btnRect = new Rectangle(BASE_RECTANGLE.X, BASE_RECTANGLE.Y, BASE_RECTANGLE.Width, 29);
+			Rectangle btnRect = basisRechteck();
 			XControl btnControl = GuiFactory.createButton(getGuiFactoryCreateParam(), null, this, btnRect, props);
 			btn = Lo.qi(XButton.class, btnControl);
-			getLayout().addFixedWidthControl(btnControl, 29); // fest 29px breit
+			getLayout().addFixedWidthControl(btnControl, skaliert(STANDARD_ZEILENHOEHE)); // quadratisch wie die Zeile
 		}
 		// ---------------------------------------
 	}

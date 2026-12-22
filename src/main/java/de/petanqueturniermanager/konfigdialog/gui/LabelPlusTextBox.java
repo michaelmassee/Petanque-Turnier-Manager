@@ -45,8 +45,8 @@ public class LabelPlusTextBox extends BaseField<LabelPlusTextBox> implements XTe
 
 	@Override
 	protected void doCreate() {
-		XControl labelControl = GuiFactory.createLabel(getxMCF(), getxContext(), getToolkit(), getWindowPeer(), "",
-				BASE_RECTANGLE, null);
+		XControl labelControl = GuiFactory.createLabel(getGuiFactoryCreateParam(), "",
+				basisRechteck(), null);
 		label = Lo.qi(XFixedText.class, labelControl);
 		labelProperties = Lo.qi(XMultiPropertySet.class, labelControl.getModel());
 		getLayout().addControl(labelControl, 1);
@@ -56,10 +56,10 @@ public class LabelPlusTextBox extends BaseField<LabelPlusTextBox> implements XTe
 		props.putIfAbsent(GuiFactory.ENABLED, true);
 		props.putIfAbsent(GuiFactory.VERTICAL_ALIGN, VerticalAlignment.MIDDLE);
 
-		XControl textfieldControl = GuiFactory.createTextfield(getGuiFactoryCreateParam(), "", null, BASE_RECTANGLE, props);
+		XControl textfieldControl = GuiFactory.createTextfield(getGuiFactoryCreateParam(), "", null, basisRechteck(), props);
 		field = Lo.qi(XTextComponent.class, textfieldControl);
 		setProperties(Lo.qi(XMultiPropertySet.class, textfieldControl.getModel()));
-		feldLayout = new ControlLayout(textfieldControl, ConfigProperty.STANDARD_KOMPAKTE_TEXTFELD_BREITE);
+		feldLayout = new ControlLayout(textfieldControl, skaliert(ConfigProperty.STANDARD_KOMPAKTE_TEXTFELD_BREITE));
 		getLayout().addLayout(feldLayout, 0);
 	}
 
@@ -68,7 +68,7 @@ public class LabelPlusTextBox extends BaseField<LabelPlusTextBox> implements XTe
 	 */
 	public LabelPlusTextBox feldBreite(int breite) {
 		if (feldLayout != null) {
-			feldLayout.setFixWidth(breite);
+			feldLayout.setFixWidth(skaliert(breite));
 		}
 		return this;
 	}

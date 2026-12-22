@@ -13,7 +13,7 @@ import de.petanqueturniermanager.konfigdialog.Dialoggruppe;
 /**
  * @author Michael Massee
  */
-public class SpielrundeFooterDialog extends BasePropertiesDialog {
+public class SpielrundeFooterDialog extends KonfigurationsBereich {
 
 	public SpielrundeFooterDialog(WorkingSpreadsheet currentSpreadsheet) {
 		super(currentSpreadsheet);

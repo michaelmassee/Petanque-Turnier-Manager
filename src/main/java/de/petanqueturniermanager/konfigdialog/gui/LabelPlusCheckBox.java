@@ -64,8 +64,8 @@ public class LabelPlusCheckBox extends BaseField<LabelPlusCheckBox> implements X
 		// props.putIfAbsent(GuiFactory.HELP_TEXT, "Aktuelle Turniersystem");
 		// props.putIfAbsent(GuiFactory.READ_ONLY, true);
 		// props.putIfAbsent(GuiFactory.ENABLED, false);
-		XControl checkBoxControl = GuiFactory.createCheckBox(getxMCF(), getxContext(), getToolkit(), getWindowPeer(),
-				"..", this, BASE_RECTANGLE, props);
+		XControl checkBoxControl = GuiFactory.createCheckBox(getGuiFactoryCreateParam(),
+				"..", this, basisRechteck(), props);
 		field = Lo.qi(XCheckBox.class, checkBoxControl);
 		setProperties(Lo.qi(XMultiPropertySet.class, checkBoxControl.getModel()));
 		getLayout().addControl(checkBoxControl);

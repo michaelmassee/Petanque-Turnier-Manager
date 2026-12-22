@@ -22,4 +22,10 @@ public class SpielrundeFooterConfigProperty extends ConfigProperty<String> {
 				.inDialog(Dialoggruppe.SPIELRUNDE_FOOTER);
 	}
 
+	/** Der mehrzeilige Footer-Text braucht die volle Breite, das Label steht darüber. */
+	@Override
+	public boolean istLabelInEigenerZeile() {
+		return true;
+	}
+
 }

@@ -35,6 +35,29 @@ public abstract class AbstractUnoDialog {
      * Erstellt den UNO-Dialog, zeigt ihn an und ruft bei OK {@link #beiOkGeklickt()} auf.
      */
     protected final void erstelleUndAusfuehren() throws com.sun.star.uno.Exception {
+        DialogAufbau aufbau = baueDialog();
+        try {
+            short ergebnis = aufbau.xDialog().execute();
+            nachDemSchliessen();
+            if (ergebnis == 1) {
+                try {
+                    beiOkGeklickt();
+                } catch (com.sun.star.uno.Exception e) {
+                    throw e;
+                } catch (Exception e) {
+                    throw new com.sun.star.uno.Exception(e.getMessage(), e);
+                }
+            }
+        } finally {
+            aufbau.dialog().dispose();
+        }
+    }
+
+    /**
+     * Baut den Dialog auf, ohne ihn modal auszuführen. Für Einbettung und UITests, die Layout und native Controls
+     * prüfen, ohne an {@code execute()} zu blockieren. Der Aufrufer gibt den Dialog per {@code dispose()} frei.
+     */
+    public final DialogAufbau baueDialog() throws com.sun.star.uno.Exception {
         XMultiComponentFactory mcf = xContext.getServiceManager();
 
         // Dialog-Modell anlegen
@@ -70,27 +93,22 @@ public abstract class AbstractUnoDialog {
         xControl.createPeer(xToolkit, holeParentPeer());
         XWindowPeer windowPeer = xControl.getPeer();
 
-        // Steuerelemente durch Unterklasse hinzufügen
-        erstelleFelder(
-                mcf,
-                Lo.qi(XMultiServiceFactory.class, dialogModel),
-                Lo.qi(XNameContainer.class, dialogModel),
-                xToolkit, windowPeer, dlgProps, xDialog);
-
-        // Dialog ausführen – 1 = OK, 0 = Abbrechen/X
-        short ergebnis = xDialog.execute();
-        nachDemSchliessen();
-        if (ergebnis == 1) {
-            try {
-                beiOkGeklickt();
-            } catch (com.sun.star.uno.Exception e) {
-                throw e;
-            } catch (Exception e) {
-                throw new com.sun.star.uno.Exception(e.getMessage(), e);
-            }
+        XComponent dialogKomponente = Lo.qi(XComponent.class, dialog);
+        try {
+            erstelleFelder(
+                    mcf,
+                    Lo.qi(XMultiServiceFactory.class, dialogModel),
+                    Lo.qi(XNameContainer.class, dialogModel),
+                    xToolkit, windowPeer, dlgProps, xDialog);
+        } catch (com.sun.star.uno.Exception | RuntimeException e) {
+            dialogKomponente.dispose();
+            throw e;
         }
+        return new DialogAufbau(dialogKomponente, xDialog, xControl);
+    }
 
-        Lo.qi(XComponent.class, dialog).dispose();
+    /** Enthält auch das Control für Einbettung, Layoutprüfung und Zugriff auf die nativen Kinder. */
+    public record DialogAufbau(XComponent dialog, XDialog xDialog, XControl control) {
     }
 
     /** Titel der Titelleiste. */

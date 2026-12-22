@@ -37,7 +37,7 @@ public class BooleanConfigElement implements ConfigElement, XItemListener {
 		this.configProperty = checkNotNull(configProperty);
 		this.workingSpreadsheet = checkNotNull(workingSpreadsheet);
 		labelPlusCheckBox = LabelPlusCheckBox.from(guiFactoryCreateParam).labelText(configProperty.getLabelText()).helpText(configProperty.getHelpText()).addListener(this)
-				.setStat(getPropertyValue()).readOnly(readOnly);
+				.setStat(getPropertyValue()).enabled(!readOnly);
 	}
 
 	@Override

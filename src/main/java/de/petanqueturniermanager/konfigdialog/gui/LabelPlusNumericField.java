@@ -65,21 +65,21 @@ public class LabelPlusNumericField extends BaseField<LabelPlusNumericField> impl
 	@Override
 	protected void doCreate() {
 
-		XControl labelControl = GuiFactory.createLabel(getxMCF(), getxContext(), getToolkit(), getWindowPeer(), "",
-				BASE_RECTANGLE, null);
+		XControl labelControl = GuiFactory.createLabel(getGuiFactoryCreateParam(), "",
+				basisRechteck(), null);
 		label = Lo.qi(XFixedText.class, labelControl);
 		labelProperties = Lo.qi(XMultiPropertySet.class, labelControl.getModel());
 		getLayout().addControl(labelControl);
 
 		Map<String, Object> props = new HashMap<>();
 		props.putIfAbsent(GuiFactory.VERTICAL_ALIGN, VerticalAlignment.MIDDLE);
-		XControl numfieldControl = GuiFactory.createNumericField(getGuiFactoryCreateParam(), 0, this, BASE_RECTANGLE,
+		XControl numfieldControl = GuiFactory.createNumericField(getGuiFactoryCreateParam(), 0, this, basisRechteck(),
 				props);
 		setProperties(Lo.qi(XMultiPropertySet.class, numfieldControl.getModel()));
 		field = Lo.qi(XNumericField.class, numfieldControl);
 		field.setDecimalDigits((short) 0);
 		textfield = Lo.qi(XTextComponent.class, numfieldControl);
-		getLayout().addFixedWidthControl(numfieldControl, 40);
+		getLayout().addFixedWidthControl(numfieldControl, skaliert(40));
 	}
 
 	@Override

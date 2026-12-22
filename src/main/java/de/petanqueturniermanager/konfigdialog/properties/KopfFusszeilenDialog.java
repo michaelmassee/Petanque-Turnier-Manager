@@ -18,7 +18,7 @@ import de.petanqueturniermanager.konfigdialog.Dialoggruppe;
 /**
  * @author Michael Massee
  */
-public class KopfFusszeilenDialog extends BasePropertiesDialog {
+public class KopfFusszeilenDialog extends KonfigurationsBereich {
 
 	static final Logger logger = LogManager.getLogger(KopfFusszeilenDialog.class);
 

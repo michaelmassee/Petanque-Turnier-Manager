@@ -13,7 +13,7 @@ import de.petanqueturniermanager.konfigdialog.Dialoggruppe;
 /**
  * @author Michael Massee
  */
-public class ZeitplanDialog extends BasePropertiesDialog {
+public class ZeitplanDialog extends KonfigurationsBereich {
 
 	public ZeitplanDialog(WorkingSpreadsheet currentSpreadsheet) {
 		super(currentSpreadsheet);

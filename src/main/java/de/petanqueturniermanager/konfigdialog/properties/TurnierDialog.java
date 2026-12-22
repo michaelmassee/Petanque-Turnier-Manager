@@ -22,10 +22,9 @@ import de.petanqueturniermanager.konfigdialog.Dialoggruppe;
 /**
  * @author Michael Massee
  */
-public class TurnierDialog extends BasePropertiesDialog {
+public class TurnierDialog extends KonfigurationsBereich {
 
 	static final Logger logger = LogManager.getLogger(TurnierDialog.class);
-	private static final int DIALOG_WIDTH = 300;
 	private static final Map<String, Integer> SORTIER_RANG = Map.ofEntries(
 			Map.entry("Editierbare Felder hervorheben", 0),
 			Map.entry(BasePropertiesSpalte.KONFIG_PROP_MELEE_ANMELDUNG, 10),
@@ -58,11 +57,6 @@ public class TurnierDialog extends BasePropertiesDialog {
 	}
 
 	@Override
-	protected int getBreite() {
-		return DIALOG_WIDTH;
-	}
-
-	@Override
 	protected Comparator<ConfigProperty<?>> getKonfigFieldComparator() {
 		return turnierKonfigComparator();
 	}
@@ -76,7 +70,7 @@ public class TurnierDialog extends BasePropertiesDialog {
 		return Comparator.comparingInt(configProperty -> sortierRang(configProperty.getKey()));
 	}
 
-	private static int sortierRang(String key) {
+	static int sortierRang(String key) {
 		Integer festerRang = SORTIER_RANG.get(key);
 		if (festerRang != null) {
 			return festerRang;

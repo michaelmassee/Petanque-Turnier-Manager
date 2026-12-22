@@ -94,6 +94,14 @@ public class ConfigProperty<V> {
 	}
 
 	/**
+	 * Ob das Label über dem Eingabefeld steht statt daneben. Das Feld belegt im Dialog dann zwei Zeilen; Layout
+	 * ({@code StringConfigElement}) und Seitenaufteilung ({@code KonfigurationsPlan}) fragen beide hier nach.
+	 */
+	public boolean istLabelInEigenerZeile() {
+		return false;
+	}
+
+	/**
 	 * Markiert diese Property als internen Zustandswert, der nicht in
 	 * Konfigurationsdialogen angezeigt werden soll.
 	 */

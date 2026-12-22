@@ -37,10 +37,9 @@ public abstract class BaseField<T> {
 	private XMultiPropertySet properties;
 	private final String imageUrlDir;
 
-	// wird nur intial verwendet, dan bei jeden resize von layout neu berechnet
-	public static final int lineHeight = 29;
-	private static final int lineWidth = 10;
-	public static final Rectangle BASE_RECTANGLE = new Rectangle(0, 0, lineWidth, lineHeight);
+	/** Zeilenhöhe in Pixeln bei Skalierung 1,0; die Breite berechnet das Layout bei jedem Resize neu. */
+	public static final int STANDARD_ZEILENHOEHE = 29;
+	private static final int ANFANGS_BREITE = 10;
 
 	protected BaseField(GuiFactoryCreateParam guiFactoryCreateParam) {
 		this(guiFactoryCreateParam, new HorizontalLayout());
@@ -88,6 +87,16 @@ public abstract class BaseField<T> {
 
 	protected final GuiFactoryCreateParam getGuiFactoryCreateParam() {
 		return guiFactoryCreateParam;
+	}
+
+	/** Rechnet ein festes Pixelmaß mit der Skalierung aus {@link GuiFactoryCreateParam#getSkalierung()} um. */
+	protected final int skaliert(int pixel) {
+		return (int) Math.round(pixel * guiFactoryCreateParam.getSkalierung());
+	}
+
+	/** Anfangsrechteck eines Controls: skalierte Zeilenhöhe, Breite vom Layout. */
+	protected final Rectangle basisRechteck() {
+		return new Rectangle(0, 0, ANFANGS_BREITE, skaliert(STANDARD_ZEILENHOEHE));
 	}
 
 	@SuppressWarnings("unchecked")

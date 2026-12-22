@@ -46,8 +46,8 @@ public class LabelPlusCombobox extends BaseField<LabelPlusCombobox> implements X
 
 	@Override
 	protected void doCreate() {
-		XControl labelControl = GuiFactory.createLabel(getxMCF(), getxContext(), getToolkit(), getWindowPeer(), "",
-				BASE_RECTANGLE, null);
+		XControl labelControl = GuiFactory.createLabel(getGuiFactoryCreateParam(), "",
+				basisRechteck(), null);
 		label = Lo.qi(XFixedText.class, labelControl);
 		labelProperties = Lo.qi(XMultiPropertySet.class, labelControl.getModel());
 		getLayout().addControl(labelControl);
@@ -59,7 +59,7 @@ public class LabelPlusCombobox extends BaseField<LabelPlusCombobox> implements X
 		props.putIfAbsent("LineCount", (short) 10);
 		props.putIfAbsent("MultiSelection", false);
 
-		XControl comboControl = GuiFactory.createListBox(getGuiFactoryCreateParam(), this, BASE_RECTANGLE, props);
+		XControl comboControl = GuiFactory.createListBox(getGuiFactoryCreateParam(), this, basisRechteck(), props);
 		setProperties(Lo.qi(XMultiPropertySet.class, comboControl.getModel()));
 		listBox = Lo.qi(XListBox.class, comboControl);
 		getLayout().addControl(comboControl);

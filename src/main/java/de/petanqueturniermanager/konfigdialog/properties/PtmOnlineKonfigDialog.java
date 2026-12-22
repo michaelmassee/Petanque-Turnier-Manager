@@ -14,7 +14,7 @@ import de.petanqueturniermanager.konfigdialog.Dialoggruppe;
  * Einstellungen für die Live-Ansicht und die Ergebnismeldung im verbundenen Online-Turnier sowie für das Info-Blatt
  * „PTMOnline Sync“.
  */
-public class PtmOnlineKonfigDialog extends BasePropertiesDialog {
+public class PtmOnlineKonfigDialog extends KonfigurationsBereich {
 
 	private static final List<String> EIGENSCHAFTEN = List.of(
 			BasePropertiesSpalte.KONFIG_PROP_PTMONLINE_LIVE_ANSICHT,
@@ -34,11 +34,6 @@ public class PtmOnlineKonfigDialog extends BasePropertiesDialog {
 	@Override
 	protected Comparator<ConfigProperty<?>> getKonfigFieldComparator() {
 		return Comparator.comparingInt(property -> EIGENSCHAFTEN.indexOf(property.getKey()));
-	}
-
-	@Override
-	protected int getBreite() {
-		return 300;
 	}
 
 	@Override

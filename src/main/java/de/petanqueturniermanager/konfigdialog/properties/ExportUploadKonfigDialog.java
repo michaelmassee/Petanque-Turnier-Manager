@@ -10,7 +10,7 @@ import de.petanqueturniermanager.konfigdialog.Dialoggruppe;
 /**
  * Dialog für Export- und Upload-Einstellungen (Ordner, FTP, SFTP).
  */
-public class ExportUploadKonfigDialog extends BasePropertiesDialog {
+public class ExportUploadKonfigDialog extends KonfigurationsBereich {
 
 	public ExportUploadKonfigDialog(WorkingSpreadsheet currentSpreadsheet) {
 		super(currentSpreadsheet);

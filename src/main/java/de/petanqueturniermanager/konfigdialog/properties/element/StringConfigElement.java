@@ -22,7 +22,6 @@ import de.petanqueturniermanager.comp.WorkingSpreadsheet;
 import de.petanqueturniermanager.helper.DocumentPropertiesHelper;
 import de.petanqueturniermanager.konfigdialog.ConfigProperty;
 import de.petanqueturniermanager.konfigdialog.HeaderFooterConfigProperty;
-import de.petanqueturniermanager.konfigdialog.SpielrundeFooterConfigProperty;
 import de.petanqueturniermanager.konfigdialog.gui.LabelPlusTextPlusTextareaBox;
 import de.petanqueturniermanager.sidebar.GuiFactoryCreateParam;
 import de.petanqueturniermanager.sidebar.layout.HorizontalLayout;
@@ -45,8 +44,8 @@ public class StringConfigElement implements ConfigElement, XTextListener {
 		this.configProperty = checkNotNull(configProperty);
 		this.workingSpreadsheet = checkNotNull(workingSpreadsheet);
 		textAreaDialog = new TextAreaDialog(workingSpreadsheet);
-		boolean labelInEigenerZeile = configProperty instanceof SpielrundeFooterConfigProperty;
-		labelPlusTextPlusTextareaBox = LabelPlusTextPlusTextareaBox.from(guiFactoryCreateParam, labelInEigenerZeile).labelText(configProperty.getLabelText()).helpText(configProperty.getHelpText())
+		labelPlusTextPlusTextareaBox = LabelPlusTextPlusTextareaBox.from(guiFactoryCreateParam,
+				configProperty.istLabelInEigenerZeile()).labelText(configProperty.getLabelText()).helpText(configProperty.getHelpText())
 				.addXTextListener(this).addXActionListener(btnXActionListener).fieldText(getPropertyValue());
 	}
 

@@ -20,7 +20,7 @@ import de.petanqueturniermanager.konfigdialog.Dialoggruppe;
  * Alles rund um die Bahnen an einer Stelle: Bahnspalte bzw. Vergabemodus, Bahnvorrat (Anzahl Bahnen) und gesperrte
  * Bahnen. Zeigt nur die Bahn-Properties, die das aktuelle Turniersystem hat.
  */
-public class BahnenDialog extends BasePropertiesDialog {
+public class BahnenDialog extends KonfigurationsBereich {
 
 	/** Systeme mit mindestens einer Bahn-Property. */
 	private static final Set<TurnierSystem> SYSTEME_MIT_BAHNEN = EnumSet.of(TurnierSystem.SUPERMELEE,

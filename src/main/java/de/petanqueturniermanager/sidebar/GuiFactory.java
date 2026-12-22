@@ -17,6 +17,7 @@ import com.sun.star.awt.XActionListener;
 import com.sun.star.awt.XButton;
 import com.sun.star.awt.XCheckBox;
 import com.sun.star.awt.XControl;
+import com.sun.star.awt.XControlContainer;
 import com.sun.star.awt.XControlModel;
 import com.sun.star.awt.XFixedText;
 import com.sun.star.awt.XItemListener;
@@ -110,8 +111,12 @@ public class GuiFactory {
 	 */
 	public static XControl createCheckBox(XMultiComponentFactory xMCF, XComponentContext context, XToolkit toolkit,
 			XWindowPeer windowPeer, String label, XItemListener listener, Rectangle size, Map<String, Object> props) {
-		XControl checkBoxCtrl = createControl(xMCF, context, toolkit, windowPeer, "com.sun.star.awt.UnoControlCheckBox",
-				props, size);
+		return createCheckBox(new GuiFactoryCreateParam(xMCF, context, toolkit, windowPeer), label, listener, size, props);
+	}
+
+	public static XControl createCheckBox(GuiFactoryCreateParam param, String label, XItemListener listener,
+			Rectangle size, Map<String, Object> props) {
+		XControl checkBoxCtrl = createControl(param, "com.sun.star.awt.UnoControlCheckBox", props, size);
 		XCheckBox checkBox = Lo.qi(XCheckBox.class, checkBoxCtrl);
 		checkBox.setLabel(label);
 		if (listener != null) {
@@ -333,7 +338,12 @@ public class GuiFactory {
 				properties.setPropertyValues(props.keySet().toArray(new String[props.size()]),
 						props.values().toArray(new Object[props.size()]));
 			}
-			control.createPeer(guiFactoryCreateParam.getToolkit(), guiFactoryCreateParam.getWindowPeer());
+			XControlContainer container = guiFactoryCreateParam.getControlContainer();
+			if (container == null) {
+				control.createPeer(guiFactoryCreateParam.getToolkit(), guiFactoryCreateParam.getWindowPeer());
+			} else {
+				container.addControl("ConfigControl" + container.getControls().length, control);
+			}
 			XWindow controlWindow = Lo.qi(XWindow.class, control);
 			if (rectangle != null) {
 				setWindowPosSize(controlWindow, rectangle);
