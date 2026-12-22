@@ -112,13 +112,13 @@ final class SiegergeldStartDialog extends AbstractUnoDialog {
 		listBox(xMSF, cont, "lstModus", modusItems(), 0, new Rahmen(105, 6, 135, 32));
 		label(xMSF, cont, "lblGruppen", I18n.get("siegergeld.dialog.gruppen"), new Rahmen(8, 42, 90, 10), false);
 		numericField(xMSF, cont, "nfGruppen", SiegergeldStartOptionen.DEFAULT_GRUPPEN_ANZAHL, 1,
-				SiegergeldStartOptionen.MAX_GRUPPEN, new Rahmen(105, 40, 45, 12));
+				SiegergeldStartOptionen.MAX_GRUPPEN, new Rahmen(105, 40, 135, 12));
 		label(xMSF, cont, "lblPlaetze", I18n.get("siegergeld.dialog.plaetze"), new Rahmen(8, 62, 90, 10), false);
 		numericField(xMSF, cont, "nfPlaetze", SiegergeldStartOptionen.DEFAULT_PLAETZE, 1,
-				SiegergeldStartOptionen.MAX_PLAETZE, new Rahmen(105, 60, 45, 12));
+				SiegergeldStartOptionen.MAX_PLAETZE, new Rahmen(105, 60, 135, 12));
 		label(xMSF, cont, "lblTopX", I18n.get("siegergeld.dialog.topx"), new Rahmen(8, 82, 90, 10), false);
 		numericField(xMSF, cont, "nfTopX", SiegergeldStartOptionen.DEFAULT_PLAETZE, 1,
-				SiegergeldStartOptionen.MAX_PLAETZE, new Rahmen(105, 80, 45, 12));
+				SiegergeldStartOptionen.MAX_PLAETZE, new Rahmen(105, 80, 135, 12));
 		label(xMSF, cont, "lblVorlage", I18n.get("siegergeld.dialog.vorlage"), new Rahmen(8, 104, 90, 10), false);
 		listBox(xMSF, cont, "lstVorlage", vorlagenItems(), 0, new Rahmen(105, 102, 135, 32));
 

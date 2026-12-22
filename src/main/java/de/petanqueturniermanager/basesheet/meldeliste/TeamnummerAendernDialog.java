@@ -40,6 +40,8 @@ final class TeamnummerAendernDialog extends AbstractUnoDialog {
 	private static final Logger logger = LogManager.getLogger(TeamnummerAendernDialog.class);
 	private static final Duration DIALOG_TIMEOUT = Duration.ofMinutes(30);
 	private static final int MAX_NR = 999;
+	/** Breit genug für Zahl und die beiden Drehknöpfe, die manche GTK-Themes (z. B. Linux Mint) sehr breit zeichnen. */
+	private static final int ZAHL_BREITE = 72;
 
 	/** Eingabe des Dialogs. */
 	record Wunsch(int alteNr, int neueNr) {
@@ -110,9 +112,9 @@ final class TeamnummerAendernDialog extends AbstractUnoDialog {
 		label(xMSF, cont, "lblHinweis", I18n.get("teamnummer.aendern.dialog.hinweis"), new Rahmen(8, 6, 184, 34),
 				true);
 		label(xMSF, cont, "lblAlt", I18n.get("teamnummer.aendern.dialog.alte"), new Rahmen(8, 46, 100, 10), false);
-		numericField(xMSF, cont, "nfAlt", 1, 1, MAX_NR, new Rahmen(120, 44, 45, 12));
+		numericField(xMSF, cont, "nfAlt", 1, 1, MAX_NR, new Rahmen(120, 44, ZAHL_BREITE, 12));
 		label(xMSF, cont, "lblNeu", I18n.get("teamnummer.aendern.dialog.neue"), new Rahmen(8, 64, 100, 10), false);
-		numericField(xMSF, cont, "nfNeu", 1, 1, MAX_NR, new Rahmen(120, 62, 45, 12));
+		numericField(xMSF, cont, "nfNeu", 1, 1, MAX_NR, new Rahmen(120, 62, ZAHL_BREITE, 12));
 
 		button(xMSF, cont, "btnOk", I18n.get("dialog.ok"), new Rahmen(50, 84, 55, 14), (short) PushButtonType.OK_value);
 		button(xMSF, cont, "btnAbbrechen", I18n.get("dialog.abbrechen"), new Rahmen(112, 84, 75, 14),

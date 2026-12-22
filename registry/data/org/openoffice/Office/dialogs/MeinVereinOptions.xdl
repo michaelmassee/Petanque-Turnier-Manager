@@ -11,9 +11,9 @@
         <dlg:text dlg:id="MeinVereinHinweis" dlg:tab-index="2" dlg:left="70" dlg:top="25" dlg:width="184" dlg:height="18" dlg:value="" dlg:multiline="true"/>
         <dlg:button dlg:id="MannschaftenVerwalten" dlg:tab-index="3" dlg:left="70" dlg:top="47" dlg:width="110" dlg:height="14" dlg:value=""/>
         <dlg:text dlg:id="BahnenLabel" dlg:tab-index="4" dlg:left="6" dlg:top="71" dlg:width="62" dlg:height="10" dlg:value=""/>
-        <dlg:numericfield dlg:id="AnzahlBahnen" dlg:tab-index="5" dlg:left="70" dlg:top="68" dlg:width="34" dlg:height="14" dlg:decimal-accuracy="0" dlg:value-min="0" dlg:value-max="999" dlg:spin="true"/>
-        <dlg:text dlg:id="GesperrteBahnenLabel" dlg:tab-index="6" dlg:left="110" dlg:top="71" dlg:width="50" dlg:height="10" dlg:value=""/>
-        <dlg:textfield dlg:id="GesperrteBahnen" dlg:tab-index="7" dlg:left="162" dlg:top="68" dlg:width="92" dlg:height="14"/>
+        <dlg:numericfield dlg:id="AnzahlBahnen" dlg:tab-index="5" dlg:left="70" dlg:top="68" dlg:width="70" dlg:height="14" dlg:decimal-accuracy="0" dlg:value-min="0" dlg:value-max="999" dlg:spin="true"/>
+        <dlg:text dlg:id="GesperrteBahnenLabel" dlg:tab-index="6" dlg:left="144" dlg:top="71" dlg:width="44" dlg:height="10" dlg:value=""/>
+        <dlg:textfield dlg:id="GesperrteBahnen" dlg:tab-index="7" dlg:left="190" dlg:top="68" dlg:width="64" dlg:height="14"/>
         <dlg:button dlg:id="Vereinsdaten" dlg:tab-index="8" dlg:left="70" dlg:top="92" dlg:width="110" dlg:height="14" dlg:value=""/>
     </dlg:bulletinboard>
 </dlg:window>

@@ -68,7 +68,6 @@ public final class TurnierStartDialog {
 	private static final int LABEL_BREITE = 118;
 	private static final int CONTROL_X = RAND_X + LABEL_BREITE + 2;
 	private static final int CONTROL_BREITE = DIALOG_BREITE - RAND_X - CONTROL_X;
-	private static final int ZAHL_BREITE = 40;
 	private static final int CONTROL_HOEHE = 12;
 	private static final int LABEL_HOEHE = 10;
 	private static final int ZEILEN_ABSTAND = 16;
@@ -219,7 +218,7 @@ public final class TurnierStartDialog {
 	public void zahl(String name, String label, int wert, int min, int max, @Nullable String hilfeText)
 			throws com.sun.star.uno.Exception {
 		label(name, label);
-		XPropertySet props = neuesModel("com.sun.star.awt.UnoControlNumericFieldModel", CONTROL_X, y, ZAHL_BREITE,
+		XPropertySet props = neuesModel("com.sun.star.awt.UnoControlNumericFieldModel", CONTROL_X, y, CONTROL_BREITE,
 				CONTROL_HOEHE);
 		props.setPropertyValue("Value", (double) wert);
 		props.setPropertyValue("ValueMin", (double) min);
@@ -233,7 +232,7 @@ public final class TurnierStartDialog {
 	/** Zeile mit Label und freiem Textfeld (anfangs leer). */
 	public void text(String name, String label, @Nullable String hilfeText) throws com.sun.star.uno.Exception {
 		label(name, label);
-		XPropertySet props = neuesModel("com.sun.star.awt.UnoControlEditModel", CONTROL_X, y, ZAHL_BREITE,
+		XPropertySet props = neuesModel("com.sun.star.awt.UnoControlEditModel", CONTROL_X, y, CONTROL_BREITE,
 				CONTROL_HOEHE);
 		props.setPropertyValue("Text", "");
 		einfuegen(name, props, hilfeText);
