@@ -9,6 +9,7 @@ import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.stream.IntStream;
 import java.util.Locale;
 
 import org.junit.jupiter.api.BeforeAll;
@@ -110,11 +111,40 @@ class TrainingRundeAuslosenTest {
 
 		TrainingRunden.sammleErfuellteWuensche(2, daten, jeSpieler);
 
-		assertThat(jeSpieler).containsOnlyKeys(3, 4, 5, 6, 7).containsEntry(3, List.of("2.0:M|a|"))
-				.containsEntry(7, List.of("2.1:M|b|1"));
+		assertThat(jeSpieler).containsOnlyKeys(3, 4, 5, 6, 7).containsEntry(3, List.of("2.0B:M|a|"))
+				.containsEntry(7, List.of("2.1A:M|b|1"));
 		assertThat(TrainingRunden.erfuellteAusZelle(TrainingRunden.alsZelle(List.of("1.0:M|a|", "2.1:M|b|1"))))
 				.containsExactly("1.0:M|a|", "2.1:M|b|1");
 		assertThat(TrainingRunden.erfuellteAusZelle("")).isEmpty();
+	}
+
+	/** Beide Seiten wünschten dieselbe (eigene) Mannschaft: Nur wer zusammen spielte, hat den Eintrag gemeinsam. */
+	@Test
+	void erfuellteWuenscheUnterscheidenDieSeiten() {
+		RangeData daten = new RangeData();
+		daten.add(zeile(1, 2, "", 3, 4, "", "M|a|", "M|a|"));
+		Map<Integer, List<String>> jeSpieler = new HashMap<>();
+
+		TrainingRunden.sammleErfuellteWuensche(1, daten, jeSpieler);
+
+		assertThat(jeSpieler.get(1)).isEqualTo(jeSpieler.get(2)).isNotEqualTo(jeSpieler.get(3));
+		assertThat(jeSpieler.get(3)).isEqualTo(jeSpieler.get(4));
+
+		// Partnerwechsel: 1+3 und 2+4 hatten den Wunsch noch nie gemeinsam erfüllt, 1+2 schon
+		assertThat(hinweise(jeSpieler, "1", "2", "1", "2")).extracting(TrainingHinweis::art)
+				.containsOnly(TrainingHinweis.Art.KEINER);
+		assertThat(hinweise(jeSpieler, "1", "1", "2", "2")).extracting(TrainingHinweis::art)
+				.containsOnly(TrainingHinweis.Art.INFO);
+	}
+
+	/** Spieler 1 bis 4 der Mannschaft A mit diesen Formationen; alle wünschen die eigene Mannschaft. */
+	private static List<TrainingHinweis> hinweise(Map<Integer, List<String>> jeSpieler, String... formationen) {
+		List<TrainingTeilnehmerZeile> zeilen = IntStream.rangeClosed(1, formationen.length)
+				.mapToObj(nr -> new TrainingTeilnehmerZeile("A", "Spieler", String.valueOf(nr), true,
+						formationen[nr - 1], new TrainingWunschEintrag("A", ""), nr))
+				.toList();
+		return TrainingHinweise.aus(zeilen,
+				zeilen.stream().map(zeile -> jeSpieler.getOrDefault(zeile.spielerNr(), List.of())).toList());
 	}
 
 	@Test

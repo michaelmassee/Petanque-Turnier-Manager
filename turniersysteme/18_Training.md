@@ -96,7 +96,7 @@ Formation genügt; es zählen nur Einträge von Anwesenden.
   eigene Mannschaft ohne andere Formation. Folge: rot, Grund in „Hinweis“, Name in der Bilanz, **kein Abbruch**. Bei verschiedenen
   Wünschen gilt der oberste, nur die widersprechenden Zeilen werden rot. Ein abwesender Gegner ist kein Fehler, der Wunsch bleibt offen.
 - **Vergeben:** Eine bestimmte Gegner-Formation kann nur eine Formation wünschen; es gilt die oberste im Blatt – Formationen, die sich
-  gegenseitig wünschen, gehen vor –, solange ihr Eintrag steht – auch nach dem Spiel. Nicht vergeben ist sie, wenn der
+  gegenseitig wünschen, gehen vor, mit möglichst vielen Paaren (`MaximalePaarung`) –, solange ihr Eintrag steht – auch nach dem Spiel. Nicht vergeben ist sie, wenn der
   Gegner selbst einen anderen Wunsch hat (sonst könnte man dessen Wunsch blockieren).
 - **Keine freie Formation** (`TrainingFreieFormationen`): Eine Mannschaft kann nur so oft gewünscht werden, wie sie mit
   ihren Anwesenden Formationen stellt – feste ab zwei Anwesenden plus höchstmögliche Zahl automatischer (aufgerundet,

@@ -7,6 +7,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.entry;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.Locale;
 
@@ -245,6 +246,24 @@ class TrainingWuenscheTest {
 
 		assertThat(ergebnis.erfuellteWuensche()).extracting(wunsch -> wunsch.von().mannschaft())
 				.containsExactlyInAnyOrder("B", "C");
+	}
+
+	/**
+	 * A/1 und B/1 passen zueinander, dann gehen A/2 und B/2 leer aus. Mit A/1–B/2 und A/2–B/1 sind alle vier Wünsche
+	 * erfüllbar.
+	 */
+	@Test
+	void moeglichstVieleGegenseitigePaareStattDesErstenPassenden() throws Exception {
+		List<TrainingTeilnehmerZeile> zeilen = List.of(zeile("Anna", "A", "1", "B", ""), zeile("Bert", "B", "1", "A", ""),
+				zeile("Cora", "A", "2", "B", "1"), zeile("Dora", "B", "2", "A", "1"),
+				// kein Teil der Paare, will aber einen ihrer Gegner
+				zeile("Emil", "C", "1", "B", "1"), zeile("Frida", "C", "2", "", ""));
+		List<TrainingTeilnehmerZeile> umgekehrt = new ArrayList<>(zeilen);
+		Collections.reverse(umgekehrt);
+
+		assertThat(pruefe(zeilen).fehler()).containsOnly(entry(4, "B/1 ist schon Wunschgegner von A/2"));
+		assertThat(pruefe(umgekehrt).fehler()).as("unabhängig von der Reihenfolge")
+				.containsOnly(entry(1, "B/1 ist schon Wunschgegner von A/2"));
 	}
 
 	@Test

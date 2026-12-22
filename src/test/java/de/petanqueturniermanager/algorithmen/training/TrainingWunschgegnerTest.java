@@ -199,6 +199,29 @@ class TrainingWunschgegnerTest {
 		assertThat(ergebnis.erfuellteWuensche()).hasSize(20);
 	}
 
+	/** Je Vierergruppe sind zwei gegenseitige Begegnungen möglich; wer X1–Y1 paart, verschenkt eine. */
+	@Test
+	@Timeout(60)
+	void moeglichstVieleGegenseitigeWuenscheBeiWenigenUndVielenFormationen() throws Exception {
+		for (int gruppen : new int[] { 1, 3, 12 }) {
+			List<TrainingTeilnehmer> anwesende = new ArrayList<>();
+			List<TrainingWunsch> wuensche = new ArrayList<>();
+			for (int gruppe = 0; gruppe < gruppen; gruppe++) {
+				String x = "X" + gruppe;
+				String y = "Y" + gruppe;
+				anwesende.addAll(feste(x, 2, 2));
+				anwesende.addAll(feste(y, 2, 2));
+				wuensche.addAll(List.of(wunsch(x, "1", y, ""), wunsch(y, "1", x, ""), wunsch(x, "2", y, "1"),
+						wunsch(y, "2", x, "1")));
+			}
+			RandomSource.setSeed(gruppen);
+
+			var ergebnis = auslosen(anwesende, wuensche, TrainingVerlauf.leer());
+
+			assertThat(ergebnis.offeneWuensche()).as("%d Formationen", gruppen * 4).isEmpty();
+		}
+	}
+
 	/** Beliebige Besetzungen und Wünsche: jeder spielt oder hat spielfrei, jeder Wunsch ist erfüllt oder offen. */
 	@Test
 	void zufaelligeWuenscheTeilenImmerAlleEin() throws Exception {

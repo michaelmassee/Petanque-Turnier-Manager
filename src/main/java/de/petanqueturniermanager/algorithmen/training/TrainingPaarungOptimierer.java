@@ -17,6 +17,8 @@ import java.util.Random;
 import java.util.Set;
 import java.util.function.Supplier;
 
+import de.petanqueturniermanager.algorithmen.common.MaximalePaarung;
+
 /**
  * Paart die spielbaren Formationen einer Runde mit den geringsten Kosten. Die Kosten einer Begegnung sind
  * lexikografisch: zuerst die Wunschgegner (gegenseitige vor einseitigen), dann die Zahl der Spielerpaare, die schon gegeneinander gespielt haben, dann Doublette gegen
@@ -79,7 +81,11 @@ final class TrainingPaarungOptimierer {
 		List<TrainingFormation[]> wunschpaare = wunschpaare(formationen);
 		int starts = wuensche.istLeer() ? versuche : Math.max(versuche, VERSUCHE_MIT_WUENSCHEN);
 		for (int versuch = 0; versuch < starts; versuch++) {
-			List<TrainingFormation[]> paarung = verbessereDurchTausch(mitWunschpaarungen(startPaarung.get(), wunschpaare));
+			// Der erste Start enthält die größtmögliche Zahl gegenseitiger Wünsche; ein Tausch verringert sie nie.
+			List<TrainingFormation[]> wunschreihenfolge = versuch == 0 ? mitGegenseitigenZuerst(formationen, wunschpaare)
+					: gemischt(wunschpaare);
+			List<TrainingFormation[]> paarung = verbessereDurchTausch(
+					mitWunschpaarungen(startPaarung.get(), wunschreihenfolge));
 			long kosten = kosten(paarung);
 			if (kosten < wenigsteKosten) {
 				wenigsteKosten = kosten;
@@ -207,19 +213,40 @@ final class TrainingPaarungOptimierer {
 		return wunschpaare;
 	}
 
+	/** Zufällige Reihenfolge, gegenseitige Wünsche vor einseitigen. */
+	private List<TrainingFormation[]> gemischt(List<TrainingFormation[]> wunschpaare) {
+		if (wunschpaare.isEmpty()) {
+			return wunschpaare;
+		}
+		List<TrainingFormation[]> gemischt = new ArrayList<>(wunschpaare);
+		Collections.shuffle(gemischt, random);
+		gemischt.sort(Comparator.comparingInt(paar -> -wuensche.erfuellt(paar[0], paar[1])));
+		return gemischt;
+	}
+
+	/** Wie {@link #gemischt}, davor so viele miteinander verträgliche gegenseitige Wünsche wie möglich. */
+	private List<TrainingFormation[]> mitGegenseitigenZuerst(List<TrainingFormation> formationen,
+			List<TrainingFormation[]> wunschpaare) {
+		List<TrainingFormation[]> reihenfolge = new ArrayList<>();
+		if (wunschpaare.stream().anyMatch(paar -> wuensche.erfuellt(paar[0], paar[1]) == GEGENSEITIG)) {
+			MaximalePaarung
+					.paare(formationen.size(),
+							(a, b) -> wuensche.erfuellt(formationen.get(a), formationen.get(b)) == GEGENSEITIG)
+					.forEach(paar -> reihenfolge
+							.add(new TrainingFormation[] { formationen.get(paar[0]), formationen.get(paar[1]) }));
+		}
+		reihenfolge.addAll(gemischt(wunschpaare));
+		return reihenfolge;
+	}
+
 	/**
-	 * Setzt in der Startpaarung Wunschbegegnungen um, gegenseitige zuerst, sonst in zufälliger Reihenfolge. Die übrigen
-	 * Begegnungen bleiben; Formationen, die dadurch ihren Gegner verlieren, treffen aufeinander.
+	 * Setzt in der Startpaarung Wunschbegegnungen in der angegebenen Reihenfolge um. Die übrigen Begegnungen bleiben; Formationen, die dadurch ihren Gegner verlieren, treffen aufeinander.
 	 */
 	private List<TrainingFormation[]> mitWunschpaarungen(List<TrainingFormation[]> start,
-			List<TrainingFormation[]> alleWunschpaare) {
-		if (alleWunschpaare.isEmpty()) {
+			List<TrainingFormation[]> wunschpaare) {
+		if (wunschpaare.isEmpty()) {
 			return start;
 		}
-		List<TrainingFormation[]> wunschpaare = new ArrayList<>(alleWunschpaare);
-		Collections.shuffle(wunschpaare, random);
-		wunschpaare.sort(Comparator.comparingInt(paar -> -wuensche.erfuellt(paar[0], paar[1])));
-
 		List<TrainingFormation[]> paarung = new ArrayList<>();
 		Set<TrainingFormation> vergeben = new HashSet<>();
 		for (TrainingFormation[] paar : wunschpaare) {

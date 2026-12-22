@@ -95,7 +95,7 @@ public final class TrainingRunden {
 	}
 
 	/**
-	 * Die in allen vorhandenen Runden erfüllten Wünsche je Spieler-Nr. Ein Eintrag nennt Runde, Spielzeile und Ziel;
+	 * Die in allen vorhandenen Runden erfüllten Wünsche je Spieler-Nr. Ein Eintrag nennt Runde, Spielzeile, Seite und Ziel;
 	 * dadurch haben ihn genau die Spieler gemeinsam, die dabei in einer Formation standen.
 	 */
 	static Map<Integer, List<String>> leseErfuellteWuensche(XSpreadsheetDocument dokument) {
@@ -113,8 +113,8 @@ public final class TrainingRunden {
 		for (int spiel = 0; spiel < daten.size() && !nummern(daten.get(spiel), 0).isEmpty(); spiel++) {
 			RowData zeile = daten.get(spiel);
 			String kennung = runde + "." + spiel;
-			sammle(kennung, wunschZiel(zeile, TrainingRundeAuslosen.SPALTE_WUNSCH_A), nummern(zeile, 0), jeSpieler);
-			sammle(kennung, wunschZiel(zeile, TrainingRundeAuslosen.SPALTE_WUNSCH_B),
+			sammle(kennung + "A", wunschZiel(zeile, TrainingRundeAuslosen.SPALTE_WUNSCH_A), nummern(zeile, 0), jeSpieler);
+			sammle(kennung + "B", wunschZiel(zeile, TrainingRundeAuslosen.SPALTE_WUNSCH_B),
 					nummern(zeile, TrainingFormation.TRIPLETTE), jeSpieler);
 		}
 	}

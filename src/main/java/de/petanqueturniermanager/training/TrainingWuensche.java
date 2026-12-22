@@ -15,6 +15,7 @@ import java.util.Set;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
+import de.petanqueturniermanager.algorithmen.common.MaximalePaarung;
 import de.petanqueturniermanager.algorithmen.training.TrainingFormationsBezug;
 import de.petanqueturniermanager.algorithmen.training.TrainingWunsch;
 import de.petanqueturniermanager.helper.i18n.I18n;
@@ -102,8 +103,9 @@ record TrainingWuensche(List<TrainingWunsch> gueltige, Map<Integer, String> fehl
 		}
 
 		/**
-		 * Die Wünsche von Formationen, die sich gegenseitig wünschen, paarweise von oben nach unten und je Formation
-		 * höchstens in einem Paar. Je Formation zählt der oberste für sich gültige Eintrag.
+		 * Die Wünsche von Formationen, die sich gegenseitig wünschen: so viele Paare wie möglich, jede Formation höchstens
+		 * in einem; unter gleich vielen entscheidet die Reihenfolge im Blatt. Je Formation zählt der oberste für sich
+		 * gültige Eintrag.
 		 */
 		private Set<TrainingWunsch> gegenseitige(Collection<TrainingWunsch> eintraege) {
 			Map<String, TrainingWunsch> oberste = new LinkedHashMap<>();
@@ -111,17 +113,16 @@ record TrainingWuensche(List<TrainingWunsch> gueltige, Map<Integer, String> fehl
 					.forEach(wunsch -> oberste.putIfAbsent(wunsch.von().schluessel(), wunsch));
 			List<TrainingWunsch> kandidaten = new ArrayList<>(oberste.values());
 			Set<TrainingWunsch> gegenseitige = new LinkedHashSet<>();
-			for (TrainingWunsch wunsch : kandidaten) {
-				if (!gegenseitige.contains(wunsch)) {
-					kandidaten.stream().filter(anderer -> anderer != wunsch && !gegenseitige.contains(anderer)
-							&& meint(wunsch.ziel(), anderer.von()) && meint(anderer.ziel(), wunsch.von())).findFirst()
-							.ifPresent(anderer -> {
-								gegenseitige.add(wunsch);
-								gegenseitige.add(anderer);
-							});
-				}
+			for (int[] paar : MaximalePaarung.paare(kandidaten.size(),
+					(a, b) -> wuenschenSichGegenseitig(kandidaten.get(a), kandidaten.get(b)))) {
+				gegenseitige.add(kandidaten.get(paar[0]));
+				gegenseitige.add(kandidaten.get(paar[1]));
 			}
 			return gegenseitige;
+		}
+
+		private static boolean wuenschenSichGegenseitig(TrainingWunsch a, TrainingWunsch b) {
+			return meint(a.ziel(), b.von()) && meint(b.ziel(), a.von());
 		}
 
 		private static boolean istEnthalten(TrainingWunsch gesucht, Set<TrainingWunsch> wuensche) {
