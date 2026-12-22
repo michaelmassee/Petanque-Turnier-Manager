@@ -9,9 +9,11 @@ import java.util.concurrent.atomic.AtomicInteger;
 
 import com.sun.star.awt.XControlContainer;
 import com.sun.star.awt.XTextComponent;
+import com.sun.star.beans.XPropertySet;
 
 import de.petanqueturniermanager.comp.WorkingSpreadsheet;
 import de.petanqueturniermanager.helper.DocumentPropertiesHelper;
+import de.petanqueturniermanager.helper.Lo;
 
 /**
  * @author Michael Massee
@@ -22,6 +24,7 @@ public class UITextAreaProperty implements UIProperty {
 	private static final int DEFAULT_TEXT_HEIGHT = 30;
 	private static final int LABEL_HEIGHT = 14;
 	private static final int LABEL_TEXT_GAP = 2;
+	private static final int RAND = 5;
 
 	private static final AtomicInteger PROP_CNTR = new AtomicInteger();
 
@@ -69,14 +72,13 @@ public class UITextAreaProperty implements UIProperty {
 	 * verfügbaren Platz vollständig aus.
 	 */
 	public int doInsert(Object dialogModel, XControlContainer xControlCont, int posY, int dialogWidth) {
-		int rand = 5;
-		int controlWidth = dialogWidth - (2 * rand);
+		int controlWidth = dialogWidth - (2 * RAND);
 
 		// @formatter:off
 		UILabel.from(dialogModel)
 				.name(labelName)
 				.label(label + " :")
-				.posX(rand).posY(posY).width(controlWidth).height(LABEL_HEIGHT)
+				.posX(RAND).posY(posY).width(controlWidth).height(LABEL_HEIGHT)
 				.multiLine()
 				.doInsert(xControlCont);
 		// @formatter:on
@@ -85,7 +87,7 @@ public class UITextAreaProperty implements UIProperty {
 		// @formatter:off
 		uITextArea = UITextArea.from(dialogModel)
 				.name(uiName)
-				.posX(rand).posY(posY + LABEL_HEIGHT + LABEL_TEXT_GAP).width(controlWidth).height(textHeight)
+				.posX(RAND).posY(posY + LABEL_HEIGHT + LABEL_TEXT_GAP).width(controlWidth).height(textHeight)
 				.multiLine(true).vScroll(true).hScroll(true)
 				.text(propVal)
 				.doInsert(xControlCont);
@@ -96,6 +98,30 @@ public class UITextAreaProperty implements UIProperty {
 	@Override
 	public void save() {
 		documentPropertiesHelper.setStringProperty(getPropName(), uITextArea.getText());
+	}
+
+	/**
+	 * Passt Beschriftung und Textfeld an die Dialogbreite an und gibt dem Textfeld eine neue Höhe.
+	 *
+	 * @param dialogWidth aktuelle Dialogbreite in Dialogeinheiten
+	 * @param neueTextHoehe Höhe des Textfelds in Dialogeinheiten
+	 */
+	public void anordnen(XControlContainer xControlCont, int dialogWidth, int neueTextHoehe)
+			throws com.sun.star.uno.Exception {
+		Integer controlWidth = dialogWidth - (2 * RAND);
+		modell(xControlCont, labelName).setPropertyValue("Width", controlWidth);
+		XPropertySet textModell = modell(xControlCont, uiName);
+		textModell.setPropertyValue("Width", controlWidth);
+		textModell.setPropertyValue("Height", Integer.valueOf(neueTextHoehe));
+	}
+
+	private static XPropertySet modell(XControlContainer xControlCont, String name) {
+		return Lo.qi(XPropertySet.class, xControlCont.getControl(name).getModel());
+	}
+
+	/** Höhe des Textfelds beim Öffnen in Dialogeinheiten. */
+	public int getTextHeight() {
+		return textHeight;
 	}
 
 	/**
