@@ -21,7 +21,7 @@ import de.petanqueturniermanager.helper.sheet.blattschutz.SheetSchutzInfo;
 /**
  * Blattschutz des Trainings im Turniermodus, wie bei den Turnieren nur bei eingeschaltetem Turniermodus.
  * <ul>
- * <li><b>Teilnehmer:</b> Mannschaft (umsetzen), Anwesend und Formation</li>
+ * <li><b>Teilnehmer:</b> Mannschaft (umsetzen), Anwesend, Formation und Wunschgegner</li>
  * <li><b>Rundenblätter „Training n. Runde“:</b> vollständig gesperrt; korrigiert wird über „Teilnehmer“ und neues
  * Auslosen</li>
  * </ul>
@@ -74,6 +74,6 @@ public final class TrainingBlattschutzKonfiguration implements IBlattschutzKonfi
 				RangePosition.from(TrainingTeilnehmerBlatt.SPALTE_MANNSCHAFT, ersteZeile,
 						TrainingTeilnehmerBlatt.SPALTE_MANNSCHAFT, letzteZeile),
 				RangePosition.from(TrainingTeilnehmerBlatt.SPALTE_ANWESEND, ersteZeile,
-						TrainingTeilnehmerBlatt.SPALTE_FORMATION, letzteZeile));
+						TrainingTeilnehmerBlatt.SPALTE_GEGNER_FORMATION, letzteZeile));
 	}
 }

@@ -1,0 +1,219 @@
+/*
+ * Erstellung 2026 / Michael Massee
+ */
+package de.petanqueturniermanager.training;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import java.util.ArrayList;
+import java.util.List;
+
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+
+import com.sun.star.beans.XPropertySet;
+import com.sun.star.container.XIndexAccess;
+import com.sun.star.sheet.XSpreadsheet;
+import com.sun.star.table.XColumnRowRange;
+
+import de.petanqueturniermanager.BaseCalcUITest;
+import de.petanqueturniermanager.exception.GenerateException;
+import de.petanqueturniermanager.helper.Lo;
+import de.petanqueturniermanager.helper.i18n.I18n;
+import de.petanqueturniermanager.helper.position.Position;
+import de.petanqueturniermanager.helper.position.RangePosition;
+import de.petanqueturniermanager.helper.random.RandomSource;
+import de.petanqueturniermanager.helper.sheet.FehlerregelAuswertung;
+import de.petanqueturniermanager.helper.sheet.RangeHelper;
+import de.petanqueturniermanager.helper.sheet.SheetMetadataHelper;
+import de.petanqueturniermanager.helper.sheet.rangedata.RowData;
+
+/**
+ * Wunschgegner im echten Calc: Rotmarkierung mit Grund, Auslosung mit Vermerk im Rundenblatt und Nachrüsten der
+ * Spalten in einem Blatt „Teilnehmer“ einer älteren Plugin-Version.
+ */
+public class TrainingWunschgegnerUITest extends BaseCalcUITest {
+
+	private static final String M1 = "1. Mannschaft";
+	private static final String M2 = "2. Mannschaft";
+	private static final List<String> VEREINSMANNSCHAFTEN = List.of(M1, M2);
+
+	private int naechsteNr = 1;
+
+	@BeforeEach
+	@Override
+	public void beforeTest() {
+		super.beforeTest();
+		RandomSource.setSeed(42L);
+	}
+
+	@AfterEach
+	public void resetRandom() {
+		RandomSource.reset();
+	}
+
+	@Test
+	public void ungueltigeWuenscheRotMitGrund() throws Exception {
+		String gast = TrainingTeilnehmerZeile.gastBezeichnung();
+		vorbereiten(List.of(
+				zeile(M1, "1", M2, "1"), // gültig, Formation eines Abwesenden
+				zeile(M1, "", M2, ""), // ohne Formation
+				zeile(M1, "2", "", "1"), // ohne Mannschaft
+				zeile(M1, "3", M1, "3"), // eigene Formation
+				zeile(M1, "4", M2, "3"), // gibt es nicht
+				zeile(M1, "5", M2, ""), // widerspricht der nächsten Zeile
+				zeile(M1, "5", gast, ""),
+				zeile(M1, "6", "", "").mitAnwesenheit(false, "6").mitWunsch(new TrainingWunschEintrag(M1, "6")),
+				zeile(M1, "7", gast, "1"), // gültig
+				zeile(M2, "1", "", "").mitAnwesenheit(false, "1"),
+				zeile(gast, "1", M1, "1"), // gültig
+				zeile(gast, "2", gast, "2"))); // eigene Formation
+		recalcAll();
+
+		String verschieden = "verschieden";
+		pruefeHinweise("", "ohne.formation", "ohne.mannschaft", "eigene.formation", "formation.unbekannt", verschieden,
+				verschieden, "", "", "", "", "eigene.formation");
+	}
+
+	@Test
+	public void wunschWirdAusgelostVermerktUndGiltEinmalAmTag() throws Exception {
+		vorbereiten(List.of(zeile(M1, "1", M2, "2"), zeile(M1, "1", "", ""), zeile(M1, "2", "", ""),
+				zeile(M1, "2", "", ""), zeile(M2, "1", "", ""), zeile(M2, "1", "", ""), zeile(M2, "2", "", ""),
+				zeile(M2, "2", "", "")));
+
+		naechsteRunde();
+
+		assertThat(gegnerNr(1, 1)).as("Spieler 7 und 8 sind M2/2").containsExactly(7, 8);
+		assertThat(vermerke(1)).containsExactlyInAnyOrder("M|2. mannschaft|2");
+		assertThat(wunschBilanz(1)).isEqualTo(I18n.get("training.bilanz.wunsch.erfuellt", M1 + "/1"));
+		for (int spalte : new int[] { TrainingRundeAuslosen.SPALTE_WUNSCH_A, TrainingRundeAuslosen.SPALTE_WUNSCH_B }) {
+			assertThat(spalteSichtbar(TrainingRunden.finde(doc, 1).orElseThrow(), spalte)).isFalse();
+		}
+
+		new TrainingRundeAuslosen(wkingSpreadsheet, TrainingRundeAuslosen.Modus.LETZTE_RUNDE_NEU).doRun();
+		assertThat(gegnerNr(1, 1)).as("neu ausgelost: Wunsch gilt wieder").containsExactly(7, 8);
+
+		naechsteRunde();
+		assertThat(gegnerNr(2, 1)).as("Runde 2 normal, ohne Wiederholung").doesNotContain(7, 8);
+		assertThat(vermerke(2)).isEmpty();
+		assertThat(wunschBilanz(2)).isEmpty();
+	}
+
+	@Test
+	public void altesBlattBekommtDieSpaltenUndBehaeltDieEintraege() throws Exception {
+		List<TrainingTeilnehmerZeile> zeilen = List.of(zeile(M1, "1", "", ""), zeile(M1, "1", "", ""),
+				zeile(M2, "", "", "").mitAnwesenheit(false, ""), zeile(M2, "2", "", ""));
+		vorbereiten(zeilen);
+		XSpreadsheet blatt = teilnehmerBlatt();
+		assertThat(TrainingWunschgegnerSpalten.blattOhneSpalten(wkingSpreadsheet)).isEmpty();
+		// Layout vor 5.50.12
+		Lo.qi(XColumnRowRange.class, blatt).getColumns().removeByIndex(TrainingTeilnehmerBlatt.SPALTE_WUNSCHGEGNER, 2);
+		assertThat(TrainingWunschgegnerSpalten.blattOhneSpalten(wkingSpreadsheet)).isPresent();
+
+		TrainingWunschgegnerSpalten.fuegeEin(wkingSpreadsheet, blatt);
+
+		assertThat(TrainingWunschgegnerSpalten.blattOhneSpalten(wkingSpreadsheet)).as("umgestellt").isEmpty();
+		assertThat(TrainingTeilnehmerBlatt.lese(blatt, doc)).isEqualTo(zeilen);
+		assertThat(sheetHlp.getTextFromCell(blatt, Position.from(TrainingTeilnehmerBlatt.SPALTE_WUNSCHGEGNER,
+				TrainingTeilnehmerBlatt.ERSTE_KOPFZEILE))).isEqualTo(I18n.get("training.spalte.wunschgegner"));
+		assertThat(spalteSichtbar(blatt, TrainingTeilnehmerBlatt.SPALTE_WUNSCHGEGNER)).isTrue();
+		assertThat(spalteSichtbar(blatt, TrainingTeilnehmerBlatt.SPALTE_GEGNER_FORMATION)).isTrue();
+		assertThat(spalteSichtbar(blatt, TrainingTeilnehmerBlatt.SPALTE_SPIELER_NR)).isFalse();
+		assertThat(SheetMetadataHelper.findeSheet(doc, SheetMetadataHelper.SCHLUESSEL_TRAINING_TEILNEHMER)).isPresent();
+	}
+
+	// ── Hilfen ───────────────────────────────────────────────────────────────────────────────
+
+	/** Je Datenzeile der Schlüssel des erwarteten Grundes, leer für eine gültige Zeile. */
+	private void pruefeHinweise(String... gruende) throws Exception {
+		XSpreadsheet blatt = teilnehmerBlatt();
+		for (int index = 0; index < gruende.length; index++) {
+			int zeile = TrainingTeilnehmerBlatt.ERSTE_DATENZEILE + index;
+			String erwartet = gruende[index].isEmpty() ? "" : I18n.get("training.hinweis.wunsch." + gruende[index]);
+			assertThat(sheetHlp.getTextFromCell(blatt, Position.from(TrainingTeilnehmerBlatt.SPALTE_HINWEIS, zeile)))
+					.as("Hinweis in Zeile %d", index).isEqualTo(erwartet);
+			for (int spalte : new int[] { TrainingTeilnehmerBlatt.SPALTE_WUNSCHGEGNER,
+					TrainingTeilnehmerBlatt.SPALTE_GEGNER_FORMATION }) {
+				assertThat(FehlerregelAuswertung.greift(blatt, spalte, zeile)).as("rot in Zeile %d", index)
+						.isEqualTo(!erwartet.isEmpty());
+			}
+		}
+	}
+
+	/** Anwesender Spieler mit fortlaufender Spieler-Nr. */
+	private TrainingTeilnehmerZeile zeile(String mannschaft, String formation, String gegner, String gegnerFormation) {
+		int nr = naechsteNr++;
+		return new TrainingTeilnehmerZeile(mannschaft, "Spieler", String.valueOf(nr), true, formation,
+				new TrainingWunschEintrag(gegner, gegnerFormation), nr);
+	}
+
+	private void vorbereiten(List<TrainingTeilnehmerZeile> zeilen) throws GenerateException {
+		new TrainingTagVorbereiten(wkingSpreadsheet,
+				new TrainingVorbereitung(5, "Boulefreunde", List.of(11, 12), VEREINSMANNSCHAFTEN, zeilen)).doRun();
+	}
+
+	private void naechsteRunde() throws GenerateException {
+		new TrainingRundeAuslosen(wkingSpreadsheet, TrainingRundeAuslosen.Modus.NAECHSTE_RUNDE).doRun();
+	}
+
+	private XSpreadsheet teilnehmerBlatt() {
+		return TrainingTeilnehmerBlatt.finde(doc).orElseThrow();
+	}
+
+	private List<RowData> verlaufZeilen(int runde) {
+		return RangeHelper.from(TrainingRunden.finde(doc, runde).orElseThrow(), doc,
+				RangePosition.from(TrainingRundeAuslosen.ERSTE_SPALTE_NR, TrainingRundeAuslosen.ERSTE_SPIELZEILE,
+						TrainingRundeAuslosen.SPALTE_WUNSCH_B, TrainingRundeAuslosen.ERSTE_SPIELZEILE + 1))
+				.getDataFromRange();
+	}
+
+	/** Spieler-Nr der Formation, die gegen den Spieler {@code nr} spielt. */
+	private List<Integer> gegnerNr(int runde, int nr) {
+		for (RowData zeile : verlaufZeilen(runde)) {
+			List<Integer> a = nummern(zeile, 0);
+			List<Integer> b = nummern(zeile, 3);
+			if (a.contains(nr)) {
+				return b;
+			}
+			if (b.contains(nr)) {
+				return a;
+			}
+		}
+		return List.of();
+	}
+
+	private static List<Integer> nummern(RowData zeile, int ersteSpalte) {
+		List<Integer> nummern = new ArrayList<>();
+		for (int spalte = ersteSpalte; spalte < ersteSpalte + 3; spalte++) {
+			if (zeile.get(spalte).getIntVal(0) > 0) {
+				nummern.add(zeile.get(spalte).getIntVal(0));
+			}
+		}
+		return nummern;
+	}
+
+	private List<String> vermerke(int runde) {
+		List<String> vermerke = new ArrayList<>();
+		for (RowData zeile : verlaufZeilen(runde)) {
+			for (int spalte = 6; spalte <= 7; spalte++) {
+				String text = zeile.get(spalte).getStringVal();
+				if (text != null && !text.isEmpty()) {
+					vermerke.add(text);
+				}
+			}
+		}
+		return vermerke;
+	}
+
+	/** Zweite Zeile der Bilanz; die Runde hat zwei Spiele. */
+	private String wunschBilanz(int runde) {
+		return sheetHlp.getTextFromCell(TrainingRunden.finde(doc, runde).orElseThrow(),
+				Position.from(TrainingRundeAuslosen.SPALTE_BAHN, TrainingRundeAuslosen.ERSTE_SPIELZEILE + 4));
+	}
+
+	private static boolean spalteSichtbar(XSpreadsheet blatt, int spalte) throws Exception {
+		XIndexAccess spalten = Lo.qi(XIndexAccess.class, Lo.qi(XColumnRowRange.class, blatt).getColumns());
+		return (Boolean) Lo.qi(XPropertySet.class, spalten.getByIndex(spalte)).getPropertyValue("IsVisible");
+	}
+}

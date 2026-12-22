@@ -60,29 +60,41 @@ public final class TrainingRunden {
 	public static TrainingVerlauf leseVerlauf(XSpreadsheetDocument dokument, int bisRundeNr) {
 		TrainingVerlauf verlauf = TrainingVerlauf.leer();
 		for (int nr = 1; nr < bisRundeNr; nr++) {
-			finde(dokument, nr).ifPresent(blatt -> trageEin(RangeHelper.from(blatt, dokument, nrBereich())
+			finde(dokument, nr).ifPresent(blatt -> trageEin(RangeHelper.from(blatt, dokument, verlaufBereich())
 					.getDataFromRange(), verlauf));
 		}
 		return verlauf;
 	}
 
-	/** Bereich der ausgeblendeten Spieler-Nr-Spalten aller möglichen Spielzeilen. */
-	static RangePosition nrBereich() {
+	/** Bereich der ausgeblendeten Spalten (Spieler-Nr, erfüllte Wunschgegner) aller möglichen Spielzeilen. */
+	static RangePosition verlaufBereich() {
 		return RangePosition.from(TrainingRundeAuslosen.ERSTE_SPALTE_NR, TrainingRundeAuslosen.ERSTE_SPIELZEILE,
-				TrainingRundeAuslosen.LETZTE_SPALTE_NR, TrainingRundeAuslosen.ERSTE_SPIELZEILE + MAX_SPIELE - 1);
+				TrainingRundeAuslosen.SPALTE_WUNSCH_B, TrainingRundeAuslosen.ERSTE_SPIELZEILE + MAX_SPIELE - 1);
 	}
 
 	/**
-	 * Trägt die Begegnungen eines Rundenblatts ein: je Zeile die Spieler-Nr von Formation A, dann von Formation B.
-	 * Die erste Zeile ohne Spieler in A beendet die Runde; ohne Spieler in B hatte A spielfrei.
+	 * Trägt die Begegnungen eines Rundenblatts ein: je Zeile die Spieler-Nr von Formation A, dann von Formation B,
+	 * danach der erfüllte Wunschgegner von A und von B (leer ohne Wunsch und in Runden älterer Plugin-Versionen). Die erste Zeile ohne Spieler in A beendet die Runde; ohne Spieler in B hatte A spielfrei.
 	 */
-	static void trageEin(RangeData nrDaten, TrainingVerlauf verlauf) {
-		for (RowData zeile : nrDaten) {
+	static void trageEin(RangeData daten, TrainingVerlauf verlauf) {
+		for (RowData zeile : daten) {
 			List<Integer> seiteA = nummern(zeile, 0);
 			if (seiteA.isEmpty()) {
 				return;
 			}
-			verlauf.trageSpielEin(seiteA, nummern(zeile, TrainingFormation.TRIPLETTE));
+			List<Integer> seiteB = nummern(zeile, TrainingFormation.TRIPLETTE);
+			verlauf.trageSpielEin(seiteA, seiteB);
+			trageWunschEin(zeile, TrainingRundeAuslosen.SPALTE_WUNSCH_A, seiteA, verlauf);
+			trageWunschEin(zeile, TrainingRundeAuslosen.SPALTE_WUNSCH_B, seiteB, verlauf);
+		}
+	}
+
+	private static void trageWunschEin(RowData zeile, int blattSpalte, List<Integer> formation,
+			TrainingVerlauf verlauf) {
+		int spalte = blattSpalte - TrainingRundeAuslosen.ERSTE_SPALTE_NR;
+		String ziel = spalte < zeile.size() ? zeile.get(spalte).getStringVal() : null;
+		if (ziel != null && !ziel.isBlank()) {
+			verlauf.trageErfuelltenWunschEin(formation, ziel);
 		}
 	}
 

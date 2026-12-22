@@ -141,10 +141,19 @@ class DokumentKompatibilitaetTest {
 	}
 
 	@Test
-	void anwurfSpalteIstDerLetzteUndMigrierbareSchritt() {
+	void anwurfSpalteIstMigrierbar() {
+		assertThat(DokumentKompatibilitaet.SCHRITTE).filteredOn(AnwurfSpalteEinfuegen.class::isInstance)
+				.singleElement().satisfies(schritt -> {
+					assertThat(schritt.abVersion()).isEqualTo("5.40.56");
+					assertThat(schritt.istMigrierbar()).isTrue();
+				});
+	}
+
+	@Test
+	void wunschgegnerSpaltenSindDerLetzteUndMigrierbareSchritt() {
 		assertThat(DokumentKompatibilitaet.SCHRITTE).last().satisfies(schritt -> {
-			assertThat(schritt).isInstanceOf(AnwurfSpalteEinfuegen.class);
-			assertThat(schritt.abVersion()).isEqualTo("5.40.56");
+			assertThat(schritt).isInstanceOf(TrainingWunschgegnerSpaltenEinfuegen.class);
+			assertThat(schritt.abVersion()).isEqualTo("5.50.12");
 			assertThat(schritt.istMigrierbar()).isTrue();
 		});
 	}

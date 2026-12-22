@@ -3,19 +3,26 @@
  */
 package de.petanqueturniermanager.algorithmen.training;
 
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
 /**
  * Die bisherigen Runden eines Trainingstags, je Spieler über seine Spieler-Nr: wer schon miteinander, wer schon
- * gegeneinander gespielt und wer wie oft spielfrei hatte. Grundlage für die Auslosung der nächsten Runde.
+ * gegeneinander gespielt, wer wie oft spielfrei und wer seinen Wunschgegner schon hatte. Grundlage für die Auslosung
+ * der nächsten Runde.
  */
 public final class TrainingVerlauf {
+
+	/** Eine Formation, die in einer früheren Runde ihren Wunschgegner bekommen hat. */
+	private record ErfuellterWunsch(List<Integer> spieler, String ziel) {
+	}
 
 	private final Map<Long, Integer> mitspieler = new HashMap<>();
 	private final Map<Long, Integer> gegner = new HashMap<>();
 	private final Map<Integer, Integer> spielfrei = new HashMap<>();
+	private final List<ErfuellterWunsch> erfuellteWuensche = new ArrayList<>();
 	private boolean leer = true;
 
 	/** Ein Verlauf ohne Runden, für die erste Runde des Tages. */
@@ -52,6 +59,22 @@ public final class TrainingVerlauf {
 		for (TrainingSpiel spiel : runde.spiele()) {
 			trageSpielEin(spiel.a().spielerNr(), spiel.b().map(TrainingFormation::spielerNr).orElse(List.of()));
 		}
+	}
+
+	/**
+	 * Trägt ein, dass eine Formation in einer früheren Runde ihren Wunschgegner bekommen hat.
+	 *
+	 * @param formation Spieler-Nr der wünschenden Formation
+	 * @param ziel      {@link TrainingFormationsBezug#schluessel()} des Wunschgegners
+	 */
+	public void trageErfuelltenWunschEin(List<Integer> formation, String ziel) {
+		erfuellteWuensche.add(new ErfuellterWunsch(List.copyOf(formation), ziel));
+	}
+
+	/** Ob mindestens {@code gemeinsame} dieser Spieler zusammen den Wunschgegner {@code ziel} schon hatten. */
+	boolean istWunschErfuellt(List<Integer> spieler, String ziel, int gemeinsame) {
+		return erfuellteWuensche.stream().filter(wunsch -> wunsch.ziel().equals(ziel))
+				.anyMatch(wunsch -> wunsch.spieler().stream().filter(spieler::contains).count() >= gemeinsame);
 	}
 
 	public boolean istLeer() {

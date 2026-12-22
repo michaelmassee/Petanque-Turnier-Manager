@@ -19,11 +19,12 @@ import de.petanqueturniermanager.helper.i18n.I18n;
  * @param nachname   Nachname aus der Spieler-DB
  * @param anwesend   am Trainingstag anwesend
  * @param formation  Eintrag der Spalte „Formation“, leer für automatische Einteilung
+ * @param wunsch     Wunschgegner, den der Spieler für seine Formation eingetragen hat
  * @param spielerNr  Nr des Spielers in der Spieler-DB; {@link #OHNE_SPIELER_NR}, wenn die Zeile nicht aus der DB
  *                   stammt (von Hand eingetragen)
  */
 public record TrainingTeilnehmerZeile(String mannschaft, String vorname, String nachname, boolean anwesend,
-		String formation, int spielerNr) {
+		String formation, TrainingWunschEintrag wunsch, int spielerNr) {
 
 	/** Kennzeichnet eine Zeile ohne Spieler aus der DB; die DB vergibt Nummern ab 1. */
 	public static final int OHNE_SPIELER_NR = 0;
@@ -31,13 +32,17 @@ public record TrainingTeilnehmerZeile(String mannschaft, String vorname, String 
 	private static final String GAST_SCHLUESSEL = "training.mannschaft.gast";
 
 	public TrainingTeilnehmerZeile {
-		mannschaft = requireNonNull(mannschaft).strip();
-		if (istGastBezeichnung(mannschaft)) {
-			mannschaft = gastBezeichnung();
-		}
+		mannschaft = vereinheitlicheGast(requireNonNull(mannschaft).strip());
 		vorname = requireNonNull(vorname).strip();
 		nachname = requireNonNull(nachname).strip();
 		formation = requireNonNull(formation).strip();
+		requireNonNull(wunsch);
+	}
+
+	/** Eine Zeile ohne Wunschgegner. */
+	public TrainingTeilnehmerZeile(String mannschaft, String vorname, String nachname, boolean anwesend,
+			String formation, int spielerNr) {
+		this(mannschaft, vorname, nachname, anwesend, formation, TrainingWunschEintrag.LEER, spielerNr);
 	}
 
 	/** „Vorname Nachname“, wie in Auslosung, Spielführer-Datei und Meldungen. */
@@ -54,8 +59,13 @@ public record TrainingTeilnehmerZeile(String mannschaft, String vorname, String 
 	 * Ob der Text eine Gast-Bezeichnung ist – in jeder mitgelieferten Sprache, damit ein unter deutscher Oberfläche
 	 * eingetragener „Gast“ auch nach einem Sprachwechsel als Gast gilt.
 	 */
-	private static boolean istGastBezeichnung(String text) {
+	static boolean istGastBezeichnung(String text) {
 		return I18n.getInAllenSprachen(GAST_SCHLUESSEL).stream().anyMatch(text::equalsIgnoreCase);
+	}
+
+	/** Die Gast-Bezeichnung der aktuellen Sprache, wenn {@code mannschaft} eine Gast-Bezeichnung ist. */
+	static String vereinheitlicheGast(String mannschaft) {
+		return istGastBezeichnung(mannschaft) ? gastBezeichnung() : mannschaft;
 	}
 
 	public boolean istGast() {
@@ -85,7 +95,12 @@ public record TrainingTeilnehmerZeile(String mannschaft, String vorname, String 
 	}
 
 	public TrainingTeilnehmerZeile mitAnwesenheit(boolean neuAnwesend, String neueFormation) {
-		return new TrainingTeilnehmerZeile(mannschaft, vorname, nachname, neuAnwesend, neueFormation, spielerNr);
+		return new TrainingTeilnehmerZeile(mannschaft, vorname, nachname, neuAnwesend, neueFormation, wunsch,
+				spielerNr);
+	}
+
+	TrainingTeilnehmerZeile mitWunsch(TrainingWunschEintrag neuerWunsch) {
+		return new TrainingTeilnehmerZeile(mannschaft, vorname, nachname, anwesend, formation, neuerWunsch, spielerNr);
 	}
 
 	TrainingTeilnehmer alsTeilnehmer() {

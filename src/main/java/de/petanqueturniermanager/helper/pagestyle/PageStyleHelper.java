@@ -89,6 +89,13 @@ public class PageStyleHelper extends BaseHelper {
 		return this;
 	}
 
+	/** Verkleinert den Ausdruck so, dass alle Spalten auf eine Seitenbreite passen; die Seitenzahl nach unten ist frei. */
+	public PageStyleHelper aufSeitenbreiteVerkleinern() {
+		pageStyleDef.getPageProperties().put(PageProperties.SCALE_TO_PAGES_X, (short) 1);
+		pageStyleDef.getPageProperties().put(PageProperties.SCALE_TO_PAGES_Y, (short) 0);
+		return this;
+	}
+
 	public PageStyleHelper create() {
 		checkNotNull(pageStyleDef);
 		String styleName = pageStyleDef.getPageStyleName();

@@ -36,6 +36,9 @@ import de.petanqueturniermanager.helper.random.RandomSource;
  * <li>Bei ungerader Formationszahl wird eine automatische Doublette aufgelöst, ihre Spieler stocken zwei andere
  * Doubletten auf. Hilfsweise werden zwei Tripletten zu drei Doubletten. Geht beides nicht, hat die Formation
  * spielfrei, deren Spieler bisher am seltensten spielfrei waren, bei Gleichstand die kleinere.</li>
+ * <li>Offene Wunschgegner fester Formationen ({@link TrainingWunsch}) haben Vorrang vor allen folgenden Kriterien:
+ * erst möglichst viele gegenseitige, dann möglichst viele insgesamt. Formationen mit Wunsch und ihre Wunschgegner haben
+ * möglichst nicht spielfrei.</li>
  * <li>Unter den regelkonformen Auslosungen gewinnt die mit den wenigsten Mitspieler-Wiederholungen, dann den wenigsten
  * Gegner-Wiederholungen (je Spielerpaar), dann den wenigsten Spielen Doublette gegen Triplette, dann den wenigsten
  * Spielen innerhalb einer Mannschaft.</li>
@@ -45,7 +48,7 @@ public final class TrainingsAuslosung {
 
 	public static final int MINDEST_ANWESENDE = 4;
 
-	/** Zufällige Einteilungen in Formationen je Runde, wenn es frühere Runden gibt. */
+	/** Zufällige Einteilungen in Formationen je Runde, wenn es frühere Runden oder Wunschgegner gibt. */
 	private static final int VERSUCHE_AUFTEILUNG = 20;
 	/** Startpaarungen des Tausch-Verfahrens je Einteilung, wenn es frühere Runden und viele Formationen gibt. */
 	private static final int VERSUCHE_PAARUNG = 20;
@@ -130,12 +133,17 @@ public final class TrainingsAuslosung {
 		}
 	}
 
-	/** Bewertung einer Auslosung; kleiner ist besser, die Reihenfolge der Kriterien entspricht ihrem Vorrang. */
-	private record Bewertung(int mitspieler, int gegner, long doubletteGegenTriplette, long innerhalbEinerMannschaft)
-			implements Comparable<Bewertung> {
+	/**
+	 * Bewertung einer Auslosung; kleiner ist besser, nur bei gegenseitigen Wünschen größer. Die Reihenfolge der
+	 * Kriterien entspricht ihrem Vorrang.
+	 */
+	private record Bewertung(int gegenseitigeWuensche, int verfehlteWuensche, int mitspieler, int gegner,
+			long doubletteGegenTriplette, long innerhalbEinerMannschaft) implements Comparable<Bewertung> {
 
-		private static final Comparator<Bewertung> REIHENFOLGE = Comparator.comparingInt(Bewertung::mitspieler)
-				.thenComparingInt(Bewertung::gegner).thenComparingLong(Bewertung::doubletteGegenTriplette)
+		private static final Comparator<Bewertung> REIHENFOLGE = Comparator
+				.comparingInt((Bewertung b) -> -b.gegenseitigeWuensche()).thenComparingInt(Bewertung::verfehlteWuensche)
+				.thenComparingInt(Bewertung::mitspieler).thenComparingInt(Bewertung::gegner)
+				.thenComparingLong(Bewertung::doubletteGegenTriplette)
 				.thenComparingLong(Bewertung::innerhalbEinerMannschaft);
 
 		@Override
@@ -156,19 +164,30 @@ public final class TrainingsAuslosung {
 	 */
 	public TrainingAuslosungErgebnis auslosen(int rundeNr, List<TrainingTeilnehmer> anwesende,
 			TrainingVerlauf verlauf) throws TrainingAuslosungException {
+		return auslosen(rundeNr, anwesende, List.of(), verlauf);
+	}
+
+	/**
+	 * Wie {@link #auslosen(int, List, TrainingVerlauf)}, mit Wunschgegnern.
+	 *
+	 * @param wuensche höchstens ein Wunsch je fester Formation; in früheren Runden erfüllte zählen nicht mehr
+	 */
+	public TrainingAuslosungErgebnis auslosen(int rundeNr, List<TrainingTeilnehmer> anwesende,
+			List<TrainingWunsch> wuensche, TrainingVerlauf verlauf) throws TrainingAuslosungException {
 		checkArgument(rundeNr >= 1, "Rundennummer ungültig: %s", rundeNr);
 		if (anwesende.size() < MINDEST_ANWESENDE) {
 			throw TrainingAuslosungException.zuWenigeAnwesende();
 		}
-		int versuche = verlauf.istLeer() ? 1 : VERSUCHE_AUFTEILUNG;
+		TrainingWunschliste offeneWuensche = TrainingWunschliste.offene(wuensche, anwesende, verlauf);
+		int versuche = verlauf.istLeer() && offeneWuensche.istLeer() ? 1 : VERSUCHE_AUFTEILUNG;
 		Kandidat bester = null;
 		for (int versuch = 0; versuch < versuche; versuch++) {
-			Aufteilung aufteilung = teileAuf(anwesende, verlauf);
+			Aufteilung aufteilung = teileAuf(anwesende, offeneWuensche, verlauf);
 			int mitspieler = mitspielerWiederholungen(aufteilung.alle(), verlauf);
-			if (bester != null && mitspieler > bester.bewertung().mitspieler()) {
+			if (bester != null && offeneWuensche.istLeer() && mitspieler > bester.bewertung().mitspieler()) {
 				continue;
 			}
-			Kandidat kandidat = paare(aufteilung, mitspieler, verlauf);
+			Kandidat kandidat = paare(aufteilung, mitspieler, offeneWuensche, verlauf);
 			if (bester == null || kandidat.bewertung().compareTo(bester.bewertung()) < 0) {
 				bester = kandidat;
 			}
@@ -178,7 +197,8 @@ public final class TrainingsAuslosung {
 		TrainingRunde runde = new TrainingRunde(rundeNr, alsSpiele(paarungen, gewinner.aufteilung().ohneGegner()),
 				gewinner.bewertung().gegner(), gewinner.bewertung().mitspieler());
 		return new TrainingAuslosungErgebnis(runde, anwesende.size(),
-				gewinner.aufteilung().ohneVollstaendigeFormation(), gewinner.aufteilung().zuFesterFormation());
+				gewinner.aufteilung().ohneVollstaendigeFormation(), gewinner.aufteilung().zuFesterFormation(),
+				offeneWuensche.erfuellteIn(paarungen), offeneWuensche.unerfuellteIn(paarungen));
 	}
 
 	/**
@@ -203,8 +223,8 @@ public final class TrainingsAuslosung {
 
 	// ── Einteilung in Formationen ───────────────────────────────────────────────────────────
 
-	private Aufteilung teileAuf(List<TrainingTeilnehmer> anwesende, TrainingVerlauf verlauf)
-			throws TrainingAuslosungException {
+	private Aufteilung teileAuf(List<TrainingTeilnehmer> anwesende, TrainingWunschliste wuensche,
+			TrainingVerlauf verlauf) throws TrainingAuslosungException {
 		List<Pool> pools = bildePools(anwesende);
 		List<Gruppe> gruppen = new ArrayList<>();
 		List<String> ohneVollstaendigeFormation = new ArrayList<>();
@@ -220,7 +240,7 @@ public final class TrainingsAuslosung {
 		List<Gruppe> ohneGegner = new ArrayList<>(
 				verteileEinzelne(einzelne, gruppen, zuFesterFormation).stream().toList());
 		if (gruppen.size() % 2 != 0) {
-			gleicheAnzahlAus(gruppen, verlauf).ifPresent(spielfrei -> {
+			gleicheAnzahlAus(gruppen, wuensche, verlauf).ifPresent(spielfrei -> {
 				gruppen.remove(spielfrei);
 				ohneGegner.add(spielfrei);
 			});
@@ -416,23 +436,27 @@ public final class TrainingsAuslosung {
 	 *
 	 * @return die Formation, die spielfrei hat, falls es nicht anders aufgeht
 	 */
-	private Optional<Gruppe> gleicheAnzahlAus(List<Gruppe> gruppen, TrainingVerlauf verlauf) {
+	private Optional<Gruppe> gleicheAnzahlAus(List<Gruppe> gruppen, TrainingWunschliste wuensche,
+			TrainingVerlauf verlauf) {
 		if (loeseDoubletteAuf(gruppen) || teileZweiTriplettenAuf(gruppen)) {
 			return Optional.empty();
 		}
-		return Optional.of(waehleSpielfrei(gruppen, verlauf));
+		return Optional.of(waehleSpielfrei(gruppen, wuensche, verlauf));
 	}
 
 	/**
 	 * Spielfrei hat die Formation, deren Spieler bisher am seltensten spielfrei waren (gemessen am Spieler mit den
 	 * meisten Spielfrei-Runden), bei Gleichstand die kleinere, damit möglichst viele spielen; unter gleich guten
-	 * entscheidet der Zufall.
+	 * entscheidet der Zufall. Formationen mit offenem Wunsch und ihre Wunschgegner sind erst an der Reihe, wenn keine
+	 * andere übrig ist ({@link TrainingWunschliste#schutzVorSpielfrei}).
 	 */
-	private Gruppe waehleSpielfrei(List<Gruppe> gruppen, TrainingVerlauf verlauf) {
+	private Gruppe waehleSpielfrei(List<Gruppe> gruppen, TrainingWunschliste wuensche, TrainingVerlauf verlauf) {
+		List<TrainingFormation> alle = alsFormationen(gruppen);
 		List<Gruppe> kandidaten = new ArrayList<>(gruppen);
 		Collections.shuffle(kandidaten, random);
 		return kandidaten.stream().min(Comparator
-				.comparingInt((Gruppe gruppe) -> gruppe.spieler.stream().mapToInt(s -> verlauf.spielfrei(s.nr())).max()
+				.comparingInt((Gruppe gruppe) -> wuensche.schutzVorSpielfrei(gruppe.alsFormation(), alle))
+				.thenComparingInt(gruppe -> gruppe.spieler.stream().mapToInt(s -> verlauf.spielfrei(s.nr())).max()
 						.orElse(0))
 				.thenComparingInt(Gruppe::groesse)).orElseThrow();
 	}
@@ -506,18 +530,21 @@ public final class TrainingsAuslosung {
 
 	/**
 	 * Paart die spielbaren Formationen einer Einteilung mit den geringsten Kosten ({@link TrainingPaarungOptimierer}):
-	 * zuerst wenige Spielerpaare, die schon Gegner waren, dann wenig Doublette gegen Triplette, dann wenig Spiele
+	 * zuerst Wunschgegner, dann wenige Spielerpaare, die schon Gegner waren, dann wenig Doublette gegen Triplette, dann wenig Spiele
 	 * innerhalb einer Mannschaft. Startpunkte des Tausch-Verfahrens bei vielen Formationen liefert die bevorzugte
 	 * Paarung ({@link #bevorzugtePaarung}), auf der {@link WiederholungsarmePaarung} bekannte Begegnungen meidet.
 	 */
-	private Kandidat paare(Aufteilung aufteilung, int mitspieler, TrainingVerlauf verlauf) {
-		TrainingPaarungOptimierer optimierer = new TrainingPaarungOptimierer(verlauf, random);
+	private Kandidat paare(Aufteilung aufteilung, int mitspieler, TrainingWunschliste wuensche,
+			TrainingVerlauf verlauf) {
+		TrainingPaarungOptimierer optimierer = new TrainingPaarungOptimierer(verlauf, wuensche, random);
 		BiPredicate<TrainingFormation, TrainingFormation> schonGegner = (a, b) -> optimierer.gegnerpaare(a, b) > 0;
 		List<TrainingFormation[]> paarungen = optimierer.paare(aufteilung.spielbar(),
 				() -> startPaarung(aufteilung.spielbar(), schonGegner), verlauf.istLeer() ? 1 : VERSUCHE_PAARUNG);
 		int gegner = paarungen.stream().mapToInt(paar -> optimierer.gegnerpaare(paar[0], paar[1])).sum();
 		List<TrainingSpiel> spiele = alsSpiele(paarungen, List.of());
-		return new Kandidat(aufteilung, paarungen, new Bewertung(mitspieler, gegner,
+		int gegenseitige = (int) paarungen.stream().filter(paar -> wuensche.erfuellt(paar[0], paar[1]) > 1).count();
+		return new Kandidat(aufteilung, paarungen, new Bewertung(gegenseitige,
+				wuensche.unerfuellteIn(paarungen).size(), mitspieler, gegner,
 				spiele.stream().filter(TrainingSpiel::istDoubletteGegenTriplette).count(),
 				spiele.stream().filter(TrainingSpiel::istInnerhalbEinerMannschaft).count()));
 	}

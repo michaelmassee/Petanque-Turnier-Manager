@@ -9,6 +9,7 @@ import com.sun.star.sheet.XSpreadsheet;
 
 import de.petanqueturniermanager.basesheet.meldeliste.TurnierSystem;
 import de.petanqueturniermanager.comp.WorkingSpreadsheet;
+import de.petanqueturniermanager.comp.kompatibilitaet.DokumentKompatibilitaet;
 import de.petanqueturniermanager.exception.GenerateException;
 import de.petanqueturniermanager.helper.sheet.blattschutz.BlattschutzManager;
 
@@ -27,6 +28,8 @@ public final class TrainingGaesteUebernehmen {
 
 	/** @return das Ergebnis mit allen Teilnehmern nach dem Eintragen */
 	public TrainingGastPlan.Ergebnis uebernehme(List<TrainingDbEintrag> eintraege) throws GenerateException {
+		// Ohne SheetRunner stellt niemand sonst ein Dokument einer älteren Plugin-Version vorher um
+		DokumentKompatibilitaet.stelleAktualisierbarSicher(workingSpreadsheet);
 		var dokument = workingSpreadsheet.getWorkingSpreadsheetDocument();
 		XSpreadsheet blatt = TrainingTeilnehmerBlatt.findeOderFehler(dokument);
 		List<String> vereinsmannschaften = TrainingMannschaften.ausDokument(workingSpreadsheet);

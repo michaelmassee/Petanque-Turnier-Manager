@@ -76,9 +76,10 @@ public class TrainingUITest extends BaseCalcUITest {
 	private static final int DATEI_ERSTE_DATENZEILE = 4;
 	/** Zeile des Bedienhinweises in der Spielführer-Datei (0-basiert). */
 	private static final int DATEI_ZEILE_HINWEIS = 1;
-	/** Spalten der Spielführer-Datei: Vorname | Nachname | Anwesend | Formation. */
+	/** Spalten der Spielführer-Datei: Vorname | Nachname | Anwesend | Formation | Wunschgegner | Gegner-Formation. */
 	private static final int DATEI_SPALTE_ANWESEND = 2;
 	private static final int DATEI_SPALTE_FORMATION = 3;
+	private static final int DATEI_LETZTE_SPALTE = 5;
 
 	private Path ordner;
 
@@ -132,8 +133,14 @@ public class TrainingUITest extends BaseCalcUITest {
 		assertThat(gueltigkeitsTyp(blatt, TrainingTeilnehmerBlatt.SPALTE_ANWESEND)).isEqualTo(ValidationType.LIST);
 		assertThat(gueltigkeitsTyp(blatt, TrainingTeilnehmerBlatt.SPALTE_FORMATION)).isEqualTo(ValidationType.LIST);
 		assertThat(spalteSichtbar(blatt, TrainingTeilnehmerBlatt.SPALTE_SPIELER_NR)).isFalse();
+		for (int spalte : new int[] { TrainingTeilnehmerBlatt.SPALTE_WUNSCHGEGNER,
+				TrainingTeilnehmerBlatt.SPALTE_GEGNER_FORMATION }) {
+			assertThat(spalteSichtbar(blatt, spalte)).isTrue();
+			assertThat(gesperrt(blatt, spalte)).isFalse();
+			assertThat(gueltigkeitsTyp(blatt, spalte)).isEqualTo(ValidationType.LIST);
+		}
 		for (int spalte : new int[] { TrainingTeilnehmerBlatt.SPALTE_ANWESEND,
-				TrainingTeilnehmerBlatt.SPALTE_FORMATION }) {
+				TrainingTeilnehmerBlatt.SPALTE_FORMATION, TrainingTeilnehmerBlatt.SPALTE_GEGNER_FORMATION }) {
 			assertThat(zelle(blatt, spalte, TrainingTeilnehmerBlatt.ERSTE_DATENZEILE).getPropertyValue("HoriJustify"))
 					.as("zentriert").isEqualTo(CellHoriJustify.CENTER);
 		}
@@ -193,7 +200,8 @@ public class TrainingUITest extends BaseCalcUITest {
 		int letzteZeile = TrainingTeilnehmerBlatt.ERSTE_DATENZEILE + zeilen.size() - 1;
 		int darunter = letzteZeile + 1;
 		for (int spalte : new int[] { TrainingTeilnehmerBlatt.SPALTE_ANWESEND,
-				TrainingTeilnehmerBlatt.SPALTE_FORMATION }) {
+				TrainingTeilnehmerBlatt.SPALTE_FORMATION, TrainingTeilnehmerBlatt.SPALTE_WUNSCHGEGNER,
+				TrainingTeilnehmerBlatt.SPALTE_GEGNER_FORMATION }) {
 			assertThat(anzahlBedingteFormate(blatt, spalte, letzteZeile)).as("Editierfarbe in der letzten Zeile")
 					.isPositive();
 			assertThat(anzahlBedingteFormate(blatt, spalte, darunter)).as("keine Editierfarbe unter den Daten")
@@ -710,7 +718,7 @@ public class TrainingUITest extends BaseCalcUITest {
 		XSpreadsheetDocument dateiDok = oeffneVersteckt(datei);
 		try {
 			XSpreadsheet blatt = erstesBlatt(dateiDok);
-			XCellRange hinweis = blatt.getCellRangeByPosition(0, DATEI_ZEILE_HINWEIS, DATEI_SPALTE_FORMATION,
+			XCellRange hinweis = blatt.getCellRangeByPosition(0, DATEI_ZEILE_HINWEIS, DATEI_LETZTE_SPALTE,
 					DATEI_ZEILE_HINWEIS);
 			assertThat(Lo.qi(XMergeable.class, hinweis).getIsMerged()).as("Hinweis verbunden").isTrue();
 			assertThat(zelle(blatt, 0, DATEI_ZEILE_HINWEIS).getPropertyValue("IsTextWrapped"))

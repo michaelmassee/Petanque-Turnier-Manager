@@ -203,6 +203,32 @@ public class TrainingSpielfuehrerDateienEinlesenUITest extends BaseCalcUITest {
 		assertThat(auslosungsZeileMit("Eins 1")).as("feste Formation in der neuen Mannschaft").contains("Zwei 1");
 	}
 
+	@Test
+	public void wunschgegnerAusDerDatei_alteDateiOhneSpaltenLaesstIhnStehen() throws Exception {
+		erstelleDateien();
+		Path datei = datei(MANNSCHAFT_1);
+		TrainingWunschEintrag wunsch = new TrainingWunschEintrag(MANNSCHAFT_2, "1");
+		setzeText(datei, TrainingSpielfuehrerDatei.SPALTE_WUNSCHGEGNER, TrainingSpielfuehrerDatei.ERSTE_DATENZEILE,
+				MANNSCHAFT_2);
+		setzeText(datei, TrainingSpielfuehrerDatei.SPALTE_GEGNER_FORMATION, TrainingSpielfuehrerDatei.ERSTE_DATENZEILE,
+				"1");
+
+		einlesen(datei);
+
+		assertThat(teilnehmer("Eins 1").wunsch()).isEqualTo(wunsch);
+		assertThat(teilnehmer("Eins 2").wunsch()).isEqualTo(TrainingWunschEintrag.LEER);
+
+		// Datei einer älteren Plugin-Version: keine Wunschgegner-Spalten
+		for (int spalte : new int[] { TrainingSpielfuehrerDatei.SPALTE_WUNSCHGEGNER,
+				TrainingSpielfuehrerDatei.SPALTE_GEGNER_FORMATION }) {
+			setzeText(datei, spalte, TrainingSpielfuehrerDatei.ERSTE_DATENZEILE - 1, "");
+			setzeText(datei, spalte, TrainingSpielfuehrerDatei.ERSTE_DATENZEILE, "");
+		}
+		einlesen(datei);
+
+		assertThat(teilnehmer("Eins 1").wunsch()).isEqualTo(wunsch);
+	}
+
 	// ── Hilfen ───────────────────────────────────────────────────────────────────────────────
 
 	private static List<TrainingTeilnehmerZeile> vereinsspieler() {
@@ -259,6 +285,16 @@ public class TrainingSpielfuehrerDateienEinlesenUITest extends BaseCalcUITest {
 			}
 		}
 		return List.of();
+	}
+
+	private void setzeText(Path datei, int spalte, int zeile, String text) throws Exception {
+		XSpreadsheetDocument dateiDok = oeffneVersteckt(datei);
+		try {
+			erstesBlatt(dateiDok).getCellByPosition(spalte, zeile).setFormula(text);
+			Lo.qi(XStorable.class, dateiDok).store();
+		} finally {
+			OfficeDocumentHelper.closeDoc(dateiDok);
+		}
 	}
 
 	private XSpreadsheet teilnehmerBlatt() {

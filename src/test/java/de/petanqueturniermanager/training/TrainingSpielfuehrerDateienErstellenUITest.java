@@ -88,6 +88,7 @@ public class TrainingSpielfuehrerDateienErstellenUITest extends BaseCalcUITest {
 		assertThat(gross.zeilen()).allSatisfy(zeile -> {
 			assertThat(zeile.anwesend()).as("Anwesend leer").isFalse();
 			assertThat(zeile.formation()).as("Formation leer").isEmpty();
+			assertThat(zeile.wunsch()).as("Wunschgegner leer").contains(TrainingWunschEintrag.LEER);
 		});
 		assertThat(lese(KLEINE_MANNSCHAFT).zeilen()).extracting(TrainingDateiZeile::name)
 				.containsExactly("Gabi Gans", "Hans Hut");
@@ -123,13 +124,18 @@ public class TrainingSpielfuehrerDateienErstellenUITest extends BaseCalcUITest {
 	}
 
 	@Test
-	public void formationsAuswahlPasstZurMannschaftsgroesse() throws Exception {
+	public void auswahllistenPassenZurMannschaftsgroesseUndZuDenGegnern() throws Exception {
 		vorbereiten(teilnehmerMitGast());
 
 		new TrainingSpielfuehrerDateienErstellen(wkingSpreadsheet, ordner, vorhandene -> true).doRun();
 
 		assertThat(formationsAuswahl(GROSSE_MANNSCHAFT)).as("6 Spieler").containsExactly("1", "2", "3");
 		assertThat(formationsAuswahl(KLEINE_MANNSCHAFT)).as("2 Spieler").containsExactly("1");
+		assertThat(auswahl(KLEINE_MANNSCHAFT, TrainingSpielfuehrerDatei.SPALTE_WUNSCHGEGNER)).containsExactly(
+				"\"" + GROSSE_MANNSCHAFT + "\"", "\"" + KLEINE_MANNSCHAFT + "\"",
+				"\"" + TrainingTeilnehmerZeile.gastBezeichnung() + "\"");
+		assertThat(auswahl(KLEINE_MANNSCHAFT, TrainingSpielfuehrerDatei.SPALTE_GEGNER_FORMATION)).as("9 Teilnehmer")
+				.containsExactly("1", "2", "3", "4");
 	}
 
 	@Test
@@ -202,12 +208,16 @@ public class TrainingSpielfuehrerDateienErstellenUITest extends BaseCalcUITest {
 
 	/** Werte der Auswahlliste in der ersten Formationszelle, z.&nbsp;B. aus {@code {1;2;3}}. */
 	private List<String> formationsAuswahl(String mannschaft) throws Exception {
+		return auswahl(mannschaft, TrainingSpielfuehrerDatei.SPALTE_FORMATION);
+	}
+
+	private List<String> auswahl(String mannschaft, int spalte) throws Exception {
 		XSpreadsheetDocument datei = oeffneVersteckt(datei(mannschaft));
 		try {
 			XPropertySet zelle = Lo.qi(XPropertySet.class, erstesBlatt(datei).getCellByPosition(
-					TrainingSpielfuehrerDatei.SPALTE_FORMATION, TrainingSpielfuehrerDatei.ERSTE_DATENZEILE));
+					spalte, TrainingSpielfuehrerDatei.ERSTE_DATENZEILE));
 			String liste = Lo.qi(XSheetCondition.class, zelle.getPropertyValue("Validation")).getFormula1();
-			return Arrays.stream(liste.replaceAll("[{}\\s]", "").split("[;,|]")).toList();
+			return Arrays.stream(liste.replaceAll("[{}]", "").split("[;,|]")).map(String::strip).toList();
 		} finally {
 			OfficeDocumentHelper.closeDoc(datei);
 		}

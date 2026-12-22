@@ -32,6 +32,7 @@ import de.petanqueturniermanager.algorithmen.training.TrainingRunde;
 import de.petanqueturniermanager.algorithmen.training.TrainingSpiel;
 import de.petanqueturniermanager.algorithmen.training.TrainingTeilnehmer;
 import de.petanqueturniermanager.algorithmen.training.TrainingVerlauf;
+import de.petanqueturniermanager.algorithmen.training.TrainingWunsch;
 import de.petanqueturniermanager.algorithmen.training.TrainingsAuslosung;
 import de.petanqueturniermanager.basesheet.spielrunde.AnwurfSpalte;
 import de.petanqueturniermanager.basesheet.spielrunde.BahnBelegung;
@@ -60,8 +61,8 @@ import de.petanqueturniermanager.training.konfiguration.TrainingKonfigurationShe
 /**
  * Lost eine Runde des Trainingstags aus und schreibt sie auf ein eigenes Blatt „Training n. Runde“ im Layout einer
  * Supermêlée-Spielrunde: Bahn | Anwurf | Mannschaft A (3 Spieler) | Mannschaft B (3 Spieler), ohne Ergebnisspalten,
- * darunter die Bilanz der Runde. Rechts daneben stehen ausgeblendet die Spieler-Nr je Spielerzelle; aus ihnen liest
- * die nächste Runde den Verlauf ({@link TrainingRunden}). Das Blatt ist nicht zum Bearbeiten gedacht: Korrigiert wird
+ * darunter die Bilanz der Runde. Rechts daneben stehen ausgeblendet die Spieler-Nr je Spielerzelle und die in dieser
+ * Runde erfüllten Wunschgegner; daraus liest die nächste Runde den Verlauf ({@link TrainingRunden}). Das Blatt ist nicht zum Bearbeiten gedacht: Korrigiert wird
  * im Blatt „Teilnehmer“, danach wird die Runde neu ausgelost.
  * <p>
  * {@link Modus#NAECHSTE_RUNDE} legt die Runde nach der letzten an, {@link Modus#LETZTE_RUNDE_NEU} lost die letzte
@@ -83,6 +84,9 @@ public class TrainingRundeAuslosen extends AbstractTrainingSheetRunner {
 	/** Ausgeblendete Spieler-Nr: drei Spalten Mannschaft A, drei Spalten Mannschaft B. */
 	static final int ERSTE_SPALTE_NR = LETZTE_SPALTE + 1;
 	static final int LETZTE_SPALTE_NR = ERSTE_SPALTE_NR + 2 * TrainingFormation.TRIPLETTE - 1;
+	/** Ausgeblendet: Schlüssel des Wunschgegners, den Mannschaft A bzw. B in diesem Spiel bekommen hat. */
+	static final int SPALTE_WUNSCH_A = LETZTE_SPALTE_NR + 1;
+	static final int SPALTE_WUNSCH_B = SPALTE_WUNSCH_A + 1;
 
 	static final int ZEILE_TITEL = 0;
 	static final int ZEILE_KOPF = ZEILE_TITEL + 1;
@@ -117,7 +121,8 @@ public class TrainingRundeAuslosen extends AbstractTrainingSheetRunner {
 				.map(TrainingTeilnehmerZeile::alsTeilnehmer).toList();
 		int letzteRunde = TrainingRunden.letzteRundeNr(dokument());
 		rundeNr = modus == Modus.LETZTE_RUNDE_NEU && letzteRunde > 0 ? letzteRunde : letzteRunde + 1;
-		TrainingAuslosungErgebnis ergebnis = auslosen(rundeNr, anwesende,
+		TrainingWuensche wuensche = TrainingWuensche.aus(teilnehmer);
+		TrainingAuslosungErgebnis ergebnis = auslosen(rundeNr, anwesende, wuensche.gueltige(),
 				TrainingRunden.leseVerlauf(dokument(), rundeNr));
 		TrainingKonfigurationSheet konfiguration = getKonfigurationSheet();
 		Map<String, SortedSet<Integer>> lieblingsbahnen = mitLieblingsbahnen(konfiguration.getSpielrundeSpielbahn())
@@ -133,11 +138,12 @@ public class TrainingRundeAuslosen extends AbstractTrainingSheetRunner {
 			return;
 		}
 		String datum = LocalDate.now().format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM));
-		int letzteZeile = schreibeRunde(konfiguration, ergebnis.runde(),
+		int letzteZeile = schreibeRunde(konfiguration, ergebnis,
 				I18n.get("training.auslosung.titel", datum, rundeNr), lieblingsbahnen);
-		setzeSpaltenbreitenUndNrAusblenden();
+		setzeSpaltenbreitenUndVerlaufAusblenden();
 		dritteSpalteOhneTripletteAusblenden(ergebnis.runde().spiele());
-		druckbereichDefinieren(schreibeBilanz(ergebnis, letzteZeile));
+		druckbereichDefinieren(schreibeBilanz(List.of(bilanz(ergebnis),
+				wunschBilanz(ergebnis, wuensche.nichtBeruecksichtigt())), letzteZeile));
 	}
 
 	/**
@@ -155,9 +161,9 @@ public class TrainingRundeAuslosen extends AbstractTrainingSheetRunner {
 	}
 
 	private static TrainingAuslosungErgebnis auslosen(int rundeNr, List<TrainingTeilnehmer> anwesende,
-			TrainingVerlauf verlauf) throws GenerateException {
+			List<TrainingWunsch> wuensche, TrainingVerlauf verlauf) throws GenerateException {
 		try {
-			return new TrainingsAuslosung().auslosen(rundeNr, anwesende, verlauf);
+			return new TrainingsAuslosung().auslosen(rundeNr, anwesende, wuensche, verlauf);
 		} catch (TrainingAuslosungException e) {
 			String meldung = switch (e.grund()) {
 				case ZU_WENIGE_ANWESENDE -> I18n.get("training.fehler.zu.wenige", anwesende.size(),
@@ -174,12 +180,13 @@ public class TrainingRundeAuslosen extends AbstractTrainingSheetRunner {
 	 *
 	 * @return letzte Spielzeile
 	 */
-	private int schreibeRunde(TrainingKonfigurationSheet konfiguration, TrainingRunde runde, String titel,
-			Map<String, SortedSet<Integer>> lieblingsbahnen) throws GenerateException {
+	private int schreibeRunde(TrainingKonfigurationSheet konfiguration, TrainingAuslosungErgebnis ergebnis,
+			String titel, Map<String, SortedSet<Integer>> lieblingsbahnen) throws GenerateException {
+		TrainingRunde runde = ergebnis.runde();
 		List<TrainingSpiel> spiele = runde.spiele();
 		int letzteZeile = ERSTE_SPIELZEILE + spiele.size() - 1;
 		schreibeKopf(konfiguration, titel);
-		schreibeSpiele(spiele, konfiguration.isAnwurfAuslosen());
+		schreibeSpiele(ergebnis, konfiguration.isAnwurfAuslosen());
 		schreibeBahnen(konfiguration, spiele, letzteZeile);
 		if (!lieblingsbahnen.isEmpty()) {
 			schreibeLieblingsbahnen(konfiguration, runde, lieblingsbahnen);
@@ -213,13 +220,13 @@ public class TrainingRundeAuslosen extends AbstractTrainingSheetRunner {
 				konfiguration.isAnwurfAuslosen());
 	}
 
-	/** Spielerspalten wie in der Supermêlée-Spielrunde; die Spieler-Nr sieht der Anwender nicht. */
-	private void setzeSpaltenbreitenUndNrAusblenden() throws GenerateException {
+	/** Spielerspalten wie in der Supermêlée-Spielrunde; Spieler-Nr und erfüllte Wünsche sieht der Anwender nicht. */
+	private void setzeSpaltenbreitenUndVerlaufAusblenden() throws GenerateException {
 		XSpreadsheet sheet = getXSpreadSheet();
 		for (int spalte = ERSTE_SPALTE_A; spalte <= LETZTE_SPALTE; spalte++) {
 			getSheetHelper().setColumnWidth(sheet, spalte, BREITE_SPIELER);
 		}
-		for (int spalte = ERSTE_SPALTE_NR; spalte <= LETZTE_SPALTE_NR; spalte++) {
+		for (int spalte = ERSTE_SPALTE_NR; spalte <= SPALTE_WUNSCH_B; spalte++) {
 			getSheetHelper().setColumnVisible(sheet, spalte, false);
 		}
 	}
@@ -249,12 +256,13 @@ public class TrainingRundeAuslosen extends AbstractTrainingSheetRunner {
 	// ── Spiele ──────────────────────────────────────────────────────────────────────────────
 
 	/**
-	 * Anwurf, Spieler beider Seiten und ausgeblendet ihre Spieler-Nr als ein Block; spielfrei steht bei Mannschaft B
-	 * und hat keinen Anwurf.
+	 * Anwurf, Spieler beider Seiten und ausgeblendet ihre Spieler-Nr und erfüllten Wunschgegner als ein Block; spielfrei
+	 * steht bei Mannschaft B und hat keinen Anwurf.
 	 */
-	private void schreibeSpiele(List<TrainingSpiel> spiele, boolean anwurfAuslosen) throws GenerateException {
+	private void schreibeSpiele(TrainingAuslosungErgebnis ergebnis, boolean anwurfAuslosen)
+			throws GenerateException {
 		RangeData daten = new RangeData();
-		for (TrainingSpiel spiel : spiele) {
+		for (TrainingSpiel spiel : ergebnis.runde().spiele()) {
 			RowData zeile = daten.addNewRow();
 			zeile.newString(anwurfAuslosen && !spiel.istSpielfrei() ? Anwurf.wuerfle().name() : "");
 			schreibeNamen(zeile, spiel.a());
@@ -271,9 +279,15 @@ public class TrainingRundeAuslosen extends AbstractTrainingSheetRunner {
 			} else {
 				schreibeNummern(zeile, spiel.b().orElseThrow());
 			}
+			zeile.newString(spiel.istSpielfrei() ? "" : erfuellterWunsch(ergebnis, spiel.a()));
+			zeile.newString(spiel.b().map(b -> erfuellterWunsch(ergebnis, b)).orElse(""));
 		}
 		RangeHelper.from(this, daten.getRangePosition(Position.from(SPALTE_ANWURF, ERSTE_SPIELZEILE)))
 				.setDataInRange(daten);
+	}
+
+	private static String erfuellterWunsch(TrainingAuslosungErgebnis ergebnis, TrainingFormation formation) {
+		return ergebnis.erfuellterWunschVon(formation).map(wunsch -> wunsch.ziel().schluessel()).orElse("");
 	}
 
 	private static void schreibeNamen(RowData zeile, TrainingFormation formation) {
@@ -365,13 +379,20 @@ public class TrainingRundeAuslosen extends AbstractTrainingSheetRunner {
 
 	// ── Bilanz und Druck ────────────────────────────────────────────────────────────────────
 
-	/** @return Zeile der Bilanz, eine Leerzeile unter der letzten Spielzeile */
-	private int schreibeBilanz(TrainingAuslosungErgebnis ergebnis, int letzteZeile) throws GenerateException {
-		int bilanzZeile = letzteZeile + 2;
-		getSheetHelper().setStringValueInCell(StringCellValue
-				.from(getXSpreadSheet(), Position.from(SPALTE_BAHN, bilanzZeile), bilanz(ergebnis))
-				.setEndPosMergeSpalte(LETZTE_SPALTE).setShrinkToFit(true));
-		return bilanzZeile;
+	/**
+	 * Schreibt die nicht leeren Texte untereinander, eine Leerzeile unter der letzten Spielzeile.
+	 *
+	 * @return letzte Zeile der Bilanz
+	 */
+	private int schreibeBilanz(List<String> texte, int letzteZeile) throws GenerateException {
+		int zeile = letzteZeile + 1;
+		for (String text : texte.stream().filter(text -> !text.isEmpty()).toList()) {
+			zeile++;
+			getSheetHelper().setStringValueInCell(StringCellValue
+					.from(getXSpreadSheet(), Position.from(SPALTE_BAHN, zeile), text)
+					.setEndPosMergeSpalte(LETZTE_SPALTE).setShrinkToFit(true));
+		}
+		return zeile;
 	}
 
 	/** Kennzahlen und Auffälligkeiten der Runde in einer Zeile. */
@@ -403,6 +424,31 @@ public class TrainingRundeAuslosen extends AbstractTrainingSheetRunner {
 					String.join(", ", ergebnis.ohneVollstaendigeFormation())));
 		}
 		return String.join(TRENNER, teile);
+	}
+
+	/**
+	 * Erfüllte, offene und nicht berücksichtigte Wunschgegner in einer Zeile; leer, wenn niemand einen eingetragen hat.
+	 *
+	 * @param ungueltige Spieler, deren Wunschgegner nicht berücksichtigt wird
+	 */
+	static String wunschBilanz(TrainingAuslosungErgebnis ergebnis, List<String> ungueltige) {
+		List<String> teile = new ArrayList<>();
+		if (!ergebnis.erfuellteWuensche().isEmpty()) {
+			teile.add(I18n.get("training.bilanz.wunsch.erfuellt", formationen(ergebnis.erfuellteWuensche())));
+		}
+		if (!ergebnis.offeneWuensche().isEmpty()) {
+			teile.add(I18n.get("training.bilanz.wunsch.offen", formationen(ergebnis.offeneWuensche())));
+		}
+		if (!ungueltige.isEmpty()) {
+			teile.add(I18n.get("training.bilanz.wunsch.ungueltig", String.join(", ", ungueltige)));
+		}
+		return String.join(TRENNER, teile);
+	}
+
+	/** Die wünschenden Formationen, z.&nbsp;B. „1. Mannschaft/2, 2. Mannschaft/1“. */
+	private static String formationen(List<TrainingWunsch> wuensche) {
+		return wuensche.stream().map(wunsch -> wunsch.von().mannschaft() + "/" + wunsch.von().formation())
+				.collect(Collectors.joining(", "));
 	}
 
 	/** Druckbereich vom Kopf bis zur Bilanz, darunter der Spielrunden-Footer der Konfiguration. */

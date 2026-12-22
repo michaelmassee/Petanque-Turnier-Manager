@@ -8,13 +8,16 @@ import static com.google.common.base.Preconditions.checkArgument;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
+import java.util.Comparator;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Random;
+import java.util.Set;
 import java.util.function.Supplier;
 
 /**
  * Paart die spielbaren Formationen einer Runde mit den geringsten Kosten. Die Kosten einer Begegnung sind
- * lexikografisch: zuerst die Zahl der Spielerpaare, die schon gegeneinander gespielt haben, dann Doublette gegen
+ * lexikografisch: zuerst die Wunschgegner (gegenseitige vor einseitigen), dann die Zahl der Spielerpaare, die schon gegeneinander gespielt haben, dann Doublette gegen
  * Triplette, dann ein Spiel innerhalb einer Mannschaft. Gezählt werden also wiederholte <em>Spielerpaare</em>, nicht
  * wiederholte Begegnungen: Eine Begegnung mit vier bekannten Gegnerpaaren ist schlechter als zwei mit je einem.
  * <p>
@@ -35,13 +38,21 @@ final class TrainingPaarungOptimierer {
 	private static final long GEWICHT_INNERHALB = 1;
 	private static final long GEWICHT_DOUBLETTE_GEGEN_TRIPLETTE = 1_000;
 	private static final long GEWICHT_GEGNERPAAR = 1_000_000;
+	private static final long GEWICHT_UNERFUELLTER_WUNSCH = 100_000_000_000L;
+	private static final long GEWICHT_NICHT_GEGENSEITIG = 1_000_000_000_000_000L;
 	private static final int MAX_BEGEGNUNGEN = 1_000;
+	/** Höchstens so viele Wünsche erfüllt eine Begegnung: die beider Formationen. */
+	private static final int GEGENSEITIG = 2;
+	/** Mindestzahl der Startpaarungen des Tausch-Verfahrens, wenn es offene Wunschgegner gibt. */
+	private static final int VERSUCHE_MIT_WUENSCHEN = 30;
 
 	private final TrainingVerlauf verlauf;
+	private final TrainingWunschliste wuensche;
 	private final Random random;
 
-	TrainingPaarungOptimierer(TrainingVerlauf verlauf, Random random) {
+	TrainingPaarungOptimierer(TrainingVerlauf verlauf, TrainingWunschliste wuensche, Random random) {
 		this.verlauf = verlauf;
+		this.wuensche = wuensche;
 		this.random = random;
 	}
 
@@ -60,8 +71,9 @@ final class TrainingPaarungOptimierer {
 		}
 		List<TrainingFormation[]> beste = null;
 		long wenigsteKosten = Long.MAX_VALUE;
-		for (int versuch = 0; versuch < versuche; versuch++) {
-			List<TrainingFormation[]> paarung = verbessereDurchTausch(startPaarung.get());
+		int starts = wuensche.istLeer() ? versuche : Math.max(versuche, VERSUCHE_MIT_WUENSCHEN);
+		for (int versuch = 0; versuch < starts; versuch++) {
+			List<TrainingFormation[]> paarung = verbessereDurchTausch(mitWunschpaarungen(startPaarung.get()));
 			long kosten = kosten(paarung);
 			if (kosten < wenigsteKosten) {
 				wenigsteKosten = kosten;
@@ -76,7 +88,17 @@ final class TrainingPaarungOptimierer {
 		TrainingSpiel spiel = new TrainingSpiel(1, a, b);
 		return gegnerpaare(a, b) * GEWICHT_GEGNERPAAR
 				+ (spiel.istDoubletteGegenTriplette() ? GEWICHT_DOUBLETTE_GEGEN_TRIPLETTE : 0)
-				+ (spiel.istInnerhalbEinerMannschaft() ? GEWICHT_INNERHALB : 0);
+				+ (spiel.istInnerhalbEinerMannschaft() ? GEWICHT_INNERHALB : 0) + wunschKosten(a, b);
+	}
+
+	/** Gemessen am Ideal, dass sich in jeder Begegnung beide Formationen wünschen; ohne Wünsche immer 0. */
+	private long wunschKosten(TrainingFormation a, TrainingFormation b) {
+		if (wuensche.istLeer()) {
+			return 0;
+		}
+		int erfuellt = wuensche.erfuellt(a, b);
+		return (GEGENSEITIG - erfuellt) * GEWICHT_UNERFUELLTER_WUNSCH
+				+ (erfuellt == GEGENSEITIG ? 0 : GEWICHT_NICHT_GEGENSEITIG);
 	}
 
 	long kosten(List<TrainingFormation[]> paarung) {
@@ -149,6 +171,49 @@ final class TrainingPaarungOptimierer {
 	}
 
 	// ── Paartausch ───────────────────────────────────────────────────────────────────────────
+
+	/**
+	 * Setzt in der Startpaarung Wunschbegegnungen um, gegenseitige zuerst, sonst in zufälliger Reihenfolge. Die übrigen
+	 * Begegnungen bleiben; Formationen, die dadurch ihren Gegner verlieren, treffen aufeinander.
+	 */
+	private List<TrainingFormation[]> mitWunschpaarungen(List<TrainingFormation[]> start) {
+		if (wuensche.istLeer()) {
+			return start;
+		}
+		List<TrainingFormation> formationen = start.stream().flatMap(Arrays::stream).toList();
+		List<TrainingFormation[]> wunschpaare = new ArrayList<>();
+		for (int i = 0; i < formationen.size(); i++) {
+			for (int j = i + 1; j < formationen.size(); j++) {
+				if (wuensche.erfuellt(formationen.get(i), formationen.get(j)) > 0) {
+					wunschpaare.add(new TrainingFormation[] { formationen.get(i), formationen.get(j) });
+				}
+			}
+		}
+		Collections.shuffle(wunschpaare, random);
+		wunschpaare.sort(Comparator.comparingInt(paar -> -wuensche.erfuellt(paar[0], paar[1])));
+
+		List<TrainingFormation[]> paarung = new ArrayList<>();
+		Set<TrainingFormation> vergeben = new HashSet<>();
+		for (TrainingFormation[] paar : wunschpaare) {
+			if (!vergeben.contains(paar[0]) && !vergeben.contains(paar[1])) {
+				paarung.add(paar);
+				Collections.addAll(vergeben, paar);
+			}
+		}
+		List<TrainingFormation> ohneGegner = new ArrayList<>();
+		for (TrainingFormation[] paar : start) {
+			List<TrainingFormation> frei = Arrays.stream(paar).filter(f -> !vergeben.contains(f)).toList();
+			if (frei.size() == paar.length) {
+				paarung.add(paar);
+			} else {
+				ohneGegner.addAll(frei);
+			}
+		}
+		for (int i = 0; i < ohneGegner.size(); i += 2) {
+			paarung.add(new TrainingFormation[] { ohneGegner.get(i), ohneGegner.get(i + 1) });
+		}
+		return paarung;
+	}
 
 	/**
 	 * Tauscht die Gegner zweier Begegnungen, solange das die Kosten senkt: Aus (a–b, c–d) wird a–c, b–d oder a–d, b–c.

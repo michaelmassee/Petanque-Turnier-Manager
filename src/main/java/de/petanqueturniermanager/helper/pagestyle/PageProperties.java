@@ -26,6 +26,10 @@ public class PageProperties extends HashMap<String, Object> {
 	public static final String RIGHTPAGE_FOOTER_CONTENT = "RightPageFooterContent";
 
 	public static final String IS_LANDSCAPE = "IsLandscape";
+	/** Höchstzahl der Druckseiten nebeneinander (short); das Blatt wird dafür verkleinert. */
+	public static final String SCALE_TO_PAGES_X = "ScaleToPagesX";
+	/** Höchstzahl der Druckseiten untereinander (short), 0 = beliebig. */
+	public static final String SCALE_TO_PAGES_Y = "ScaleToPagesY";
 	public static final String WIDTH = "Width";
 	public static final String HEIGHT = "Height";
 

@@ -6,6 +6,7 @@ package de.petanqueturniermanager.training;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.util.List;
+import java.util.Optional;
 
 import org.junit.jupiter.api.Test;
 
@@ -22,8 +23,8 @@ class TrainingAbgleichTest {
 	@Test
 	void dateiBestimmtAnwesenheitUndFormationIhrerMannschaft() {
 		var ergebnis = TrainingAbgleich.uebernehme(BESTAND, "1. Mannschaft",
-				List.of(new TrainingDateiZeile("", "hans müller ", true, "1"),
-						new TrainingDateiZeile("Petra", "Klein", false, "")));
+				List.of(new TrainingDateiZeile("", "hans müller ", true, "1", Optional.empty()),
+						new TrainingDateiZeile("Petra", "Klein", false, "", Optional.empty())));
 
 		assertThat(ergebnis.teilnehmer()).containsExactly(
 				new TrainingTeilnehmerZeile("1. Mannschaft", "Hans", "Müller", true, "1", 1),
@@ -36,7 +37,7 @@ class TrainingAbgleichTest {
 	@Test
 	void spielerDerMannschaftOhneZeileInDerDatei_bleibtUnveraendert() {
 		var ergebnis = TrainingAbgleich.uebernehme(BESTAND, "1. Mannschaft",
-				List.of(new TrainingDateiZeile("Hans", "Müller", true, "1")));
+				List.of(new TrainingDateiZeile("Hans", "Müller", true, "1", Optional.empty())));
 
 		assertThat(ergebnis.teilnehmer().get(1)).as("nach dem Erstellen der Datei dazugekommen")
 				.isEqualTo(BESTAND.get(1));
@@ -45,7 +46,7 @@ class TrainingAbgleichTest {
 	@Test
 	void umgesetzterSpieler_wirdNichtUebernommenSondernMitNeuerMannschaftGemeldet() {
 		var ergebnis = TrainingAbgleich.uebernehme(BESTAND, "1. Mannschaft",
-				List.of(new TrainingDateiZeile("Klaus", "Groß", false, "3"), new TrainingDateiZeile("Gerd", "Gast", false, "")));
+				List.of(new TrainingDateiZeile("Klaus", "Groß", false, "3", Optional.empty()), new TrainingDateiZeile("Gerd", "Gast", false, "", Optional.empty())));
 
 		assertThat(ergebnis.teilnehmer()).isEqualTo(BESTAND);
 		assertThat(ergebnis.umgesetzte()).containsExactly("Klaus Groß (2. Mannschaft)", "Gerd Gast (" + GAST + ")");
@@ -55,7 +56,7 @@ class TrainingAbgleichTest {
 	@Test
 	void unbekannteNamenWerdenNichtUebernommenSondernGemeldet() {
 		var ergebnis = TrainingAbgleich.uebernehme(BESTAND, "1. Mannschaft",
-				List.of(new TrainingDateiZeile("Neu", "Ling", true, "")));
+				List.of(new TrainingDateiZeile("Neu", "Ling", true, "", Optional.empty())));
 
 		assertThat(ergebnis.teilnehmer()).isEqualTo(BESTAND);
 		assertThat(ergebnis.unbekannte()).containsExactly("Neu Ling");
@@ -64,11 +65,25 @@ class TrainingAbgleichTest {
 
 	@Test
 	void erneutesUebernehmenAendertNichts() {
-		List<TrainingDateiZeile> zeilen = List.of(new TrainingDateiZeile("Hans", "Müller", true, "1"));
+		List<TrainingDateiZeile> zeilen = List.of(new TrainingDateiZeile("Hans", "Müller", true, "1", Optional.empty()));
 
 		var erstes = TrainingAbgleich.uebernehme(BESTAND, "1. Mannschaft", zeilen);
 		var zweites = TrainingAbgleich.uebernehme(erstes.teilnehmer(), "1. Mannschaft", zeilen);
 
 		assertThat(zweites.teilnehmer()).isEqualTo(erstes.teilnehmer());
+	}
+
+	@Test
+	void dateiMitWunschgegnerSpaltenBestimmtDenWunsch_ohneSpaltenBleibtEr() {
+		TrainingWunschEintrag imBlatt = new TrainingWunschEintrag("2. Mannschaft", "1");
+		List<TrainingTeilnehmerZeile> bestand = List.of(BESTAND.get(0).mitWunsch(imBlatt),
+				BESTAND.get(1).mitWunsch(imBlatt));
+
+		var ergebnis = TrainingAbgleich.uebernehme(bestand, "1. Mannschaft",
+				List.of(new TrainingDateiZeile("Hans", "Müller", true, "1", Optional.of(TrainingWunschEintrag.LEER)),
+						new TrainingDateiZeile("Petra", "Klein", true, "2", Optional.empty())));
+
+		assertThat(ergebnis.teilnehmer()).extracting(TrainingTeilnehmerZeile::wunsch)
+				.containsExactly(TrainingWunschEintrag.LEER, imBlatt);
 	}
 }

@@ -52,10 +52,11 @@ class TrainingTeilnehmerBlattTest {
 	}
 
 	@Test
-	void hinweisNenntFormationUndAnzahl() {
+	void hinweisNenntFormationUndAnzahlSonstDenGrundBeimWunschgegner() {
 		String anzahl = "COUNTIFS($A$3:$A$15;$A3;$E$3:$E$15;$E3;$D$3:$D$15;\"<>\")";
-		assertThat(TrainingTeilnehmerBlatt.formationHinweisFormel(14)).isEqualTo("IF("
+		assertThat(TrainingTeilnehmerBlatt.hinweisFormel(14)).isEqualTo("IF("
 				+ TrainingTeilnehmerBlatt.formationZuGrossBedingung(14) + ";\"Formation \"&$E3&\": \"&" + anzahl
-				+ "&\" Anwesende, höchstens 3\";\"\")");
+				+ "&\" Anwesende, höchstens 3\";"
+				+ TrainingWunschFormeln.hinweisAusdruck(14) + ")");
 	}
 }

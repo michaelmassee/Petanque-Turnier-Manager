@@ -20,7 +20,8 @@ class TrainingPaarungOptimiererTest {
 			int anzahl = 2 * (1 + zufall.nextInt(4));
 			List<TrainingFormation> formationen = formationen(anzahl, zufall);
 			TrainingVerlauf verlauf = zufaelligerVerlauf(formationen, zufall);
-			TrainingPaarungOptimierer optimierer = new TrainingPaarungOptimierer(verlauf, new Random(fall));
+			TrainingPaarungOptimierer optimierer = new TrainingPaarungOptimierer(verlauf, TrainingWunschliste.leer(),
+					new Random(fall));
 
 			List<TrainingFormation[]> paarung = optimierer.paare(formationen, List::of, 1);
 
@@ -39,7 +40,8 @@ class TrainingPaarungOptimiererTest {
 		verlauf.trageSpielEin(List.of(f.get(1).spielerNr().get(0)), List.of(f.get(3).spielerNr().get(0)));
 		verlauf.trageSpielEin(List.of(f.get(0).spielerNr().get(1)), List.of(f.get(3).spielerNr().get(1)));
 		verlauf.trageSpielEin(List.of(f.get(1).spielerNr().get(1)), List.of(f.get(2).spielerNr().get(1)));
-		TrainingPaarungOptimierer optimierer = new TrainingPaarungOptimierer(verlauf, new Random(1));
+		TrainingPaarungOptimierer optimierer = new TrainingPaarungOptimierer(verlauf, TrainingWunschliste.leer(),
+					new Random(1));
 		List<TrainingFormation[]> start = List.of(new TrainingFormation[] { f.get(0), f.get(1) },
 				new TrainingFormation[] { f.get(2), f.get(3) });
 

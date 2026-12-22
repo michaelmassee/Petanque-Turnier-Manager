@@ -40,4 +40,12 @@ public record TrainingFormation(String mannschaft, List<TrainingTeilnehmer> mitg
 	String mannschaftSchluessel() {
 		return gast ? "" : TrainingTeilnehmer.normalisiere(mannschaft);
 	}
+
+	/**
+	 * Vergleichsschlüssel der Formationsnummer; leer bei einer automatischen Formation. Ein dazugenommener Einzelner
+	 * steht immer hinter den Spielern, die der Spielführer vorgegeben hat.
+	 */
+	String formationSchluessel() {
+		return fest ? mitglieder.get(0).formationSchluessel() : "";
+	}
 }
