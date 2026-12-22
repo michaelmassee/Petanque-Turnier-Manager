@@ -117,6 +117,7 @@ public class TrainingRundeAuslosen extends AbstractTrainingSheetRunner {
 	protected void fuehreAus() throws GenerateException {
 		List<TrainingTeilnehmerZeile> teilnehmer = TrainingTeilnehmerBlatt.lese(teilnehmerBlatt(), dokument());
 		pruefeHerkunftAusDb(teilnehmer);
+		pruefeSpielerNurEinmal(teilnehmer);
 		List<TrainingTeilnehmer> anwesende = teilnehmer.stream().filter(TrainingTeilnehmerZeile::anwesend)
 				.map(TrainingTeilnehmerZeile::alsTeilnehmer).toList();
 		int letzteRunde = TrainingRunden.letzteRundeNr(dokument());
@@ -144,6 +145,7 @@ public class TrainingRundeAuslosen extends AbstractTrainingSheetRunner {
 		dritteSpalteOhneTripletteAusblenden(ergebnis.runde().spiele());
 		druckbereichDefinieren(schreibeBilanz(List.of(bilanz(ergebnis),
 				wunschBilanz(ergebnis, wuensche.nichtBeruecksichtigt(teilnehmer))), letzteZeile));
+		TrainingTeilnehmerBlatt.schreibeErfuellteWuensche(blatt(teilnehmerBlatt()), teilnehmer);
 	}
 
 	/**
@@ -156,6 +158,17 @@ public class TrainingRundeAuslosen extends AbstractTrainingSheetRunner {
 			if (zeile.anwesend() && !zeile.hatSpielerNr()) {
 				throw new GenerateException(I18n.get("training.fehler.nicht.aus.db", zeile.name(),
 						SheetNamen.trainingTeilnehmer(), TrainingTeilnehmerBlatt.zeileFuerMeldung(index)), true);
+			}
+		}
+	}
+
+	/** Die Spieler-Nr identifiziert einen Spieler über die Runden; doppelt anwesend würde er zweimal eingeteilt. */
+	private static void pruefeSpielerNurEinmal(List<TrainingTeilnehmerZeile> teilnehmer) throws GenerateException {
+		for (List<Integer> zeilen : TrainingHinweise.zeilenJeSpielerNr(teilnehmer).values()) {
+			if (zeilen.size() > 1) {
+				throw new GenerateException(I18n.get("training.fehler.spieler.mehrfach",
+						teilnehmer.get(zeilen.get(0)).name(), SheetNamen.trainingTeilnehmer(),
+						TrainingHinweise.zeilenFuerMeldung(zeilen)), true);
 			}
 		}
 	}

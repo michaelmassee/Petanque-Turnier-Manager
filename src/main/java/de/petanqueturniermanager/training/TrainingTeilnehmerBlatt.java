@@ -5,6 +5,7 @@ package de.petanqueturniermanager.training;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.OptionalInt;
 import java.util.stream.IntStream;
@@ -60,6 +61,8 @@ final class TrainingTeilnehmerBlatt {
 	static final int SPALTE_SPIELER_NR = 7;
 	/** Fehler (rot) oder Information (schwarz) zur Zeile, z.&nbsp;B. zu viele Anwesende in einer Formation (Formel). */
 	static final int SPALTE_HINWEIS = 8;
+	/** Ausgeblendet: Wunschgegner, die der Spieler heute schon hatte ({@link TrainingRunden#leseErfuellteWuensche}). */
+	static final int SPALTE_ERFUELLTE_WUENSCHE = 9;
 	static final int ERSTE_KOPFZEILE = 0;
 	static final int ZWEITE_KOPFZEILE = ERSTE_KOPFZEILE + 1;
 	static final int ERSTE_DATENZEILE = ZWEITE_KOPFZEILE + 1;
@@ -214,10 +217,11 @@ final class TrainingTeilnehmerBlatt {
 			}
 		}
 		RangeHelper.from(sheet, datenBereich(zeilen.size())).setDataInRange(daten);
+		schreibeErfuellteWuensche(sheet, zeilen);
 		int letzteZeile = ERSTE_DATENZEILE + zeilen.size() - 1;
 		sheet.getSheetHelper().setFormulaInCell(StringCellValue
 				.from(sheet.getXSpreadSheet(), Position.from(SPALTE_HINWEIS, ERSTE_DATENZEILE),
-						hinweisFormel(letzteZeile))
+						TrainingHinweisFormel.formelText(letzteZeile))
 				.setFillAutoDown(letzteZeile));
 		// Die Spalte „Hinweis“ bleibt ohne Rahmen und Zebra: nur Text auf weißem Hintergrund, Fehler per Regel rot
 		RangePosition bereich = datenBereich(zeilen.size());
@@ -225,6 +229,28 @@ final class TrainingTeilnehmerBlatt {
 		TrainingPropertiesSpalte konfiguration = new TrainingPropertiesSpalte(sheet);
 		SheetHelper.faerbeZeilenAbwechselnd(sheet, bereich, konfiguration.getMeldeListeHintergrundFarbeGerade(),
 				konfiguration.getMeldeListeHintergrundFarbeUnGerade());
+	}
+
+	/**
+	 * Schreibt je Zeile die Wunschgegner, die der Spieler in den vorhandenen Runden schon hatte. Nach jedem Auslosen
+	 * aufrufen; die Spalte „Hinweis“ rechnet dadurch neu.
+	 *
+	 * @param zeilen alle Datenzeilen in Blattreihenfolge
+	 */
+	static void schreibeErfuellteWuensche(ISheet sheet, List<TrainingTeilnehmerZeile> zeilen)
+			throws GenerateException {
+		if (zeilen.isEmpty()) {
+			return;
+		}
+		Map<Integer, List<String>> jeSpieler = TrainingRunden
+				.leseErfuellteWuensche(sheet.getWorkingSpreadsheet().getWorkingSpreadsheetDocument());
+		RangeData daten = new RangeData();
+		zeilen.forEach(zeile -> daten.addNewRow()
+				.newString(TrainingRunden.alsZelle(jeSpieler.getOrDefault(zeile.spielerNr(), List.of()))));
+		RangePosition bereich = spalte(SPALTE_ERFUELLTE_WUENSCHE, zeilen.size());
+		RangeHelper.from(sheet, bereich).setDataInRange(daten);
+		TrainingFormat.gesperrt(sheet, bereich);
+		sheet.getSheetHelper().setColumnVisible(sheet.getXSpreadSheet(), SPALTE_ERFUELLTE_WUENSCHE, false);
 	}
 
 	private static void schreibeFormation(RowData zeile, String formation) {
@@ -256,36 +282,6 @@ final class TrainingTeilnehmerBlatt {
 		}
 		int nummer = NumberUtils.toInt(formation, -1);
 		return nummer < 0 ? OptionalInt.empty() : OptionalInt.of(nummer);
-	}
-
-	/**
-	 * Bedingung (Calc-Formel, relativ zur ersten Datenzeile): Die Zeile ist anwesend, hat eine Formation, und in ihrer
-	 * Mannschaft haben mehr als {@value #MAX_SPIELER_JE_FORMATION} Anwesende dieselbe Formation. Wie die Auslosung
-	 * ohne Groß-/Kleinschreibung; alle Gäste zählen als eine Mannschaft.
-	 *
-	 * @param letzteDatenZeile 0-basierte letzte Datenzeile
-	 */
-	static String formationZuGrossBedingung(int letzteDatenZeile) {
-		return "AND(" + zelle(SPALTE_ANWESEND) + "<>\"\";" + zelle(SPALTE_FORMATION) + "<>\"\";"
-				+ anzahlGleicheFormation(letzteDatenZeile) + ">" + MAX_SPIELER_JE_FORMATION + ")";
-	}
-
-	/** Formel der Spalte „Hinweis“: zu große Formation, sonst der Hinweis aus {@link TrainingHinweise}, sonst leer. */
-	static String hinweisFormel(int letzteDatenZeile) {
-		String platzhalterNr = "\u0001";
-		String platzhalterAnzahl = "\u0002";
-		String text = I18n.get("training.hinweis.formation.zu.gross", platzhalterNr, platzhalterAnzahl,
-				MAX_SPIELER_JE_FORMATION).replace("\"", "\"\"");
-		String formelText = "\"" + text.replace(platzhalterNr, "\"&" + zelle(SPALTE_FORMATION) + "&\"")
-				.replace(platzhalterAnzahl, "\"&" + anzahlGleicheFormation(letzteDatenZeile) + "&\"") + "\"";
-		return "IF(" + formationZuGrossBedingung(letzteDatenZeile) + ";" + formelText + ";"
-				+ TrainingHinweisFormel.formelText(letzteDatenZeile) + ")";
-	}
-
-	private static String anzahlGleicheFormation(int letzteDatenZeile) {
-		return "COUNTIFS(" + spaltenBereich(SPALTE_MANNSCHAFT, letzteDatenZeile) + ";" + zelle(SPALTE_MANNSCHAFT) + ";"
-				+ spaltenBereich(SPALTE_FORMATION, letzteDatenZeile) + ";" + zelle(SPALTE_FORMATION) + ";"
-				+ spaltenBereich(SPALTE_ANWESEND, letzteDatenZeile) + ";\"<>\")";
 	}
 
 	/** Spalte absolut, Zeile relativ zur ersten Datenzeile, z.&nbsp;B. {@code $E3}. */
@@ -326,7 +322,7 @@ final class TrainingTeilnehmerBlatt {
 				MANNSCHAFT_MELDUNGEN);
 		TrainingFormat.editierbarOhneFehlerregel(sheet, spalte(SPALTE_ANWESEND, anzahlZeilen));
 		TrainingFormat.editierbarMitFehlerregel(sheet, spalte(SPALTE_FORMATION, anzahlZeilen),
-				formationZuGrossBedingung(ERSTE_DATENZEILE + anzahlZeilen - 1));
+				TrainingHinweisFormel.bedingung(TrainingHinweis.Art.FEHLER_FORMATION, letzteZeile));
 		TrainingFormat.editierbarMitFehlerregel(sheet, RangePosition.from(SPALTE_WUNSCHGEGNER, ERSTE_DATENZEILE,
 				SPALTE_GEGNER_FORMATION, ERSTE_DATENZEILE + anzahlZeilen - 1),
 				TrainingHinweisFormel.bedingung(TrainingHinweis.Art.FEHLER_WUNSCH, letzteZeile));
@@ -335,8 +331,8 @@ final class TrainingTeilnehmerBlatt {
 		DatengueltigkeitHelper.setzeZahlenListe(sheet, spalte(SPALTE_GEGNER_FORMATION, anzahlZeilen),
 				formationsNummern(anzahlZeilen), GEGNER_FORMATION_MELDUNGEN);
 		TrainingFormat.gesperrt(sheet, spalte(SPALTE_HINWEIS, anzahlZeilen));
-		TrainingFormat.roteSchriftWenn(sheet, spalte(SPALTE_HINWEIS, anzahlZeilen), "OR("
-				+ formationZuGrossBedingung(letzteZeile) + ";" + TrainingHinweisFormel.fehlerBedingung(letzteZeile) + ")");
+		TrainingFormat.roteSchriftWenn(sheet, spalte(SPALTE_HINWEIS, anzahlZeilen),
+				TrainingHinweisFormel.fehlerBedingung(letzteZeile));
 		DatengueltigkeitHelper.setzeTextListe(sheet, spalte(SPALTE_ANWESEND, anzahlZeilen), List.of(ANWESEND_MARKE),
 				ANWESEND_MELDUNGEN);
 		DatengueltigkeitHelper.setzeZahlenListe(sheet, spalte(SPALTE_FORMATION, anzahlZeilen),
@@ -351,9 +347,9 @@ final class TrainingTeilnehmerBlatt {
 		return RangePosition.from(spalte, ERSTE_DATENZEILE, spalte, ERSTE_DATENZEILE + anzahlZeilen - 1);
 	}
 
-	/** Datenzeilen einschließlich der Spalte „Hinweis“. */
+	/** Datenzeilen einschließlich der Spalte „Hinweis“ und der ausgeblendeten Spalte dahinter. */
 	private static RangePosition zeilenBereich(int anzahlZeilen) {
-		return RangePosition.from(SPALTE_MANNSCHAFT, ERSTE_DATENZEILE, SPALTE_HINWEIS,
+		return RangePosition.from(SPALTE_MANNSCHAFT, ERSTE_DATENZEILE, SPALTE_ERFUELLTE_WUENSCHE,
 				ERSTE_DATENZEILE + anzahlZeilen - 1);
 	}
 

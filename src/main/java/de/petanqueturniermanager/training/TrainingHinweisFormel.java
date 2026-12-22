@@ -18,7 +18,11 @@ import de.petanqueturniermanager.addins.GlobalImpl;
 public final class TrainingHinweisFormel {
 
 	/** Ergebnis für den zuletzt übergebenen Bereich: Calc fragt denselben Bereich für jede Zeile mehrfach ab. */
-	private record Zuletzt(String[][] teilnehmer, List<TrainingHinweis> hinweise) {
+	private record Zuletzt(String[][] teilnehmer, String[][] erfuellteWuensche, List<TrainingHinweis> hinweise) {
+
+		private boolean giltFuer(String[][] andereTeilnehmer, String[][] andereWuensche) {
+			return Arrays.deepEquals(teilnehmer, andereTeilnehmer) && Arrays.deepEquals(erfuellteWuensche, andereWuensche);
+		}
 	}
 
 	private static volatile Zuletzt zuletzt;
@@ -29,28 +33,36 @@ public final class TrainingHinweisFormel {
 	/**
 	 * @param zeile      1-basierte Zeile im Bereich
 	 * @param teilnehmer Datenzeilen, Spalten „Mannschaft“ bis „Spieler-Nr“; leere Zellen auch {@code null}
+	 * @param erfuellteWuensche dieselben Zeilen der ausgeblendeten Spalte mit den schon gespielten Wunschgegnern
 	 * @return der Hinweis in Worten; leer ohne Hinweis oder wenn die Zeile nicht im Bereich liegt
 	 */
-	public static String text(int zeile, String[][] teilnehmer) {
-		return hinweis(zeile, teilnehmer).text();
+	public static String text(int zeile, String[][] teilnehmer, String[][] erfuellteWuensche) {
+		return hinweis(zeile, teilnehmer, erfuellteWuensche).text();
 	}
 
-	/** Wie {@link #text}, aber der Code: 0 kein Hinweis, 1 Info, 2 Fehler im Wunschgegner, 3 Fehler beim Spieler. */
-	public static int art(int zeile, String[][] teilnehmer) {
-		return hinweis(zeile, teilnehmer).art().code();
+	/** Wie {@link #text}, aber der Code: 0 kein Hinweis, 1 Info, 2 Fehler im Wunschgegner, 3 beim Spieler, 4 in der Formation. */
+	public static int art(int zeile, String[][] teilnehmer, String[][] erfuellteWuensche) {
+		return hinweis(zeile, teilnehmer, erfuellteWuensche).art().code();
 	}
 
-	private static TrainingHinweis hinweis(int zeile, String[][] teilnehmer) {
+	private static TrainingHinweis hinweis(int zeile, String[][] teilnehmer, String[][] erfuellteWuensche) {
 		if (teilnehmer == null || zeile < 1 || zeile > teilnehmer.length) {
 			return TrainingHinweis.KEINER;
 		}
 		Zuletzt bekannt = zuletzt;
-		if (bekannt == null || !Arrays.deepEquals(bekannt.teilnehmer(), teilnehmer)) {
-			bekannt = new Zuletzt(Arrays.stream(teilnehmer).map(z -> z == null ? null : z.clone()).toArray(String[][]::new),
-					TrainingHinweise.aus(Arrays.stream(teilnehmer).map(TrainingHinweisFormel::alsZeile).toList()));
+		if (bekannt == null || !bekannt.giltFuer(teilnehmer, erfuellteWuensche)) {
+			bekannt = new Zuletzt(kopie(teilnehmer), kopie(erfuellteWuensche),
+					TrainingHinweise.aus(Arrays.stream(teilnehmer).map(TrainingHinweisFormel::alsZeile).toList(),
+							erfuellteWuensche == null ? List.of() : Arrays.stream(erfuellteWuensche)
+									.map(zellen -> TrainingRunden.erfuellteAusZelle(text(zellen, 0))).toList()));
 			zuletzt = bekannt;
 		}
 		return bekannt.hinweise().get(zeile - 1);
+	}
+
+	private static String[][] kopie(String[][] bereich) {
+		return bereich == null ? null
+				: Arrays.stream(bereich).map(zellen -> zellen == null ? null : zellen.clone()).toArray(String[][]::new);
 	}
 
 	private static TrainingTeilnehmerZeile alsZeile(String[] zellen) {
@@ -93,6 +105,9 @@ public final class TrainingHinweisFormel {
 				letzteDatenZeile);
 		String ersteAdresse = mannschaften.substring(0, mannschaften.indexOf(':'));
 		String letzteAdresse = spielerNrn.substring(spielerNrn.indexOf(':') + 1);
-		return "(ROW(" + ersteZelle + ")-ROW(" + ersteAdresse + ")+1;" + ersteAdresse + ":" + letzteAdresse + ")";
+		return "(ROW(" + ersteZelle + ")-ROW(" + ersteAdresse + ")+1;" + ersteAdresse + ":" + letzteAdresse + ";"
+				+ TrainingTeilnehmerBlatt.spaltenBereich(TrainingTeilnehmerBlatt.SPALTE_ERFUELLTE_WUENSCHE,
+						letzteDatenZeile)
+				+ ")";
 	}
 }

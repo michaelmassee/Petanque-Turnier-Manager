@@ -4,6 +4,7 @@
 package de.petanqueturniermanager.training;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -154,6 +155,53 @@ public class TrainingWunschgegnerUITest extends BaseCalcUITest {
 		assertThat(gegnerNr(2, 1)).as("Runde 2 normal, ohne Wiederholung").doesNotContain(7, 8);
 		assertThat(vermerke(2)).isEmpty();
 		assertThat(wunschBilanz(2)).isEmpty();
+		assertThat(hinweise(1)).containsExactly(I18n.get("training.hinweis.info.gegner.gespielt", M2 + "/2"));
+		assertThat(spalteSichtbar(teilnehmerBlatt(), TrainingTeilnehmerBlatt.SPALTE_ERFUELLTE_WUENSCHE)).isFalse();
+	}
+
+	/** Wird die Runde neu ausgelost, ohne dass der Wunsch noch gilt, verschwindet auch der Vermerk im Blatt. */
+	@Test
+	public void gespieltHinweisFolgtDenRunden() throws Exception {
+		List<TrainingTeilnehmerZeile> zeilen = List.of(zeile(M1, "1", M2, "1"), zeile(M1, "1", "", ""),
+				zeile(M2, "1", "", ""), zeile(M2, "1", "", ""));
+		vorbereiten(zeilen);
+		assertThat(hinweise(1)).containsExactly("");
+		naechsteRunde();
+		String gespielt = I18n.get("training.hinweis.info.gegner.gespielt", M2 + "/1");
+		assertThat(hinweise(1)).as("direkt nach dem Auslosen").containsExactly(gespielt);
+
+		new TrainingTeilnehmerAktualisieren(wkingSpreadsheet).doRun();
+		assertThat(hinweise(1)).as("nach dem Neuschreiben des Blatts").containsExactly(gespielt);
+
+		vorbereiten(zeilen);
+		assertThat(hinweise(1)).as("neuer Trainingstag").containsExactly("");
+	}
+
+	@Test
+	public void alleGaesteZaehlenFuerDieFormationsgroesseZusammen() throws Exception {
+		String gast = TrainingTeilnehmerZeile.gastBezeichnung();
+		vorbereiten(List.of(zeile(gast, "1", "", ""), zeile(gast, "1", "", ""), zeile("", "1", "", ""),
+				zeile("", "1", "", "")));
+
+		String zuGross = I18n.get("training.hinweis.formation.zu.gross", "1", 4,
+				TrainingTeilnehmerBlatt.MAX_SPIELER_JE_FORMATION);
+		assertThat(hinweise(4)).containsOnly(zuGross);
+		for (int zeile = 0; zeile < 4; zeile++) {
+			assertThat(FehlerregelAuswertung.greift(teilnehmerBlatt(), TrainingTeilnehmerBlatt.SPALTE_FORMATION,
+					TrainingTeilnehmerBlatt.ERSTE_DATENZEILE + zeile)).isTrue();
+		}
+		assertThatThrownBy(this::naechsteRunde).isInstanceOf(GenerateException.class);
+	}
+
+	@Test
+	public void mehrfachAnwesenderSpielerRotUndAuslosenBrichtAb() throws Exception {
+		TrainingTeilnehmerZeile spieler = zeile(M1, "", "", "");
+		vorbereiten(List.of(spieler, zeile(M1, "", "", ""), zeile(M1, "", "", ""), zeile(M1, "", "", ""), spieler));
+
+		String mehrfach = I18n.get("training.hinweis.spieler.mehrfach", "3, 7");
+		assertThat(hinweise(5)).containsExactly(mehrfach, "", "", "", mehrfach);
+		assertThatThrownBy(this::naechsteRunde).isInstanceOf(GenerateException.class)
+				.hasMessageContaining(spieler.name()).hasMessageContaining("3, 7");
 	}
 
 	@Test

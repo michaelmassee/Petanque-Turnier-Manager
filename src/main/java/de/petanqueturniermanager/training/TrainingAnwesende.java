@@ -35,7 +35,12 @@ record TrainingAnwesende(Map<String, Long> jeFormation, Map<String, TrainingFrei
 
 	/** Ob von der festen Formation mindestens zwei Spieler da sind, sie also zusammen spielt. */
 	boolean istVollstaendig(TrainingFormationsBezug formation) {
-		return jeFormation.getOrDefault(formation.schluessel(), 0L) >= TrainingFormation.DOUBLETTE;
+		return anzahl(formation) >= TrainingFormation.DOUBLETTE;
+	}
+
+	/** Anwesende der festen Formation; 0 ohne Formationsnummer. Alle Gäste zählen als eine Mannschaft. */
+	long anzahl(TrainingFormationsBezug formation) {
+		return jeFormation.getOrDefault(formation.schluessel(), 0L);
 	}
 
 	static String mannschaftSchluessel(TrainingFormationsBezug formation) {

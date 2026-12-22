@@ -13,6 +13,10 @@ record TrainingHinweis(Art art, String text) {
 
 	static final TrainingHinweis KEINER = new TrainingHinweis(Art.KEINER, "");
 
+	boolean istFehler() {
+		return art.code() > Art.INFO.code();
+	}
+
 	/** Der Code ist das Ergebnis der Calc-Funktion {@code PTM.TRAINING.HINWEISART}. */
 	enum Art {
 		KEINER(0),
@@ -21,7 +25,9 @@ record TrainingHinweis(Art art, String text) {
 		/** Der Wunschgegner wird nicht berücksichtigt. */
 		FEHLER_WUNSCH(2),
 		/** Mit diesem Spieler lässt sich nicht auslosen. */
-		FEHLER_SPIELER(3);
+		FEHLER_SPIELER(3),
+		/** Die Formation hat zu viele Anwesende, damit lässt sich nicht auslosen. */
+		FEHLER_FORMATION(4);
 
 		private final int code;
 

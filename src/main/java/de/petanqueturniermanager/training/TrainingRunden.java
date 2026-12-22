@@ -5,13 +5,16 @@ package de.petanqueturniermanager.training;
 
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 import com.sun.star.sheet.XSpreadsheet;
 import com.sun.star.sheet.XSpreadsheetDocument;
 
 import de.petanqueturniermanager.algorithmen.training.TrainingFormation;
+import de.petanqueturniermanager.algorithmen.training.TrainingFormationsBezug;
 import de.petanqueturniermanager.algorithmen.training.TrainingVerlauf;
 import de.petanqueturniermanager.helper.position.RangePosition;
 import de.petanqueturniermanager.helper.sheet.RangeHelper;
@@ -28,6 +31,8 @@ public final class TrainingRunden {
 
 	/** Mehr Begegnungen hat eine Runde nicht. */
 	private static final int MAX_SPIELE = 500;
+	/** Trennt mehrere erfüllte Wünsche in einer Zelle; kommt in keinem Mannschaftsnamen vor. */
+	private static final String TRENNER = "\t";
 
 	private TrainingRunden() {
 	}
@@ -89,13 +94,64 @@ public final class TrainingRunden {
 		}
 	}
 
+	/**
+	 * Die in allen vorhandenen Runden erfüllten Wünsche je Spieler-Nr. Ein Eintrag nennt Runde, Spielzeile und Ziel;
+	 * dadurch haben ihn genau die Spieler gemeinsam, die dabei in einer Formation standen.
+	 */
+	static Map<Integer, List<String>> leseErfuellteWuensche(XSpreadsheetDocument dokument) {
+		Map<Integer, List<String>> jeSpieler = new HashMap<>();
+		int letzteRunde = letzteRundeNr(dokument);
+		for (int nr = 1; nr <= letzteRunde; nr++) {
+			int runde = nr;
+			finde(dokument, nr).ifPresent(blatt -> sammleErfuellteWuensche(runde,
+					RangeHelper.from(blatt, dokument, verlaufBereich()).getDataFromRange(), jeSpieler));
+		}
+		return jeSpieler;
+	}
+
+	static void sammleErfuellteWuensche(int runde, RangeData daten, Map<Integer, List<String>> jeSpieler) {
+		for (int spiel = 0; spiel < daten.size() && !nummern(daten.get(spiel), 0).isEmpty(); spiel++) {
+			RowData zeile = daten.get(spiel);
+			String kennung = runde + "." + spiel;
+			sammle(kennung, wunschZiel(zeile, TrainingRundeAuslosen.SPALTE_WUNSCH_A), nummern(zeile, 0), jeSpieler);
+			sammle(kennung, wunschZiel(zeile, TrainingRundeAuslosen.SPALTE_WUNSCH_B),
+					nummern(zeile, TrainingFormation.TRIPLETTE), jeSpieler);
+		}
+	}
+
+	private static void sammle(String kennung, String ziel, List<Integer> formation,
+			Map<Integer, List<String>> jeSpieler) {
+		if (!ziel.isEmpty()) {
+			formation.forEach(nr -> jeSpieler.computeIfAbsent(nr, n -> new ArrayList<>()).add(kennung + ":" + ziel));
+		}
+	}
+
+	/** Ob der Eintrag aus {@link #leseErfuellteWuensche} dieses Ziel nennt. */
+	static boolean istErfuellterWunsch(String eintrag, TrainingFormationsBezug ziel) {
+		return eintrag.substring(eintrag.indexOf(':') + 1).equals(ziel.schluessel());
+	}
+
+	static String alsZelle(List<String> erfuellteWuensche) {
+		return String.join(TRENNER, erfuellteWuensche);
+	}
+
+	static List<String> erfuellteAusZelle(String zelle) {
+		return Arrays.stream(zelle.split(TRENNER)).filter(eintrag -> !eintrag.isBlank()).toList();
+	}
+
 	private static void trageWunschEin(RowData zeile, int blattSpalte, List<Integer> formation,
 			TrainingVerlauf verlauf) {
-		int spalte = blattSpalte - TrainingRundeAuslosen.ERSTE_SPALTE_NR;
-		String ziel = spalte < zeile.size() ? zeile.get(spalte).getStringVal() : null;
-		if (ziel != null && !ziel.isBlank()) {
+		String ziel = wunschZiel(zeile, blattSpalte);
+		if (!ziel.isEmpty()) {
 			verlauf.trageErfuelltenWunschEin(formation, ziel);
 		}
+	}
+
+	/** Der erfüllte Wunschgegner einer Seite; leer ohne Wunsch. */
+	private static String wunschZiel(RowData zeile, int blattSpalte) {
+		int spalte = blattSpalte - TrainingRundeAuslosen.ERSTE_SPALTE_NR;
+		String ziel = spalte < zeile.size() ? zeile.get(spalte).getStringVal() : null;
+		return ziel == null ? "" : ziel.strip();
 	}
 
 	private static List<Integer> nummern(RowData zeile, int ersteSpalte) {

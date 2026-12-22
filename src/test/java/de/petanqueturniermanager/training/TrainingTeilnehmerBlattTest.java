@@ -44,19 +44,4 @@ class TrainingTeilnehmerBlattTest {
 		assertThat(TrainingTeilnehmerBlatt.formationAlsZahl("1.5")).isEmpty();
 		assertThat(TrainingTeilnehmerBlatt.formationAlsZahl("99999999999")).as("zu groß für int").isEmpty();
 	}
-
-	@Test
-	void formationZuGrossZaehltAnwesendeDerselbenMannschaftUndFormation() {
-		assertThat(TrainingTeilnehmerBlatt.formationZuGrossBedingung(14)).isEqualTo(
-				"AND($D3<>\"\";$E3<>\"\";COUNTIFS($A$3:$A$15;$A3;$E$3:$E$15;$E3;$D$3:$D$15;\"<>\")>3)");
-	}
-
-	@Test
-	void hinweisNenntFormationUndAnzahlSonstDenGrundBeimWunschgegner() {
-		String anzahl = "COUNTIFS($A$3:$A$15;$A3;$E$3:$E$15;$E3;$D$3:$D$15;\"<>\")";
-		assertThat(TrainingTeilnehmerBlatt.hinweisFormel(14)).isEqualTo("IF("
-				+ TrainingTeilnehmerBlatt.formationZuGrossBedingung(14) + ";\"Formation \"&$E3&\": \"&" + anzahl
-				+ "&\" Anwesende, höchstens 3\";"
-				+ TrainingHinweisFormel.formelText(14) + ")");
-	}
 }

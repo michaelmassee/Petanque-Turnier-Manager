@@ -7,6 +7,7 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -23,7 +24,8 @@ import de.petanqueturniermanager.helper.i18n.I18n;
  * die Auslosung ebenso wie für die Rotmarkierung im Blatt ({@link TrainingHinweise}). Es zählen die Einträge der
  * Anwesenden, von oben nach unten: Je Formation gilt der oberste gültige Eintrag, und eine bestimmte Formation kann
  * nur für eine andere Formation Wunschgegner sein. Eine Mannschaft kann insgesamt nur so oft gewünscht werden, wie sie
- * Formationen stellt ({@link TrainingFreieFormationen}). Ungültige Einträge brechen nichts ab.
+ * Formationen stellt ({@link TrainingFreieFormationen}). Ausnahme von der Reihenfolge: Wünschen sich zwei Formationen
+ * gegenseitig, gehen sie wie in der Auslosung vor. Ungültige Einträge brechen nichts ab.
  *
  * @param gueltige höchstens ein Wunsch je Formation
  * @param fehler   Grund je Zeilenindex, warum der Eintrag dieser Zeile nicht berücksichtigt wird
@@ -52,7 +54,7 @@ record TrainingWuensche(List<TrainingWunsch> gueltige, Map<Integer, String> fehl
 				: formation.mannschaft();
 	}
 
-	/** Ein Durchgang über alle Zeilen von oben nach unten. */
+	/** Prüft alle Zeilen: zuerst gegenseitige Wünsche, dann die übrigen, jeweils von oben nach unten. */
 	private static final class Pruefung {
 
 		private final List<TrainingTeilnehmerZeile> teilnehmer;
@@ -78,13 +80,59 @@ record TrainingWuensche(List<TrainingWunsch> gueltige, Map<Integer, String> fehl
 		}
 
 		private TrainingWuensche pruefe() {
+			Map<Integer, TrainingWunsch> eintraege = new LinkedHashMap<>();
 			for (int index = 0; index < teilnehmer.size(); index++) {
 				TrainingTeilnehmerZeile zeile = teilnehmer.get(index);
 				if (zeile.anwesend() && !zeile.wunsch().istLeer()) {
-					pruefe(index, alsWunsch(zeile));
+					eintraege.put(index, zeile.alsWunsch());
 				}
 			}
+			Set<TrainingWunsch> gegenseitige = gegenseitige(eintraege.values());
+			eintraege.forEach((index, wunsch) -> {
+				if (istEnthalten(wunsch, gegenseitige)) {
+					pruefe(index, wunsch);
+				}
+			});
+			eintraege.forEach((index, wunsch) -> {
+				if (!istEnthalten(wunsch, gegenseitige)) {
+					pruefe(index, wunsch);
+				}
+			});
 			return new TrainingWuensche(new ArrayList<>(jeFormation.values()), fehler, infos);
+		}
+
+		/**
+		 * Die Wünsche von Formationen, die sich gegenseitig wünschen, paarweise von oben nach unten und je Formation
+		 * höchstens in einem Paar. Je Formation zählt der oberste für sich gültige Eintrag.
+		 */
+		private Set<TrainingWunsch> gegenseitige(Collection<TrainingWunsch> eintraege) {
+			Map<String, TrainingWunsch> oberste = new LinkedHashMap<>();
+			eintraege.stream().filter(wunsch -> pruefeEintrag(wunsch).isEmpty())
+					.forEach(wunsch -> oberste.putIfAbsent(wunsch.von().schluessel(), wunsch));
+			List<TrainingWunsch> kandidaten = new ArrayList<>(oberste.values());
+			Set<TrainingWunsch> gegenseitige = new LinkedHashSet<>();
+			for (TrainingWunsch wunsch : kandidaten) {
+				if (!gegenseitige.contains(wunsch)) {
+					kandidaten.stream().filter(anderer -> anderer != wunsch && !gegenseitige.contains(anderer)
+							&& meint(wunsch.ziel(), anderer.von()) && meint(anderer.ziel(), wunsch.von())).findFirst()
+							.ifPresent(anderer -> {
+								gegenseitige.add(wunsch);
+								gegenseitige.add(anderer);
+							});
+				}
+			}
+			return gegenseitige;
+		}
+
+		private static boolean istEnthalten(TrainingWunsch gesucht, Set<TrainingWunsch> wuensche) {
+			return wuensche.stream().anyMatch(wunsch -> wunsch.von().schluessel().equals(gesucht.von().schluessel())
+					&& wunsch.ziel().schluessel().equals(gesucht.ziel().schluessel()));
+		}
+
+		private static boolean meint(TrainingFormationsBezug ziel, TrainingFormationsBezug formation) {
+			return ziel.istBestimmteFormation() ? ziel.schluessel().equals(formation.schluessel())
+					: TrainingAnwesende.mannschaftSchluessel(ziel)
+							.equals(TrainingAnwesende.mannschaftSchluessel(formation));
 		}
 
 		private void pruefe(int index, TrainingWunsch wunsch) {
@@ -123,7 +171,7 @@ record TrainingWuensche(List<TrainingWunsch> gueltige, Map<Integer, String> fehl
 			return anwesende.istVollstaendig(von) ? Optional.empty() : grund("unvollstaendig", von.formation());
 		}
 
-		/** Regeln gegenüber den weiter oben stehenden Einträgen. */
+		/** Regeln gegenüber den schon angenommenen Einträgen. */
 		private Optional<String> pruefeGegenAndere(TrainingWunsch wunsch) {
 			TrainingWunsch eigener = jeFormation.get(wunsch.von().schluessel());
 			if (eigener != null) {
@@ -137,7 +185,7 @@ record TrainingWuensche(List<TrainingWunsch> gueltige, Map<Integer, String> fehl
 			return pruefeFreieFormationen(wunsch, jeFormation.values());
 		}
 
-		/** Ob die gewünschte Mannschaft neben den weiter oben stehenden Wünschen noch eine Formation frei hat. */
+		/** Ob die gewünschte Mannschaft neben den schon angenommenen Wünschen noch eine Formation frei hat. */
 		private Optional<String> pruefeFreieFormationen(TrainingWunsch wunsch, Collection<TrainingWunsch> bisherige) {
 			String mannschaft = TrainingAnwesende.mannschaftSchluessel(wunsch.ziel());
 			TrainingFreieFormationen formationen = anwesende.jeMannschaft().get(mannschaft);
@@ -167,12 +215,6 @@ record TrainingWuensche(List<TrainingWunsch> gueltige, Map<Integer, String> fehl
 
 		private static Optional<String> grund(String schluessel, Object... angaben) {
 			return Optional.of(I18n.get("training.hinweis.wunsch." + schluessel, angaben));
-		}
-
-		private static TrainingWunsch alsWunsch(TrainingTeilnehmerZeile zeile) {
-			TrainingWunschEintrag eintrag = zeile.wunsch();
-			return new TrainingWunsch(zeile.formationsBezug(),
-					new TrainingFormationsBezug(eintrag.mannschaft(), eintrag.istGast(), eintrag.formation()));
 		}
 	}
 }

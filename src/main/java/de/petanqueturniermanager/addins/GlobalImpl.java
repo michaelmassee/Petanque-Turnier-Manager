@@ -433,13 +433,13 @@ public final class GlobalImpl extends AbstractAddInImpl implements XGlobal {
 	// ------------------- PTM.TRAINING.* Formeln -----------------
 
 	@Override
-	public String ptmtraininghinweis(int zeile, String[][] teilnehmer) {
-		return TrainingHinweisFormel.text(zeile, teilnehmer);
+	public String ptmtraininghinweis(int zeile, String[][] teilnehmer, String[][] erfuellteWuensche) {
+		return TrainingHinweisFormel.text(zeile, teilnehmer, erfuellteWuensche);
 	}
 
 	@Override
-	public int ptmtraininghinweisart(int zeile, String[][] teilnehmer) {
-		return TrainingHinweisFormel.art(zeile, teilnehmer);
+	public int ptmtraininghinweisart(int zeile, String[][] teilnehmer, String[][] erfuellteWuensche) {
+		return TrainingHinweisFormel.art(zeile, teilnehmer, erfuellteWuensche);
 	}
 
 	// ------------------- PTM.SUPERMELEE.* Formeln -----------------

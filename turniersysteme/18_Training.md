@@ -51,11 +51,9 @@ Datum) steht in der Kopfzeile der eigenen Seitenvorlage „PTM Training Teilnehm
 Wunschgegner | Gegner-Formation | Spieler-Nr (ausgeblendet, `TrainingTeilnehmerZeile.spielerNr`, 0 = nicht aus der DB). Sortiert nach Mannschaft,
 Nachname, Vorname; Gäste („Gast“) am Ende. Doppelte Vor-/Nachnamen-Kombination rot (gleiche Regel wie die Meldeliste,
 `MeldeListeHelper.doppelteSpielerNamenFormel`), aber kein Abbruch – Identität ist die
-Spieler-Nr. Spalte I „Hinweis“ (Formel, gesperrt, ohne Kopf, Rahmen und Zeilenfarbe) nennt den Grund einer roten Formation: haben in einer Mannschaft
-mehr als 3 Anwesende dieselbe Formation, wird die Formationszelle rot (`COUNTIFS` über Mannschaft, Formation,
-Anwesend; `TrainingTeilnehmerBlatt.formationZuGrossBedingung`) und I zeigt „Formation n: x Anwesende, höchstens 3“.
-Die Gültigkeitsprüfung kann das nicht verhindern (eine Regel je Zelle, belegt durch die Auswahlliste); das
-Auslosen bricht weiterhin ab.
+Spieler-Nr. Spalte I „Hinweis“ (Formel, gesperrt, ohne Kopf, Rahmen und Zeilenfarbe) nennt
+Fehler und Informationen zur Zeile, siehe [Hinweise](#hinweise-im-blatt-teilnehmer). Die Gültigkeitsprüfung kann Fehler
+nicht verhindern (eine Regel je Zelle, belegt durch die Auswahlliste).
 
 **Eingaben:** Nur Mannschaft (Auswahl, siehe „Spieler umsetzen“), Anwesend (Auswahl „x“) und Formation (Auswahl
 1 … Teilnehmer ÷ 2, mindestens 1 – umgesetzte Spieler können jede Mannschaft vergrößern;
@@ -67,14 +65,20 @@ Spielerzahl der Mannschaft ÷ 2).
 
 Spalte I nennt je Zeile höchstens einen Hinweis, nur für Anwesende (`TrainingHinweise`). Text und Farbe liefern die
 Calc-Funktionen `PTM.TRAINING.HINWEIS` und `PTM.TRAINING.HINWEISART` (`TrainingHinweisFormel`; 0 keiner, 1 Info, 2 Fehler
-im Wunschgegner, 3 Fehler beim Spieler). Ausnahme ist die zu große Formation, die eine reine Calc-Formel bleibt und
-vorgeht. Reihenfolge:
+im Wunschgegner, 3 beim Spieler, 4 in der Formation). Reihenfolge:
 
-1. **Spieler ohne Spieler-Nr** (von Hand eingetragen): Name rot; das Auslosen bricht weiterhin ab.
-2. **Ungültiger Wunschgegner:** beide Wunschzellen rot (Regeln siehe „Wunschgegner“).
-3. **Info, der Wunschgegner fehlt noch:** niemand aus der Mannschaft bzw. weniger als zwei der Gegner-Formation
+1. **Zu große Formation** (mehr als 3 Anwesende): Formation rot, Auslosen bricht ab. Wie in der Auslosung zählen „Gast“
+   und leere Mannschaft zusammen.
+2. **Spieler ohne Spieler-Nr** oder **dieselbe Spieler-Nr mehrfach anwesend:** Name rot, Auslosen bricht ab.
+3. **Ungültiger Wunschgegner:** beide Wunschzellen rot (Regeln siehe „Wunschgegner“).
+4. **Info, Wunschgegner schon gespielt:** gleiche Bedingung wie in der Auslosung. Die ausgeblendete Spalte J nennt je
+   Spieler die erfüllten Wünsche aus den Rundenblättern (`TrainingRunden.leseErfuellteWuensche`); geschrieben wird sie
+   mit dem Blatt und nach jedem Auslosen. Der Eintrag belegt den Gegner weiter, bis er gelöscht wird.
+5. **Info, der Wunschgegner fehlt noch:** niemand aus der Mannschaft bzw. weniger als zwei der Gegner-Formation
    anwesend. Der Wunsch gilt und bleibt offen.
-4. **Info, feste Formation mit nur einem Anwesenden:** wird automatisch eingeteilt.
+6. **Info, feste Formation mit nur einem Anwesenden:** wird automatisch eingeteilt.
+
+**Weniger als 4 Anwesende** (Info) steht bei der ersten anwesenden Zeile ohne Fehler, nicht solange niemand da ist.
 
 Fehler stehen in roter fetter Schrift (`HinweisFehlerStyle`), Infos schwarz und ohne gefärbte Zellen.
 
@@ -91,8 +95,8 @@ Formation genügt; es zählen nur Einträge von Anwesenden.
   Formation**, gewünschte Mannschaft nicht im Blatt (außer „Gast“), wünschende Formation mit nur einem Anwesenden,
   eigene Mannschaft ohne andere Formation. Folge: rot, Grund in „Hinweis“, Name in der Bilanz, **kein Abbruch**. Bei verschiedenen
   Wünschen gilt der oberste, nur die widersprechenden Zeilen werden rot. Ein abwesender Gegner ist kein Fehler, der Wunsch bleibt offen.
-- **Vergeben:** Eine bestimmte Gegner-Formation kann nur eine Formation wünschen; es gilt die oberste im Blatt, solange
-  ihr Eintrag steht – auch nach dem Spiel. Nicht vergeben ist sie, wenn der
+- **Vergeben:** Eine bestimmte Gegner-Formation kann nur eine Formation wünschen; es gilt die oberste im Blatt – Formationen, die sich
+  gegenseitig wünschen, gehen vor –, solange ihr Eintrag steht – auch nach dem Spiel. Nicht vergeben ist sie, wenn der
   Gegner selbst einen anderen Wunsch hat (sonst könnte man dessen Wunsch blockieren).
 - **Keine freie Formation** (`TrainingFreieFormationen`): Eine Mannschaft kann nur so oft gewünscht werden, wie sie mit
   ihren Anwesenden Formationen stellt – feste ab zwei Anwesenden plus höchstmögliche Zahl automatischer (aufgerundet,

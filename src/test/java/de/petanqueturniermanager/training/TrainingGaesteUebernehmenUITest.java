@@ -118,7 +118,8 @@ public class TrainingGaesteUebernehmenUITest extends BaseCalcUITest {
 				.isEqualTo(ValidationType.LIST);
 		assertThat(Lo.qi(XCell.class,
 				blatt.getCellByPosition(TrainingTeilnehmerBlatt.SPALTE_HINWEIS, neueZeile)).getFormula())
-				.as("Hinweisformel auch in der neuen Zeile").contains("COUNTIFS");
+				.as("Hinweisformel auch in der neuen Zeile")
+				.containsIgnoringCase("ptmtraininghinweis(ROW($A" + (neueZeile + 1) + ")");
 	}
 
 	@Test

@@ -6,7 +6,9 @@ package de.petanqueturniermanager.training;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.util.Arrays;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Locale;
 
 import org.junit.jupiter.api.BeforeAll;
@@ -96,6 +98,23 @@ class TrainingRundeAuslosenTest {
 	private static TrainingWunsch wunsch(String mannschaft, String formation, String ziel) {
 		return new TrainingWunsch(new TrainingFormationsBezug(mannschaft, false, formation),
 				new TrainingFormationsBezug(ziel, false, ""));
+	}
+
+	@Test
+	void erfuellteWuenscheJeSpielerNennenRundeSpielUndZiel() {
+		RangeData daten = new RangeData();
+		daten.add(zeile(1, 2, "", 3, 4, 5, "", "M|a|"));
+		daten.add(zeile(6, 7, "", 8, 9, "", "M|b|1", ""));
+		daten.add(zeile("", "", "", "", "", "", "M|x|", ""));
+		Map<Integer, List<String>> jeSpieler = new HashMap<>();
+
+		TrainingRunden.sammleErfuellteWuensche(2, daten, jeSpieler);
+
+		assertThat(jeSpieler).containsOnlyKeys(3, 4, 5, 6, 7).containsEntry(3, List.of("2.0:M|a|"))
+				.containsEntry(7, List.of("2.1:M|b|1"));
+		assertThat(TrainingRunden.erfuellteAusZelle(TrainingRunden.alsZelle(List.of("1.0:M|a|", "2.1:M|b|1"))))
+				.containsExactly("1.0:M|a|", "2.1:M|b|1");
+		assertThat(TrainingRunden.erfuellteAusZelle("")).isEmpty();
 	}
 
 	@Test

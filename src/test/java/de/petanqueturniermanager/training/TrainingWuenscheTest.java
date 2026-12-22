@@ -13,6 +13,8 @@ import java.util.Locale;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
+import de.petanqueturniermanager.algorithmen.training.TrainingVerlauf;
+import de.petanqueturniermanager.algorithmen.training.TrainingsAuslosung;
 import de.petanqueturniermanager.helper.i18n.I18n;
 
 class TrainingWuenscheTest {
@@ -210,6 +212,48 @@ class TrainingWuenscheTest {
 		zeilen.set(1, zeilen.get(1).mitAnwesenheit(true, "1"));
 		assertThat(TrainingWuensche.aus(zeilen).fehler()).as("Basti ist da: der oberste Wunsch gilt wieder")
 				.containsOnlyKeys(2);
+	}
+
+	/** A wünscht B, B wünscht C, C wünscht B: Das gegenseitige Paar B und C geht vor, obwohl A oben steht. */
+	@Test
+	void gegenseitigerWunschGehtVorDerReihenfolge() {
+		List<TrainingTeilnehmerZeile> mitNummer = List.of(zeile("Anna", "A", "1", "B", "1"),
+				zeile("Bert", "B", "1", "C", "1"), zeile("Cora", "C", "1", "B", "1"));
+		assertThat(pruefe(mitNummer).fehler()).containsOnly(entry(0, "B/1 ist schon Wunschgegner von C/1"));
+
+		List<TrainingTeilnehmerZeile> ohneNummer = List.of(zeile("Anna", "A", "1", "B", ""),
+				zeile("Bert", "B", "1", "C", ""), zeile("Cora", "C", "1", "B", ""));
+		assertThat(pruefe(ohneNummer).fehler())
+				.containsOnly(entry(0, "B hat keine freie Formation mehr, schon Wunschgegner von C/1"));
+	}
+
+	@Test
+	void gegenseitigerWunschErreichtDieAuslosung() throws Exception {
+		List<TrainingTeilnehmerZeile> zeilen = new ArrayList<>();
+		String[][] formationen = { { "A", "B", "1" }, { "B", "C", "1" }, { "C", "B", "1" }, { "D", "", "" } };
+		int nr = 1;
+		for (String[] formation : formationen) {
+			for (int spieler = 0; spieler < 2; spieler++) {
+				zeilen.add(new TrainingTeilnehmerZeile(formation[0], "Spieler", String.valueOf(nr), true, "1",
+						new TrainingWunschEintrag(formation[1], formation[2]), nr++));
+			}
+		}
+
+		var ergebnis = new TrainingsAuslosung().auslosen(1,
+				zeilen.stream().map(TrainingTeilnehmerZeile::alsTeilnehmer).toList(),
+				TrainingWuensche.aus(zeilen).gueltige(), TrainingVerlauf.leer());
+
+		assertThat(ergebnis.erfuellteWuensche()).extracting(wunsch -> wunsch.von().mannschaft())
+				.containsExactlyInAnyOrder("B", "C");
+	}
+
+	@Test
+	void jedeFormationHoechstensInEinemGegenseitigenPaar() {
+		// C/1 und C/2 wünschen B/1, B/1 wünscht irgendeine Formation von C: das obere Paar gilt
+		var wuensche = pruefe(List.of(zeile("Cora", "C", "1", "B", "1"), zeile("Carl", "C", "2", "B", "1"),
+				zeile("Bert", "B", "1", "C", "")));
+
+		assertThat(wuensche.fehler()).containsOnly(entry(1, "B/1 ist schon Wunschgegner von C/1"));
 	}
 
 	@Test

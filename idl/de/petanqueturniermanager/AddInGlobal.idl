@@ -82,10 +82,12 @@ module de { module petanqueturniermanager { module addin {
       [in] long vereinsnameAnzeigen, [in] string uuid,
       [in] com::sun::star::table::XCellRange bereich, [in] any spielerSpaltenVersatz);
     // Indizes 39-40 – Training: Hinweis zu einer Zeile (1-basiert) des Blatts "Teilnehmer" und seine Art
-    // (0 keiner, 1 Info, 2 Fehler im Wunschgegner, 3 Fehler beim Spieler).
-    // Rechnen nur mit dem Bereich (Mannschaft bis Spieler-Nr), brauchen daher keinen Caller.
-    string ptmtraininghinweis ([in] long zeile, [in] sequence< sequence< string > > teilnehmer);
-    long ptmtraininghinweisart ([in] long zeile, [in] sequence< sequence< string > > teilnehmer);
+    // (0 keiner, 1 Info, 2 Fehler im Wunschgegner, 3 beim Spieler, 4 in der Formation).
+    // Rechnen nur mit ihren Bereichen (Mannschaft bis Spieler-Nr, erfuellte Wuensche), brauchen daher keinen Caller.
+    string ptmtraininghinweis ([in] long zeile, [in] sequence< sequence< string > > teilnehmer,
+      [in] sequence< sequence< string > > erfuellteWuensche);
+    long ptmtraininghinweisart ([in] long zeile, [in] sequence< sequence< string > > teilnehmer,
+      [in] sequence< sequence< string > > erfuellteWuensche);
   };
 
 }; }; };
