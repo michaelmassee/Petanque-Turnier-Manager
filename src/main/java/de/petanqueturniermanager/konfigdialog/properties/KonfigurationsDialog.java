@@ -144,7 +144,7 @@ final class KonfigurationsDialog extends AbstractUnoDialog {
         wurzel.setDataValue(-1);
         modell.setRoot(wurzel);
         navigation = GuiFactory.createControl(param, "com.sun.star.awt.tree.TreeControl",
-                Map.of("DataModel", modell, "RootDisplayed", Boolean.FALSE, "SelectionType", SelectionType.SINGLE,
+                Map.of("RootDisplayed", Boolean.FALSE, "SelectionType", SelectionType.SINGLE,
                         "ShowsRootHandles", Boolean.TRUE, "Editable", Boolean.FALSE, "Border", (short) 1),
                 new Rectangle(0, 0, 210, 300));
         baum = Lo.qi(XTreeControl.class, navigation);
@@ -184,6 +184,9 @@ final class KonfigurationsDialog extends AbstractUnoDialog {
                 fuegeSeiteEin(panelParam, seite, seitenTitel);
             }
         }
+        // Erst das fertig befüllte Modell anhängen: Beim nachträglichen Einfügen von Knoten legt LO die Wurzel
+        // trotz RootDisplayed=false als sichtbaren Eintrag an (TreeControlPeer::updateTree).
+        Lo.qi(XPropertySet.class, navigation.getModel()).setPropertyValue("DataModel", modell);
         schliessen = GuiFactory.createButton(param, I18n.get("konfig.dialog.schliessen"), null,
                 new Rectangle(0, 0, masse.knopfBreite(), masse.knopfHoehe()),
                 Map.of("PushButtonType", (short) PushButtonType.CANCEL.getValue()));

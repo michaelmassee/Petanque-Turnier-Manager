@@ -1,6 +1,7 @@
 package de.petanqueturniermanager.konfigdialog.properties;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.nio.file.Path;
 import java.net.ServerSocket;
@@ -46,6 +47,7 @@ import com.sun.star.comp.helper.Bootstrap;
 import com.sun.star.frame.XComponentLoader;
 import com.sun.star.frame.XDesktop;
 import com.sun.star.frame.XModel;
+import com.sun.star.lang.IllegalArgumentException;
 import com.sun.star.lang.XComponent;
 import com.sun.star.sheet.XSpreadsheetDocument;
 import com.sun.star.uno.XComponentContext;
@@ -221,6 +223,9 @@ class KonfigurationsNavigationUITest {
                     .isLessThan(Lo.qi(XWindow.class, oberflaeche[1]).getPosSize().X);
             var model = Lo.qi(XTreeDataModel.class,
                     Lo.qi(XPropertySet.class, oberflaeche[0].getModel()).getPropertyValue("DataModel"));
+            assertThatThrownBy(() -> baum.isNodeVisible(model.getRoot()))
+                    .as("Die Wurzel darf keinen eigenen Eintrag im Baum haben")
+                    .isInstanceOf(IllegalArgumentException.class);
             XTreeNode ausgewaehlt = Lo.qi(XTreeNode.class, baum.getSelection());
             while (!UnoRuntime.areSame(ausgewaehlt.getParent(), model.getRoot())) {
                 ausgewaehlt = ausgewaehlt.getParent();
