@@ -36,7 +36,8 @@ public class BooleanConfigElement implements ConfigElement, XItemListener {
 			boolean readOnly) {
 		this.configProperty = checkNotNull(configProperty);
 		this.workingSpreadsheet = checkNotNull(workingSpreadsheet);
-		labelPlusCheckBox = LabelPlusCheckBox.from(guiFactoryCreateParam).labelText(configProperty.getLabelText()).helpText(configProperty.getHelpText()).addListener(this)
+		labelPlusCheckBox = LabelPlusCheckBox.from(guiFactoryCreateParam, configProperty.istKaestchenLabelZweizeilig())
+				.labelText(configProperty.getLabelText()).helpText(configProperty.getHelpText()).addListener(this)
 				.setStat(getPropertyValue()).enabled(!readOnly);
 	}
 
@@ -72,7 +73,7 @@ public class BooleanConfigElement implements ConfigElement, XItemListener {
 
 	@Override
 	public void itemStateChanged(ItemEvent itemEvent) {
-		setPropertyValue((itemEvent.Selected > 0 ? true : false));
+		setPropertyValue(itemEvent.Selected > 0);
 	}
 
 	@Override

@@ -3,7 +3,6 @@
  */
 package de.petanqueturniermanager.konfigdialog.gui;
 
-import java.util.HashMap;
 import java.util.Map;
 
 import org.apache.logging.log4j.LogManager;
@@ -24,6 +23,7 @@ import de.petanqueturniermanager.comp.WorkingSpreadsheet;
 import de.petanqueturniermanager.helper.Lo;
 import de.petanqueturniermanager.sidebar.GuiFactory;
 import de.petanqueturniermanager.sidebar.GuiFactoryCreateParam;
+import de.petanqueturniermanager.sidebar.layout.ControlLayout;
 
 /**
  * @author Michael Massee
@@ -34,6 +34,7 @@ public class LabelPlusCheckBox extends BaseField<LabelPlusCheckBox> implements X
 	static final Logger logger = LogManager.getLogger(LabelPlusCheckBox.class);
 
 	private XCheckBox field;
+	private ControlLayout kaestchenLayout;
 
 	private LabelPlusCheckBox(XMultiComponentFactory xMCF, XComponentContext xContext, XToolkit toolkit,
 			XWindowPeer windowPeer) {
@@ -48,6 +49,15 @@ public class LabelPlusCheckBox extends BaseField<LabelPlusCheckBox> implements X
 		return new LabelPlusCheckBox(guiFactoryCreateParam);
 	}
 
+	/** @param zweizeilig Platz für zwei Zeilen vorsehen und lange Beschriftungen umbrechen */
+	public static final LabelPlusCheckBox from(GuiFactoryCreateParam guiFactoryCreateParam, boolean zweizeilig) {
+		var checkBox = new LabelPlusCheckBox(guiFactoryCreateParam);
+		if (zweizeilig) {
+			checkBox.zweizeilig();
+		}
+		return checkBox;
+	}
+
 	public static final LabelPlusCheckBox from(XMultiComponentFactory xMCF, XComponentContext xContext,
 			XToolkit toolkit, XWindowPeer windowPeer) {
 		return new LabelPlusCheckBox(xMCF, xContext, toolkit, windowPeer);
@@ -60,15 +70,17 @@ public class LabelPlusCheckBox extends BaseField<LabelPlusCheckBox> implements X
 
 	@Override
 	protected void doCreate() {
-		Map<String, Object> props = new HashMap<>();
-		// props.putIfAbsent(GuiFactory.HELP_TEXT, "Aktuelle Turniersystem");
-		// props.putIfAbsent(GuiFactory.READ_ONLY, true);
-		// props.putIfAbsent(GuiFactory.ENABLED, false);
 		XControl checkBoxControl = GuiFactory.createCheckBox(getGuiFactoryCreateParam(),
-				"..", this, basisRechteck(), props);
+				"..", this, basisRechteck(), Map.of());
 		field = Lo.qi(XCheckBox.class, checkBoxControl);
 		setProperties(Lo.qi(XMultiPropertySet.class, checkBoxControl.getModel()));
-		getLayout().addControl(checkBoxControl);
+		kaestchenLayout = new ControlLayout(checkBoxControl);
+		getLayout().addLayout(kaestchenLayout, 1);
+	}
+
+	private void zweizeilig() {
+		setProperty(GuiFactory.MULTI_LINE, true);
+		kaestchenLayout.setHeight(skaliert(STANDARD_ZEILENHOEHE * 3 / 2));
 	}
 
 	public LabelPlusCheckBox setStat(boolean state) {
@@ -96,6 +108,7 @@ public class LabelPlusCheckBox extends BaseField<LabelPlusCheckBox> implements X
 	public void disposing(EventObject arg0) {
 		super.disposing();
 		field = null;
+		kaestchenLayout = null;
 	}
 
 	@Override

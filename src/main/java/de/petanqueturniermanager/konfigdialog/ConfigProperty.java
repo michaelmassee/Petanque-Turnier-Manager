@@ -18,6 +18,9 @@ public class ConfigProperty<V> {
 	/** Standardbreite des kompakten Textfeldes in Pixel (reicht für HH:MM). */
 	public static final int STANDARD_KOMPAKTE_TEXTFELD_BREITE = 50;
 
+	/** Ab dieser Länge passt die Beschriftung eines Kontrollkästchens nicht mehr sicher in eine Zeile. */
+	private static final int MAX_ZEICHEN_EINZEILIGES_KAESTCHEN = 80;
+
 	private final ConfigPropertyType type;
 	private final String key;
 	private V defaultVal;
@@ -78,9 +81,17 @@ public class ConfigProperty<V> {
 		return this;
 	}
 
-	/** Sichtbare, möglichst kurze Beschriftung; fällt auf die vollständige Beschreibung zurück. */
+	/**
+	 * Sichtbare, möglichst kurze Beschriftung. Ohne Kurzbeschreibung die erste Zeile der vollständigen Beschreibung:
+	 * Die weiteren Zeilen erläutern nur die Auswahlwerte (z.B. „X=Keine Spalte“) und gehören in den Tooltip.
+	 */
 	public String getLabelText() {
-		return shortDescription == null ? getHelpText() : I18n.get(shortDescription);
+		if (shortDescription != null) {
+			return I18n.get(shortDescription);
+		}
+		String hilfeText = getHelpText();
+		int zeilenEnde = hilfeText.indexOf('\n');
+		return zeilenEnde < 0 ? hilfeText : hilfeText.substring(0, zeilenEnde).strip().replaceFirst("\\.$", "");
 	}
 
 	/** Vollständige Beschreibung für den Tooltip. */
@@ -99,6 +110,16 @@ public class ConfigProperty<V> {
 	 */
 	public boolean istLabelInEigenerZeile() {
 		return false;
+	}
+
+	/** Ob die Beschriftung eines Kontrollkästchens so lang ist, dass sie auf zwei Zeilen umgebrochen wird. */
+	public final boolean istKaestchenLabelZweizeilig() {
+		return type == ConfigPropertyType.BOOLEAN && getLabelText().length() > MAX_ZEICHEN_EINZEILIGES_KAESTCHEN;
+	}
+
+	/** Anzahl Feldzeilen, die diese Property im Dialog belegt. */
+	public final int getAnzahlDialogZeilen() {
+		return istLabelInEigenerZeile() || istKaestchenLabelZweizeilig() ? 2 : 1;
 	}
 
 	/**

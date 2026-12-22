@@ -83,7 +83,8 @@ public class FormuleXPropertiesSpalte extends TeamAnzeigePropertiesSpalte
                 .setDefaultVal(DEFAULT_HEADER_BACK_COLOR).setDescription("config.desc.spielrunde.header"));
 
         KONFIG_PROPERTIES.add(((AuswahlConfigProperty) AuswahlConfigProperty.from(KONFIG_PROP_SPIELRUNDE_SPIELBAHN)
-                .setDefaultVal(SpielrundeSpielbahn.X.name()).setDescription("config.desc.spielbahn"))
+                .setDefaultVal(SpielrundeSpielbahn.X.name()).setDescription("config.desc.spielbahn")
+                .setShortDescription("config.label.spielbahn"))
                 .addAuswahl(SpielrundeSpielbahn.X.name(), "Keine Spalte")
                 .addAuswahl(SpielrundeSpielbahn.L.name(), "Leere Spalte")
                 .addAuswahl(SpielrundeSpielbahn.N.name(), "Durchnummerieren (1-n)")

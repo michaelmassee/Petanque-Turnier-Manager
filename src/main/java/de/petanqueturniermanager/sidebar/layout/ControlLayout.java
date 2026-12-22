@@ -10,7 +10,7 @@ import de.petanqueturniermanager.helper.Lo;
 /**
  * Ein Layout, dass nur ein Control enthalten kann.
  *
- * Als Höhe wird immer die Höhe des XControl verwendet. Sie ist damit statisch.
+ * Als Höhe gilt die Anfangshöhe des XControl, sofern sie nicht mit {@link #setHeight(int)} neu gesetzt wird.
  *
  * @author daniel.sikeler
  */
@@ -51,6 +51,11 @@ public class ControlLayout implements Layout {
 	@Override
 	public int getHeight() {
 		return height;
+	}
+
+	/** Setzt die Höhe in Pixel neu; wirkt beim nächsten {@link #layout(Rectangle)}. */
+	public final void setHeight(int height) {
+		this.height = height;
 	}
 
 	public final int getFixWidth() {

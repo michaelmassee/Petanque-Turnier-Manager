@@ -19,7 +19,6 @@ import de.petanqueturniermanager.jedergegenjeden.konfiguration.JGJPropertiesSpal
 import de.petanqueturniermanager.kaskade.konfiguration.KaskadePropertiesSpalte;
 import de.petanqueturniermanager.ko.konfiguration.KoPropertiesSpalte;
 import de.petanqueturniermanager.konfigdialog.ConfigProperty;
-import de.petanqueturniermanager.konfigdialog.SpielrundeFooterConfigProperty;
 import de.petanqueturniermanager.liga.konfiguration.LigaPropertiesSpalte;
 import de.petanqueturniermanager.maastrichter.konfiguration.MaastrichterPropertiesSpalte;
 import de.petanqueturniermanager.poule.konfiguration.PoulePropertiesSpalte;
@@ -42,6 +41,17 @@ class KonfigurationsPlanTest {
                 KaskadePropertiesSpalte.KONFIG_PROPERTIES, FormuleXPropertiesSpalte.KONFIG_PROPERTIES,
                 LigaPropertiesSpalte.KONFIG_PROPERTIES, TripTetePropertiesSpalte.KONFIG_PROPERTIES,
                 TrainingPropertiesSpalte.KONFIG_PROPERTIES);
+    }
+
+    @ParameterizedTest
+    @MethodSource("systemProperties")
+    void labelsEnthaltenKeineLegendeDerAuswahlwerte(List<ConfigProperty<?>> properties) {
+        for (Locale sprache : List.of(Locale.GERMAN, Locale.ENGLISH, Locale.FRENCH, Locale.of("nl"), Locale.of("es"))) {
+            I18n.initFuerTest(sprache);
+            assertThat(properties).filteredOn(p -> !p.isIntern()).extracting(ConfigProperty::getLabelText)
+                    .allSatisfy(label -> assertThat(label).isNotBlank().doesNotContain("\n")
+                            .doesNotContainPattern("\\b[A-Z]+="));
+        }
     }
 
     @ParameterizedTest
@@ -69,8 +79,7 @@ class KonfigurationsPlanTest {
             // Die Gruppierung darf nur thematisch umordnen; innerhalb jedes Teilbereichs bleibt die Fachreihenfolge.
             for (var seite : bereich.seiten()) {
                 assertThat(erwartet).containsSubsequence(seite.properties());
-                int zeilen = seite.properties().stream().mapToInt(p -> p instanceof SpielrundeFooterConfigProperty ? 2 : 1)
-                        .sum();
+                int zeilen = seite.properties().stream().mapToInt(ConfigProperty::getAnzahlDialogZeilen).sum();
                 assertThat(zeilen).isLessThanOrEqualTo(2);
             }
         });

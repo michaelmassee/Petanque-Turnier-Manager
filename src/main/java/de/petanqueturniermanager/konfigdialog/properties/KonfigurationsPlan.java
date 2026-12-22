@@ -83,7 +83,7 @@ final class KonfigurationsPlan {
         List<ConfigProperty<?>> teil = new ArrayList<>();
         int zeilen = 0;
         for (ConfigProperty<?> property : properties) {
-            int feldZeilen = property.istLabelInEigenerZeile() ? 2 : 1;
+            int feldZeilen = property.getAnzahlDialogZeilen();
             if (!teil.isEmpty() && zeilen + feldZeilen > maximaleZeilen) {
                 teile.add(List.copyOf(teil));
                 teil.clear();
