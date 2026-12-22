@@ -72,11 +72,16 @@ Formation genügt; es zählen nur Einträge von Anwesenden.
 
 - **Prüfung** (`TrainingWuensche`, dieselbe Klasse für Auslosung und Blatt; dort über die Calc-Funktion
   `PTM.TRAINING.WUNSCHHINWEIS`, `TrainingWunschHinweis`): ohne Formation, Nummer ohne Mannschaft, eigene Formation,
-  nirgends eingetragene Gegner-Formation, verschiedene Wünsche in einer Formation, **vergebener Gegner**. Folge: rot, Grund in „Hinweis“, Name in der Bilanz, **kein Abbruch**. Bei verschiedenen
+  nirgends eingetragene Gegner-Formation, verschiedene Wünsche in einer Formation, **vergebener Gegner**, **keine freie
+  Formation**. Folge: rot, Grund in „Hinweis“, Name in der Bilanz, **kein Abbruch**. Bei verschiedenen
   Wünschen gilt der oberste, nur die widersprechenden Zeilen werden rot. Ein abwesender Gegner ist kein Fehler, der Wunsch bleibt offen.
 - **Vergeben:** Eine bestimmte Gegner-Formation kann nur eine Formation wünschen; es gilt die oberste im Blatt, solange
-  ihr Eintrag steht – auch nach dem Spiel. Ohne Nummer (nur Mannschaft) ist nichts vergeben, ebenso nicht, wenn der
+  ihr Eintrag steht – auch nach dem Spiel. Nicht vergeben ist sie, wenn der
   Gegner selbst einen anderen Wunsch hat (sonst könnte man dessen Wunsch blockieren).
+- **Keine freie Formation** (`TrainingFreieFormationen`): Eine Mannschaft kann nur so oft gewünscht werden, wie sie mit
+  ihren Anwesenden Formationen stellt – feste ab zwei Anwesenden plus höchstmögliche Zahl automatischer (aufgerundet,
+  ein Einzelner kann mit einem Gast spielen), bei Wünschen an die eigene Mannschaft ohne die eigene Formation. Ist noch
+  niemand aus der Mannschaft da, bleibt der Wunsch offen.
 - **Spielführer-Datei:** nur Auswahllisten, keine Prüfung der Wünsche; korrigiert wird nach dem Einlesen im Blatt.
 - **Vorrang** (`TrainingWunschliste`, `TrainingPaarungOptimierer`): offene Wünsche gehen vor alle Kriterien der
   Paarung – erst möglichst viele gegenseitige, dann möglichst viele insgesamt, bei Gleichstand der Zufall. Keine

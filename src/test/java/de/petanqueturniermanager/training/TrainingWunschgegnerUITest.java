@@ -101,6 +101,18 @@ public class TrainingWunschgegnerUITest extends BaseCalcUITest {
 		assertThat(hinweise(4)).containsExactly("", "", "", "");
 	}
 
+	/** Zweite Mannschaft mit nur einer Formation: Sie ist auch ohne Formationsnummer vergeben. */
+	@Test
+	public void mannschaftOhneFreieFormationRot() throws Exception {
+		vorbereiten(List.of(zeile(M1, "1", M2, "1"), zeile(M1, "1", "", ""), zeile(M1, "2", M2, ""),
+				zeile(M1, "2", "", ""), zeile(M2, "1", "", ""), zeile(M2, "1", "", "")));
+
+		assertThat(hinweise(3)).containsExactly("", "",
+				I18n.get("training.hinweis.wunsch.keine.freie.formation", M2, M1 + "/1"));
+		assertThat(FehlerregelAuswertung.greift(teilnehmerBlatt(), TrainingTeilnehmerBlatt.SPALTE_WUNSCHGEGNER,
+				TrainingTeilnehmerBlatt.ERSTE_DATENZEILE + 2)).isTrue();
+	}
+
 	private List<String> hinweise(int anzahl) {
 		return IntStream.range(0, anzahl).mapToObj(index -> sheetHlp.getTextFromCell(teilnehmerBlatt(), Position.from(
 				TrainingTeilnehmerBlatt.SPALTE_HINWEIS, TrainingTeilnehmerBlatt.ERSTE_DATENZEILE + index))).toList();

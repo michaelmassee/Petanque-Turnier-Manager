@@ -6,6 +6,7 @@ package de.petanqueturniermanager.training;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.entry;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 
@@ -91,14 +92,81 @@ class TrainingWuenscheTest {
 		assertThat(wuensche.hinweise()).containsOnlyKeys(1);
 	}
 
+	/** Der gemeldete Fall: Linden 2 hat nur Formation 1, und die ist schon Wunschgegner von Linden 1/1. */
 	@Test
-	void mannschaftOhneNummerIstNieVergeben() {
-		var wuensche = TrainingWuensche.aus(List.of(zeile("Anna", "1. M", "1", "2. M", ""),
-				zeile("Bert", "1. M", "2", "2. M", ""), zeile("Cora", "1. M", "3", "2. M", "1"),
-				zeile("Dora", "2. M", "1", "", "")));
+	void mannschaftOhneFreieFormationKannNichtMehrGewuenschtWerden() {
+		var wuensche = TrainingWuensche.aus(List.of(zeile("Nico", "Linden 1", "1", "Linden 2", "1"),
+				zeile("Basti", "Linden 1", "1", "", ""), zeile("Dagmar", "Linden 1", "2", "Linden 2", ""),
+				zeile("Niklas", "Linden 1", "2", "", ""), zeile("Dietmar", "Linden 2", "1", "", ""),
+				zeile("Sabine", "Linden 2", "1", "", "")));
 
-		assertThat(wuensche.hinweise()).isEmpty();
-		assertThat(wuensche.gueltige()).hasSize(3);
+		assertThat(wuensche.hinweise()).containsOnly(
+				entry(2, "Linden 2 hat keine freie Formation mehr, schon Wunschgegner von Linden 1/1"));
+		assertThat(wuensche.gueltige()).singleElement()
+				.satisfies(wunsch -> assertThat(wunsch.von().formation()).isEqualTo("1"));
+	}
+
+	@Test
+	void auchUmgekehrt_mannschaftObenBestimmteFormationDarunter() {
+		var wuensche = TrainingWuensche.aus(mitGegnern(List.of(zeile("Anna", "1. M", "1", "2. M", ""),
+				zeile("Bert", "1. M", "2", "2. M", "1")), "1", "1"));
+
+		assertThat(wuensche.hinweise()).containsOnlyKeys(1);
+	}
+
+	@Test
+	void mannschaftIstSoOftWaehlbarWieSieFormationenHat() {
+		List<TrainingTeilnehmerZeile> dreiWuensche = List.of(zeile("Anna", "1. M", "1", "2. M", ""),
+				zeile("Bert", "1. M", "2", "2. M", "1"), zeile("Cora", "3. M", "1", "2. M", ""));
+
+		assertThat(TrainingWuensche.aus(mitGegnern(dreiWuensche, "1", "1", "2", "2")).hinweise())
+				.containsOnly(entry(2, I18n.get("training.hinweis.wunsch.keine.freie.formation", "2. M",
+						"1. M/1, 1. M/2")));
+		assertThat(TrainingWuensche.aus(mitGegnern(dreiWuensche, "1", "1", "2", "2", "3", "3")).hinweise()).isEmpty();
+	}
+
+	@Test
+	void spielerOhneFormationsnummerStellenWeitereFormationen() {
+		List<TrainingTeilnehmerZeile> zweiWuensche = List.of(zeile("Anna", "1. M", "1", "2. M", "1"),
+				zeile("Bert", "1. M", "2", "2. M", ""));
+
+		assertThat(TrainingWuensche.aus(mitGegnern(zweiWuensche, "1", "1", "", "")).hinweise()).isEmpty();
+		assertThat(TrainingWuensche.aus(mitGegnern(zweiWuensche, "1", "1", "")).hinweise())
+				.as("der Einzelne kann mit einem Gast spielen").isEmpty();
+	}
+
+	@Test
+	void abwesendeStellenKeineFormation_ohneAnwesendeBleibtAllesOffen() {
+		List<TrainingTeilnehmerZeile> zweiWuensche = List.of(zeile("Anna", "1. M", "1", "2. M", "1"),
+				zeile("Bert", "1. M", "2", "2. M", ""));
+		List<TrainingTeilnehmerZeile> zeilen = new ArrayList<>(mitGegnern(zweiWuensche, "1", "1"));
+		zeilen.add(zeile("Carl", "2. M", "2", "", "").mitAnwesenheit(false, "2"));
+		zeilen.add(zeile("Dora", "2. M", "2", "", "").mitAnwesenheit(false, "2"));
+		assertThat(TrainingWuensche.aus(zeilen).hinweise()).as("Formation 2 ist nicht da").containsOnlyKeys(1);
+
+		List<TrainingTeilnehmerZeile> niemandDa = zeilen.stream()
+				.map(zeile -> zeile.gehoertZu("2. M") ? zeile.mitAnwesenheit(false, zeile.formation()) : zeile).toList();
+		assertThat(TrainingWuensche.aus(niemandDa).hinweise()).isEmpty();
+	}
+
+	@Test
+	void eigeneMannschaftZaehltOhneDieEigeneFormation() {
+		// 1. M hat Formation 1 und 2; 2. M/1 bekommt 1. M/2, für 1. M/1 bleibt nur die eigene übrig
+		var wuensche = TrainingWuensche.aus(List.of(zeile("Anna", "2. M", "1", "1. M", "2"),
+				zeile("Bert", "1. M", "1", "1. M", ""), zeile("Cora", "1. M", "1", "", ""),
+				zeile("Dora", "1. M", "2", "", ""), zeile("Emil", "1. M", "2", "", "")));
+
+		assertThat(wuensche.hinweise()).containsOnlyKeys(1);
+	}
+
+	/** Die Zeilen und dazu Anwesende der „2. M“ mit den angegebenen Formationen. */
+	private static List<TrainingTeilnehmerZeile> mitGegnern(List<TrainingTeilnehmerZeile> zeilen,
+			String... formationen) {
+		List<TrainingTeilnehmerZeile> alle = new ArrayList<>(zeilen);
+		for (String formation : formationen) {
+			alle.add(zeile("Gegner", "2. M", formation, "", ""));
+		}
+		return alle;
 	}
 
 	@Test

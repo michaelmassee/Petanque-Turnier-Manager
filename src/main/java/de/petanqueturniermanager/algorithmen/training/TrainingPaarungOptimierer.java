@@ -10,7 +10,9 @@ import java.util.Arrays;
 import java.util.Collections;
 import java.util.Comparator;
 import java.util.HashSet;
+import java.util.IdentityHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Random;
 import java.util.Set;
 import java.util.function.Supplier;
@@ -49,6 +51,8 @@ final class TrainingPaarungOptimierer {
 	private final TrainingVerlauf verlauf;
 	private final TrainingWunschliste wuensche;
 	private final Random random;
+	/** Kosten je Formation und Gegner für das Tausch-Verfahren, das dieselben Begegnungen sehr oft vergleicht. */
+	private final Map<TrainingFormation, Map<TrainingFormation, Long>> gemerkteKosten = new IdentityHashMap<>();
 
 	TrainingPaarungOptimierer(TrainingVerlauf verlauf, TrainingWunschliste wuensche, Random random) {
 		this.verlauf = verlauf;
@@ -71,9 +75,11 @@ final class TrainingPaarungOptimierer {
 		}
 		List<TrainingFormation[]> beste = null;
 		long wenigsteKosten = Long.MAX_VALUE;
+		merkeKosten(formationen);
+		List<TrainingFormation[]> wunschpaare = wunschpaare(formationen);
 		int starts = wuensche.istLeer() ? versuche : Math.max(versuche, VERSUCHE_MIT_WUENSCHEN);
 		for (int versuch = 0; versuch < starts; versuch++) {
-			List<TrainingFormation[]> paarung = verbessereDurchTausch(mitWunschpaarungen(startPaarung.get()));
+			List<TrainingFormation[]> paarung = verbessereDurchTausch(mitWunschpaarungen(startPaarung.get(), wunschpaare));
 			long kosten = kosten(paarung);
 			if (kosten < wenigsteKosten) {
 				wenigsteKosten = kosten;
@@ -83,8 +89,21 @@ final class TrainingPaarungOptimierer {
 		return beste == null ? List.of() : beste;
 	}
 
+	private void merkeKosten(List<TrainingFormation> formationen) {
+		for (TrainingFormation a : formationen) {
+			Map<TrainingFormation, Long> jeGegner = new IdentityHashMap<>();
+			formationen.stream().filter(b -> b != a).forEach(b -> jeGegner.put(b, berechneKosten(a, b)));
+			gemerkteKosten.put(a, jeGegner);
+		}
+	}
+
 	/** Kosten einer Begegnung, siehe Klassenbeschreibung. */
 	long kosten(TrainingFormation a, TrainingFormation b) {
+		Long gemerkt = gemerkteKosten.getOrDefault(a, Map.of()).get(b);
+		return gemerkt == null ? berechneKosten(a, b) : gemerkt;
+	}
+
+	private long berechneKosten(TrainingFormation a, TrainingFormation b) {
 		TrainingSpiel spiel = new TrainingSpiel(1, a, b);
 		return gegnerpaare(a, b) * GEWICHT_GEGNERPAAR
 				+ (spiel.istDoubletteGegenTriplette() ? GEWICHT_DOUBLETTE_GEGEN_TRIPLETTE : 0)
@@ -172,16 +191,12 @@ final class TrainingPaarungOptimierer {
 
 	// ── Paartausch ───────────────────────────────────────────────────────────────────────────
 
-	/**
-	 * Setzt in der Startpaarung Wunschbegegnungen um, gegenseitige zuerst, sonst in zufälliger Reihenfolge. Die übrigen
-	 * Begegnungen bleiben; Formationen, die dadurch ihren Gegner verlieren, treffen aufeinander.
-	 */
-	private List<TrainingFormation[]> mitWunschpaarungen(List<TrainingFormation[]> start) {
-		if (wuensche.istLeer()) {
-			return start;
-		}
-		List<TrainingFormation> formationen = start.stream().flatMap(Arrays::stream).toList();
+	/** Alle Begegnungen, die mindestens einen Wunsch erfüllen. */
+	private List<TrainingFormation[]> wunschpaare(List<TrainingFormation> formationen) {
 		List<TrainingFormation[]> wunschpaare = new ArrayList<>();
+		if (wuensche.istLeer()) {
+			return wunschpaare;
+		}
 		for (int i = 0; i < formationen.size(); i++) {
 			for (int j = i + 1; j < formationen.size(); j++) {
 				if (wuensche.erfuellt(formationen.get(i), formationen.get(j)) > 0) {
@@ -189,6 +204,19 @@ final class TrainingPaarungOptimierer {
 				}
 			}
 		}
+		return wunschpaare;
+	}
+
+	/**
+	 * Setzt in der Startpaarung Wunschbegegnungen um, gegenseitige zuerst, sonst in zufälliger Reihenfolge. Die übrigen
+	 * Begegnungen bleiben; Formationen, die dadurch ihren Gegner verlieren, treffen aufeinander.
+	 */
+	private List<TrainingFormation[]> mitWunschpaarungen(List<TrainingFormation[]> start,
+			List<TrainingFormation[]> alleWunschpaare) {
+		if (alleWunschpaare.isEmpty()) {
+			return start;
+		}
+		List<TrainingFormation[]> wunschpaare = new ArrayList<>(alleWunschpaare);
 		Collections.shuffle(wunschpaare, random);
 		wunschpaare.sort(Comparator.comparingInt(paar -> -wuensche.erfuellt(paar[0], paar[1])));
 
