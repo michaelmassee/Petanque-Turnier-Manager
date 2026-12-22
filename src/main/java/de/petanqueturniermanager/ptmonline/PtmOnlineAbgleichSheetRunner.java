@@ -53,6 +53,8 @@ public final class PtmOnlineAbgleichSheetRunner extends SheetRunner implements P
         MANUELL, AUTOMATISCH
     }
 
+    private static final int HOECHSTENS_UNVOLLSTAENDIGE_NAMEN = 15;
+
     private final Anlass anlass;
     private final @Nullable Integer spieltagNr;
     private final LibreOfficePtmOnlineSpeicher.Zugangsdaten config;
@@ -333,7 +335,12 @@ public final class PtmOnlineAbgleichSheetRunner extends SheetRunner implements P
         String zusammenfassung = I18n.get("ptmonline.erfolg.anmeldungen_abgeglichen",
                 ergebnis.importErgebnis().importiert(), ergebnis.onlineAngelegt());
         processBox().info(zusammenfassung);
-        List<String> hinweise = ergebnis.hinweise();
+        List<String> hinweise = new ArrayList<>(ergebnis.hinweise());
+        List<NamensPruefung.Befund> unvollstaendig = NamensPruefung.pruefe(ziel);
+        if (!unvollstaendig.isEmpty()) {
+            hinweise.add(I18n.get("ptmonline.namen.nicht_uebertragen",
+                    NamensPruefung.liste(unvollstaendig, HOECHSTENS_UNVOLLSTAENDIGE_NAMEN, "\n")));
+        }
         if (hinweise.isEmpty()) {
             return;
         }

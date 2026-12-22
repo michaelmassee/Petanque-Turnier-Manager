@@ -525,7 +525,7 @@ public class TournamentSyncClient extends PtmOnlineHttpClient implements Auftrag
      */
     static String anlageBody(NeueOnlineAnmeldung anmeldung, String teilnahme, @Nullable Integer setzposition,
             boolean dublettenSchutz) {
-        JsonObject body = GSON.toJsonTree(anmeldung).getAsJsonObject();
+        JsonObject body = alsJson(anmeldung);
         body.addProperty("participation", teilnahme);
         if (setzposition != null) {
             body.addProperty("seedingPosition", setzposition);
@@ -536,6 +536,11 @@ public class TournamentSyncClient extends PtmOnlineHttpClient implements Auftrag
         return body.toString();
     }
 
+    /** Felder einer Anmeldung, wie sie {@link #anlageBody} und {@link #aenderungBody} senden. */
+    static JsonObject alsJson(NeueOnlineAnmeldung anmeldung) {
+        return GSON.toJsonTree(anmeldung).getAsJsonObject();
+    }
+
     /**
      * Nutzlast einer Besetzungsänderung aus dem Dokument (siehe PTM-Online {@code documentMaster}). {@code persons}
      * trägt je Slot die Benutzer-ID, die die Person zuletzt hatte; ohne ID gilt ein zuvor verknüpfter Slot als
@@ -543,7 +548,7 @@ public class TournamentSyncClient extends PtmOnlineHttpClient implements Auftrag
      */
     static String aenderungBody(NeueOnlineAnmeldung anmeldung, List<PersonDto> personen, String onlineRegistrationId,
             int expectedExecutionRevision) {
-        JsonObject body = GSON.toJsonTree(anmeldung).getAsJsonObject();
+        JsonObject body = alsJson(anmeldung);
         body.add("persons", GSON.toJsonTree(personen));
         body.addProperty("documentMaster", true);
         body.addProperty("onlineRegistrationId", onlineRegistrationId);

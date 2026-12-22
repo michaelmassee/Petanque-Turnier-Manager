@@ -171,6 +171,7 @@ final class PtmOnlineErfassungsRunner extends SheetRunner {
             return;
         }
         if (verbindung.isEmpty()) {
+            aktualisiereNamensHinweis(List.of());
             return;
         }
         PtmOnlineVerbindung v = verbindung.get();
@@ -183,6 +184,8 @@ final class PtmOnlineErfassungsRunner extends SheetRunner {
         uebernehmeOnlineStatus(mapping, passenderAbruf);
         boolean pausiert = !PtmOnlineSpielrundeSync.istSyncAktiv(mapping);
         Optional<PtmOnlineTimer.Vormerkung> timer = erfasseTimer(bestand, v, pausiert);
+        aktualisiereNamensHinweis(pausiert || !PtmOnlineAuftraege.nimmtAnlagenAn(mapping.getOnlineStatus())
+                ? List.of() : NamensPruefung.pruefe(v.ziel()));
         boolean brauchtStand = false;
         boolean nachlauf = false;
         if (!pausiert) {
@@ -208,6 +211,11 @@ final class PtmOnlineErfassungsRunner extends SheetRunner {
         }
         timer.ifPresent(stand -> PtmOnlineTimer.erfasst(getWorkingSpreadsheet().getWorkingSpreadsheetDocument(), stand));
         erfassung = new Erfassung(v, bestand, pausiert, brauchtStand, anwendung, nachlauf);
+    }
+
+    private void aktualisiereNamensHinweis(List<NamensPruefung.Befund> befunde) {
+        PtmOnlineNamensHinweis.aktualisiere(getxContext(), getWorkingSpreadsheet().getWorkingSpreadsheetDocument(),
+                befunde);
     }
 
     /** Hält den zuletzt abgerufenen Status des Online-Turniers fest; schreibt nur bei Änderung. */

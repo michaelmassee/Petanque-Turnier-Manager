@@ -558,6 +558,7 @@ public final class PtmOnlineLiveBeobachter implements IGlobalEventListener {
             }
             infoleistenInhalt = PtmOnlineInfoleiste.aktualisiere(xDoc, PtmOnlineAktivitaeten.ansicht(oid),
                     infoleistenInhalt);
+            PtmOnlineNamensHinweis.entferne(xContext, xDoc);
         }
 
         /**
@@ -567,6 +568,7 @@ public final class PtmOnlineLiveBeobachter implements IGlobalEventListener {
         void beenden() {
             geschlossen = true;
             aenderungsKanalSchliessen();
+            PtmOnlineNamensHinweis.entferne(xContext, xDoc);
             // Noch beobachtet: die Benachrichtigung räumt eine stehende Infoleiste ab.
             PtmOnlineAktivitaeten.vergessen(oid);
             beobachtungen.remove(oid, this);

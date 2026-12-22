@@ -349,6 +349,7 @@ public final class RegistrationImportTask {
         Instant abgleichStart = Instant.now();
         AnmeldungsAbruf abruf = holeAnmeldungen(config, mapping, tournamentId, fortschritt, sammlung);
         wendeLokaleEntscheidungenAn(ziel, mapping, bestand, tournamentId, sammlung);
+        PtmOnlineMeldelistenSync.gibGeaenderteFrei(bestand, ziel);
         ImportLauf importLauf = fuehreImportDurch(abruf, abgleichStart, mapping, ziel, aktualisierung, fortschritt,
                 sammlung);
         fortschritt.pruefeAbbruch();
@@ -1055,7 +1056,8 @@ public final class RegistrationImportTask {
         for (Map.Entry<Integer, List<MeldelisteSpielerDaten>> eintrag : proZeile.entrySet()) {
             String uuid = uuidProZeile.get(eintrag.getKey());
             if (uuid == null || onlineIds.containsKey(uuid) || sammlung.istZurueckgehalten(uuid)
-                    || spieltagZeilen.filter(zeilen -> !zeilen.contains(eintrag.getKey())).isPresent()) {
+                    || spieltagZeilen.filter(zeilen -> !zeilen.contains(eintrag.getKey())).isPresent()
+                    || !NamensPruefung.istVollstaendig(ziel.getFormation(), eintrag.getValue())) {
                 continue;
             }
             PtmOnlineAuftraege.anlage(bestand, tournamentId, uuid,
@@ -1241,7 +1243,9 @@ public final class RegistrationImportTask {
             boolean besetzungNachOnline = !besetzungOffen
                     && gehtOnline(richtung(AbgeglicheneBesetzung.von(lokal), online, zuletzt(zusaetze, uuid)));
             boolean teamnameNachOnline = !besetzungOffen && teamnamen.nachOnline().containsKey(uuid);
-            if (besetzungNachOnline || teamnameNachOnline || lokalBehalten.contains(uuid)) {
+            // Unvollständige Namen gehen nicht online; PTM-Online behält so lange den bisherigen Stand.
+            boolean uebertragbar = NamensPruefung.istVollstaendig(ziel.getFormation(), spielerProZeile.get(zeile));
+            if (uebertragbar && (besetzungNachOnline || teamnameNachOnline || lokalBehalten.contains(uuid))) {
                 // Ohne lokale Teamnamen-Änderung geht der Online-Teamname unverändert zurück, sonst ginge er verloren.
                 String teamname = teamnameNachOnline ? teamnamen.nachOnline().get(uuid) : remote.teamName();
                 // Benutzer-IDs aus dem aktuellen Online-Stand: Hat sich online ein Konto gelöst, wäre eine gemerkte ID

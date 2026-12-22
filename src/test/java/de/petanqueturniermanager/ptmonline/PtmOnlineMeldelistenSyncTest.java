@@ -307,4 +307,24 @@ class PtmOnlineMeldelistenSyncTest {
     private static MeldelisteSpielerDaten spieler(String vorname, String nachname, int zeile) {
         return new MeldelisteSpielerDaten(vorname, nachname, null, zeile);
     }
+
+    @Test
+    void unvollstaendigerNameWirdWederAngelegtNochGeaendertAberAuchNichtStorniert() {
+        LokaleMeldung neu = new LokaleMeldung(5, "uuid-neu",
+                List.of(spieler("Lena", "Lokal", 5), spieler("Lars", "", 5)), null, true);
+
+        for (int lauf = 1; lauf <= 3; lauf++) {
+            assertThat(ermittle(List.of(meldungA("Anna", "", null), neu), zuordnungA("Les Boulistes")))
+                    .as("Lauf %d", lauf).isEqualTo(new Ergebnis(List.of(), false));
+        }
+    }
+
+    @Test
+    void ergaenzterNameGehtImNaechstenLaufHinaus() {
+        ermittle(List.of(meldungA("Bodo", "", null)), zuordnungA("Les Boulistes"));
+
+        assertThat(ermittle(List.of(meldungA("Bodo", "Brand", null)), zuordnungA("Les Boulistes")).aktionen())
+                .singleElement().isInstanceOfSatisfying(Aenderung.class,
+                        aenderung -> assertThat(aenderung.anmeldung().lastName()).isEqualTo("Brand"));
+    }
 }

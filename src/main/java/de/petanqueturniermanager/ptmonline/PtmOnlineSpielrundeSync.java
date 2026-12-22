@@ -573,8 +573,8 @@ public final class PtmOnlineSpielrundeSync {
      * Vorabcheck vor der ersten Runde (E-04, E-05, KP-05, A-29): Die Turnierleitung bestätigt ausdrücklich, dass mit der
      * Runde die Online-Anmeldung geschlossen wird – mit der Liste bestätigter Online-Meldungen, die in der Meldeliste
      * fehlen, und den offenen Ausschlussgründen (Konto doppelt angemeldet, online storniert trotz Check-in,
-     * unvollständige Teams, Mêlée-Spieler ohne Team). Die lokalen Gründe kennt das Dokument auch ohne Netz. Ist
-     * PTM-Online nicht erreichbar, nennt die Rückfrage den letzten erfolgreichen Abgleich; die Bestätigung wird im
+     * unvollständige Teams, Mêlée-Spieler ohne Team) und Spielern mit unvollständigem Namen. Die lokalen Gründe kennt
+     * das Dokument auch ohne Netz. Ist PTM-Online nicht erreichbar, nennt die Rückfrage den letzten erfolgreichen Abgleich; die Bestätigung wird im
      * Sync-Zustand protokolliert (P-25). Übernommen hat bereits der Pflichtabruf ({@link #uebernimmOnlineAenderungen});
  * war PTM-Online dafür nicht erreichbar, klärt diese Rückfrage, ob ohne ihn gestartet wird.
      * <p>
@@ -589,18 +589,19 @@ public final class PtmOnlineSpielrundeSync {
         PtmOnlineRegistrationMapping mapping = verbindung.mapping();
         MessageBoxResult antwort;
         boolean befunde;
+        List<NamensPruefung.Befund> unvollstaendig = NamensPruefung.pruefe(verbindung.ziel());
         try {
             RegistrationImportTask.Vorabcheck check = RegistrationImportTask.pruefeVorTurnierstart(
                     verbindung.config(), mapping, verbindung.tournamentId(), verbindung.ziel());
             // Nach der Prüfung: sie hat die Doppelbelegungen eines Kontos aktualisiert.
             List<String> ausschluss = RegistrationImportTask.lokaleAusschlussgruende(mapping, verbindung.ziel());
-            befunde = !check.fehlend().isEmpty() || !ausschluss.isEmpty();
+            befunde = !check.fehlend().isEmpty() || !ausschluss.isEmpty() || !unvollstaendig.isEmpty();
             if (!brauchtStartRueckfrage(befunde, check.anmeldungOnlineGeschlossen())) {
                 logger.info("PTM-Online: Vorabcheck ohne Befund, Anmeldung online geschlossen – Start ohne Rückfrage");
                 return false;
             }
             antwort = MessageBox.from(ctx, MessageBoxTypeEnum.WARN_YES_NO).caption(vorabcheckTitel(befunde))
-                    .message(vorabcheckText(check.fehlend(), ausschluss)).show();
+                    .message(vorabcheckText(check.fehlend(), ausschluss, unvollstaendig)).show();
         } catch (IOException e) {
             logger.warn("PTM-Online: Online-Meldungen vor Turnierstart nicht prüfbar", e);
             Optional<Instant> letzterSync = mapping.getLastSync();
@@ -608,10 +609,11 @@ public final class PtmOnlineSpielrundeSync {
                     letzterSync.map(PtmOnlineSpielrundeSync::zeitpunktText)
                             .orElse(I18n.get("ptmonline.letzter_sync.nie")));
             List<String> lokaleGruende = RegistrationImportTask.lokaleAusschlussgruende(mapping, verbindung.ziel());
-            befunde = !lokaleGruende.isEmpty();
+            String gruende = befundText(List.of(), lokaleGruende, unvollstaendig);
+            befunde = !gruende.isEmpty();
             antwort = MessageBox.from(ctx, MessageBoxTypeEnum.WARN_YES_NO)
                     .caption(I18n.get("ptmonline.frage.fehlende_meldungen.titel"))
-                    .message(befunde ? ausschlussText(lokaleGruende) + "\n\n" + offline : offline)
+                    .message(befunde ? gruende + "\n\n" + offline : offline)
                     .show();
             if (antwort == MessageBoxResult.YES) {
                 mapping.protokolliereOfflineBestaetigung(Instant.now(), letzterSync.orElse(null));
@@ -774,20 +776,33 @@ public final class PtmOnlineSpielrundeSync {
         return I18n.get(befunde ? "ptmonline.frage.fehlende_meldungen.titel" : "ptmonline.frage.turnierstart.titel");
     }
 
-    /** Text der Startrückfrage: ohne Befunde die schlichte Bestätigung, sonst fehlende Meldungen und Gründe. */
-    static String vorabcheckText(List<String> fehlend, List<String> ausschluss) {
-        if (ausschluss.isEmpty()) {
+    /**
+     * Text der Startrückfrage: ohne Befunde die schlichte Bestätigung, sonst fehlende Meldungen, Ausschlussgründe und
+     * Spieler, die wegen unvollständiger Namen online fehlen – ausgelost werden sie trotzdem.
+     */
+    static String vorabcheckText(List<String> fehlend, List<String> ausschluss,
+            List<NamensPruefung.Befund> unvollstaendig) {
+        if (ausschluss.isEmpty() && unvollstaendig.isEmpty()) {
             return fehlend.isEmpty() ? I18n.get("ptmonline.frage.turnierstart")
                     : I18n.get("ptmonline.frage.fehlende_meldungen", fehlend.size(), namensListe(fehlend));
         }
-        String abschnitte = fehlend.isEmpty() ? ausschlussText(ausschluss)
-                : I18n.get("ptmonline.vorabcheck.fehlend", fehlend.size(), namensListe(fehlend)) + "\n\n"
-                        + ausschlussText(ausschluss);
-        return I18n.get("ptmonline.frage.vorabcheck", abschnitte);
+        return I18n.get("ptmonline.frage.vorabcheck", befundText(fehlend, ausschluss, unvollstaendig));
     }
 
-    private static String ausschlussText(List<String> ausschluss) {
-        return I18n.get("ptmonline.vorabcheck.ausschluss", namensListe(ausschluss));
+    private static String befundText(List<String> fehlend, List<String> ausschluss,
+            List<NamensPruefung.Befund> unvollstaendig) {
+        List<String> abschnitte = new ArrayList<>();
+        if (!fehlend.isEmpty()) {
+            abschnitte.add(I18n.get("ptmonline.vorabcheck.fehlend", fehlend.size(), namensListe(fehlend)));
+        }
+        if (!ausschluss.isEmpty()) {
+            abschnitte.add(I18n.get("ptmonline.vorabcheck.ausschluss", namensListe(ausschluss)));
+        }
+        if (!unvollstaendig.isEmpty()) {
+            abschnitte.add(I18n.get("ptmonline.namen.nicht_uebertragen",
+                    NamensPruefung.liste(unvollstaendig, MAX_NAMEN_IN_RUECKFRAGE, "\n")));
+        }
+        return String.join("\n\n", abschnitte);
     }
 
     private static String zeitpunktText(Instant zeitpunkt) {

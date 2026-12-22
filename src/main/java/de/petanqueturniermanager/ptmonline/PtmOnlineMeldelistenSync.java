@@ -185,6 +185,7 @@ final class PtmOnlineMeldelistenSync {
         String tournamentId = verbindung.tournamentId();
         ladeGesehene(tournamentId, mapping);
         List<LokaleMeldung> meldungen = leseMeldungen(ziel);
+        gibGeaenderteFrei(bestand, ziel.getFormation(), meldungen);
         boolean ruecknahmeErledigt = PtmOnlineAuftraege.stornosZuruecknehmen(bestand,
                 meldungen.stream().map(LokaleMeldung::uuid).collect(Collectors.toSet()));
         Zuordnungen zuordnungen = new Zuordnungen(mapping.getOnlineIdsProUuid(), mapping.getZusaetzeProUuid(),
@@ -254,6 +255,24 @@ final class PtmOnlineMeldelistenSync {
         }
     }
 
+    /**
+     * Gibt fachlich abgelehnte Meldungen wieder frei, deren Namen sich seither im Dokument geändert haben: Die
+     * Ablehnung galt dem alten Stand, der korrigierte geht ohne Umweg über die Konfliktliste hinaus.
+     */
+    static void gibGeaenderteFrei(AuftragsBestand bestand, MeldelisteZiel ziel) throws GenerateException {
+        gibGeaenderteFrei(bestand, ziel.getFormation(), leseMeldungen(ziel));
+    }
+
+    private static void gibGeaenderteFrei(AuftragsBestand bestand, Formation formation,
+            List<LokaleMeldung> meldungen) {
+        Map<String, NeueOnlineAnmeldung> lokal = new HashMap<>();
+        meldungen.forEach(meldung -> lokal.put(meldung.uuid(), PtmOnlineMeldungsInhalt.anmeldung(formation,
+                meldung.spieler(), meldung.teamname())));
+        boolean mitTeamname = formation == Formation.NUR_TEAMNAME
+                || meldungen.stream().anyMatch(meldung -> meldung.teamname() != null);
+        PtmOnlineAuftraege.gibGeaenderteFrei(bestand, lokal, mitTeamname);
+    }
+
     private static void legeAn(AuftragsBestand bestand, String tournamentId, MeldelisteZiel ziel, Anlage anlage)
             throws GenerateException {
         LokaleMeldung meldung = anlage.meldung();
@@ -299,7 +318,9 @@ final class PtmOnlineMeldelistenSync {
         Map<String, LokaleMeldung> proUuid = new LinkedHashMap<>();
         meldungen.forEach(meldung -> proUuid.putIfAbsent(meldung.uuid(), meldung));
         for (LokaleMeldung meldung : proUuid.values()) {
-            if (zuordnungen.gesperrt().contains(meldung.uuid())) {
+            // Unvollständige Namen gehen nicht online; nach der Korrektur erkennt der nächste Lauf die Meldung wieder.
+            if (zuordnungen.gesperrt().contains(meldung.uuid())
+                    || !NamensPruefung.istVollstaendig(formation, meldung.spieler())) {
                 continue;
             }
             String onlineId = zuordnungen.onlineIdProUuid().get(meldung.uuid());

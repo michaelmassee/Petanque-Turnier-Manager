@@ -89,6 +89,9 @@ public final class PtmOnlineAuftraege {
     /** Gesendeter Teamname einer Änderung; nach der Annahme der zuletzt abgeglichene. */
     private static final String KONTEXT_TEAMNAME = "teamname";
     private static final String CODE_AUSFUEHRUNGSKONFLIKT = "execution_conflict";
+    private static final List<String> BODY_NAMENSFELDER = List.of("firstName", "lastName", "partnerFirstName",
+            "partnerLastName", "partner2FirstName", "partner2LastName");
+    private static final String BODY_TEAMNAME = "teamName";
     private static final String CODE_GLEICHE_ANMELDUNG = "possible_same_registration";
     private static final String BODY_ONLINE_ID = "onlineRegistrationId";
     private static final String BODY_REGISTRATIONS = "registrations";
@@ -566,6 +569,42 @@ public final class PtmOnlineAuftraege {
             }
         }
         return gesperrt;
+    }
+
+    /**
+     * Quittiert abgelehnte Anlagen und Änderungen, deren Namen vom heutigen Stand des Dokuments abweichen – danach
+     * erzeugt der Meldelisten-Abgleich den Auftrag mit den neuen Namen. Bei unverändertem Namen bleibt die Ablehnung
+     * stehen, sonst entstünde sie bei jeder Erfassung neu.
+     *
+     * @param lokal       heutiger Inhalt je lokaler UUID
+     * @param mitTeamname das Dokument führt Teamnamen; auch ein geänderter Teamname gibt frei
+     */
+    static void gibGeaenderteFrei(AuftragsBestand bestand, Map<String, NeueOnlineAnmeldung> lokal,
+            boolean mitTeamname) {
+        for (AuftragsBestand.Eintrag eintrag : bestand.eintraege()) {
+            SyncAuftrag auftrag = eintrag.auftrag();
+            boolean anmeldung = auftrag.art() == AuftragsArt.ANMELDUNG_ANLEGEN
+                    || auftrag.art() == AuftragsArt.ANMELDUNG_AENDERN;
+            if (!anmeldung || eintrag.zustand() != AuftragsBestand.Zustand.ABGELEHNT) {
+                continue;
+            }
+            NeueOnlineAnmeldung heute = lokal.get(text(kontext(auftrag), KONTEXT_UUID));
+            if (heute != null && !namen(json(auftrag.body(), auftrag), mitTeamname)
+                    .equals(namen(TournamentSyncClient.alsJson(heute), mitTeamname))) {
+                logger.info("PTM-Online: abgelehnter Auftrag {} überholt, die Namen wurden geändert",
+                        auftrag.zaehler());
+                bestand.quittiere(auftrag.auftragsId());
+            }
+        }
+    }
+
+    private static List<String> namen(JsonObject anmeldung, boolean mitTeamname) {
+        List<String> namen = new ArrayList<>();
+        BODY_NAMENSFELDER.forEach(feld -> namen.add(text(anmeldung, feld).strip()));
+        if (mitTeamname) {
+            namen.add(text(anmeldung, BODY_TEAMNAME).strip());
+        }
+        return namen;
     }
 
     /**

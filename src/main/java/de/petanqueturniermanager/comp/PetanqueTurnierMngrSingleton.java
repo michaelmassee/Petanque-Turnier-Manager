@@ -38,6 +38,7 @@ import de.petanqueturniermanager.liga.spielplan.LigaSpielPlanSheet;
 import de.petanqueturniermanager.maastrichter.blattschutz.MaastrichterBlattschutzKonfiguration;
 import de.petanqueturniermanager.maastrichter.konfiguration.MaastrichterKonfigurationSheet;
 import de.petanqueturniermanager.ptmonline.PtmOnlineLiveBeobachter;
+import de.petanqueturniermanager.ptmonline.PtmOnlineNamensHinweis;
 import de.petanqueturniermanager.schweizer.blattschutz.SchweizerBlattschutzKonfiguration;
 import de.petanqueturniermanager.schweizer.konfiguration.SchweizerKonfigurationSheet;
 import de.petanqueturniermanager.schweizer.spielrunde.SchweizerAbstractSpielrundeSheet;
@@ -180,6 +181,7 @@ public class PetanqueTurnierMngrSingleton {
 		t = logTimingAndReset("addGlobalEventListener UpdatePropertieFunctionsSheetRecalcOnLoad", t);
 		addGlobalEventListener(new DokumentKompatibilitaetsHinweis(context));
 		addGlobalEventListener(MeldelisteBlockade.aufraeumer());
+		addGlobalEventListener(PtmOnlineNamensHinweis.aufraeumer());
 		sheetAktivierungsDispatcher = new SheetAktivierungsDispatcher();
 		addGlobalEventListener(sheetAktivierungsDispatcher);
 		t = logTimingAndReset("addGlobalEventListener SheetAktivierungsDispatcher", t);

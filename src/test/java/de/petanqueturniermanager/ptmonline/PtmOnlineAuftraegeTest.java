@@ -38,6 +38,7 @@ import de.petanqueturniermanager.ptmonline.auftrag.versand.SyncAntwort;
 import de.petanqueturniermanager.ptmonline.auftrag.versand.VersandErgebnis;
 import de.petanqueturniermanager.ptmonline.auftrag.versand.VersandStopp;
 import de.petanqueturniermanager.ptmonline.dto.MeleeTeamDto;
+import de.petanqueturniermanager.ptmonline.dto.NeueOnlineAnmeldung;
 import de.petanqueturniermanager.timer.TimerState;
 import de.petanqueturniermanager.timer.TimerZustand;
 
@@ -877,5 +878,45 @@ class PtmOnlineAuftraegeTest {
         return JsonParser.parseString(auftrag.body()).getAsJsonObject().getAsJsonArray("registrations").asList()
                 .stream().map(JsonElement::getAsJsonObject)
                 .map(e -> tuple(e.get("id").getAsString(), e.get("participation").getAsString())).toList();
+    }
+
+    @Test
+    void geaenderterNameGibtDieAbgelehnteMeldungFrei() {
+        AuftragsBestand bestand = mitAbgelehnterAnmeldung(anmeldung("Michael", "", null));
+
+        PtmOnlineAuftraege.gibGeaenderteFrei(bestand, Map.of("u1", anmeldung("Michael", "", null)), false);
+        assertThat(PtmOnlineAuftraege.gesperrteMeldungen(bestand)).as("unverändert: bleibt gesperrt")
+                .containsExactly("u1");
+
+        PtmOnlineAuftraege.gibGeaenderteFrei(bestand, Map.of("u1", anmeldung("Michael", "Müller", null)), false);
+        assertThat(PtmOnlineAuftraege.gesperrteMeldungen(bestand)).isEmpty();
+        assertThat(PtmOnlineAuftraege.abgelehnteFaelle(bestand)).as("kein Fall der Konfliktliste mehr").isEmpty();
+    }
+
+    @Test
+    void geaenderterTeamnameGibtNurMitTeamnameSpalteFrei() {
+        AuftragsBestand bestand = mitAbgelehnterAnmeldung(anmeldung("Anna", "Adler", "Alt"));
+        Map<String, NeueOnlineAnmeldung> neu = Map.of("u1", anmeldung("Anna", "Adler", "Neu"));
+
+        PtmOnlineAuftraege.gibGeaenderteFrei(bestand, neu, false);
+        assertThat(PtmOnlineAuftraege.gesperrteMeldungen(bestand)).containsExactly("u1");
+
+        PtmOnlineAuftraege.gibGeaenderteFrei(bestand, neu, true);
+        assertThat(PtmOnlineAuftraege.gesperrteMeldungen(bestand)).isEmpty();
+    }
+
+    private static AuftragsBestand mitAbgelehnterAnmeldung(NeueOnlineAnmeldung anmeldung) {
+        AuftragsBestand bestand = AuftragsBestand.leer();
+        SyncAuftrag auftrag = PtmOnlineAuftraege.anlage(bestand, TURNIER, "u1", anmeldung, OnlineTeilnahme.INAKTIV,
+                null, "Meldung", true);
+        VersandErgebnis abgelehnt = new VersandErgebnis(auftrag, new SyncAntwort(400, "{}", false), false);
+        bestand.gesendet(abgelehnt);
+        bestand.angewendet(abgelehnt, "Vorname und Nachname sind erforderlich");
+        return bestand;
+    }
+
+    private static NeueOnlineAnmeldung anmeldung(String vorname, String nachname, String teamname) {
+        return new NeueOnlineAnmeldung(vorname, nachname, null, null, null, null, null, null, teamname, true, true,
+                List.of(), List.of());
     }
 }

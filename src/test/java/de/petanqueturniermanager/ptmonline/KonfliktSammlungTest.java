@@ -87,10 +87,17 @@ class KonfliktSammlungTest {
 
     @Test
     void ohneBefundeFragtDerVorabcheckNurNachDemStart() {
-        assertThat(PtmOnlineSpielrundeSync.vorabcheckText(List.of(), List.of()))
+        assertThat(PtmOnlineSpielrundeSync.vorabcheckText(List.of(), List.of(), List.of()))
                 .isEqualTo(I18n.get("ptmonline.frage.turnierstart"));
-        assertThat(PtmOnlineSpielrundeSync.vorabcheckText(List.of("Anna"), List.of("Konto: A / B")))
+        assertThat(PtmOnlineSpielrundeSync.vorabcheckText(List.of("Anna"), List.of("Konto: A / B"), List.of()))
                 .contains("Anna").contains("Konto: A / B");
+    }
+
+    @Test
+    void vorabcheckNenntSpielerMitUnvollstaendigemNamen() {
+        assertThat(PtmOnlineSpielrundeSync.vorabcheckText(List.of(), List.of(),
+                List.of(new NamensPruefung.Befund(7, "Michael", "Nachname fehlt"))))
+                .contains("Michael").contains("7").contains("Nachname fehlt");
     }
 
     @Test

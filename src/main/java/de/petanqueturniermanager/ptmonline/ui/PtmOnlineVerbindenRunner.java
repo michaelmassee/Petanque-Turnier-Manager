@@ -4,6 +4,7 @@
 package de.petanqueturniermanager.ptmonline.ui;
 
 import java.io.IOException;
+import java.util.List;
 import java.util.Optional;
 import java.util.OptionalLong;
 import java.util.Set;
@@ -28,6 +29,7 @@ import de.petanqueturniermanager.onlinesync.OnlineTournamentDto;
 import de.petanqueturniermanager.onlinesync.OnlineTurnierAnlage;
 import de.petanqueturniermanager.onlinesync.SpieltagKontext;
 import de.petanqueturniermanager.ptmonline.ErgebnisFreigabe;
+import de.petanqueturniermanager.ptmonline.NamensPruefung;
 import de.petanqueturniermanager.ptmonline.PtmOnlineAuftraege;
 import de.petanqueturniermanager.ptmonline.PtmOnlineFehlerText;
 import de.petanqueturniermanager.ptmonline.PtmOnlineHttpException;
@@ -40,6 +42,8 @@ import de.petanqueturniermanager.ptmonline.auftrag.AuftragsArt;
 import de.petanqueturniermanager.ptmonline.auftrag.SyncAuftrag;
 import de.petanqueturniermanager.ptmonline.auftrag.versand.SyncAntwort;
 import de.petanqueturniermanager.ptmonline.dto.SyncBindingDto;
+import de.petanqueturniermanager.spielerdb.MeldelisteZiel;
+import de.petanqueturniermanager.spielerdb.MeldelisteZielFactory;
 
 /**
  * Verbindet das Dokument (bzw. den Spieltag) mit dem ausgewählten Online-Turnier – Server-Bindung, Blatt
@@ -58,6 +62,7 @@ final class PtmOnlineVerbindenRunner extends SheetRunner {
 
     private static final int HTTP_NICHT_GEFUNDEN = 404;
     private static final int HTTP_KONFLIKT = 409;
+    private static final int HOECHSTENS_UNVOLLSTAENDIGE_NAMEN = 15;
 
     private final LibreOfficePtmOnlineSpeicher.Zugangsdaten config;
     private final OnlineTournamentDto turnier;
@@ -113,7 +118,26 @@ final class PtmOnlineVerbindenRunner extends SheetRunner {
                         e.getMessage()));
             }
         } else {
+            pruefeNamen();
             verbinde();
+        }
+    }
+
+    /**
+     * Verbunden wird erst mit vollständigen Namen ({@link NamensPruefung}). Steht vor dem ersten Serveraufruf: Online
+     * und im Dokument hat sich dann noch nichts geändert.
+     */
+    private void pruefeNamen() throws GenerateException {
+        Optional<MeldelisteZiel> ziel = MeldelisteZielFactory.fuerPtmOnline(getWorkingSpreadsheet());
+        if (ziel.isEmpty()) {
+            return;
+        }
+        List<NamensPruefung.Befund> unvollstaendig = NamensPruefung.pruefe(ziel.get());
+        if (!unvollstaendig.isEmpty()) {
+            getLogger().info("PTM-Online: nicht verbunden, {} Spieler mit unvollständigem Namen",
+                    unvollstaendig.size());
+            throw new GenerateException(I18n.get("ptmonline.namen.verbinden_gesperrt",
+                    NamensPruefung.liste(unvollstaendig, HOECHSTENS_UNVOLLSTAENDIGE_NAMEN, "\n")), true);
         }
     }
 
