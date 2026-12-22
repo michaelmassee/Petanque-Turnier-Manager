@@ -152,7 +152,10 @@ public interface XGlobal extends XInterface {
     Object ptmuuidteamanzeige(int teamnameAnzeigen, int anzSpieler, int vereinsnameAnzeigen,
             String uuid, XCellRange bereich, Object spielerSpaltenVersatz);
 
-    /** @return Grund, warum der Wunschgegner der Zeile (1-basiert) nicht berücksichtigt wird, sonst leer */
-    String ptmtrainingwunschhinweis(int zeile, String[][] teilnehmer);
+    /** @return Hinweis zur Zeile (1-basiert) des Blatts „Teilnehmer“ im Training, sonst leer */
+    String ptmtraininghinweis(int zeile, String[][] teilnehmer);
+
+    /** @return 0 kein Hinweis, 1 Info, 2 Fehler im Wunschgegner, 3 Fehler beim Spieler */
+    int ptmtraininghinweisart(int zeile, String[][] teilnehmer);
 
 }

@@ -55,25 +55,39 @@ public class TrainingWunschgegnerUITest extends BaseCalcUITest {
 	}
 
 	@Test
-	public void ungueltigeWuenscheRotMitGrund() throws Exception {
+	public void hinweiseMitFarbeUndRotenZellen() throws Exception {
 		String gast = TrainingTeilnehmerZeile.gastBezeichnung();
+		TrainingTeilnehmerZeile vonHand = new TrainingTeilnehmerZeile(M1, "Von", "Hand", true, "", 0);
 		vorbereiten(List.of(
-				zeile(M1, "1", M2, "1"), // gültig, Formation eines Abwesenden
+				zeile(M1, "1", M2, "1"), zeile(M1, "1", "", ""), // gültig, Gegner noch nicht da
 				zeile(M1, "", M2, ""), // ohne Formation
 				zeile(M1, "2", "", "1"), // ohne Mannschaft
 				zeile(M1, "3", M1, "3"), // eigene Formation
 				zeile(M1, "4", M2, "3"), // gibt es nicht
-				zeile(M1, "5", M2, ""), // gültig, der oberste der Formation
-				zeile(M1, "5", gast, ""), // widerspricht der Zeile darüber
+				zeile(M1, "5", M2, ""), zeile(M1, "5", gast, ""), // gültig, der zweite widerspricht
+				zeile(M1, "6", M2, ""), // Partner fehlt
 				zeile(M1, "6", "", "").mitAnwesenheit(false, "6").mitWunsch(new TrainingWunschEintrag(M1, "6")),
-				zeile(M1, "7", gast, "1"), // gültig
-				zeile(M2, "1", "", "").mitAnwesenheit(false, "1"),
-				zeile(gast, "1", M1, "1"), // gültig
-				zeile(gast, "2", gast, "2"))); // eigene Formation
+				zeile(M1, "7", "", ""), // Formation mit nur einem Anwesenden, ohne Wunsch
+				vonHand, // ohne Spieler-Nr
+				zeile(M1, "8", "3. Mannschaft", ""), // Mannschaft nicht im Blatt
+				zeile(M2, "1", "", "").mitAnwesenheit(false, "1")));
 		recalcAll();
 
-		pruefeHinweise("", "ohne.formation", "ohne.mannschaft", "eigene.formation", "formation.unbekannt", "",
-				"verschieden", "", "", "", "", "eigene.formation");
+		pruefeHinweise(info("gegner.niemand", M2 + "/1"), TrainingHinweis.KEINER, wunschFehler("ohne.formation"),
+				wunschFehler("ohne.mannschaft"), wunschFehler("eigene.formation"), wunschFehler("formation.unbekannt"),
+				info("gegner.niemand", M2), wunschFehler("verschieden"), wunschFehler("unvollstaendig", "6"),
+				TrainingHinweis.KEINER, info("formation.einer", "7"),
+				new TrainingHinweis(TrainingHinweis.Art.FEHLER_SPIELER, I18n.get("training.hinweis.spieler.ohne.nr")),
+				wunschFehler("mannschaft.fehlt", "3. Mannschaft"), TrainingHinweis.KEINER);
+	}
+
+	private static TrainingHinweis info(String schluessel, Object... angaben) {
+		return new TrainingHinweis(TrainingHinweis.Art.INFO, I18n.get("training.hinweis.info." + schluessel, angaben));
+	}
+
+	private static TrainingHinweis wunschFehler(String schluessel, Object... angaben) {
+		return new TrainingHinweis(TrainingHinweis.Art.FEHLER_WUNSCH,
+				I18n.get("training.hinweis.wunsch." + schluessel, angaben));
 	}
 
 	@Test
@@ -167,18 +181,21 @@ public class TrainingWunschgegnerUITest extends BaseCalcUITest {
 
 	// ── Hilfen ───────────────────────────────────────────────────────────────────────────────
 
-	/** Je Datenzeile der Schlüssel des erwarteten Grundes, leer für eine gültige Zeile. */
-	private void pruefeHinweise(String... gruende) throws Exception {
+	/** Je Datenzeile Text, Schriftfarbe und rot markierte Zellen. */
+	private void pruefeHinweise(TrainingHinweis... erwartet) throws Exception {
 		XSpreadsheet blatt = teilnehmerBlatt();
-		for (int index = 0; index < gruende.length; index++) {
+		for (int index = 0; index < erwartet.length; index++) {
 			int zeile = TrainingTeilnehmerBlatt.ERSTE_DATENZEILE + index;
-			String erwartet = gruende[index].isEmpty() ? "" : I18n.get("training.hinweis.wunsch." + gruende[index]);
+			TrainingHinweis.Art art = erwartet[index].art();
 			assertThat(sheetHlp.getTextFromCell(blatt, Position.from(TrainingTeilnehmerBlatt.SPALTE_HINWEIS, zeile)))
-					.as("Hinweis in Zeile %d", index).isEqualTo(erwartet);
+					.as("Hinweis in Zeile %d", index).isEqualTo(erwartet[index].text());
+			assertThat(FehlerregelAuswertung.greift(blatt, TrainingTeilnehmerBlatt.SPALTE_HINWEIS, zeile))
+					.as("rote Schrift in Zeile %d", index).isEqualTo(art == TrainingHinweis.Art.FEHLER_WUNSCH
+							|| art == TrainingHinweis.Art.FEHLER_SPIELER);
 			for (int spalte : new int[] { TrainingTeilnehmerBlatt.SPALTE_WUNSCHGEGNER,
 					TrainingTeilnehmerBlatt.SPALTE_GEGNER_FORMATION }) {
-				assertThat(FehlerregelAuswertung.greift(blatt, spalte, zeile)).as("rot in Zeile %d", index)
-						.isEqualTo(!erwartet.isEmpty());
+				assertThat(FehlerregelAuswertung.greift(blatt, spalte, zeile)).as("Wunschgegner rot in Zeile %d", index)
+						.isEqualTo(art == TrainingHinweis.Art.FEHLER_WUNSCH);
 			}
 		}
 	}

@@ -7,6 +7,7 @@ import static java.util.Objects.requireNonNull;
 
 import java.util.Locale;
 
+import de.petanqueturniermanager.algorithmen.training.TrainingFormationsBezug;
 import de.petanqueturniermanager.algorithmen.training.TrainingTeilnehmer;
 import de.petanqueturniermanager.helper.i18n.I18n;
 
@@ -101,6 +102,11 @@ public record TrainingTeilnehmerZeile(String mannschaft, String vorname, String 
 
 	TrainingTeilnehmerZeile mitWunsch(TrainingWunschEintrag neuerWunsch) {
 		return new TrainingTeilnehmerZeile(mannschaft, vorname, nachname, anwesend, formation, neuerWunsch, spielerNr);
+	}
+
+	/** Die feste Formation des Spielers, ohne Eintrag in „Formation“ nur seine Mannschaft. */
+	TrainingFormationsBezug formationsBezug() {
+		return new TrainingFormationsBezug(mannschaftOderGast(), istGast(), formation);
 	}
 
 	TrainingTeilnehmer alsTeilnehmer() {

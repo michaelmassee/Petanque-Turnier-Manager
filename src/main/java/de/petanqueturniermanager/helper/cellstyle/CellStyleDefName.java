@@ -34,6 +34,8 @@ public enum CellStyleDefName {
 	EditierbareZelleHintergrundFarbeGerade,
 	EditierbareZelleHintergrundFarbeUnGerade,
 	//---------------------------------------
-	NichtGewertet
+	NichtGewertet,
+	//---------------------------------------
+	HinweisFehler
 	// @formatter:on
 }

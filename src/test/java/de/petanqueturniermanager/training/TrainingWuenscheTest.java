@@ -24,10 +24,10 @@ class TrainingWuenscheTest {
 
 	@Test
 	void einEintragGiltFuerDieFormation() {
-		var wuensche = TrainingWuensche.aus(List.of(zeile("Anna", "1. M", "1", "2. M", ""),
+		var wuensche = pruefe(List.of(zeile("Anna", "1. M", "1", "2. M", ""),
 				zeile("Bert", "1. M", "1", "", ""), zeile("Carl", "2. M", "", "", "")));
 
-		assertThat(wuensche.hinweise()).isEmpty();
+		assertThat(wuensche.fehler()).isEmpty();
 		assertThat(wuensche.gueltige()).singleElement().satisfies(wunsch -> {
 			assertThat(wunsch.von().schluessel()).isEqualTo("M|1. m|1");
 			assertThat(wunsch.ziel().schluessel()).isEqualTo("M|2. m|");
@@ -36,10 +36,10 @@ class TrainingWuenscheTest {
 
 	@Test
 	void gastUndEigeneMannschaftSindErlaubt() {
-		var wuensche = TrainingWuensche.aus(List.of(zeile("Anna", "1. M", "1", "Gast", ""),
+		var wuensche = pruefe(List.of(zeile("Anna", "1. M", "1", "Gast", ""),
 				zeile("Bert", "1. M", "2", "1. M", "1")));
 
-		assertThat(wuensche.hinweise()).isEmpty();
+		assertThat(wuensche.fehler()).isEmpty();
 		assertThat(wuensche.gueltige()).extracting(wunsch -> wunsch.ziel().schluessel()).containsExactly("G||",
 				"M|1. m|1");
 	}
@@ -48,59 +48,61 @@ class TrainingWuenscheTest {
 	void jederUngueltigeEintragNenntSeinenGrund() {
 		List<TrainingTeilnehmerZeile> zeilen = List.of(zeile("OhneFormation", "1. M", "", "2. M", ""),
 				zeile("OhneMannschaft", "1. M", "1", "", "1"), zeile("Eigene", "1. M", "2", "1. m", "2"),
-				zeile("Unbekannt", "1. M", "3", "2. M", "9"));
+				zeile("Unbekannt", "1. M", "3", "2. M", "9"), zeile("NichtDabei", "1. M", "4", "3. M", ""),
+				abwesend("2. M", "1"));
 
-		var wuensche = TrainingWuensche.aus(zeilen);
+		var wuensche = pruefe(zeilen);
 
 		assertThat(wuensche.gueltige()).isEmpty();
-		assertThat(wuensche.hinweise()).containsOnly(entry(0, grund("ohne.formation")),
+		assertThat(wuensche.fehler()).containsOnly(entry(0, grund("ohne.formation")),
 				entry(1, grund("ohne.mannschaft")), entry(2, grund("eigene.formation")),
-				entry(3, grund("formation.unbekannt")));
+				entry(3, grund("formation.unbekannt")), entry(4, "3. M nimmt heute nicht teil"));
 		assertThat(wuensche.nichtBeruecksichtigt(zeilen)).containsExactly("OhneFormation", "OhneMannschaft", "Eigene",
-				"Unbekannt");
+				"Unbekannt", "NichtDabei");
 	}
 
 	@Test
 	void beiVerschiedenenWuenschenGiltDerOberste() {
-		var wuensche = TrainingWuensche.aus(List.of(zeile("Anna", "1. M", "1", "2. M", ""),
-				zeile("Bert", "1. M", "1", "3. M", ""), zeile("Cora", "1. M", "1", "2. M", "")));
+		var wuensche = pruefe(List.of(zeile("Anna", "1. M", "1", "2. M", ""),
+				zeile("Bert", "1. M", "1", "3. M", ""), zeile("Cora", "1. M", "1", "2. M", ""),
+				abwesend("2. M", ""), abwesend("3. M", "")));
 
 		assertThat(wuensche.gueltige()).singleElement()
 				.satisfies(wunsch -> assertThat(wunsch.ziel().mannschaft()).isEqualTo("2. M"));
-		assertThat(wuensche.hinweise()).containsOnly(entry(1, grund("verschieden")));
+		assertThat(wuensche.fehler()).containsOnly(entry(1, grund("verschieden")));
 	}
 
 	/** Der gemeldete Fall: Formation 1 und 2 von Linden 1 tragen beide Linden 2/1 ein. */
 	@Test
 	void vergebeneGegnerFormationBehaeltDieObersteFormation() {
-		var wuensche = TrainingWuensche.aus(List.of(zeile("Nico", "Linden 1", "1", "Linden 2", "1"),
+		var wuensche = pruefe(List.of(zeile("Nico", "Linden 1", "1", "Linden 2", "1"),
 				zeile("Basti", "Linden 1", "1", "Linden 2", "1"), zeile("Dagmar", "Linden 1", "2", "Linden 2", "1"),
 				zeile("Niklas", "Linden 1", "2", "linden 2", "1"), zeile("Dietmar", "Linden 2", "1", "", ""),
 				zeile("Sabine", "Linden 2", "1", "", "")));
 
 		String vergeben = "Linden 2/1 ist schon Wunschgegner von Linden 1/1";
-		assertThat(wuensche.hinweise()).containsOnlyKeys(2, 3).containsEntry(2, vergeben);
+		assertThat(wuensche.fehler()).containsOnlyKeys(2, 3).containsEntry(2, vergeben);
 		assertThat(wuensche.gueltige()).singleElement()
 				.satisfies(wunsch -> assertThat(wunsch.von().formation()).isEqualTo("1"));
 	}
 
 	@Test
 	void vergebenGiltAuchFuerGaesteUndUeberMannschaftenHinweg() {
-		var wuensche = TrainingWuensche.aus(List.of(zeile("Anna", "1. M", "1", "Gast", "1"),
+		var wuensche = pruefe(List.of(zeile("Anna", "1. M", "1", "Gast", "1"),
 				zeile("Bert", "2. M", "1", "Gast", "1"), zeile("Gerd", "", "1", "", "")));
 
-		assertThat(wuensche.hinweise()).containsOnlyKeys(1);
+		assertThat(wuensche.fehler()).containsOnlyKeys(1);
 	}
 
 	/** Der gemeldete Fall: Linden 2 hat nur Formation 1, und die ist schon Wunschgegner von Linden 1/1. */
 	@Test
 	void mannschaftOhneFreieFormationKannNichtMehrGewuenschtWerden() {
-		var wuensche = TrainingWuensche.aus(List.of(zeile("Nico", "Linden 1", "1", "Linden 2", "1"),
+		var wuensche = pruefe(List.of(zeile("Nico", "Linden 1", "1", "Linden 2", "1"),
 				zeile("Basti", "Linden 1", "1", "", ""), zeile("Dagmar", "Linden 1", "2", "Linden 2", ""),
 				zeile("Niklas", "Linden 1", "2", "", ""), zeile("Dietmar", "Linden 2", "1", "", ""),
 				zeile("Sabine", "Linden 2", "1", "", "")));
 
-		assertThat(wuensche.hinweise()).containsOnly(
+		assertThat(wuensche.fehler()).containsOnly(
 				entry(2, "Linden 2 hat keine freie Formation mehr, schon Wunschgegner von Linden 1/1"));
 		assertThat(wuensche.gueltige()).singleElement()
 				.satisfies(wunsch -> assertThat(wunsch.von().formation()).isEqualTo("1"));
@@ -108,10 +110,10 @@ class TrainingWuenscheTest {
 
 	@Test
 	void auchUmgekehrt_mannschaftObenBestimmteFormationDarunter() {
-		var wuensche = TrainingWuensche.aus(mitGegnern(List.of(zeile("Anna", "1. M", "1", "2. M", ""),
+		var wuensche = pruefe(mitGegnern(List.of(zeile("Anna", "1. M", "1", "2. M", ""),
 				zeile("Bert", "1. M", "2", "2. M", "1")), "1", "1"));
 
-		assertThat(wuensche.hinweise()).containsOnlyKeys(1);
+		assertThat(wuensche.fehler()).containsOnlyKeys(1);
 	}
 
 	@Test
@@ -119,10 +121,10 @@ class TrainingWuenscheTest {
 		List<TrainingTeilnehmerZeile> dreiWuensche = List.of(zeile("Anna", "1. M", "1", "2. M", ""),
 				zeile("Bert", "1. M", "2", "2. M", "1"), zeile("Cora", "3. M", "1", "2. M", ""));
 
-		assertThat(TrainingWuensche.aus(mitGegnern(dreiWuensche, "1", "1", "2", "2")).hinweise())
+		assertThat(pruefe(mitGegnern(dreiWuensche, "1", "1", "2", "2")).fehler())
 				.containsOnly(entry(2, I18n.get("training.hinweis.wunsch.keine.freie.formation", "2. M",
 						"1. M/1, 1. M/2")));
-		assertThat(TrainingWuensche.aus(mitGegnern(dreiWuensche, "1", "1", "2", "2", "3", "3")).hinweise()).isEmpty();
+		assertThat(pruefe(mitGegnern(dreiWuensche, "1", "1", "2", "2", "3", "3")).fehler()).isEmpty();
 	}
 
 	@Test
@@ -130,8 +132,8 @@ class TrainingWuenscheTest {
 		List<TrainingTeilnehmerZeile> zweiWuensche = List.of(zeile("Anna", "1. M", "1", "2. M", "1"),
 				zeile("Bert", "1. M", "2", "2. M", ""));
 
-		assertThat(TrainingWuensche.aus(mitGegnern(zweiWuensche, "1", "1", "", "")).hinweise()).isEmpty();
-		assertThat(TrainingWuensche.aus(mitGegnern(zweiWuensche, "1", "1", "")).hinweise())
+		assertThat(pruefe(mitGegnern(zweiWuensche, "1", "1", "", "")).fehler()).isEmpty();
+		assertThat(pruefe(mitGegnern(zweiWuensche, "1", "1", "")).fehler())
 				.as("der Einzelne kann mit einem Gast spielen").isEmpty();
 	}
 
@@ -142,21 +144,21 @@ class TrainingWuenscheTest {
 		List<TrainingTeilnehmerZeile> zeilen = new ArrayList<>(mitGegnern(zweiWuensche, "1", "1"));
 		zeilen.add(zeile("Carl", "2. M", "2", "", "").mitAnwesenheit(false, "2"));
 		zeilen.add(zeile("Dora", "2. M", "2", "", "").mitAnwesenheit(false, "2"));
-		assertThat(TrainingWuensche.aus(zeilen).hinweise()).as("Formation 2 ist nicht da").containsOnlyKeys(1);
+		assertThat(pruefe(zeilen).fehler()).as("Formation 2 ist nicht da").containsOnlyKeys(1);
 
 		List<TrainingTeilnehmerZeile> niemandDa = zeilen.stream()
 				.map(zeile -> zeile.gehoertZu("2. M") ? zeile.mitAnwesenheit(false, zeile.formation()) : zeile).toList();
-		assertThat(TrainingWuensche.aus(niemandDa).hinweise()).isEmpty();
+		assertThat(pruefe(niemandDa).fehler()).isEmpty();
 	}
 
 	@Test
 	void eigeneMannschaftZaehltOhneDieEigeneFormation() {
 		// 1. M hat Formation 1 und 2; 2. M/1 bekommt 1. M/2, für 1. M/1 bleibt nur die eigene übrig
-		var wuensche = TrainingWuensche.aus(List.of(zeile("Anna", "2. M", "1", "1. M", "2"),
+		var wuensche = pruefe(List.of(zeile("Anna", "2. M", "1", "1. M", "2"),
 				zeile("Bert", "1. M", "1", "1. M", ""), zeile("Cora", "1. M", "1", "", ""),
 				zeile("Dora", "1. M", "2", "", ""), zeile("Emil", "1. M", "2", "", "")));
 
-		assertThat(wuensche.hinweise()).containsOnlyKeys(1);
+		assertThat(wuensche.fehler()).containsOnlyKeys(1);
 	}
 
 	/** Die Zeilen und dazu Anwesende der „2. M“ mit den angegebenen Formationen. */
@@ -171,54 +173,114 @@ class TrainingWuenscheTest {
 
 	@Test
 	void gegnerMitEigenemAnderenWunschUndGegenseitigerWunschSindErlaubt() {
-		var wuensche = TrainingWuensche.aus(List.of(zeile("Anna", "1. M", "1", "2. M", "1"),
+		var wuensche = pruefe(List.of(zeile("Anna", "1. M", "1", "2. M", "1"),
 				zeile("Bert", "2. M", "1", "3. M", "1"), zeile("Cora", "3. M", "1", "2. M", ""),
-				zeile("Dora", "1. M", "2", "1. M", "3"), zeile("Emil", "1. M", "3", "1. M", "2")));
+				zeile("Dora", "1. M", "2", "1. M", "3"), zeile("Emil", "1. M", "3", "1. M", "2"),
+				zeile("Zweite", "2. M", "2", "", "")));
 
-		assertThat(wuensche.hinweise()).isEmpty();
+		assertThat(wuensche.fehler()).isEmpty();
 	}
 
 	@Test
 	void abwesendeUndUngueltigeEintraegeVergebenNichts_danachIstDerGegnerFrei() {
 		var ungueltigWeilVerschieden = zeile("Bert", "1. M", "1", "2. M", "1");
-		var wuensche = TrainingWuensche.aus(List.of(
+		var wuensche = pruefe(List.of(
 				zeile("Abwesend", "1. M", "3", "2. M", "1").mitAnwesenheit(false, "3"),
 				zeile("Anna", "1. M", "1", "3. M", ""), ungueltigWeilVerschieden, zeile("Cora", "1. M", "2", "2. M", "1"),
-				zeile("Dora", "2. M", "1", "", "")));
+				zeile("Dora", "2. M", "1", "", ""), abwesend("3. M", "")));
 
-		assertThat(wuensche.hinweise()).containsOnly(entry(2, grund("verschieden")));
+		assertThat(wuensche.fehler()).containsOnly(entry(2, grund("verschieden")));
 		assertThat(wuensche.gueltige()).extracting(wunsch -> wunsch.von().formation()).containsExactly("1", "2");
 	}
 
+	/** Ist der Partner nicht da, spielt die Formation nicht zusammen; der Wunsch gilt nicht und belegt keinen Gegner. */
 	@Test
-	void hinweisFormelLiestCalcBereich() {
-		String[][] bereich = { { "Linden 1", "Nico", "A", "x", "1", "Linden 2", "1" },
-				{ "Linden 1", "Dagmar", "G", "x", "2", "Linden 2", "1" }, { "Linden 2", "Dietmar", "G", "x", "1", null, "" } };
+	void wunschEinerFormationMitNurEinemAnwesendenGiltNicht() {
+		List<TrainingTeilnehmerZeile> zeilen = new ArrayList<>(List.of(zeile("Nico", "Linden 1", "1", "Linden 2", "1"),
+				zeile("Basti", "Linden 1", "1", "", "").mitAnwesenheit(false, "1"),
+				zeile("Dagmar", "Linden 1", "2", "Linden 2", "1"), zeile("Niklas", "Linden 1", "2", "", ""),
+				zeile("Dietmar", "Linden 2", "1", "", ""), zeile("Sabine", "Linden 2", "1", "", "")));
 
-		assertThat(TrainingWunschHinweis.fuerZeile(1, bereich)).isEmpty();
-		assertThat(TrainingWunschHinweis.fuerZeile(2, bereich))
-				.isEqualTo("Linden 2/1 ist schon Wunschgegner von Linden 1/1");
-		assertThat(TrainingWunschHinweis.fuerZeile(3, bereich)).isEmpty();
-		assertThat(TrainingWunschHinweis.fuerZeile(4, bereich)).as("außerhalb").isEmpty();
-		assertThat(TrainingWunschHinweis.fuerZeile(1, null)).isEmpty();
-		assertThat(TrainingWunschHinweis.fuerZeile(1, new String[][] { { "Linden 1" } })).as("zu schmal").isEmpty();
+		var ohneBasti = TrainingWuensche.aus(zeilen);
+		assertThat(ohneBasti.fehler())
+				.containsOnly(entry(0, "Formation 1 hat nur einen Anwesenden, der Wunschgegner gilt nicht"));
+		assertThat(ohneBasti.gueltige()).singleElement()
+				.satisfies(wunsch -> assertThat(wunsch.von().formation()).as("Gegner ist frei").isEqualTo("2"));
+
+		zeilen.set(1, zeilen.get(1).mitAnwesenheit(true, "1"));
+		assertThat(TrainingWuensche.aus(zeilen).fehler()).as("Basti ist da: der oberste Wunsch gilt wieder")
+				.containsOnlyKeys(2);
 	}
 
 	@Test
-	void hinweisFormelBeziehtSichAufDieEigeneZeile() {
-		assertThat(TrainingWunschHinweis.formel(14))
-				.isEqualTo("PTM.TRAINING.WUNSCHHINWEIS(ROW($A3)-ROW($A$3)+1;$A$3:$G$15)");
+	void mannschaftNichtImBlattIstFehler_gaesteNicht() {
+		var wuensche = pruefe(List.of(zeile("Anna", "1. M", "1", "Linden 3", ""),
+				zeile("Bert", "1. M", "2", "Linden 3", "1"), zeile("Cora", "1. M", "3", "Gast", "")));
+
+		assertThat(wuensche.fehler()).containsOnly(entry(0, "Linden 3 nimmt heute nicht teil"),
+				entry(1, "Linden 3 nimmt heute nicht teil"));
+		assertThat(wuensche.infos()).containsOnly(entry(2, "Wunschgegner Gast: noch niemand anwesend"));
+	}
+
+	@Test
+	void wartenderWunschIstGueltigMitInfo() {
+		List<TrainingTeilnehmerZeile> zeilen = List.of(zeile("Anna", "1. M", "1", "2. M", ""),
+				zeile("Bert", "1. M", "2", "3. M", "1"), abwesend("2. M", ""), abwesend("3. M", "1"),
+				zeile("Einer", "3. M", "", "", ""));
+
+		var wuensche = pruefe(zeilen);
+
+		assertThat(wuensche.fehler()).isEmpty();
+		assertThat(wuensche.gueltige()).hasSize(2);
+		assertThat(wuensche.infos()).containsOnly(entry(0, "Wunschgegner 2. M: noch niemand anwesend"),
+				entry(1, "Wunschgegner 3. M/1: noch nicht vollständig anwesend"));
+	}
+
+	@Test
+	void vollstaendigerGegnerOhneInfo() {
+		assertThat(pruefe(mitGegnern(List.of(zeile("Anna", "1. M", "1", "2. M", "1")), "1", "1")).infos()).isEmpty();
+		assertThat(pruefe(mitGegnern(List.of(zeile("Anna", "1. M", "1", "2. M", "1")), "1", "")).infos())
+				.as("nur einer der Gegner-Formation da").doesNotContainKey(1);
+	}
+
+	@Test
+	void eigeneMannschaftOhneAndereFormationIstFehler() {
+		List<TrainingTeilnehmerZeile> allein = List.of(zeile("Anna", "1. M", "1", "1. M", ""),
+				zeile("Bert", "1. M", "1", "", ""), abwesend("1. M", "2"));
+		assertThat(TrainingWuensche.aus(allein).fehler()).containsOnly(entry(0, "1. M hat keine andere Formation"));
+
+		List<TrainingTeilnehmerZeile> mitFreien = new ArrayList<>(allein);
+		mitFreien.add(zeile("Cora", "1. M", "", "", ""));
+		mitFreien.add(zeile("Dora", "1. M", "", "", ""));
+		assertThat(TrainingWuensche.aus(mitFreien).fehler()).isEmpty();
 	}
 
 	@Test
 	void abwesenderGegnerIstGueltig_abwesenderWuenschenderZaehltNicht() {
 		var abwesend = zeile("Carl", "2. M", "1", "1. M", "").mitAnwesenheit(false, "1");
 
-		var wuensche = TrainingWuensche.aus(List.of(zeile("Anna", "1. M", "1", "2. M", "1"), abwesend));
+		var wuensche = pruefe(List.of(zeile("Anna", "1. M", "1", "2. M", "1"), abwesend));
 
-		assertThat(wuensche.hinweise()).isEmpty();
+		assertThat(wuensche.fehler()).isEmpty();
 		assertThat(wuensche.gueltige()).singleElement()
 				.satisfies(wunsch -> assertThat(wunsch.von().mannschaft()).isEqualTo("1. M"));
+	}
+
+	/**
+	 * Prüft die Zeilen; jede feste Formation mit nur einem Anwesenden bekommt am Ende einen Partner ohne Wunsch, damit
+	 * die Tests je Formation nur eine Zeile brauchen. Die Zeilenindizes bleiben.
+	 */
+	private static TrainingWuensche pruefe(List<TrainingTeilnehmerZeile> zeilen) {
+		List<TrainingTeilnehmerZeile> alle = new ArrayList<>(zeilen);
+		TrainingAnwesende anwesende = TrainingAnwesende.aus(zeilen);
+		zeilen.stream().filter(TrainingTeilnehmerZeile::anwesend).filter(zeile -> !zeile.formation().isEmpty())
+				.filter(zeile -> !anwesende.istVollstaendig(zeile.formationsBezug()))
+				.forEach(zeile -> alle.add(zeile("Partner", zeile.mannschaft(), zeile.formation(), "", "")));
+		return TrainingWuensche.aus(alle);
+	}
+
+	private static TrainingTeilnehmerZeile abwesend(String mannschaft, String formation) {
+		return zeile("Abwesend", mannschaft, formation, "", "").mitAnwesenheit(false, formation);
 	}
 
 	private static String grund(String schluessel) {

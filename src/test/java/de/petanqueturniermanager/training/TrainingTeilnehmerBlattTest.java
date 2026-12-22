@@ -57,6 +57,6 @@ class TrainingTeilnehmerBlattTest {
 		assertThat(TrainingTeilnehmerBlatt.hinweisFormel(14)).isEqualTo("IF("
 				+ TrainingTeilnehmerBlatt.formationZuGrossBedingung(14) + ";\"Formation \"&$E3&\": \"&" + anzahl
 				+ "&\" Anwesende, höchstens 3\";"
-				+ TrainingWunschHinweis.formel(14) + ")");
+				+ TrainingHinweisFormel.formelText(14) + ")");
 	}
 }

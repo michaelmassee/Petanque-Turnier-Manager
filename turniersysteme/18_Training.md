@@ -63,6 +63,21 @@ Auslosen bricht weiterhin ab.
 geschützt wird im Turniermodus (siehe oben). Die Spielführer-Datei nutzt dieselben Auswahllisten (Nummern bis
 Spielerzahl der Mannschaft ÷ 2).
 
+## Hinweise im Blatt „Teilnehmer“
+
+Spalte I nennt je Zeile höchstens einen Hinweis, nur für Anwesende (`TrainingHinweise`). Text und Farbe liefern die
+Calc-Funktionen `PTM.TRAINING.HINWEIS` und `PTM.TRAINING.HINWEISART` (`TrainingHinweisFormel`; 0 keiner, 1 Info, 2 Fehler
+im Wunschgegner, 3 Fehler beim Spieler). Ausnahme ist die zu große Formation, die eine reine Calc-Formel bleibt und
+vorgeht. Reihenfolge:
+
+1. **Spieler ohne Spieler-Nr** (von Hand eingetragen): Name rot; das Auslosen bricht weiterhin ab.
+2. **Ungültiger Wunschgegner:** beide Wunschzellen rot (Regeln siehe „Wunschgegner“).
+3. **Info, der Wunschgegner fehlt noch:** niemand aus der Mannschaft bzw. weniger als zwei der Gegner-Formation
+   anwesend. Der Wunsch gilt und bleibt offen.
+4. **Info, feste Formation mit nur einem Anwesenden:** wird automatisch eingeteilt.
+
+Fehler stehen in roter fetter Schrift (`HinweisFehlerStyle`), Infos schwarz und ohne gefärbte Zellen.
+
 ## Wunschgegner
 
 Zusätzlich zur normalen Auslosung kann sich eine **feste Formation** einen Gegner wünschen (Issue #47). Eingabe im
@@ -71,9 +86,10 @@ eigene Mannschaft) und „Gegner-Formation“ (Nummer; leer = irgendeine Formati
 Formation genügt; es zählen nur Einträge von Anwesenden.
 
 - **Prüfung** (`TrainingWuensche`, dieselbe Klasse für Auslosung und Blatt; dort über die Calc-Funktion
-  `PTM.TRAINING.WUNSCHHINWEIS`, `TrainingWunschHinweis`): ohne Formation, Nummer ohne Mannschaft, eigene Formation,
+  `PTM.TRAINING.HINWEIS`, `TrainingHinweisFormel`): ohne Formation, Nummer ohne Mannschaft, eigene Formation,
   nirgends eingetragene Gegner-Formation, verschiedene Wünsche in einer Formation, **vergebener Gegner**, **keine freie
-  Formation**. Folge: rot, Grund in „Hinweis“, Name in der Bilanz, **kein Abbruch**. Bei verschiedenen
+  Formation**, gewünschte Mannschaft nicht im Blatt (außer „Gast“), wünschende Formation mit nur einem Anwesenden,
+  eigene Mannschaft ohne andere Formation. Folge: rot, Grund in „Hinweis“, Name in der Bilanz, **kein Abbruch**. Bei verschiedenen
   Wünschen gilt der oberste, nur die widersprechenden Zeilen werden rot. Ein abwesender Gegner ist kein Fehler, der Wunsch bleibt offen.
 - **Vergeben:** Eine bestimmte Gegner-Formation kann nur eine Formation wünschen; es gilt die oberste im Blatt, solange
   ihr Eintrag steht – auch nach dem Spiel. Nicht vergeben ist sie, wenn der

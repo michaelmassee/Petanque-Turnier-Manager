@@ -10,6 +10,7 @@ import de.petanqueturniermanager.basesheet.konfiguration.BasePropertiesSpalte;
 import de.petanqueturniermanager.basesheet.meldeliste.MeldeListeHelper;
 import de.petanqueturniermanager.exception.GenerateException;
 import de.petanqueturniermanager.helper.ISheet;
+import de.petanqueturniermanager.helper.cellstyle.HinweisFehlerStyle;
 import de.petanqueturniermanager.helper.cellvalue.properties.RangeProperties;
 import de.petanqueturniermanager.helper.position.RangePosition;
 import de.petanqueturniermanager.helper.sheet.ConditionalFormatHelper;
@@ -33,15 +34,23 @@ final class TrainingFormat {
 
 	/**
 	 * Markiert Vor- und Nachname rot, wenn die Kombination mehrfach vorkommt – dieselbe Regel wie in der Meldeliste
-	 * ({@link MeldeListeHelper#doppelteSpielerNamenFormel(int, int, int)}). Die Spalten müssen nebeneinander liegen.
+	 * ({@link MeldeListeHelper#doppelteSpielerNamenFormel(int, int, int)}) – oder {@code weitereBedingung} (Formel,
+	 * relativ zur ersten Datenzeile) wahr ist. Die Spalten müssen nebeneinander liegen.
 	 */
-	static void markiereDoppelteNamen(ISheet sheet, int vornameSpalte, int nachnameSpalte, int ersteDatenZeile,
-			int letzteDatenZeile) throws GenerateException {
-		ConditionalFormatHelper
+	static void markiereFehlerhafteNamen(ISheet sheet, int vornameSpalte, int nachnameSpalte, int ersteDatenZeile,
+			int letzteDatenZeile, String weitereBedingung) throws GenerateException {
+		ConditionalFormatHelper regeln = ConditionalFormatHelper
 				.from(sheet, RangePosition.from(vornameSpalte, ersteDatenZeile, nachnameSpalte, letzteDatenZeile))
 				.clear().formula1(MeldeListeHelper.doppelteSpielerNamenFormel(vornameSpalte, nachnameSpalte,
 						ersteDatenZeile))
 				.operator(ConditionOperator.FORMULA).styleIsFehler().applyAndDoReset();
+		regeln.formula1(weitereBedingung).operator(ConditionOperator.FORMULA).styleIsFehler().applyAndDoReset();
+	}
+
+	/** Ersetzt die bisherigen bedingten Formate: rote fette Schrift, solange {@code bedingung} wahr ist. */
+	static void roteSchriftWenn(ISheet sheet, RangePosition bereich, String bedingung) throws GenerateException {
+		ConditionalFormatHelper.from(sheet, bereich).clear().formula1(bedingung).operator(ConditionOperator.FORMULA)
+				.style(new HinweisFehlerStyle()).applyAndDoReset();
 	}
 
 	/** Editierfarbe (nach den Fehlerregeln) und entsperrt. */

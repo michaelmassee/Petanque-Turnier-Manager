@@ -20,124 +20,159 @@ import de.petanqueturniermanager.helper.i18n.I18n;
 
 /**
  * Liest und prüft die Wunschgegner aus den Zeilen des Blatts „Teilnehmer“ – die einzige Stelle für diese Regeln, für
- * die Auslosung ebenso wie für die Rotmarkierung im Blatt ({@link TrainingWunschHinweis}). Es zählen die Einträge der
+ * die Auslosung ebenso wie für die Rotmarkierung im Blatt ({@link TrainingHinweise}). Es zählen die Einträge der
  * Anwesenden, von oben nach unten: Je Formation gilt der oberste gültige Eintrag, und eine bestimmte Formation kann
  * nur für eine andere Formation Wunschgegner sein. Eine Mannschaft kann insgesamt nur so oft gewünscht werden, wie sie
  * Formationen stellt ({@link TrainingFreieFormationen}). Ungültige Einträge brechen nichts ab.
  *
  * @param gueltige höchstens ein Wunsch je Formation
- * @param hinweise Grund je Zeilenindex, warum der Eintrag dieser Zeile nicht berücksichtigt wird
+ * @param fehler   Grund je Zeilenindex, warum der Eintrag dieser Zeile nicht berücksichtigt wird
+ * @param infos    je Zeilenindex, worauf ein gültiger Wunsch noch wartet
  */
-record TrainingWuensche(List<TrainingWunsch> gueltige, Map<Integer, String> hinweise) {
+record TrainingWuensche(List<TrainingWunsch> gueltige, Map<Integer, String> fehler, Map<Integer, String> infos) {
 
 	TrainingWuensche {
 		gueltige = List.copyOf(gueltige);
-		hinweise = Map.copyOf(hinweise);
+		fehler = Map.copyOf(fehler);
+		infos = Map.copyOf(infos);
 	}
 
 	static TrainingWuensche aus(List<TrainingTeilnehmerZeile> teilnehmer) {
-		Set<String> eingetrageneFormationen = teilnehmer.stream().map(zeile -> formationVon(zeile).schluessel())
-				.collect(Collectors.toUnmodifiableSet());
-		Map<String, TrainingWunsch> jeFormation = new LinkedHashMap<>();
-		Map<String, TrainingWunsch> jeZielFormation = new HashMap<>();
-		Map<Integer, String> hinweise = new HashMap<>();
-		Map<String, TrainingFreieFormationen> jeMannschaft = teilnehmer.stream()
-				.filter(TrainingTeilnehmerZeile::anwesend).map(TrainingWuensche::formationVon)
-				.collect(Collectors.groupingBy(TrainingWuensche::mannschaftSchluessel,
-						Collectors.collectingAndThen(Collectors.toList(), TrainingFreieFormationen::aus)));
-		for (int index = 0; index < teilnehmer.size(); index++) {
-			TrainingTeilnehmerZeile zeile = teilnehmer.get(index);
-			if (!zeile.anwesend() || zeile.wunsch().istLeer()) {
-				continue;
+		return new Pruefung(teilnehmer).pruefe();
+	}
+
+	/** Namen der Spieler, deren Eintrag nicht berücksichtigt wird, in Blattreihenfolge. */
+	List<String> nichtBeruecksichtigt(List<TrainingTeilnehmerZeile> teilnehmer) {
+		return fehler.keySet().stream().sorted().map(index -> teilnehmer.get(index).name()).toList();
+	}
+
+	/** Eine feste Formation in Meldungen, z.&nbsp;B. „1. Mannschaft/2“; ohne Nummer nur die Mannschaft. */
+	static String anzeige(TrainingFormationsBezug formation) {
+		return formation.istBestimmteFormation() ? formation.mannschaft() + "/" + formation.formation()
+				: formation.mannschaft();
+	}
+
+	/** Ein Durchgang über alle Zeilen von oben nach unten. */
+	private static final class Pruefung {
+
+		private final List<TrainingTeilnehmerZeile> teilnehmer;
+		private final TrainingAnwesende anwesende;
+		/** Alle Formationen und Mannschaften des Blatts, auch mit ausschließlich Abwesenden. */
+		private final Set<String> formationenImBlatt;
+		private final Set<String> mannschaftenImBlatt;
+
+		private final Map<String, TrainingWunsch> jeFormation = new LinkedHashMap<>();
+		private final Map<String, TrainingWunsch> jeZielFormation = new HashMap<>();
+		private final Map<Integer, String> fehler = new HashMap<>();
+		private final Map<Integer, String> infos = new HashMap<>();
+
+		private Pruefung(List<TrainingTeilnehmerZeile> teilnehmer) {
+			this.teilnehmer = teilnehmer;
+			anwesende = TrainingAnwesende.aus(teilnehmer);
+			List<TrainingFormationsBezug> bezuege = teilnehmer.stream().map(TrainingTeilnehmerZeile::formationsBezug)
+					.toList();
+			formationenImBlatt = bezuege.stream().map(TrainingFormationsBezug::schluessel)
+					.collect(Collectors.toUnmodifiableSet());
+			mannschaftenImBlatt = bezuege.stream().map(TrainingAnwesende::mannschaftSchluessel)
+					.collect(Collectors.toUnmodifiableSet());
+		}
+
+		private TrainingWuensche pruefe() {
+			for (int index = 0; index < teilnehmer.size(); index++) {
+				TrainingTeilnehmerZeile zeile = teilnehmer.get(index);
+				if (zeile.anwesend() && !zeile.wunsch().istLeer()) {
+					pruefe(index, alsWunsch(zeile));
+				}
 			}
-			TrainingWunsch wunsch = alsWunsch(zeile);
-			Optional<String> hinweis = pruefeEintrag(wunsch, eingetrageneFormationen)
-					.or(() -> pruefeGegenAndere(wunsch, jeFormation, jeZielFormation, jeMannschaft));
-			if (hinweis.isPresent()) {
-				hinweise.put(index, hinweis.get());
-				continue;
+			return new TrainingWuensche(new ArrayList<>(jeFormation.values()), fehler, infos);
+		}
+
+		private void pruefe(int index, TrainingWunsch wunsch) {
+			Optional<String> grund = pruefeEintrag(wunsch).or(() -> pruefeGegenAndere(wunsch));
+			if (grund.isPresent()) {
+				fehler.put(index, grund.get());
+				return;
 			}
+			wartetAuf(wunsch.ziel()).ifPresent(info -> infos.put(index, info));
 			jeFormation.putIfAbsent(wunsch.von().schluessel(), wunsch);
 			if (wunsch.ziel().istBestimmteFormation()) {
 				jeZielFormation.putIfAbsent(wunsch.ziel().schluessel(), wunsch);
 			}
 		}
-		return new TrainingWuensche(new ArrayList<>(jeFormation.values()), hinweise);
-	}
 
-	/** Namen der Spieler, deren Eintrag nicht berücksichtigt wird, in Blattreihenfolge. */
-	List<String> nichtBeruecksichtigt(List<TrainingTeilnehmerZeile> teilnehmer) {
-		return hinweise.keySet().stream().sorted().map(index -> teilnehmer.get(index).name()).toList();
-	}
-
-	/** Regeln, die nur den Eintrag selbst betreffen. Ein (noch) abwesender Gegner ist kein Fehler. */
-	private static Optional<String> pruefeEintrag(TrainingWunsch wunsch, Set<String> eingetrageneFormationen) {
-		TrainingFormationsBezug ziel = wunsch.ziel();
-		if (!wunsch.von().istBestimmteFormation()) {
-			return hinweis("ohne.formation");
+		/** Regeln, die nur den Eintrag selbst betreffen. Ein (noch) abwesender Gegner ist kein Fehler. */
+		private Optional<String> pruefeEintrag(TrainingWunsch wunsch) {
+			TrainingFormationsBezug von = wunsch.von();
+			TrainingFormationsBezug ziel = wunsch.ziel();
+			if (!von.istBestimmteFormation()) {
+				return grund("ohne.formation");
+			}
+			if (ziel.mannschaft().isEmpty()) {
+				return grund("ohne.mannschaft");
+			}
+			// Gäste kommen auch spontan dazu, deshalb stehen sie nicht vorab im Blatt
+			if (!ziel.gast() && !mannschaftenImBlatt.contains(TrainingAnwesende.mannschaftSchluessel(ziel))) {
+				return grund("mannschaft.fehlt", ziel.mannschaft());
+			}
+			if (ziel.schluessel().equals(von.schluessel())) {
+				return grund("eigene.formation");
+			}
+			if (ziel.istBestimmteFormation() && !formationenImBlatt.contains(ziel.schluessel())) {
+				return grund("formation.unbekannt");
+			}
+			return anwesende.istVollstaendig(von) ? Optional.empty() : grund("unvollstaendig", von.formation());
 		}
-		if (ziel.mannschaft().isEmpty()) {
-			return hinweis("ohne.mannschaft");
+
+		/** Regeln gegenüber den weiter oben stehenden Einträgen. */
+		private Optional<String> pruefeGegenAndere(TrainingWunsch wunsch) {
+			TrainingWunsch eigener = jeFormation.get(wunsch.von().schluessel());
+			if (eigener != null) {
+				return eigener.ziel().schluessel().equals(wunsch.ziel().schluessel()) ? Optional.empty()
+						: grund("verschieden");
+			}
+			TrainingWunsch anderer = jeZielFormation.get(wunsch.ziel().schluessel());
+			if (anderer != null) {
+				return grund("vergeben", anzeige(wunsch.ziel()), anzeige(anderer.von()));
+			}
+			return pruefeFreieFormationen(wunsch, jeFormation.values());
 		}
-		if (!ziel.istBestimmteFormation()) {
-			return Optional.empty();
+
+		/** Ob die gewünschte Mannschaft neben den weiter oben stehenden Wünschen noch eine Formation frei hat. */
+		private Optional<String> pruefeFreieFormationen(TrainingWunsch wunsch, Collection<TrainingWunsch> bisherige) {
+			String mannschaft = TrainingAnwesende.mannschaftSchluessel(wunsch.ziel());
+			TrainingFreieFormationen formationen = anwesende.jeMannschaft().get(mannschaft);
+			if (formationen == null) {
+				return Optional.empty();
+			}
+			if (!formationen.reichenFuer(List.of(wunsch))) {
+				return grund("keine.andere.formation", wunsch.ziel().mannschaft());
+			}
+			List<TrainingWunsch> andere = bisherige.stream().filter(bisheriger -> TrainingAnwesende
+					.mannschaftSchluessel(bisheriger.ziel()).equals(mannschaft)).toList();
+			if (formationen.reichenFuer(Stream.concat(andere.stream(), Stream.of(wunsch)).toList())) {
+				return Optional.empty();
+			}
+			return grund("keine.freie.formation", wunsch.ziel().mannschaft(),
+					andere.stream().map(anderer -> anzeige(anderer.von())).collect(Collectors.joining(", ")));
 		}
-		if (ziel.schluessel().equals(wunsch.von().schluessel())) {
-			return hinweis("eigene.formation");
+
+		private Optional<String> wartetAuf(TrainingFormationsBezug ziel) {
+			if (!anwesende.jeMannschaft().containsKey(TrainingAnwesende.mannschaftSchluessel(ziel))) {
+				return Optional.of(I18n.get("training.hinweis.info.gegner.niemand", anzeige(ziel)));
+			}
+			return ziel.istBestimmteFormation() && !anwesende.istVollstaendig(ziel)
+					? Optional.of(I18n.get("training.hinweis.info.gegner.unvollstaendig", anzeige(ziel)))
+					: Optional.empty();
 		}
-		return eingetrageneFormationen.contains(ziel.schluessel()) ? Optional.empty() : hinweis("formation.unbekannt");
-	}
 
-	/** Regeln gegenüber den weiter oben stehenden Einträgen. */
-	private static Optional<String> pruefeGegenAndere(TrainingWunsch wunsch, Map<String, TrainingWunsch> jeFormation,
-			Map<String, TrainingWunsch> jeZielFormation, Map<String, TrainingFreieFormationen> jeMannschaft) {
-		TrainingWunsch eigener = jeFormation.get(wunsch.von().schluessel());
-		if (eigener != null) {
-			return eigener.ziel().schluessel().equals(wunsch.ziel().schluessel()) ? Optional.empty()
-					: hinweis("verschieden");
+		private static Optional<String> grund(String schluessel, Object... angaben) {
+			return Optional.of(I18n.get("training.hinweis.wunsch." + schluessel, angaben));
 		}
-		TrainingWunsch anderer = jeZielFormation.get(wunsch.ziel().schluessel());
-		if (anderer != null) {
-			return hinweis("vergeben", anzeige(wunsch.ziel()), anzeige(anderer.von()));
+
+		private static TrainingWunsch alsWunsch(TrainingTeilnehmerZeile zeile) {
+			TrainingWunschEintrag eintrag = zeile.wunsch();
+			return new TrainingWunsch(zeile.formationsBezug(),
+					new TrainingFormationsBezug(eintrag.mannschaft(), eintrag.istGast(), eintrag.formation()));
 		}
-		return pruefeFreieFormationen(wunsch, jeFormation.values(), jeMannschaft);
-	}
-
-	/** Ob die gewünschte Mannschaft neben den weiter oben stehenden Wünschen noch eine Formation frei hat. */
-	private static Optional<String> pruefeFreieFormationen(TrainingWunsch wunsch, Collection<TrainingWunsch> bisherige,
-			Map<String, TrainingFreieFormationen> jeMannschaft) {
-		String mannschaft = mannschaftSchluessel(wunsch.ziel());
-		List<TrainingWunsch> andere = bisherige.stream()
-				.filter(bisheriger -> mannschaftSchluessel(bisheriger.ziel()).equals(mannschaft)).toList();
-		TrainingFreieFormationen formationen = jeMannschaft.get(mannschaft);
-		if (andere.isEmpty() || formationen == null
-				|| formationen.reichenFuer(Stream.concat(andere.stream(), Stream.of(wunsch)).toList())) {
-			return Optional.empty();
-		}
-		return hinweis("keine.freie.formation", wunsch.ziel().mannschaft(), andere.stream()
-				.map(anderer -> anzeige(anderer.von())).collect(Collectors.joining(", ")));
-	}
-
-	private static String mannschaftSchluessel(TrainingFormationsBezug formation) {
-		return new TrainingFormationsBezug(formation.mannschaft(), formation.gast(), "").schluessel();
-	}
-
-	private static Optional<String> hinweis(String grund, Object... angaben) {
-		return Optional.of(I18n.get("training.hinweis.wunsch." + grund, angaben));
-	}
-
-	/** Eine feste Formation in Meldungen, z.&nbsp;B. „1. Mannschaft/2“. */
-	static String anzeige(TrainingFormationsBezug formation) {
-		return formation.mannschaft() + "/" + formation.formation();
-	}
-
-	private static TrainingWunsch alsWunsch(TrainingTeilnehmerZeile zeile) {
-		TrainingWunschEintrag eintrag = zeile.wunsch();
-		return new TrainingWunsch(formationVon(zeile),
-				new TrainingFormationsBezug(eintrag.mannschaft(), eintrag.istGast(), eintrag.formation()));
-	}
-
-	private static TrainingFormationsBezug formationVon(TrainingTeilnehmerZeile zeile) {
-		return new TrainingFormationsBezug(zeile.mannschaftOderGast(), zeile.istGast(), zeile.formation());
 	}
 }

@@ -45,7 +45,7 @@ import de.petanqueturniermanager.spielerdb.SpielerRepository;
 import de.petanqueturniermanager.supermelee.SuperMeleeTeamRechner;
 import de.petanqueturniermanager.supermelee.konfiguration.SuperMeleeMode;
 import de.petanqueturniermanager.basesheet.meldeliste.TurnierSystem;
-import de.petanqueturniermanager.training.TrainingWunschHinweis;
+import de.petanqueturniermanager.training.TrainingHinweisFormel;
 
 public final class GlobalImpl extends AbstractAddInImpl implements XGlobal {
 	static final Logger logger = LogManager.getLogger(GlobalImpl.class);
@@ -96,7 +96,8 @@ public final class GlobalImpl extends AbstractAddInImpl implements XGlobal {
 	public static final String PTM_DB_SPIELER_ANZAHL = "PTM.DB.SPIELER.ANZAHL";
 	public static final String PTM_DB_SPIELER_SUCHE  = "PTM.DB.SPIELER.SUCHE";
 
-	public static final String PTM_TRAINING_WUNSCHHINWEIS = "PTM.TRAINING.WUNSCHHINWEIS";
+	public static final String PTM_TRAINING_HINWEIS = "PTM.TRAINING.HINWEIS";
+	public static final String PTM_TRAINING_HINWEISART = "PTM.TRAINING.HINWEISART";
 
 	public static final String PTM_PLANUNG_DURCHGAENGE_PRO_RUNDE = "PTM.PLANUNG.DURCHGAENGE_PRO_RUNDE";
 	public static final String PTM_PLANUNG_ZEITLIMIT             = "PTM.PLANUNG.ZEITLIMIT";
@@ -432,8 +433,13 @@ public final class GlobalImpl extends AbstractAddInImpl implements XGlobal {
 	// ------------------- PTM.TRAINING.* Formeln -----------------
 
 	@Override
-	public String ptmtrainingwunschhinweis(int zeile, String[][] teilnehmer) {
-		return TrainingWunschHinweis.fuerZeile(zeile, teilnehmer);
+	public String ptmtraininghinweis(int zeile, String[][] teilnehmer) {
+		return TrainingHinweisFormel.text(zeile, teilnehmer);
+	}
+
+	@Override
+	public int ptmtraininghinweisart(int zeile, String[][] teilnehmer) {
+		return TrainingHinweisFormel.art(zeile, teilnehmer);
 	}
 
 	// ------------------- PTM.SUPERMELEE.* Formeln -----------------
