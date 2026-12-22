@@ -13,7 +13,7 @@ import de.petanqueturniermanager.helper.sheet.blattschutz.BlattschutzManager;
 import de.petanqueturniermanager.training.TrainingWunschgegnerSpalten;
 
 /**
- * 5.50.12: Das Blatt „Teilnehmer“ des Trainings hat vor der ausgeblendeten Spieler-Nr die Spalten „Wunschgegner“ und
+ * 5.50.20: Das Blatt „Teilnehmer“ des Trainings hat vor der ausgeblendeten Spieler-Nr die Spalten „Wunschgegner“ und
  * „Gegner-Formation“. In bestehenden Trainingsdokumenten werden sie leer eingefügt; Anwesenheit, Formationen und
  * Runden bleiben erhalten. Erkannt wird das alte Layout an der Überschrift der Spieler-Nr, dadurch ist der Schritt
  * idempotent.
@@ -22,7 +22,7 @@ final class TrainingWunschgegnerSpaltenEinfuegen implements DokumentMigration {
 
 	@Override
 	public String abVersion() {
-		return "5.50.12";
+		return "5.50.20";
 	}
 
 	@Override

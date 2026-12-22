@@ -153,7 +153,7 @@ class DokumentKompatibilitaetTest {
 	void wunschgegnerSpaltenSindDerLetzteUndMigrierbareSchritt() {
 		assertThat(DokumentKompatibilitaet.SCHRITTE).last().satisfies(schritt -> {
 			assertThat(schritt).isInstanceOf(TrainingWunschgegnerSpaltenEinfuegen.class);
-			assertThat(schritt.abVersion()).isEqualTo("5.50.12");
+			assertThat(schritt.abVersion()).isEqualTo("5.50.20");
 			assertThat(schritt.istMigrierbar()).isTrue();
 		});
 	}

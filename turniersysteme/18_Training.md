@@ -114,7 +114,7 @@ Formation genügt; es zählen nur Einträge von Anwesenden.
   nicht. „Aktuelle Runde neu auslosen“ liest nur die früheren Runden, die Wünsche der Runde sind also wieder offen.
 - **Anzeige:** nur eine zweite Bilanzzeile unter der Runde (`TrainingRundeAuslosen.wunschBilanz`), keine Markierung in
   der Spielzeile.
-- **Altdokumente:** Migrationsschritt `TrainingWunschgegnerSpaltenEinfuegen` (ab 5.50.12) fügt die Spalten ein.
+- **Altdokumente:** Migrationsschritt `TrainingWunschgegnerSpaltenEinfuegen` (ab 5.50.20) fügt die Spalten ein.
   Spielführer-Dateien ohne die Spalten bleiben lesbar und lassen die Wünsche im Blatt unverändert.
 
 ## Ablauf

@@ -211,7 +211,7 @@ public class TrainingWunschgegnerUITest extends BaseCalcUITest {
 		vorbereiten(zeilen);
 		XSpreadsheet blatt = teilnehmerBlatt();
 		assertThat(TrainingWunschgegnerSpalten.blattOhneSpalten(wkingSpreadsheet)).isEmpty();
-		// Layout vor 5.50.12
+		// Layout vor 5.50.20
 		Lo.qi(XColumnRowRange.class, blatt).getColumns().removeByIndex(TrainingTeilnehmerBlatt.SPALTE_WUNSCHGEGNER, 2);
 		assertThat(TrainingWunschgegnerSpalten.blattOhneSpalten(wkingSpreadsheet)).isPresent();
 
