@@ -282,7 +282,7 @@ Diese Punkte folgen aus den Entscheidungen, wurden aber nicht einzeln besprochen
 
 ## Etappen
 
-Alles auf `master` des Online-Repos. Jede Etappe ist klein, für sich lauffähig und getestet und wird einzeln committet; die nächste beginnt erst danach. Texte in allen sechs Sprachen und der passende Teil der Datenschutzerklärung gehören jeweils dazu. Veröffentlicht wird nur auf Anweisung: Schritt 1, wenn 1.1 bis 1.10 fertig sind, Schritt 2 und Schritt 3 danach jeweils gesondert.
+Alles auf dem Branch `mein-verein` des Online-Repos, nicht auf `master` (Entscheidung 2026-12-23). Jede Etappe ist klein, für sich lauffähig und getestet und wird einzeln committet; die nächste beginnt erst danach. Texte in allen sechs Sprachen und der passende Teil der Datenschutzerklärung gehören jeweils dazu. Veröffentlicht wird nur auf Anweisung: Schritt 1, wenn 1.1 bis 1.10 fertig sind, Schritt 2 und Schritt 3 danach jeweils gesondert.
 
 ### Schritt 1
 
@@ -307,6 +307,8 @@ Alles auf `master` des Online-Repos. Jede Etappe ist klein, für sich lauffähig
 **Stand 1.1:** Migration `0185_club_editor_rights.sql`, Tests in `worker.club-rights.test.js`. Vereins-Admins haben bereits vollen Zugriff auf Vereinsdaten, Spielorte und Vermietung; ernennen lassen sie sich erst mit 1.3, bis dahin vergibt nur der Owner Bearbeiter. „Turniere“ und „Mitglieder und Mannschaften“ sind gespeichert, wirken aber noch nicht. In „Meine Vereine“ erscheint „Löschen“ nur noch für Owner und Plattform-Admins.
 
 **Stand 1.2:** Seite `MyClubPage.jsx` mit den Reitern Übersicht und Verwaltung, Adresse `/mein-verein/<Vereins-ID>` bzw. `…/verwaltung`. Ohne ID wird der erste Verein eingetragen, eine unbekannte ID zeigt einen Hinweis statt eines anderen Vereins. `GET /api/clubs/mine` liefert dafür Rolle und Rechte; `GET /api/my-clubs` kommt erst mit den Mitgliedern (1.7). Unabhängige Spielorte haben die eigene Seite „Meine Spielorte“ (`/meine-spielorte`) im Menü von „Boule-Plätze“. „Vermietung verwalten“ öffnet die vorhandene Verwaltung mit dem gewählten Verein. Bearbeiter sehen die Liste der Bearbeiter, vergeben kann sie nur der Owner.
+
+**Nachtrag vor 1.3:** Neue und erneut eingereichte Vereine stehen bei Plattform-Admins als Aufgabe in der Postbox. Der Owner bekommt bei Freigabe oder Ablehnung eine Nachricht (Postfach und Push, keine E-Mail). „Mein Verein“ zeigt „Abgelehnt“ statt „In Prüfung“; ändert der Owner die Angaben, wird erneut geprüft.
 
 ### Schritt 2
 
