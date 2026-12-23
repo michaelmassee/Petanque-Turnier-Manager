@@ -12,6 +12,8 @@ import com.sun.star.sheet.XSpreadsheet;
 import de.petanqueturniermanager.BaseCalcUITest;
 import de.petanqueturniermanager.basesheet.spielrunde.ErgebnisEntfernen;
 import de.petanqueturniermanager.exception.GenerateException;
+import de.petanqueturniermanager.helper.i18n.I18n;
+import de.petanqueturniermanager.helper.position.Position;
 import de.petanqueturniermanager.helper.sheet.SheetMetadataHelper;
 import de.petanqueturniermanager.kaskade.spielrunde.KaskadeSpielrundeSheet;
 
@@ -67,6 +69,16 @@ public class KaskadeErgebnisPruefungUITest extends BaseCalcUITest {
 		assertThat(koFeldAVorhanden()).as("mit vollständigen Ergebnissen geht es weiter").isTrue();
 	}
 
+	@Test
+	public void koFelderTragenGruppenUeberschrift() throws GenerateException {
+		var testDaten = new KaskadeTurnierTestDaten(wkingSpreadsheet, ANZ_TEAMS, ANZ_KASKADEN);
+		testDaten.generate(ANZ_KASKADEN, false);
+		testDaten.spielrundeSheet.naechsteRunde();
+
+		assertThat(gruppenBanner("A")).isEqualTo(I18n.get("ko.turnierbaum.gruppe.header", "A"));
+		assertThat(gruppenBanner("B")).isEqualTo(I18n.get("ko.turnierbaum.gruppe.header", "B"));
+	}
+
 	private XSpreadsheet kaskadenRunde(int rundeNr) {
 		return SheetMetadataHelper.findeSheet(doc, SheetMetadataHelper.schluesselKaskadenRunde(rundeNr)).orElse(null);
 	}
@@ -77,5 +89,10 @@ public class KaskadeErgebnisPruefungUITest extends BaseCalcUITest {
 
 	private boolean koFeldAVorhanden() {
 		return SheetMetadataHelper.findeSheet(doc, SheetMetadataHelper.schluesselKaskadenFeld("A")).isPresent();
+	}
+
+	private String gruppenBanner(String buchstabe) {
+		return SheetMetadataHelper.findeSheet(doc, SheetMetadataHelper.schluesselKaskadenFeld(buchstabe))
+				.map(blatt -> sheetHlp.getTextFromCell(blatt, Position.from(0, 0))).orElse(null);
 	}
 }

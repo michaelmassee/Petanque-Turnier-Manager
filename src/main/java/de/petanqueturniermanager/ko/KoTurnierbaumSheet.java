@@ -450,79 +450,11 @@ public class KoTurnierbaumSheet extends SheetRunner implements ISheet, PtmOnline
 	// ---------------------------------------------------------------
 
 	/**
-	 * Erstellt einen einzelnen Turnierbaum-Sheet für die übergebenen Teams.
-	 * Wird von externen Klassen (z.B. MaastrichterFinalrundeSheet) für A/B/C/D-Gruppen aufgerufen.
+	 * Erstellt je Auftrag ein KO-Bracket-Sheet, die Bahnen werden gruppenübergreifend vergeben.
 	 *
-	 * @param gruppeTeams Teams für diese Gruppe (müssen mindestens 2 sein)
-	 * @param sheetName   Name des zu erstellenden Sheets
-	 * @param sheetPos    Position des Sheets in der Tabelle
+	 * @param auftraege Aufträge; Gruppen mit weniger als zwei Teams werden übersprungen
+	 * @param konfig    Turnierbaum-Konfiguration des Turniersystems
 	 */
-	public void erstelleGruppeBracket(TeamMeldungen gruppeTeams, String sheetName, short sheetPos)
-			throws GenerateException {
-		erstelleGruppeBracket(gruppeTeams, sheetName, sheetPos, getKonfigurationSheet());
-	}
-
-	/**
-	 * Erstellt einen KO-Bracket-Sheet mit externer Konfiguration.
-	 * Für Aufrufer ohne eigenes "KO Konfiguration"-Blatt (z.B. Maastrichter).
-	 *
-	 * @param gruppeTeams Teams für diese Gruppe (müssen mindestens 2 sein)
-	 * @param sheetName   Name des zu erstellenden Sheets
-	 * @param sheetPos    Position des Sheets in der Tabelle
-	 * @param konfig      Konfiguration (z.B. aus MaastrichterKonfigurationSheet)
-	 */
-	public void erstelleGruppeBracket(TeamMeldungen gruppeTeams, String sheetName, short sheetPos,
-			IKoBracketKonfiguration konfig) throws GenerateException {
-		erstelleGruppeBracket(gruppeTeams, sheetName, sheetPos, konfig, schluesselAusSheetName(sheetName));
-	}
-
-	/**
-	 * Erstellt einen KO-Bracket-Sheet mit externer Konfiguration und explizitem Metadaten-Schlüssel.
-	 * Für Aufrufer, deren Sheet-Name nicht dem "KO Turnierbaum"-Muster folgt (z.B. Maastrichter Finale).
-	 *
-	 * @param gruppeTeams       Teams für diese Gruppe (müssen mindestens 2 sein)
-	 * @param sheetName         Name des zu erstellenden Sheets
-	 * @param sheetPos          Position des Sheets in der Tabelle
-	 * @param konfig            Konfiguration (z.B. aus MaastrichterKonfigurationSheet)
-	 * @param metadatenSchluessel expliziter Metadaten-Schlüssel für den Named-Range-Eintrag
-	 */
-	public void erstelleGruppeBracket(TeamMeldungen gruppeTeams, String sheetName, short sheetPos,
-			IKoBracketKonfiguration konfig, String metadatenSchluessel) throws GenerateException {
-		erstelleGruppeBracket(gruppeTeams, sheetName, sheetPos, konfig, metadatenSchluessel, null);
-	}
-
-	/**
-	 * Erstellt einen KO-Bracket-Sheet mit explizitem „Gruppe X"-Banner über dem Turnierbaum.
-	 * Wird z.B. von {@code MaastrichterFinalrundeSheet} verwendet, um die A/B/C/D-Finalrunden
-	 * zu beschriften.
-	 *
-	 * @param gruppenLabel    Buchstabe/Bezeichner für das Gruppen-Banner (z.B. „A"); {@code null} = ohne Banner
-	 */
-	public void erstelleGruppeBracket(TeamMeldungen gruppeTeams, String sheetName, short sheetPos,
-			IKoBracketKonfiguration konfig, String metadatenSchluessel, String gruppenLabel)
-			throws GenerateException {
-		if (gruppeTeams.size() < 2) {
-			return;
-		}
-		int bracketGroesse = berechneBracketGroesse(gruppeTeams.size());
-		int numRunden = Integer.numberOfTrailingZeros(bracketGroesse);
-		this.aktuellerGruppenSheetName = sheetName;
-		try {
-			NewSheet.from(this, sheetName, metadatenSchluessel)
-					.pos(sheetPos)
-					.hideGrid()
-					.tabColor(konfig.getKoTurnierbaumTabFarbe())
-					.setActiv()
-					.create();
-			XSpreadsheet xSheet = getSheetHelper().findByName(sheetName);
-			TurnierSheet.from(xSheet, getWorkingSpreadsheet()).setActiv();
-			erstelleTurnierbaum(xSheet, gruppeTeams, numRunden, bracketGroesse, konfig, metadatenSchluessel,
-					gruppenLabel);
-		} finally {
-			this.aktuellerGruppenSheetName = null;
-		}
-	}
-
 	public void erstelleGruppenBrackets(List<GruppenBracketAuftrag> auftraege,
 			IKoBracketKonfiguration konfig) throws GenerateException {
 		List<GruppenBracketAuftrag> aktiveAuftraege = auftraege.stream()
@@ -567,30 +499,6 @@ public class KoTurnierbaumSheet extends SheetRunner implements ISheet, PtmOnline
 				this.vorgegebeneCadrageBahnNummern = null;
 			}
 		}
-	}
-
-	/**
-	 * Leitet den Metadaten-Schlüssel aus dem Sheet-Namen ab.
-	 * Einzelgruppe ("KO Turnierbaum"): leerer Suffix.
-	 * Gruppe mit Buchstabe ("KO Turnierbaum A"): Suffix "A".
-	 * Unterstützt sowohl lokalisierte Namen als auch Legacy-Namen (alte deutsche Dokumente).
-	 */
-	static String schluesselAusSheetName(String sheetName) {
-		var praefix = SheetNamen.koTurnierbaumEinzel();
-		if (praefix.equals(sheetName)) {
-			return SheetMetadataHelper.schluesselKoTurnierbaum("");
-		}
-		if (sheetName.startsWith(praefix)) {
-			return SheetMetadataHelper.schluesselKoTurnierbaum(
-					sheetName.substring(praefix.length()).replace(" ", "_"));
-		}
-		// Legacy: ältere deutsche Dokumente ("KO Turnierbaum")
-		var legacy = SheetNamen.LEGACY_KO_TURNIERBAUM_EINZEL;
-		if (legacy.equals(sheetName)) {
-			return SheetMetadataHelper.schluesselKoTurnierbaum("");
-		}
-		return SheetMetadataHelper.schluesselKoTurnierbaum(
-				sheetName.substring(legacy.length()).replace(" ", "_"));
 	}
 
 	/**
@@ -816,6 +724,12 @@ public class KoTurnierbaumSheet extends SheetRunner implements ISheet, PtmOnline
 
 	private record GruppenBahnNummern(List<int[]> runden, int[] cadrage) {}
 
+	/**
+	 * Auftrag für ein KO-Bracket-Sheet.
+	 *
+	 * @param gruppenLabel Bezeichner für das „Gruppe X"-Banner (z.B. „A"), {@code null} = ohne Banner
+	 *                     (nur für einen einzelnen Turnierbaum ohne Gruppen)
+	 */
 	public record GruppenBracketAuftrag(TeamMeldungen teams, String sheetName, short sheetPos,
 			String metadatenSchluessel, String gruppenLabel) {}
 

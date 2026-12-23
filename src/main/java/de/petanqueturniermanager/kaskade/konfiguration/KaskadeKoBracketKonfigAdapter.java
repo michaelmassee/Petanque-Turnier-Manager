@@ -20,7 +20,7 @@ public class KaskadeKoBracketKonfigAdapter implements IKoBracketKonfiguration {
         this.konfiguration = konfiguration;
     }
 
-    /** Wird in {@code erstelleGruppeBracket} nicht genutzt – vernünftiger Default. */
+    /** Wird in {@code erstelleGruppenBrackets} nicht genutzt – vernünftiger Default. */
     @Override
     public int getGruppenGroesse() {
         return 8;

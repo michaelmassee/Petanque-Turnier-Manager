@@ -125,7 +125,7 @@ public class PouleKoSheet extends SheetRunner implements ISheet, PtmOnlineLiveAu
         processBoxinfo("processbox.erstelle.sheet.teams", aSheetName, aTeams.size());
         bracketAuftraege.add(new KoTurnierbaumSheet.GruppenBracketAuftrag(
                 aTeams, aSheetName, DefaultSheetPos.POULE_KO,
-                SheetMetadataHelper.schluesselPouleKo("A"), null));
+                SheetMetadataHelper.schluesselPouleKo("A"), "A"));
 
         // B-Turnier erstellen (falls genug Teams)
         if (bTeamsList.size() >= 2) {
@@ -135,7 +135,7 @@ public class PouleKoSheet extends SheetRunner implements ISheet, PtmOnlineLiveAu
             processBoxinfo("processbox.erstelle.sheet.teams", bSheetName, bTeams.size());
             bracketAuftraege.add(new KoTurnierbaumSheet.GruppenBracketAuftrag(
                     bTeams, bSheetName, (short) (DefaultSheetPos.POULE_KO + 1),
-                    SheetMetadataHelper.schluesselPouleKo("B"), null));
+                    SheetMetadataHelper.schluesselPouleKo("B"), "B"));
         }
         koSheet.erstelleGruppenBrackets(bracketAuftraege, konfigAdapter);
     }

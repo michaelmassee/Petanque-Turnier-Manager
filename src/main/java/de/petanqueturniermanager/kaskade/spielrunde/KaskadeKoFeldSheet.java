@@ -144,7 +144,8 @@ public class KaskadeKoFeldSheet extends SheetRunner implements ISheet, PtmOnline
         }
         var sheetName   = SheetNamen.kaskadenFeld(feld.bezeichner());
         var schluessel  = SheetMetadataHelper.schluesselKaskadenFeld(feld.bezeichner());
-        return new KoTurnierbaumSheet.GruppenBracketAuftrag(gruppeTeams, sheetName, sheetPos, schluessel, null);
+        return new KoTurnierbaumSheet.GruppenBracketAuftrag(gruppeTeams, sheetName, sheetPos, schluessel,
+                feld.bezeichner());
     }
 
     private static TeamMeldungen feldBelegungZuTeamMeldungen(List<Integer> teamNrs) {
