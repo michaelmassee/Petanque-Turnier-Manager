@@ -1,6 +1,6 @@
 # Konzept: Bereich „Mein Verein“ (E-63)
 
-Stand 2026-12-23. Anlass ist [Issue #49](https://github.com/michaelmassee/Petanque-Turnier-Manager/issues/49). Grundlage sind E-61 und E-62 in [turnieranmeldung-ptmonline.md](turnieranmeldung-ptmonline.md) sowie das Training am Desktop ([18_Training.md](../turniersysteme/18_Training.md)). Umgesetzt sind die Etappen 1.1 bis 1.3 (2026-12-23, noch nicht veröffentlicht), siehe „Etappen“.
+Stand 2026-12-23. Anlass ist [Issue #49](https://github.com/michaelmassee/Petanque-Turnier-Manager/issues/49). Grundlage sind E-61 und E-62 in [turnieranmeldung-ptmonline.md](turnieranmeldung-ptmonline.md) sowie das Training am Desktop ([18_Training.md](../turniersysteme/18_Training.md)). Umgesetzt sind die Etappen 1.1 bis 1.4 (2026-12-23, noch nicht veröffentlicht), siehe „Etappen“.
 
 ## Ziel
 
@@ -292,7 +292,7 @@ Alles auf dem Branch `mein-verein` des Online-Repos, nicht auf `master` (Entsche
 | 1.1 Rechte am Server (umgesetzt) | Rolle und drei Rechte an `club_editors`; Prüfung bei Verein, Spielorten und Vermietung samt Benachrichtigungen und Kalender-Abo; Verein löschen nur noch Owner | bestehende Bearbeiter können alles wie bisher, außer den Verein löschen; keine neue Oberfläche | – |
 | 1.2 Bereich „Mein Verein“ (umgesetzt) | Menüpunkt statt „Anleitung“, diese ins Hamburger-Menü; Übersicht und Verwaltung; Umzug von „Meine Vereine“, Weiterleitung von `/vereine` | alle bisherigen Funktionen sind im neuen Bereich erreichbar | 1.1 |
 | 1.3 Rollen vergeben (umgesetzt) | Admins ernennen, Rechte je Bearbeiter setzen, Nachricht an die Person | Rechte wirken sofort und nur im gewählten Verein | 1.2 |
-| 1.4 Turniere zuordnen | „Vom Verein verwaltet“ im Turnier, Reiter „Turniere“, Prüfung in `canManageTournament` | Zugriff nur mit Zuordnung und Recht; Einzelrechte unverändert | 1.3 |
+| 1.4 Turniere zuordnen (umgesetzt) | „Vom Verein verwaltet“ im Turnier, Reiter „Turniere“, Prüfung in `canManageTournament` | Zugriff nur mit Zuordnung und Recht; Einzelrechte unverändert | 1.3 |
 | 1.5 Nachfolge | Kontolöschung des Owners übergibt den Verein an den dienstältesten Vereins-Admin | Selbst- und Admin-Löschung getestet | 1.3 |
 | 1.6 „Ich verwalte diesen Verein“ | Antrag, Entscheidung durch Plattform bzw. Owner und Admins | Zusage macht zum Owner bzw. Admin oder Bearbeiter | 1.3 |
 | **Mitglieder** | | | |
@@ -311,6 +311,8 @@ Alles auf dem Branch `mein-verein` des Online-Repos, nicht auf `master` (Entsche
 **Nachtrag vor 1.3:** Neue und erneut eingereichte Vereine stehen bei Plattform-Admins als Aufgabe in der Postbox. Der Owner bekommt bei Freigabe oder Ablehnung eine Nachricht (Postfach und Push, keine E-Mail). „Mein Verein“ zeigt „Abgelehnt“ statt „In Prüfung“; ändert der Owner die Angaben, wird erneut geprüft.
 
 **Stand 1.3:** Abschnitt „Rollen und Rechte“ in der Verwaltung, `PUT /api/clubs/:id/editors/:userId`. Owner, Vereins-Admins und Plattform-Admins vergeben, ändern und entziehen Rollen; Vereins-Admins können auch andere Admins und sich selbst entfernen. Ein Bearbeiter braucht mindestens ein Recht. Die Person bekommt bei Vergabe, Änderung und Entzug eine Nachricht (Postfach und Push), bei eigenen oder wirkungslosen Änderungen nicht. Bearbeiter mit „Plätze und Vermietung“ sehen die Liste weiterhin, ohne etwas zu ändern. „Turniere“ wirkt erst ab 1.4, „Mitglieder und Mannschaften“ erst ab 1.7.
+
+**Stand 1.4:** Migration `0186_tournament_clubs.sql`, Abschnitt „Vom Verein verwaltet“ im Turnierformular, Reiter „Turniere“ in „Mein Verein“, Tests in `worker.club-tournaments.test.js`. Der Vereinszugriff steckt nur in `canManageTournament`, das Löschen prüft `canDeleteTournament`. Plattform-Admins können ebenfalls zuordnen, aber nur zu Vereinen, in denen der Turnierbesitzer das Recht „Turniere“ hat. Die Vereinsverwalter stehen im vorhandenen Feld `editors_json`, weil `getTournamentById` schon 100 Spalten liefert (D1-Limit, durch Tests abgesichert). Die öffentliche Turnierliste hat keine zusätzliche Abfrage. Eine Kopie übernimmt die Zuordnung nicht. Auch der Abruf über PTM Desktop (API-Schlüssel) kennt den Vereinszugriff.
 
 ### Schritt 2
 
