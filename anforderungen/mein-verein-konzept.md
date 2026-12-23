@@ -6,7 +6,7 @@ Stand 2026-12-23. Anlass ist [Issue #49](https://github.com/michaelmassee/Petanq
 
 PTM Online bekommt einen Hauptbereich „Mein Verein“ neben Turnieren, Boule-Plätzen usw. Ein Verein verwaltet dort seine Mitglieder und Ligamannschaften selbst, jeder Mannschaftsführer seine eigene Mannschaft. Der Bereich ist zugleich die zentrale Stelle für die Rechte des Vereins an Turnieren, Bouleplätzen und Vermietung, die heute getrennt vergeben werden.
 
-- **Schritt 1:** Rollen und zentrale Rechte, Mitglieder, Ligamannschaften, Mannschaftsseite mit Kader, CSV-Import.
+- **Schritt 1:** Rollen und zentrale Rechte, Mitglieder, Ligamannschaften, Mannschaftsseite mit Kader.
 - **Schritt 2:** Terminabsprache und Chat auf der Mannschaftsseite.
 - **Schritt 3 (noch nicht ausgearbeitet, siehe Ende):** Training, also Trainingsvorbereitung mit Formationen und Wunschgegnern, Abgleich mit PTM Desktop.
 
@@ -25,25 +25,25 @@ Nr. 1 bis 21 gehören zu Schritt 1, Nr. 22 bis 31 zu Schritt 2. Nr. 32 betrifft 
 | 5 | Wie wird man Vereins-Admin? | Antrag „Ich verwalte diesen Verein“ mit Begründung. Gehört der Verein einem Plattform-Admin, entscheidet die Plattform; mit der Zusage wird das Konto Owner und vertrauenswürdig. Hat der Verein einen echten Owner, entscheiden er und die Vereins-Admins. |
 | 6 | Vertrauenswürdige Konten (E-62) | Pflicht für Owner, Admins und Bearbeiter, nicht für Mannschaftsführer und Mitglieder. |
 | 7 | Bestehende Bearbeiter | Bleiben Bearbeiter mit dem Recht „Plätze und Vermietung“, werden nicht Admin. |
-| 8 | Mitglieder ohne Konto | Erlaubt. Ein Mitglied ist ein Datensatz des Vereins, der später mit einem Konto verknüpft werden kann. |
+| 8 | Wer kann Mitglied sein? | Nur bestehende Nutzer mit Konto. Personen ohne Konto kann der Verein nicht erfassen. |
 | 9 | Konto und Verein verbinden | Nur mit Zustimmung beider Seiten: Antrag der Person oder Einladung durch den Verein. |
 | 10 | Bestehende Profile mit Verein | Werden nicht automatisch Mitglied. „Mein Verein“ schlägt den Profilverein zum Beantragen vor. |
 | 11 | Mehrere Vereine je Person | Erlaubt, einer ist der Hauptverein. |
 | 12 | Mannschaften je Mitglied | Höchstens eine je Verein, wie in der Spieler-DB. |
-| 13 | Mitgliedsfelder | Vorname, Nachname, optional Lizenznummer. Keine Kontakt- und Geburtsdaten. |
+| 13 | Mitgliedsfelder | Keine eigenen Personendaten. Name und Lizenznummer kommen aus dem Profil. Keine Kontakt- und Geburtsdaten. |
 | 14 | Mannschaftsfelder | Name (je Verein eindeutig), Reihenfolge, Mannschaftsführer, optional Stellvertreter mit gleichen Rechten. |
-| 15 | Mannschaftsführer | Muss Mitglied mit verknüpftem Konto sein, aber nicht im Kader stehen. Darf mehrere Mannschaften führen. |
+| 15 | Mannschaftsführer | Muss Mitglied sein, aber nicht im Kader stehen. Darf mehrere Mannschaften führen. |
 | 16 | Kader | Der Mannschaftsführer wählt nur unter Mitgliedern ohne Mannschaft. Umsetzen dürfen nur Admin und Bearbeiter. |
 | 17 | Austritt | Mitglied und Kaderplatz werden gelöscht, ohne Historie. |
 | 18 | Benachrichtigungen | Nur Postfach und Push, keine E-Mail. |
 | 19 | Obergrenzen je Verein | 500 Mitglieder, 30 Mannschaften, 50 offene Einladungen. |
-| 20 | Erstbefüllung | CSV-Import, der nur ergänzt. |
-| 21 | Master | PTM Online, sobald der Verein dort gepflegt wird. Jedes Mitglied und jede Mannschaft hat dafür von Anfang an eine feste Online-ID. |
+| 20 | CSV-Import | Entfällt, weil Mitglieder nur bestehende Nutzer sein können und zustimmen müssen. |
+| 21 | Master | PTM Online für Mitglieder mit Konto und ihre Mannschaften, jeweils mit fester Online-ID. Spieler ohne Konto bleiben in der Spieler-DB am Desktop. |
 | 22 | Terminabsprache | Beides: feste Termine mit Ja, Nein oder Vielleicht und Terminumfragen mit mehreren Vorschlägen. |
 | 23 | Wer legt Termine und Umfragen an? | Mannschaftsführer, Stellvertreter, Owner, Admins und Bearbeiter. Spieler antworten nur. |
-| 24 | Zusage ohne Konto | Der Mannschaftsführer trägt sie ein, erkennbar als „eingetragen von …“. |
+| 24 | Antwort für andere eintragen | Entfällt. Jeder antwortet selbst, weil alle Mitglieder ein Konto haben. |
 | 25 | Aushelfer | Einzelne Vereinsmitglieder können für einen Termin eingeladen werden. Sie sehen nur diesen Termin. |
-| 26 | Wer liest den Chat? | Nur Kader mit Konto, Mannschaftsführer und Stellvertreter. Owner, Admins und Bearbeiter lesen nicht automatisch mit. |
+| 26 | Wer liest den Chat? | Nur Kader, Mannschaftsführer und Stellvertreter. Owner, Admins und Bearbeiter lesen nicht automatisch mit. |
 | 27 | Umfang des Chats | Ein Chat je Mannschaft, nur Text mit Links, höchstens 1.000 Zeichen je Nachricht. Keine Bilder, Einzel- oder Vereinschats, Lesebestätigungen, Reaktionen. |
 | 28 | Moderation | Eigene Nachrichten löscht jeder, fremde nur Mannschaftsführer und Stellvertreter. Kein Bearbeiten. Eine gemeldete Nachricht geht einzeln an Owner und Vereins-Admins. |
 | 29 | Aufbewahrung | Nachrichten 90 Tage, Termine und Umfragen 12 Monate nach dem Datum. |
@@ -56,13 +56,13 @@ Nr. 1 bis 21 gehören zu Schritt 1, Nr. 22 bis 31 zu Schritt 2. Nr. 32 betrifft 
 
 ## Rollen und Rechte
 
-| Aktion | Owner | Admin | Bearbeiter | Mannschaftsführer | Mitglied mit Konto |
+| Aktion | Owner | Admin | Bearbeiter | Mannschaftsführer | Mitglied |
 | - | - | - | - | - | - |
 | Verein löschen | ja | – | – | – | – |
 | Rollen vergeben | ja | ja | – | – | – |
 | Vereinsdaten, Spielorte und Vermietung pflegen | ja | ja | Recht „Plätze und Vermietung“ | – | – |
 | Dem Verein zugeordnete Turniere verwalten | ja | ja | Recht „Turniere“ | – | – |
-| Mitglieder anlegen, entfernen, einladen; Anträge entscheiden | ja | ja | M | – | – |
+| Mitglieder einladen und entfernen; Anträge entscheiden | ja | ja | M | – | – |
 | Mannschaften anlegen, umbenennen, sortieren, löschen | ja | ja | M | – | – |
 | Mannschaftsführer bestimmen, Spieler umsetzen | ja | ja | M | – | – |
 | Kader pflegen | ja | ja | M | eigene Mannschaft | – |
@@ -70,7 +70,6 @@ Nr. 1 bis 21 gehören zu Schritt 1, Nr. 22 bis 31 zu Schritt 2. Nr. 32 betrifft 
 | Lizenznummern sehen | alle | alle | M: alle | eigener Kader | – |
 | Mannschaften mit Kadernamen sehen | ja | ja | ja | ja | ja |
 | Termine und Umfragen anlegen, ändern, absagen | ja | ja | M | eigene Mannschaft | – |
-| Antwort für andere eintragen | ja | ja | M | eigene Mannschaft | – |
 | Termine sehen | ja | ja | M | eigene Mannschaft | eigener Kader, als Aushelfer nur der Termin |
 | Selbst antworten | – | – | – | eigene Mannschaft | eigener Kader, Aushelfer |
 | Chat lesen und schreiben | – | – | – | eigene Mannschaft | eigener Kader |
@@ -100,7 +99,7 @@ Route `/mein-verein`, sichtbar für alle; ohne Anmeldung mit Hinweis zum Anmelde
 | Reiter | Inhalt | Sichtbar für |
 | - | - | - |
 | Übersicht | Verein, eigene Rolle, eigene Mannschaft, Austreten; offene Anträge für Verwalter | alle Mitglieder und Verwalter |
-| Mitglieder | Liste mit Suche, Anlegen, Einladen, Anträge, CSV-Import | Owner, Admin, Bearbeiter mit „Mitglieder und Mannschaften“ |
+| Mitglieder | Liste mit Suche, Einladen, Anträge | Owner, Admin, Bearbeiter mit „Mitglieder und Mannschaften“ |
 | Mannschaften | Alle Mannschaften; je Mannschaft eine eigene Seite mit Termine, Chat und Kader | alle Mitglieder und Verwalter |
 | Turniere | Dem Verein zugeordnete Turniere mit Sprung in die Turnierverwaltung | Owner, Admin, Bearbeiter mit „Turniere“ |
 | Verwaltung | Vereinsdaten, Spielorte, Vermietung; Rollen und Rechte; Verein löschen | Owner, Admin, Bearbeiter mit „Plätze und Vermietung“ (Rollen und Rechte nur Owner und Admin) |
@@ -123,13 +122,12 @@ Die Übersicht zeigt die nächsten eigenen Termine aller Mannschaften und alle o
 1. **Antrag:** Die Person wählt einen veröffentlichten Verein. Admins und Bearbeiter bestätigen oder lehnen ab.
 2. **Einladung:** Der Verein sucht die Person über die Benutzersuche (ohne E-Mail-Anzeige). Die Person nimmt im Postfach oder in „Mein Verein“ an.
 3. Vor der Zustimmung steht im Dialog, was der Verein sieht: Name und Lizenznummer aus dem Profil.
-4. Gibt es ein namensgleiches Mitglied ohne Konto, schlägt die App beim Bestätigen die Verknüpfung vor. Der Verwalter entscheidet, automatisch verknüpft wird nie. Der Kaderplatz bleibt bei der Verknüpfung erhalten. Bei einer Einladung wählt der Verwalter das Mitglied schon beim Einladen.
-5. Treffen Antrag und Einladung aufeinander, gilt das als beidseitige Zustimmung.
+4. Treffen Antrag und Einladung aufeinander, gilt das als beidseitige Zustimmung.
 
-Personen ohne Konto können nicht eingeladen werden. Sie registrieren sich und stellen einen Antrag.
+Wer noch kein Konto hat, kann nicht eingeladen oder eingetragen werden, sondern registriert sich und stellt einen Antrag.
 
 ### Name und Lizenznummer
-Bei verknüpften Mitgliedern gilt der Name aus dem Profil, der Verein kann ihn nicht ändern. Für die Lizenznummer gilt dasselbe, sofern sie im Profil steht; sonst zählt die vom Verein eingetragene.
+Beide kommen immer aus dem Profil. Der Verein kann sie weder ändern noch ergänzen.
 
 ### Hauptverein
 Die erste bestätigte Mitgliedschaft wird Hauptverein und ins Profil übernommen (`users.club_id`, `users.club`). Bei mehreren wählt die Person im Profil. Freitext ohne Mitgliedschaft bleibt möglich, dann ohne Zeichen „bestätigt“. Das Zeichen wird aus der Mitgliedschaft abgeleitet und nicht gespeichert.
@@ -140,7 +138,7 @@ Die erste bestätigte Mitgliedschaft wird Hauptverein und ins Profil übernommen
 | - | - |
 | Mitglied tritt aus oder wird entfernt | Mitglied, Kaderplatz, Amt als Mannschaftsführer und Terminantworten werden gelöscht. Der Chatzugang endet sofort, die eigenen Nachrichten bleiben bis zum Ablauf der 90 Tage. |
 | Spieler verlässt oder wechselt die Mannschaft | Der Zugang zu Chat und Terminen endet sofort. Antworten zu künftigen Terminen der alten Mannschaft werden gelöscht. |
-| Konto wird gelöscht | Wie beim Austritt, zusätzlich verschwinden alle Chatnachrichten der Person. Der Verein kann die Person ohne Konto neu anlegen. |
+| Konto wird gelöscht | Wie beim Austritt, zusätzlich verschwinden alle Chatnachrichten der Person. |
 | Mannschaft wird gelöscht | Termine, Umfragen und Chat verschwinden mit. Die Spieler bleiben Mitglieder ohne Mannschaft. |
 | Owner löscht sein Konto | Der Verein geht an den dienstältesten vertrauenswürdigen Vereins-Admin, ohne einen solchen an einen Plattform-Admin. Gilt für Selbst- und Admin-Löschung. |
 | Verein wird gelöscht | Mitglieder, Mannschaften samt Terminen und Chats, Anträge und Einladungen verschwinden mit. Spielorte bleiben wie heute erhalten. Zugeordnete Turniere bleiben bei ihrem Besitzer, nur die Zuordnung entfällt. |
@@ -188,30 +186,22 @@ Der Mannschaftsführer lädt Mitglieder anderer Mannschaften oder ohne Mannschaf
 ### Kalender-Abo (Schritt 2)
 Ein geheimer, erneuerbarer Link je Person, aufgebaut wie `rental_calendar_feeds`. Enthalten sind die Termine der eigenen Mannschaften und Einladungen als Aushelfer, ohne abgesagte und ohne solche, bei denen die Person „Nein“ gesagt hat. Die Berechtigung wird bei jedem Abruf geprüft.
 
-### CSV-Import
-Spalten: Vorname, Nachname, Lizenznummer, Mannschaft; UTF-8, Trennzeichen Komma oder Semikolon. Vorhandene Bausteine des Meldelisten-Imports (`src/lib/registration-csv-import.js`) werden genutzt.
-
-- Eine Vorschau zeigt je Zeile „neu“, „vorhanden, wird übersprungen“ oder den Fehler.
-- Als vorhanden gilt eine Person mit gleicher Lizenznummer oder gleichem Vor- und Nachnamen (ohne Groß- und Kleinschreibung).
-- Fehlende Mannschaften werden angelegt. Vorhandene Mitglieder werden nie geändert, umgesetzt oder gelöscht.
-- Die Obergrenzen gelten für den ganzen Import: Passt er nicht, wird nichts geschrieben.
-
 ## Datenmodell
 
-Neue Migrationen mit der nächsten freien Nummer, kein Rebuild bestehender Tabellen. Zu Schritt 2 gehören `club_teams.chat_enabled`, `club_privacy_confirmations.team_id` und alle Tabellen ab `club_team_events`; sie werden erst dann angelegt.
+Neue Migrationen mit der nächsten freien Nummer, kein Rebuild bestehender Tabellen. Zu Schritt 2 gehören `club_teams.chat_enabled`, `club_privacy_confirmations` und alle Tabellen ab `club_team_events`; sie werden erst dann angelegt.
 
 | Tabelle | Felder | Hinweise |
 | - | - | - |
 | `club_editors` (vorhanden) | neu `role` (`admin`, `editor`), Vorgabe `editor`; `can_tournaments` und `can_members`, Vorgabe 0; `can_places`, Vorgabe 1 | nur `ADD COLUMN`; die Vorgaben erhalten die Rechte bestehender Bearbeiter. Neue Bearbeiter schreibt der Worker immer mit ausdrücklichen Werten. |
 | `tournament_clubs` | `tournament_id` (Primärschlüssel), `club_id`, `assigned_by`, `assigned_at` | höchstens ein Verein je Turnier; CASCADE über beide; Index auf `club_id`; eigene Tabelle statt Spalte an `tournaments` (D1-Limit) |
 | `club_teams` | `id`, `club_id`, `name`, `position`, `chat_enabled` (Vorgabe 0), `created_at`, `updated_at` | Name je Verein eindeutig; CASCADE über `club_id` |
-| `club_members` | `id`, `club_id`, `user_id`, `first_name`, `last_name`, `license_nr`, `team_id`, `created_at`, `updated_at` | CASCADE über `club_id` und `user_id`; `team_id` mit SET NULL; eindeutig je (`club_id`, `user_id`) |
+| `club_members` | `id`, `club_id`, `user_id` (Pflicht), `team_id`, `created_at`, `updated_at` | CASCADE über `club_id` und `user_id`; `team_id` mit SET NULL; eindeutig je (`club_id`, `user_id`) |
 | `club_team_leaders` | `team_id`, `member_id`, `role` (`leader`, `deputy`) | CASCADE über beide; höchstens ein `leader` und ein `deputy` je Mannschaft |
-| `club_membership_requests` | `id`, `club_id`, `user_id`, `direction` (`request`, `invite`), `member_id`, `created_by`, `created_at`, `declined_at` | offene Vorgänge, nach der Entscheidung gelöscht (Ausnahme: abgelehnte Einladung, 30 Tage); einer je (`club_id`, `user_id`) |
+| `club_membership_requests` | `id`, `club_id`, `user_id`, `direction` (`request`, `invite`), `created_by`, `created_at`, `declined_at` | offene Vorgänge, nach der Entscheidung gelöscht (Ausnahme: abgelehnte Einladung, 30 Tage); einer je (`club_id`, `user_id`) |
 | `club_claims` | `id`, `club_id`, `user_id`, `reason`, `created_at` | ersetzt die ungenutzte `club_editor_requests`; diese bleibt stehen |
-| `club_privacy_confirmations` | `id`, `club_id`, `team_id`, `user_id`, `kind` (`members`, `import`, `chat`), `confirmed_at` | Nachweis der Bestätigungen; `team_id` nur beim Chat |
+| `club_privacy_confirmations` | `id`, `club_id`, `team_id`, `user_id`, `confirmed_at` | Schritt 2: Nachweis der Bestätigung beim Einschalten des Chats |
 | `club_team_events` | `id`, `team_id`, `kind`, `date`, `start_time`, `end_time`, `timezone`, `start_utc`, `boule_place_id`, `location`, `opponent`, `meeting_point`, `meeting_time`, `note`, `needed_players`, `status`, `reminded_at`, `created_by`, `created_at`, `updated_at` | CASCADE über `team_id`; `boule_place_id` und `created_by` mit SET NULL |
-| `club_event_responses` | `event_id`, `member_id`, `answer` (`yes`, `no`, `maybe`, leer), `is_guest`, `answered_by`, `updated_at` | eine Zeile je Termin und Mitglied; leere Antwort nur bei eingeladenen Aushelfern |
+| `club_event_responses` | `event_id`, `member_id`, `answer` (`yes`, `no`, `maybe`, leer), `is_guest`, `updated_at` | eine Zeile je Termin und Mitglied; leere Antwort nur bei eingeladenen Aushelfern |
 | `club_team_polls`, `club_poll_options`, `club_poll_votes` | Umfrage, Vorschläge, Stimme je Vorschlag und Mitglied | CASCADE; die Umfrage verweist auf den daraus entstandenen Termin |
 | `club_chat_messages` | `id`, `team_id`, `user_id`, `body`, `event_id`, `poll_id`, `created_at`, `deleted_at` | Index (`team_id`, `created_at`); CASCADE über `team_id` und `user_id`; Hinweise auf Termine ohne `user_id` |
 | `club_chat_states` | `team_id`, `user_id`, `last_read_at`, `last_push_at`, `muted` | für „neu“-Markierung, Push-Abstand, Stummschalten |
@@ -229,13 +219,12 @@ Termine, Umfragen, Chat, WebSocket und Kalender-Abo gehören zu Schritt 2.
 | Endpunkt | Zweck |
 | - | - |
 | `GET /api/my-clubs` | eigene Vereine mit Rolle und Mannschaft, offene Einladungen und Anträge |
-| `GET /api/clubs/:id/members`, `POST`, `PUT …/:memberId`, `DELETE …/:memberId` | Mitglieder; Entfernen des eigenen Mitglieds ist der Austritt |
-| `POST /api/clubs/:id/members/import` | CSV-Import, mit Prüflauf für die Vorschau |
+| `GET /api/clubs/:id/members`, `DELETE …/:memberId` | Mitglieder; Entfernen des eigenen Mitglieds ist der Austritt |
 | `POST /api/clubs/:id/membership-requests`, `POST …/:requestId/decision`, `DELETE …/:requestId` | Antrag und Einladung stellen, entscheiden, zurückziehen |
 | `GET /api/clubs/:id/teams`, `POST`, `PUT …/:teamId`, `DELETE …/:teamId` | Mannschaften, Reihenfolge, Mannschaftsführer |
 | `PUT` und `DELETE /api/clubs/:id/teams/:teamId/players/:memberId` | Kader |
 | `GET /api/teams/:teamId/events`, `POST`, `PUT …/:eventId`, `DELETE …/:eventId`, `POST …/:eventId/cancel` | Termine |
-| `PUT /api/teams/:teamId/events/:eventId/responses/:memberId` | eigene Antwort oder Antwort für andere |
+| `PUT /api/teams/:teamId/events/:eventId/response` | eigene Antwort |
 | `PUT` und `DELETE /api/teams/:teamId/events/:eventId/guests/:memberId` | Aushelfer |
 | `POST /api/teams/:teamId/polls`, `PUT …/:pollId/votes`, `POST …/:pollId/close` | Umfrage, Stimmen, Termin daraus machen |
 | `GET /api/teams/:teamId/chat?before=…`, `POST`, `DELETE …/:messageId`, `POST …/:messageId/report` | Chat, je Abruf 50 Nachrichten |
@@ -265,10 +254,9 @@ Termine, Umfragen, Chat, WebSocket und Kalender-Abo gehören zu Schritt 2.
 
 ## Datenschutz
 
-- Beim ersten Anlegen eines Mitglieds ohne Konto und bei jedem Import bestätigt die handelnde Person per Häkchen, dass die Betroffenen informiert sind und bei Kindern die Eltern einverstanden sind.
 - Die Datenschutzerklärung erhält Abschnitte zu Vereinsmitgliedern, Terminen und Chat: welche Daten, wer sie sieht, wann sie gelöscht werden.
 - Der Chat ist nicht Ende-zu-Ende-verschlüsselt. Die Datenschutzerklärung sagt das offen, auch dass der Betreiber technisch Zugriff auf die Datenbank hat.
-- Kadernamen, auch von Kindern, sehen alle bestätigten Mitglieder des Vereins, sonst niemand.
+- Namen im Kader sehen alle bestätigten Mitglieder des Vereins, sonst niemand.
 - **Offen:** Ob Bestätigung und Text rechtlich genügen, ob der Chat mit Minderjährigen so zulässig ist, welche Pflichten beim Melden rechtswidriger Inhalte gelten und ob mit den Vereinen eine Vereinbarung zur Auftragsverarbeitung nötig ist, muss vor der Veröffentlichung fachlich geprüft werden.
 
 ## Beim Schreiben ergänzte Details
@@ -294,17 +282,43 @@ Diese Punkte folgen aus den Entscheidungen, wurden aber nicht einzeln besprochen
 
 ## Etappen
 
-Alles auf `master` des Online-Repos, je Etappe mit Tests. Veröffentlicht wird nur auf Anweisung: Schritt 1, wenn seine vier Etappen fertig sind, Schritt 2 und Schritt 3 danach jeweils gesondert.
+Alles auf `master` des Online-Repos. Jede Etappe ist klein, für sich lauffähig und getestet und wird einzeln committet; die nächste beginnt erst danach. Texte in allen sechs Sprachen und der passende Teil der Datenschutzerklärung gehören jeweils dazu. Veröffentlicht wird nur auf Anweisung: Schritt 1, wenn 1.1 bis 1.10 fertig sind, Schritt 2 und Schritt 3 danach jeweils gesondert.
 
-**Schritt 1**
-1. **Bereich, Rollen und zentrale Rechte:** `/mein-verein`, Umzug von „Meine Vereine“ und „Anleitung“, Rolle Admin, die drei Rechte der Bearbeiter, Turniere dem Verein zuordnen, Antrag „Ich verwalte diesen Verein“, Nachfolge bei Kontolöschung.
-2. **Mitglieder:** Anlegen, Antrag, Einladung, Verknüpfung, Hauptverein, Austritt, Datenschutzerklärung.
-3. **Mannschaften:** Verwaltung, Mannschaftsführer, Mannschaftsseite, Kader.
-4. **CSV-Import.**
+### Schritt 1
 
-**Schritt 2**
-5. **Termine:** Termine, Antworten, Umfragen, Aushelfer, Erinnerung, Kalender-Abo, Datenschutzerklärung.
-6. **Chat:** Durable Object, Nachrichten, Push, Stummschalten, Moderation, Löschfristen, Datenschutzerklärung.
+| Etappe | Inhalt | Fertig, wenn | Baut auf |
+| - | - | - | - |
+| **Rechte und Bereich** | | | |
+| 1.1 Rechte am Server | Rolle und drei Rechte an `club_editors`; Prüfung bei Verein, Spielorten und Vermietung samt Benachrichtigungen und Kalender-Abo; Verein löschen nur noch Owner | bestehende Bearbeiter können alles wie bisher, außer den Verein löschen; keine neue Oberfläche | – |
+| 1.2 Bereich „Mein Verein“ | Menüpunkt statt „Anleitung“, diese ins Hamburger-Menü; Übersicht und Verwaltung; Umzug von „Meine Vereine“, Weiterleitung von `/vereine` | alle bisherigen Funktionen sind im neuen Bereich erreichbar | 1.1 |
+| 1.3 Rollen vergeben | Admins ernennen, Rechte je Bearbeiter setzen, Nachricht an die Person | Rechte wirken sofort und nur im gewählten Verein | 1.2 |
+| 1.4 Turniere zuordnen | „Vom Verein verwaltet“ im Turnier, Reiter „Turniere“, Prüfung in `canManageTournament` | Zugriff nur mit Zuordnung und Recht; Einzelrechte unverändert | 1.3 |
+| 1.5 Nachfolge | Kontolöschung des Owners übergibt den Verein an den dienstältesten Vereins-Admin | Selbst- und Admin-Löschung getestet | 1.3 |
+| 1.6 „Ich verwalte diesen Verein“ | Antrag, Entscheidung durch Plattform bzw. Owner und Admins | Zusage macht zum Owner bzw. Admin oder Bearbeiter | 1.3 |
+| **Mitglieder** | | | |
+| 1.7 Mitglieder | Antrag, Einladung, Liste, Entfernen, Austritt, Obergrenze | beide Seiten müssen zustimmen | 1.3 |
+| 1.8 Hauptverein | Auswahl im Profil, Zeichen „bestätigt“, Vorschlag aus dem Profilverein | bestehende Profile bleiben unverändert | 1.7 |
+| **Mannschaften** | | | |
+| 1.9 Mannschaften | Anlegen, Umbenennen, Sortieren, Löschen; Kader durch Verwalter; Mannschaftsseite mit Kader | jedes Mitglied steht in höchstens einer Mannschaft | 1.7 |
+| 1.10 Mannschaftsführer | Mannschaftsführer und Stellvertreter bestimmen; sie pflegen ihren Kader selbst | kein Zugriff auf andere Mannschaften | 1.9 |
+
+1.1 und 1.4 ändern bestehende Rechteprüfungen und sind am heikelsten. Vor beiden werden zuerst Tests geschrieben, die das heutige Verhalten festhalten.
+
+### Schritt 2
+
+| Etappe | Inhalt | Baut auf |
+| - | - | - |
+| **Termine** | | |
+| 2.1 Termine und Antworten | Anlegen, Ändern, Absagen, Duplizieren; Ja, Nein, Vielleicht; Löschfrist | 1.10 |
+| 2.2 Benachrichtigungen | Postfach und Push bei neuem, geändertem, abgesagtem Termin; Erinnerung 2 Tage vorher | 2.1 |
+| 2.3 Aushelfer | Einladung einzelner Mitglieder zu einem Termin | 2.2 |
+| 2.4 Terminumfragen | Vorschläge, Abstimmung, Termin daraus machen | 2.2 |
+| 2.5 Kalender-Abo | geheimer Link, Erneuern, Berechtigung je Abruf | 2.3 |
+| **Chat** | | |
+| 2.6 Chat | Einschalten mit Bestätigung, Schreiben, Verlauf, eigene und fremde Nachrichten löschen, Löschfrist; Laden beim Öffnen und nach dem Senden | 1.10 |
+| 2.7 Echtzeit | Durable Object je Mannschaft, Verbindung endet bei Entzug des Zugangs, Messung von CPU und D1-Zeilen | 2.6 |
+| 2.8 Push und Stummschalten | höchstens eine Meldung in 10 Minuten, Hinweise auf neue Termine und Umfragen im Chat | 2.4, 2.7 |
+| 2.9 Melden | Meldung an Owner und Vereins-Admins, Weiterleiten an die Plattform | 2.6 |
 
 Wichtige Prüfungen: jede Zelle der Rechtetabelle am Server, unveränderte Rechte bestehender Bearbeiter und Mitverwalter nach der Migration, Bearbeiter ohne das jeweilige Recht (auch bei Mails, Benachrichtigungen und Kalender-Abo der Vermietung), kein Turnierzugriff allein über den Veranstalternamen, fremde Vereins-, Mitglieds- und Mannschafts-IDs, Lizenznummern je Rolle, Obergrenzen, gleichzeitige Kaderaufnahme, Chatzugang nach Kaderwechsel (auch bei offener Verbindung), Aushelfer ohne Zugriff auf Chat und andere Termine, Löschfristen, Zeitumstellung, Kontolöschung mit und ohne Vereins-Admin, Entzug von „vertrauenswürdig“.
 
@@ -314,10 +328,11 @@ Kommt nach Schritt 2. Noch nicht entschieden, nur die Richtung aus Issue #49 und
 
 - Grundlage ist ein Termin der Art „Training“: Die Zusagen sind die Anwesenden. Der Mannschaftsführer stellt daraus am Handy Formationen zusammen und wählt Wunschgegner.
 - PTM Desktop holt diese Angaben ins Blatt „Teilnehmer“. Das ersetzt den Weg über die Spielführer-Dateien, ohne ihn abzuschaffen. Ausgelost wird weiter am Desktop.
-- PTM Desktop übernimmt Mitglieder und Mannschaften in die Spieler-DB, zugeordnet über die Online-ID.
+- PTM Desktop übernimmt Mitglieder mit Konto und Mannschaften in die Spieler-DB, zugeordnet über die Online-ID.
 
 Zu klären sind dann:
 
+- **Spieler ohne Konto:** Sie stehen nur in der Spieler-DB und brauchen am Trainingstag einen eigenen Weg, zum Beispiel wie bisher am Desktop.
 - **Erstabgleich:** Zuordnung vorhandener Spieler der Spieler-DB zu den Online-IDs.
 - **Namensgleiche Mitglieder:** Die Spieler-DB verlangt je Verein eindeutige Vor- und Nachnamen (`UQ_SPIELER_NAME_VEREIN`), online sind zwei gleichnamige Mitglieder mit Konto möglich.
 - **Gelöschte Mitglieder:** Was am Desktop mit ihnen geschieht.
