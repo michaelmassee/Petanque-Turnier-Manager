@@ -5,7 +5,13 @@ import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.stream.Collectors;
 
+import org.apache.logging.log4j.LogManager;
+import org.apache.logging.log4j.Logger;
+
+import com.sun.star.awt.ActionEvent;
 import com.sun.star.awt.FontWeight;
 import com.sun.star.awt.ItemEvent;
 import com.sun.star.awt.PushButtonType;
@@ -13,12 +19,14 @@ import com.sun.star.awt.Rectangle;
 import com.sun.star.awt.Size;
 import com.sun.star.awt.TextEvent;
 import com.sun.star.awt.WindowEvent;
+import com.sun.star.awt.XActionListener;
 import com.sun.star.awt.XCheckBox;
 import com.sun.star.awt.XControl;
 import com.sun.star.awt.XControlContainer;
 import com.sun.star.awt.XDialog;
 import com.sun.star.awt.XFixedText;
 import com.sun.star.awt.XItemListener;
+import com.sun.star.awt.XLayoutConstrains;
 import com.sun.star.awt.XListBox;
 import com.sun.star.awt.XTextComponent;
 import com.sun.star.awt.XTextListener;
@@ -27,16 +35,13 @@ import com.sun.star.awt.XUnitConversion;
 import com.sun.star.awt.XWindow;
 import com.sun.star.awt.XWindow2;
 import com.sun.star.awt.XWindowPeer;
-import com.sun.star.awt.tree.XMutableTreeDataModel;
-import com.sun.star.awt.tree.XMutableTreeNode;
-import com.sun.star.awt.tree.XTreeControl;
 import com.sun.star.beans.XPropertySet;
+import com.sun.star.beans.XPropertyState;
 import com.sun.star.container.XNameContainer;
 import com.sun.star.lang.EventObject;
 import com.sun.star.lang.XMultiComponentFactory;
 import com.sun.star.lang.XMultiServiceFactory;
 import com.sun.star.util.MeasureUnit;
-import com.sun.star.view.SelectionType;
 import com.sun.star.view.XSelectionChangeListener;
 
 import de.petanqueturniermanager.basesheet.konfiguration.KonfigurationSingleton;
@@ -58,10 +63,15 @@ import de.petanqueturniermanager.sidebar.layout.VerticalLayout;
 /** Dokumentbezogene Konfiguration im Bedienmuster der LO-Optionen: nativer Baum und native Eingabepanels. */
 final class KonfigurationsDialog extends AbstractUnoDialog {
 
+    private static final Logger logger = LogManager.getLogger(KonfigurationsDialog.class);
     private static final int MIN_BREITE_DIALOGEINHEITEN = 320;
     /** So viele Dialogeinheiten entsprechen bei normaler Systemschrift etwa einer Feldzeile (29 Pixel). */
     private static final int ZEILE_IN_DIALOGEINHEITEN = 14;
     private static final int MAX_ZEILEN = 8;
+    /** Feste Schriftfarbe zum hellen Hintergrund, damit Treffer auch im dunklen Design lesbar sind. */
+    private static final int TREFFER_HINTERGRUND = 0xFFF2A8;
+    private static final int TREFFER_SCHRIFT = 0x1A1A1A;
+    private static final String TEXT_COLOR = "TextColor";
 
     private final WorkingSpreadsheet spreadsheet;
     private final Class<? extends KonfigurationsBereich> startBereich;
@@ -69,18 +79,26 @@ final class KonfigurationsDialog extends AbstractUnoDialog {
     private final List<Feld> felder = new ArrayList<>();
     private final Map<ConfigProperty<?>, Boolean> bedienbarkeit = new HashMap<>();
     private Masse masse = Masse.mit(1.0);
-    private XControl navigation;
-    private XTreeControl baum;
+    private KonfigurationsBaum baum;
+    private KonfigurationsSuche suche;
+    private XControl suchLabel;
+    private XControl suchFeld;
+    private XControl sucheLeeren;
     private XControl inhaltsPanel;
     private XControl titel;
     private XControl schliessen;
     private XWindow2 dialogFenster;
     private int minimaleBreite;
     private int minimaleHoehe;
+    /** Sichtbare Seite, -1 solange die Suche nichts findet. */
     private int aktiveSeite = -1;
+    /** Zuletzt gezeigte Seite; dorthin geht es nach einer erfolglosen Suche zurück. */
+    private int letzteSeite;
+    private Set<ConfigProperty<?>> markiert = Set.of();
     private boolean geschlossen;
     private boolean layoutVorgemerkt;
     private boolean navigationVorgemerkt;
+    private boolean sucheVorgemerkt;
     private boolean mindestgroesseVorgemerkt;
     private boolean aktualisierungVorgemerkt;
 
@@ -138,22 +156,6 @@ final class KonfigurationsDialog extends AbstractUnoDialog {
 
         var param = new GuiFactoryCreateParam(mcf, xContext, toolkit, peer)
                 .mitControlContainer(Lo.qi(XControlContainer.class, dialog)).mitSkalierung(masse.faktor());
-        var modell = Lo.qi(XMutableTreeDataModel.class,
-                mcf.createInstanceWithContext("com.sun.star.awt.tree.MutableTreeDataModel", xContext));
-        var wurzel = modell.createNode(I18n.get("konfig.dialog.titel"), false);
-        wurzel.setDataValue(-1);
-        modell.setRoot(wurzel);
-        navigation = GuiFactory.createControl(param, "com.sun.star.awt.tree.TreeControl",
-                Map.of("RootDisplayed", Boolean.FALSE, "SelectionType", SelectionType.SINGLE,
-                        "ShowsRootHandles", Boolean.TRUE, "Editable", Boolean.FALSE, "Border", (short) 1),
-                new Rectangle(0, 0, 210, 300));
-        baum = Lo.qi(XTreeControl.class, navigation);
-        inhaltsPanel = GuiFactory.createControl(param, "com.sun.star.awt.UnoControlContainer", Map.of(),
-                new Rectangle(0, 0, 400, 300));
-        var panelParam = containerParam(param, inhaltsPanel);
-        titel = GuiFactory.createLabel(panelParam, "", new Rectangle(0, 0, 1, masse.titelHoehe()),
-                new HashMap<>(Map.of("FontWeight", FontWeight.BOLD)));
-
         int zeilen = Math.clamp((groesse.Height - masse.festeHoehe()) / (masse.zeilenHoehe() + masse.abstand()), 2,
                 MAX_ZEILEN);
         List<KonfigurationsBereich> einstiege = List.of(new TurnierDialog(spreadsheet), new BahnenDialog(spreadsheet),
@@ -162,31 +164,27 @@ final class KonfigurationsDialog extends AbstractUnoDialog {
                 new PtmOnlineKonfigDialog(spreadsheet));
         List<ConfigProperty<?>> properties = KonfigurationSingleton.getKonfigProperties(spreadsheet);
         var plan = KonfigurationsPlan.erstelle(einstiege, properties == null ? List.of() : properties, zeilen);
-        XMutableTreeNode startKnoten = null;
+        suche = new KonfigurationsSuche(plan);
+        // Reihenfolge = Tabulator-Reihenfolge: Suche, Baum, Felder, Schließen.
+        erstelleSuchleiste(param);
+        baum = new KonfigurationsBaum(param, plan);
+        inhaltsPanel = GuiFactory.createControl(param, "com.sun.star.awt.UnoControlContainer", Map.of(),
+                new Rectangle(0, 0, 400, 300));
+        var panelParam = containerParam(param, inhaltsPanel);
+        titel = GuiFactory.createLabel(panelParam, "", new Rectangle(0, 0, 1, masse.titelHoehe()),
+                new HashMap<>(Map.of("FontWeight", FontWeight.BOLD)));
+
+        int startSeite = 0;
         for (var bereich : plan) {
-            int ersteSeite = inhalte.size();
-            var gruppe = modell.createNode(bereich.titel(), false);
-            gruppe.setDataValue(ersteSeite);
-            wurzel.appendChild(gruppe);
+            if (bereich.dialogTyp() == startBereich) {
+                startSeite = inhalte.size();
+            }
             for (var seite : bereich.seiten()) {
-                XMutableTreeNode knoten = gruppe;
-                String seitenTitel = bereich.titel();
-                if (bereich.seiten().size() > 1) {
-                    knoten = modell.createNode(seite.titel(), false);
-                    knoten.setDataValue(inhalte.size());
-                    gruppe.appendChild(knoten);
-                    seitenTitel += " / " + seite.titel();
-                }
-                if (startKnoten == null
-                        || (bereich.dialogTyp() == startBereich && inhalte.size() == ersteSeite)) {
-                    startKnoten = knoten;
-                }
-                fuegeSeiteEin(panelParam, seite, seitenTitel);
+                fuegeSeiteEin(panelParam, seite, bereich.seiten().size() == 1 ? bereich.titel()
+                        : bereich.titel() + " / " + seite.titel());
             }
         }
-        // Erst das fertig befüllte Modell anhängen: Beim nachträglichen Einfügen von Knoten legt LO die Wurzel
-        // trotz RootDisplayed=false als sichtbaren Eintrag an (TreeControlPeer::updateTree).
-        Lo.qi(XPropertySet.class, navigation.getModel()).setPropertyValue("DataModel", modell);
+        baum.zeigeSeiten(suche.suche("").keySet());
         schliessen = GuiFactory.createButton(param, I18n.get("konfig.dialog.schliessen"), null,
                 new Rectangle(0, 0, masse.knopfBreite(), masse.knopfHoehe()),
                 Map.of("PushButtonType", (short) PushButtonType.CANCEL.getValue()));
@@ -195,12 +193,9 @@ final class KonfigurationsDialog extends AbstractUnoDialog {
         props.setPropertyValue("Height", Math.min(hoehe, logischeArbeitsflaeche.Height));
         minimaleHoehe = dialogFenster.getOutputSize().Height;
         anordnen(dialogFenster.getOutputSize());
-        if (startKnoten != null) {
-            baum.makeNodeVisible(startKnoten);
-            baum.select(startKnoten);
-            zeigeSeite(((Number) startKnoten.getDataValue()).intValue());
-        }
-        baum.addSelectionChangeListener(new XSelectionChangeListener() {
+        baum.waehle(startSeite);
+        zeigeSeite(startSeite);
+        baum.beiAuswahl(new XSelectionChangeListener() {
             @Override
             public void selectionChanged(EventObject event) {
                 navigationVormerken();
@@ -220,6 +215,7 @@ final class KonfigurationsDialog extends AbstractUnoDialog {
             @Override
             public void windowShown(EventObject event) {
                 layoutVormerken();
+                LoMainThread.post(xContext, KonfigurationsDialog.this::fokussiereSuche);
             }
 
             @Override
@@ -230,6 +226,17 @@ final class KonfigurationsDialog extends AbstractUnoDialog {
                 bedienbarkeit.clear();
             }
         });
+    }
+
+    private void erstelleSuchleiste(GuiFactoryCreateParam param) {
+        suchLabel = GuiFactory.createLabel(param, I18n.get("konfig.suche.label"),
+                new Rectangle(0, 0, 60, masse.zeilenHoehe()), null);
+        suchFeld = GuiFactory.createTextfield(param, "", sucheGeaendert,
+                new Rectangle(0, 0, 100, masse.zeilenHoehe()),
+                new HashMap<>(Map.of(GuiFactory.HELP_TEXT, I18n.get("konfig.suche.hilfe"))));
+        sucheLeeren = GuiFactory.createButton(param, "✕", sucheZuruecksetzen,
+                new Rectangle(0, 0, masse.zeilenHoehe(), masse.zeilenHoehe()),
+                Map.of(GuiFactory.HELP_TEXT, I18n.get("konfig.suche.leeren")));
     }
 
     private static GuiFactoryCreateParam containerParam(GuiFactoryCreateParam param, XControl container) {
@@ -286,14 +293,16 @@ final class KonfigurationsDialog extends AbstractUnoDialog {
     }
 
     private void anordnen(Size groesse) {
-        if (geschlossen || navigation == null) {
+        if (geschlossen || schliessen == null) {
             return;
         }
         int rand = masse.rand();
         int baumBreite = Math.clamp(groesse.Width / 4, masse.baumMinBreite(), masse.baumMaxBreite());
         int hoehe = Math.max(1, groesse.Height - rand * 2 - masse.fussHoehe());
         int panelBreite = Math.max(1, groesse.Width - baumBreite - rand * 3);
-        positioniere(navigation, new Rectangle(rand, rand, baumBreite, hoehe));
+        ordneSuchleisteAn(baumBreite);
+        int baumOben = rand + masse.zeilenHoehe() + masse.abstand();
+        positioniere(baum.control(), new Rectangle(rand, baumOben, baumBreite, Math.max(1, hoehe + rand - baumOben)));
         positioniere(inhaltsPanel, new Rectangle(baumBreite + rand * 2, rand, panelBreite, hoehe));
         positioniere(titel, new Rectangle(rand, rand, Math.max(1, panelBreite - rand * 2), masse.titelHoehe()));
         Rectangle seitenRechteck = new Rectangle(rand, rand * 2 + masse.titelHoehe(),
@@ -302,10 +311,19 @@ final class KonfigurationsDialog extends AbstractUnoDialog {
             positioniere(inhalt.seite(), seitenRechteck);
             inhalt.layout().layout(new Rectangle(0, 0, seitenRechteck.Width, seitenRechteck.Height));
         }
-        if (schliessen != null) {
-            positioniere(schliessen, new Rectangle(groesse.Width - rand - masse.knopfBreite(),
-                    groesse.Height - rand - masse.knopfHoehe(), masse.knopfBreite(), masse.knopfHoehe()));
-        }
+        positioniere(schliessen, new Rectangle(groesse.Width - rand - masse.knopfBreite(),
+                groesse.Height - rand - masse.knopfHoehe(), masse.knopfBreite(), masse.knopfHoehe()));
+    }
+
+    private void ordneSuchleisteAn(int breite) {
+        int rand = masse.rand();
+        int hoehe = masse.zeilenHoehe();
+        int labelBreite = Math.min(breite / 2,
+                Lo.qi(XLayoutConstrains.class, suchLabel).getPreferredSize().Width + masse.abstand());
+        positioniere(suchLabel, new Rectangle(rand, rand, labelBreite, hoehe));
+        positioniere(suchFeld, new Rectangle(rand + labelBreite, rand,
+                Math.max(1, breite - labelBreite - hoehe - masse.abstand()), hoehe));
+        positioniere(sucheLeeren, new Rectangle(rand + breite - hoehe, rand, hoehe, hoehe));
     }
 
     private static void positioniere(XControl control, Rectangle rechteck) {
@@ -322,10 +340,79 @@ final class KonfigurationsDialog extends AbstractUnoDialog {
     private void zeigeAuswahl() {
         navigationVorgemerkt = false;
         if (!geschlossen) {
-            var knoten = Lo.qi(XMutableTreeNode.class, baum.getSelection());
-            if (knoten != null && knoten.getDataValue() instanceof Number index) {
-                zeigeSeite(index.intValue());
+            baum.gewaehlteSeite().ifPresent(this::zeigeSeite);
+        }
+    }
+
+    private void sucheVormerken() {
+        if (!geschlossen && !sucheVorgemerkt) {
+            sucheVorgemerkt = true;
+            LoMainThread.post(xContext, this::fuehreSucheAus);
+        }
+    }
+
+    private void fuehreSucheAus() {
+        sucheVorgemerkt = false;
+        if (geschlossen) {
+            return;
+        }
+        String suchtext = Lo.qi(XTextComponent.class, suchFeld).getText();
+        var treffer = suche.suche(suchtext);
+        try {
+            baum.zeigeSeiten(treffer.keySet());
+            if (!suchtext.isBlank()) {
+                baum.klappeAllesAuf();
             }
+            markiere(treffer.values().stream().flatMap(List::stream).collect(Collectors.toSet()));
+            if (treffer.isEmpty()) {
+                zeigeKeineTreffer();
+            } else {
+                int seite = treffer.containsKey(letzteSeite) ? letzteSeite : treffer.firstKey();
+                baum.waehle(seite);
+                zeigeSeite(seite);
+            }
+        } catch (com.sun.star.uno.Exception e) {
+            logger.error("Suche im Konfigurationsfenster fehlgeschlagen", e);
+        }
+    }
+
+    private void markiere(Set<ConfigProperty<?>> treffer) throws com.sun.star.uno.Exception {
+        for (Feld feld : felder) {
+            boolean markieren = treffer.contains(feld.property());
+            if (markieren != markiert.contains(feld.property())) {
+                setzeMarkierung(feld.beschriftung(), markieren);
+            }
+        }
+        markiert = treffer;
+    }
+
+    private static void setzeMarkierung(XControl beschriftung, boolean markieren) throws com.sun.star.uno.Exception {
+        if (markieren) {
+            var props = Lo.qi(XPropertySet.class, beschriftung.getModel());
+            props.setPropertyValue(GuiFactory.BACKGROUND_COLOR, TREFFER_HINTERGRUND);
+            props.setPropertyValue(TEXT_COLOR, TREFFER_SCHRIFT);
+        } else {
+            var props = Lo.qi(XPropertyState.class, beschriftung.getModel());
+            props.setPropertyToDefault(GuiFactory.BACKGROUND_COLOR);
+            props.setPropertyToDefault(TEXT_COLOR);
+        }
+    }
+
+    private void zeigeKeineTreffer() {
+        verbergeAktiveSeite();
+        Lo.qi(XFixedText.class, titel).setText(I18n.get("konfig.suche.keine.treffer"));
+    }
+
+    private void fokussiereSuche() {
+        if (!geschlossen) {
+            Lo.qi(XWindow.class, suchFeld).setFocus();
+        }
+    }
+
+    private void verbergeAktiveSeite() {
+        if (aktiveSeite >= 0) {
+            Lo.qi(XWindow.class, inhalte.get(aktiveSeite).seite()).setVisible(false);
+            aktiveSeite = -1;
         }
     }
 
@@ -333,10 +420,9 @@ final class KonfigurationsDialog extends AbstractUnoDialog {
         if (index < 0 || index >= inhalte.size() || index == aktiveSeite) {
             return;
         }
-        if (aktiveSeite >= 0) {
-            Lo.qi(XWindow.class, inhalte.get(aktiveSeite).seite()).setVisible(false);
-        }
+        verbergeAktiveSeite();
         aktiveSeite = index;
+        letzteSeite = index;
         var inhalt = inhalte.get(index);
         Lo.qi(XFixedText.class, titel).setText(inhalt.titel());
         Lo.qi(XWindow.class, inhalt.seite()).setVisible(true);
@@ -407,6 +493,31 @@ final class KonfigurationsDialog extends AbstractUnoDialog {
 
     private final Aktualisierung aktualisierung = new Aktualisierung();
 
+    private final XTextListener sucheGeaendert = new XTextListener() {
+        @Override
+        public void textChanged(TextEvent event) {
+            sucheVormerken();
+        }
+
+        @Override
+        public void disposing(EventObject event) {
+            // Lebensdauer gehört dem Dialog.
+        }
+    };
+
+    private final XActionListener sucheZuruecksetzen = new XActionListener() {
+        @Override
+        public void actionPerformed(ActionEvent event) {
+            Lo.qi(XTextComponent.class, suchFeld).setText("");
+            fokussiereSuche();
+        }
+
+        @Override
+        public void disposing(EventObject event) {
+            // Lebensdauer gehört dem Dialog.
+        }
+    };
+
     private final class Aktualisierung implements XItemListener, XTextListener {
         @Override
         public void itemStateChanged(ItemEvent event) {
@@ -432,6 +543,11 @@ final class KonfigurationsDialog extends AbstractUnoDialog {
     }
 
     private record Feld(ConfigProperty<?> property, List<XControl> controls) {
+
+        /** Das Control mit dem Beschriftungstext: bei Kontrollkästchen das Kästchen selbst, sonst das Label davor. */
+        XControl beschriftung() {
+            return controls.getFirst();
+        }
     }
 
     private record InhaltsSeite(XControl seite, Layout layout, String titel) {
