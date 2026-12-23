@@ -1,6 +1,6 @@
 # Konzept: Bereich „Mein Verein“ (E-63)
 
-Stand 2026-12-23. Anlass ist [Issue #49](https://github.com/michaelmassee/Petanque-Turnier-Manager/issues/49). Grundlage sind E-61 und E-62 in [turnieranmeldung-ptmonline.md](turnieranmeldung-ptmonline.md) sowie das Training am Desktop ([18_Training.md](../turniersysteme/18_Training.md)). Umgesetzt sind die Etappen 1.1 und 1.2 (2026-12-23, noch nicht veröffentlicht), siehe „Etappen“.
+Stand 2026-12-23. Anlass ist [Issue #49](https://github.com/michaelmassee/Petanque-Turnier-Manager/issues/49). Grundlage sind E-61 und E-62 in [turnieranmeldung-ptmonline.md](turnieranmeldung-ptmonline.md) sowie das Training am Desktop ([18_Training.md](../turniersysteme/18_Training.md)). Umgesetzt sind die Etappen 1.1 bis 1.3 (2026-12-23, noch nicht veröffentlicht), siehe „Etappen“.
 
 ## Ziel
 
@@ -291,7 +291,7 @@ Alles auf dem Branch `mein-verein` des Online-Repos, nicht auf `master` (Entsche
 | **Rechte und Bereich** | | | |
 | 1.1 Rechte am Server (umgesetzt) | Rolle und drei Rechte an `club_editors`; Prüfung bei Verein, Spielorten und Vermietung samt Benachrichtigungen und Kalender-Abo; Verein löschen nur noch Owner | bestehende Bearbeiter können alles wie bisher, außer den Verein löschen; keine neue Oberfläche | – |
 | 1.2 Bereich „Mein Verein“ (umgesetzt) | Menüpunkt statt „Anleitung“, diese ins Hamburger-Menü; Übersicht und Verwaltung; Umzug von „Meine Vereine“, Weiterleitung von `/vereine` | alle bisherigen Funktionen sind im neuen Bereich erreichbar | 1.1 |
-| 1.3 Rollen vergeben | Admins ernennen, Rechte je Bearbeiter setzen, Nachricht an die Person | Rechte wirken sofort und nur im gewählten Verein | 1.2 |
+| 1.3 Rollen vergeben (umgesetzt) | Admins ernennen, Rechte je Bearbeiter setzen, Nachricht an die Person | Rechte wirken sofort und nur im gewählten Verein | 1.2 |
 | 1.4 Turniere zuordnen | „Vom Verein verwaltet“ im Turnier, Reiter „Turniere“, Prüfung in `canManageTournament` | Zugriff nur mit Zuordnung und Recht; Einzelrechte unverändert | 1.3 |
 | 1.5 Nachfolge | Kontolöschung des Owners übergibt den Verein an den dienstältesten Vereins-Admin | Selbst- und Admin-Löschung getestet | 1.3 |
 | 1.6 „Ich verwalte diesen Verein“ | Antrag, Entscheidung durch Plattform bzw. Owner und Admins | Zusage macht zum Owner bzw. Admin oder Bearbeiter | 1.3 |
@@ -309,6 +309,8 @@ Alles auf dem Branch `mein-verein` des Online-Repos, nicht auf `master` (Entsche
 **Stand 1.2:** Seite `MyClubPage.jsx` mit den Reitern Übersicht und Verwaltung, Adresse `/mein-verein/<Vereins-ID>` bzw. `…/verwaltung`. Ohne ID wird der erste Verein eingetragen, eine unbekannte ID zeigt einen Hinweis statt eines anderen Vereins. `GET /api/clubs/mine` liefert dafür Rolle und Rechte; `GET /api/my-clubs` kommt erst mit den Mitgliedern (1.7). Unabhängige Spielorte haben die eigene Seite „Meine Spielorte“ (`/meine-spielorte`) im Menü von „Boule-Plätze“. „Vermietung verwalten“ öffnet die vorhandene Verwaltung mit dem gewählten Verein. Bearbeiter sehen die Liste der Bearbeiter, vergeben kann sie nur der Owner.
 
 **Nachtrag vor 1.3:** Neue und erneut eingereichte Vereine stehen bei Plattform-Admins als Aufgabe in der Postbox. Der Owner bekommt bei Freigabe oder Ablehnung eine Nachricht (Postfach und Push, keine E-Mail). „Mein Verein“ zeigt „Abgelehnt“ statt „In Prüfung“; ändert der Owner die Angaben, wird erneut geprüft.
+
+**Stand 1.3:** Abschnitt „Rollen und Rechte“ in der Verwaltung, `PUT /api/clubs/:id/editors/:userId`. Owner, Vereins-Admins und Plattform-Admins vergeben, ändern und entziehen Rollen; Vereins-Admins können auch andere Admins und sich selbst entfernen. Ein Bearbeiter braucht mindestens ein Recht. Die Person bekommt bei Vergabe, Änderung und Entzug eine Nachricht (Postfach und Push), bei eigenen oder wirkungslosen Änderungen nicht. Bearbeiter mit „Plätze und Vermietung“ sehen die Liste weiterhin, ohne etwas zu ändern. „Turniere“ wirkt erst ab 1.4, „Mitglieder und Mannschaften“ erst ab 1.7.
 
 ### Schritt 2
 
