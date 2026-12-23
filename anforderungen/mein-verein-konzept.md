@@ -332,6 +332,7 @@ Kommt nach Schritt 2. Noch nicht entschieden, nur die Richtung aus Issue #49 und
 
 Zu klären sind dann:
 
+- **Sportwart:** Ob er eine eigene Rolle oder ein viertes Recht neben „Turniere“, „Plätze und Vermietung“ und „Mitglieder und Mannschaften“ bekommt. Er soll Trainings für den ganzen Verein organisieren, also über mehrere Mannschaften hinweg. Zu klären ist auch, was er darf und was beim Mannschaftsführer bleibt.
 - **Spieler ohne Konto:** Sie stehen nur in der Spieler-DB und brauchen am Trainingstag einen eigenen Weg, zum Beispiel wie bisher am Desktop.
 - **Erstabgleich:** Zuordnung vorhandener Spieler der Spieler-DB zu den Online-IDs.
 - **Namensgleiche Mitglieder:** Die Spieler-DB verlangt je Verein eindeutige Vor- und Nachnamen (`UQ_SPIELER_NAME_VEREIN`), online sind zwei gleichnamige Mitglieder mit Konto möglich.
