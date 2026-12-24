@@ -22,7 +22,7 @@ Nr. 1 bis 21 gehören zu Schritt 1, Nr. 22 bis 31 zu Schritt 2. Nr. 32 betrifft 
 | 2 | Heutige Seite „Meine Vereine“ | Geht im neuen Bereich auf. Vereinsverzeichnis und unabhängige Spielorte bleiben unter „Boule-Plätze“. |
 | 3 | Gruppen | Organisationen vom Typ „Gruppe“ haben dieselben Funktionen. |
 | 4 | Vereins-Admin | Mehrere je Verein. Der Owner ist automatisch Admin und ernennt weitere. |
-| 5 | Wie wird man Vereins-Admin? | Antrag „Ich verwalte diesen Verein“ mit Begründung. Gehört der Verein einem Plattform-Admin, entscheidet die Plattform; mit der Zusage wird das Konto Owner und vertrauenswürdig. Hat der Verein einen echten Owner, entscheiden er und die Vereins-Admins. |
+| 5 | Wie wird man Vereins-Admin? | Antrag „Vereinsverwaltung beantragen“ mit Begründung. Gehört der Verein einem Plattform-Admin, entscheidet die Plattform; mit der Zusage wird das Konto Owner und vertrauenswürdig. Hat der Verein einen echten Owner, entscheiden er und die Vereins-Admins. |
 | 6 | Vertrauenswürdige Konten (E-62) | Pflicht für Owner, Admins und Bearbeiter, nicht für Mannschaftsführer und Mitglieder. |
 | 7 | Bestehende Bearbeiter | Bleiben Bearbeiter mit dem Recht „Plätze und Vermietung“, werden nicht Admin. |
 | 8 | Wer kann Mitglied sein? | Nur bestehende Nutzer mit Konto. Personen ohne Konto kann der Verein nicht erfassen. |
@@ -112,7 +112,7 @@ Route `/mein-verein`, sichtbar für alle; ohne Anmeldung mit Hinweis zum Anmelde
 
 Die Übersicht zeigt die nächsten eigenen Termine aller Mannschaften und alle ohne eigene Antwort.
 
-- **Noch kein Verein:** Vorschlag aus dem Profil, Vereinssuche mit „Mitgliedschaft beantragen“, offene Einladungen, „Ich verwalte diesen Verein“ und „Organisation anlegen“ (wie heute nur für vertrauenswürdige Konten).
+- **Noch kein Verein:** Vorschlag aus dem Profil, Vereinssuche mit „Mitgliedschaft beantragen“, offene Einladungen, „Vereinsverwaltung beantragen“ und „Organisation anlegen“ (wie heute nur für vertrauenswürdige Konten).
 - **Mannschaftsführer** landen beim Öffnen direkt auf ihrer Mannschaft, wenn sie nur eine führen und keine Verwalterrolle haben.
 - Es gelten die Projektregeln: `Button` mit `loading`, `Feedback`, alle Texte über `t()` in allen sechs Sprachdateien, nutzbar auf Handy, Tablet und Desktop.
 
@@ -150,7 +150,7 @@ Die erste bestätigte Mitgliedschaft wird Hauptverein und ins Profil übernommen
 | Mitgliedsantrag | Owner, Admins, Bearbeiter mit „Mitglieder und Mannschaften“ |
 | Einladung | eingeladene Person |
 | Entscheidung über Mitgliedsantrag | antragstellende Person |
-| Antrag „Ich verwalte diesen Verein“ | Plattform-Admins bzw. Owner und Vereins-Admins |
+| Antrag „Vereinsverwaltung beantragen“ | Plattform-Admins bzw. Owner und Vereins-Admins |
 | Entscheidung darüber, Vergabe einer Rolle | betroffene Person |
 | Ernennung zum Mannschaftsführer | betroffene Person |
 | Termin neu, geändert oder abgesagt; neue Umfrage | Kader und eingeladene Aushelfer |
@@ -232,7 +232,7 @@ Termine, Umfragen, Chat, WebSocket und Kalender-Abo gehören zu Schritt 2.
 | `GET /api/teams/:teamId/live` | WebSocket der Mannschaftsseite |
 | `GET /api/clubs/:id/chat-reports`, `POST …/:reportId/decision` | gemeldete Nachrichten |
 | `/api/me/team-calendar`, `/api/team-calendar/:token.ics` | Kalender-Abo |
-| `GET` und `POST /api/clubs/:id/claims`, `DELETE …/:claimId`, `POST …/:claimId/decision`; `GET /api/admin/club-claims` | Antrag „Ich verwalte diesen Verein“: ansehen, stellen, zurückziehen, entscheiden; Anträge der Plattform |
+| `GET` und `POST /api/clubs/:id/claims`, `DELETE …/:claimId`, `POST …/:claimId/decision`; `GET /api/admin/club-claims` | Antrag „Vereinsverwaltung beantragen“: ansehen, stellen, zurückziehen, entscheiden; Anträge der Plattform |
 | `/api/clubs/:id/editors` (vorhanden), neu `PUT …/:userId` | zusätzlich mit Rolle und Rechten |
 | `PUT` und `DELETE /api/tournaments/:id/club` | Turnier dem Verein zuordnen oder lösen |
 | `GET /api/clubs/:id/tournaments` | zugeordnete Turniere |
@@ -294,7 +294,7 @@ Alles auf dem Branch `mein-verein` des Online-Repos, nicht auf `master` (Entsche
 | 1.3 Rollen vergeben (umgesetzt) | Admins ernennen, Rechte je Bearbeiter setzen, Nachricht an die Person | Rechte wirken sofort und nur im gewählten Verein | 1.2 |
 | 1.4 Turniere zuordnen (umgesetzt) | „Vom Verein verwaltet“ im Turnier, Reiter „Turniere“, Prüfung in `canManageTournament` | Zugriff nur mit Zuordnung und Recht; Einzelrechte unverändert | 1.3 |
 | 1.5 Nachfolge (umgesetzt) | Kontolöschung des Owners übergibt den Verein an den dienstältesten Vereins-Admin | Selbst- und Admin-Löschung getestet | 1.3 |
-| 1.6 „Ich verwalte diesen Verein“ (umgesetzt) | Antrag, Entscheidung durch Plattform bzw. Owner und Admins | Zusage macht zum Owner bzw. Admin oder Bearbeiter | 1.3 |
+| 1.6 „Vereinsverwaltung beantragen“ (umgesetzt) | Antrag, Entscheidung durch Plattform bzw. Owner und Admins | Zusage macht zum Owner bzw. Admin oder Bearbeiter | 1.3 |
 | **Mitglieder** | | | |
 | 1.7 Mitglieder (umgesetzt) | Antrag, Einladung, Liste, Entfernen, Austritt, Obergrenze | beide Seiten müssen zustimmen | 1.3 |
 | 1.8 Hauptverein (umgesetzt) | Auswahl im Profil, Zeichen „bestätigt“, Vorschlag aus dem Profilverein | bestehende Profile bleiben unverändert | 1.7 |
@@ -316,7 +316,7 @@ Alles auf dem Branch `mein-verein` des Online-Repos, nicht auf `master` (Entsche
 
 **Stand 1.5:** Keine Migration, Tests in `worker.user-deletion.test.js`. Die Nachfolge läuft im selben Batch wie die Löschung, je Verein einzeln. „Dienstältester“ zählt ab der Ernennung zum Vereins-Admin: Beim Rollenwechsel werden `approved_at` und `approved_by` neu gesetzt, bei reinen Rechteänderungen nicht. Ohne vertrauenswürdigen Vereins-Admin geht der Verein bei der Selbstlöschung an den ältesten Plattform-Admin, bei der Admin-Löschung an den löschenden. Der neue Owner bekommt eine Nachricht (Postfach und Push), außer er hat selbst gelöscht. Selbst gemeldete Bouleplätze gehen wie bisher an einen Plattform-Admin.
 
-**Stand 1.6:** Migration `0187_club_claims.sql`, Tests in `worker.club-claims.test.js` und `ClubClaims.test.jsx`. Beantragt wird in „Mein Verein“. Entschieden wird dort in der Übersicht (Owner, Vereins-Admins) oder in der Vereinsverwaltung der Plattform-Admins, die eine Aufgabe in der Postbox bekommen. Beim Umsetzen festgelegt: höchstens 3 offene Anträge je Person; nach einer Ablehnung 7 Tage Sperre wie bei der Freischaltung; nur mit bestätigter E-Mail-Adresse; eigene Anträge lassen sich zurückziehen. Sind bei einem fremden Verein weder Owner noch Vereins-Admins freigeschaltet, entscheidet die Plattform; die Person bekommt dann eine Rolle, der Owner bleibt. Wird jemand auf anderem Weg Owner oder Bearbeiter, entfällt der Antrag. Die alte, nie befüllte Admin-Liste der Bearbeiter-Anfragen samt Endpunkten ist entfernt.
+**Stand 1.6:** Migration `0187_club_claims.sql`, Tests in `worker.club-claims.test.js` und `ClubClaims.test.jsx`. Beantragt wird in „Mein Verein“. Entschieden wird dort in der Übersicht (Owner, Vereins-Admins) oder in der Vereinsverwaltung der Plattform-Admins, die eine Aufgabe in der Postbox bekommen. Beim Umsetzen festgelegt: höchstens 3 offene Anträge je Person; nach einer Ablehnung 7 Tage Sperre wie bei der Freischaltung; nur mit bestätigter E-Mail-Adresse; eigene Anträge lassen sich zurückziehen. Sind bei einem fremden Verein weder Owner noch Vereins-Admins freigeschaltet, entscheidet die Plattform; die Person bekommt dann eine Rolle, der Owner bleibt. Wird jemand auf anderem Weg Owner oder Bearbeiter, entfällt der Antrag. Die alte, nie befüllte Admin-Liste der Bearbeiter-Anfragen samt Endpunkten ist entfernt. Der Knopf heißt seit dem 2026-12-24 „Vereinsverwaltung beantragen“ (vorher „Ich verwalte diesen Verein“), weil der Verein erst im Dialog gewählt wird und es ein Antrag ist.
 
 **Stand 1.7:** Migration `0188_club_members.sql` (`club_members` noch ohne `team_id`, das kommt mit 1.9), Server in `club-members.js`, Tests in `worker.club-members.test.js` und `ClubMembership.test.jsx`. „Mein Verein“ lädt über `GET /api/my-clubs`; `GET /api/clubs/mine` liefert weiterhin nur verwaltete Vereine (Vermietung). Offene Anträge entscheidet der Reiter „Mitglieder“, der ihre Zahl zeigt, statt der Übersicht. Beim Umsetzen festgelegt: höchstens 5 offene Mitgliedsanträge je Person; Einladungen nur an Konten mit bestätigter E-Mail-Adresse und erst nach Freigabe des Vereins; wer Mitglieder verwaltet, trägt sich selbst ohne Antrag ein; die Lizenznummer sieht der Verein erst nach beidseitiger Zustimmung; eine abgelehnte Einladung sperrt nur den Verein, die Person kann weiterhin selbst beantragen. Entfernen und Austritt lösen keine Nachricht aus. Seit dem 2026-12-24 nehmen Vereine, die einem Plattform-Admin gehören, keine Mitgliedsanträge an (`GET /api/clubs/joinable` liefert die Auswahl).
 
