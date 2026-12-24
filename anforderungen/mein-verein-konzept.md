@@ -322,6 +322,8 @@ Alles auf dem Branch `mein-verein` des Online-Repos, nicht auf `master` (Entsche
 
 **Stand 1.8:** Ohne Migration: Hauptverein ist `users.club_id`, „bestätigt“ ist er, wenn dort eine Mitgliedschaft besteht. Server in `club-members.js` (`mainClubSuccessionStatement`, `GET /api/me/memberships`), Oberfläche in `ProfileClubField.jsx`, Tests in `worker.club-members.test.js` und `ProfileClubField.test.jsx`. Beim Umsetzen festgelegt: Die erste Mitgliedschaft ersetzt auch einen vorhandenen Freitext im Profil; darauf weisen Antrag und Annahme der Einladung hin. Weitere Mitgliedschaften ändern den Hauptverein nicht. Nach Austritt, Entfernen oder Löschen des Vereins rückt die älteste andere Mitgliedschaft nach. „Bestätigt“ sieht nur die Person selbst im Profil, andere Nutzer sehen wie bisher den Vereinsnamen. „Mein Verein“ schlägt den Profilverein nur vor, solange es keine Mitgliedschaft und dort keinen offenen Antrag gibt. Ein offenes Profilformular überschreibt einen inzwischen neuen Hauptverein nicht.
 
+**Nachtrag 2026-12-24 (vor 1.9):** Rollen und Rechte lassen sich erst vergeben oder ändern, wenn der Verein freigegeben ist, auch durch Plattform-Admins und über einen Antrag auf Vereinsverwaltung; entziehen geht immer. Bestehende Rollen bleiben, falls ein Verein die Freigabe verliert. Eigene Einladungen und Anträge stehen in „Mein Verein“ über dem Vereinsblock und nur in der Übersicht, weil sie andere Vereine betreffen als den gewählten; dort steht auch „Mitgliedschaft beantragen“.
+
 ### Schritt 2
 
 | Etappe | Inhalt | Baut auf |
