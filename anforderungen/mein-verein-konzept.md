@@ -1,6 +1,6 @@
 # Konzept: Bereich „Mein Verein“ (E-63)
 
-Stand 2026-12-24. Anlass ist [Issue #49](https://github.com/michaelmassee/Petanque-Turnier-Manager/issues/49). Grundlage sind E-61 und E-62 in [turnieranmeldung-ptmonline.md](turnieranmeldung-ptmonline.md) sowie das Training am Desktop ([18_Training.md](../turniersysteme/18_Training.md)). Umgesetzt sind die Etappen 1.1 bis 1.5 (2026-12-24, noch nicht veröffentlicht), siehe „Etappen“.
+Stand 2026-12-24. Anlass ist [Issue #49](https://github.com/michaelmassee/Petanque-Turnier-Manager/issues/49). Grundlage sind E-61 und E-62 in [turnieranmeldung-ptmonline.md](turnieranmeldung-ptmonline.md) sowie das Training am Desktop ([18_Training.md](../turniersysteme/18_Training.md)). Umgesetzt sind die Etappen 1.1 bis 1.6 (2026-12-24, noch nicht veröffentlicht), siehe „Etappen“.
 
 ## Ziel
 
@@ -198,7 +198,7 @@ Neue Migrationen mit der nächsten freien Nummer, kein Rebuild bestehender Tabel
 | `club_members` | `id`, `club_id`, `user_id` (Pflicht), `team_id`, `created_at`, `updated_at` | CASCADE über `club_id` und `user_id`; `team_id` mit SET NULL; eindeutig je (`club_id`, `user_id`) |
 | `club_team_leaders` | `team_id`, `member_id`, `role` (`leader`, `deputy`) | CASCADE über beide; höchstens ein `leader` und ein `deputy` je Mannschaft |
 | `club_membership_requests` | `id`, `club_id`, `user_id`, `direction` (`request`, `invite`), `created_by`, `created_at`, `declined_at` | offene Vorgänge, nach der Entscheidung gelöscht (Ausnahme: abgelehnte Einladung, 30 Tage); einer je (`club_id`, `user_id`) |
-| `club_claims` | `id`, `club_id`, `user_id`, `reason`, `created_at` | ersetzt die ungenutzte `club_editor_requests`; diese bleibt stehen |
+| `club_claims` | `id`, `club_id`, `user_id`, `reason`, `created_at`, `declined_at` | einer je (`club_id`, `user_id`); nach der Zusage gelöscht, nach einer Ablehnung ohne Begründung noch 7 Tage; ersetzt die ungenutzte `club_editor_requests`, diese bleibt stehen |
 | `club_privacy_confirmations` | `id`, `club_id`, `team_id`, `user_id`, `confirmed_at` | Schritt 2: Nachweis der Bestätigung beim Einschalten des Chats |
 | `club_team_events` | `id`, `team_id`, `kind`, `date`, `start_time`, `end_time`, `timezone`, `start_utc`, `boule_place_id`, `location`, `opponent`, `meeting_point`, `meeting_time`, `note`, `needed_players`, `status`, `reminded_at`, `created_by`, `created_at`, `updated_at` | CASCADE über `team_id`; `boule_place_id` und `created_by` mit SET NULL |
 | `club_event_responses` | `event_id`, `member_id`, `answer` (`yes`, `no`, `maybe`, leer), `is_guest`, `updated_at` | eine Zeile je Termin und Mitglied; leere Antwort nur bei eingeladenen Aushelfern |
@@ -232,7 +232,7 @@ Termine, Umfragen, Chat, WebSocket und Kalender-Abo gehören zu Schritt 2.
 | `GET /api/teams/:teamId/live` | WebSocket der Mannschaftsseite |
 | `GET /api/clubs/:id/chat-reports`, `POST …/:reportId/decision` | gemeldete Nachrichten |
 | `/api/me/team-calendar`, `/api/team-calendar/:token.ics` | Kalender-Abo |
-| `POST /api/clubs/:id/claims`, `POST …/:claimId/decision` | Antrag „Ich verwalte diesen Verein“ |
+| `GET` und `POST /api/clubs/:id/claims`, `DELETE …/:claimId`, `POST …/:claimId/decision`; `GET /api/admin/club-claims` | Antrag „Ich verwalte diesen Verein“: ansehen, stellen, zurückziehen, entscheiden; Anträge der Plattform |
 | `/api/clubs/:id/editors` (vorhanden), neu `PUT …/:userId` | zusätzlich mit Rolle und Rechten |
 | `PUT` und `DELETE /api/tournaments/:id/club` | Turnier dem Verein zuordnen oder lösen |
 | `GET /api/clubs/:id/tournaments` | zugeordnete Turniere |
@@ -294,7 +294,7 @@ Alles auf dem Branch `mein-verein` des Online-Repos, nicht auf `master` (Entsche
 | 1.3 Rollen vergeben (umgesetzt) | Admins ernennen, Rechte je Bearbeiter setzen, Nachricht an die Person | Rechte wirken sofort und nur im gewählten Verein | 1.2 |
 | 1.4 Turniere zuordnen (umgesetzt) | „Vom Verein verwaltet“ im Turnier, Reiter „Turniere“, Prüfung in `canManageTournament` | Zugriff nur mit Zuordnung und Recht; Einzelrechte unverändert | 1.3 |
 | 1.5 Nachfolge (umgesetzt) | Kontolöschung des Owners übergibt den Verein an den dienstältesten Vereins-Admin | Selbst- und Admin-Löschung getestet | 1.3 |
-| 1.6 „Ich verwalte diesen Verein“ | Antrag, Entscheidung durch Plattform bzw. Owner und Admins | Zusage macht zum Owner bzw. Admin oder Bearbeiter | 1.3 |
+| 1.6 „Ich verwalte diesen Verein“ (umgesetzt) | Antrag, Entscheidung durch Plattform bzw. Owner und Admins | Zusage macht zum Owner bzw. Admin oder Bearbeiter | 1.3 |
 | **Mitglieder** | | | |
 | 1.7 Mitglieder | Antrag, Einladung, Liste, Entfernen, Austritt, Obergrenze | beide Seiten müssen zustimmen | 1.3 |
 | 1.8 Hauptverein | Auswahl im Profil, Zeichen „bestätigt“, Vorschlag aus dem Profilverein | bestehende Profile bleiben unverändert | 1.7 |
@@ -315,6 +315,8 @@ Alles auf dem Branch `mein-verein` des Online-Repos, nicht auf `master` (Entsche
 **Stand 1.4:** Migration `0186_tournament_clubs.sql`, Abschnitt „Vom Verein verwaltet“ im Turnierformular, Reiter „Turniere“ in „Mein Verein“, Tests in `worker.club-tournaments.test.js`. Der Vereinszugriff steckt nur in `canManageTournament`, das Löschen prüft `canDeleteTournament`. Plattform-Admins können ebenfalls zuordnen, aber nur zu Vereinen, in denen der Turnierbesitzer das Recht „Turniere“ hat. Die Vereinsverwalter stehen im vorhandenen Feld `editors_json`, weil `getTournamentById` schon 100 Spalten liefert (D1-Limit, durch Tests abgesichert). Die öffentliche Turnierliste hat keine zusätzliche Abfrage. Eine Kopie übernimmt die Zuordnung nicht. Auch der Abruf über PTM Desktop (API-Schlüssel) kennt den Vereinszugriff.
 
 **Stand 1.5:** Keine Migration, Tests in `worker.user-deletion.test.js`. Die Nachfolge läuft im selben Batch wie die Löschung, je Verein einzeln. „Dienstältester“ zählt ab der Ernennung zum Vereins-Admin: Beim Rollenwechsel werden `approved_at` und `approved_by` neu gesetzt, bei reinen Rechteänderungen nicht. Ohne vertrauenswürdigen Vereins-Admin geht der Verein bei der Selbstlöschung an den ältesten Plattform-Admin, bei der Admin-Löschung an den löschenden. Der neue Owner bekommt eine Nachricht (Postfach und Push), außer er hat selbst gelöscht. Selbst gemeldete Bouleplätze gehen wie bisher an einen Plattform-Admin.
+
+**Stand 1.6:** Migration `0187_club_claims.sql`, Tests in `worker.club-claims.test.js` und `ClubClaims.test.jsx`. Beantragt wird in „Mein Verein“. Entschieden wird dort in der Übersicht (Owner, Vereins-Admins) oder in der Vereinsverwaltung der Plattform-Admins, die eine Aufgabe in der Postbox bekommen. Beim Umsetzen festgelegt: höchstens 3 offene Anträge je Person; nach einer Ablehnung 7 Tage Sperre wie bei der Freischaltung; nur mit bestätigter E-Mail-Adresse; eigene Anträge lassen sich zurückziehen. Sind bei einem fremden Verein weder Owner noch Vereins-Admins freigeschaltet, entscheidet die Plattform; die Person bekommt dann eine Rolle, der Owner bleibt. Wird jemand auf anderem Weg Owner oder Bearbeiter, entfällt der Antrag. Die alte, nie befüllte Admin-Liste der Bearbeiter-Anfragen samt Endpunkten ist entfernt.
 
 ### Schritt 2
 
