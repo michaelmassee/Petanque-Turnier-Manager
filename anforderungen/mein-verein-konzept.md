@@ -112,7 +112,7 @@ Route `/mein-verein`, sichtbar für alle; ohne Anmeldung mit Hinweis zum Anmelde
 
 Die Übersicht zeigt die nächsten eigenen Termine aller Mannschaften und alle ohne eigene Antwort.
 
-- **Noch kein Verein:** Vorschlag aus dem Profil, Vereinssuche mit „Mitgliedschaft beantragen“, offene Einladungen, „Vereinsverwaltung beantragen“ und „Organisation anlegen“ (wie heute nur für vertrauenswürdige Konten).
+- **Noch kein Verein:** Vorschlag aus dem Profil, Vereinssuche mit „Mitgliedschaft beantragen“, offene Einladungen. „Vereinsverwaltung beantragen“ und „Organisation anlegen“ (nur für vertrauenswürdige Konten) stehen im Hamburger-Menü des Bereichs (Entscheidung 2026-12-24).
 - **Mannschaftsführer** landen beim Öffnen direkt auf ihrer Mannschaft, wenn sie nur eine führen und keine Verwalterrolle haben.
 - Es gelten die Projektregeln: `Button` mit `loading`, `Feedback`, alle Texte über `t()` in allen sechs Sprachdateien, nutzbar auf Handy, Tablet und Desktop.
 
