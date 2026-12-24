@@ -1,6 +1,6 @@
 # Konzept: Bereich „Mein Verein“ (E-63)
 
-Stand 2026-12-24. Anlass ist [Issue #49](https://github.com/michaelmassee/Petanque-Turnier-Manager/issues/49). Grundlage sind E-61 und E-62 in [turnieranmeldung-ptmonline.md](turnieranmeldung-ptmonline.md) sowie das Training am Desktop ([18_Training.md](../turniersysteme/18_Training.md)). Umgesetzt sind die Etappen 1.1 bis 1.6 (2026-12-24, noch nicht veröffentlicht), siehe „Etappen“.
+Stand 2026-12-24. Anlass ist [Issue #49](https://github.com/michaelmassee/Petanque-Turnier-Manager/issues/49). Grundlage sind E-61 und E-62 in [turnieranmeldung-ptmonline.md](turnieranmeldung-ptmonline.md) sowie das Training am Desktop ([18_Training.md](../turniersysteme/18_Training.md)). Umgesetzt sind die Etappen 1.1 bis 1.7 (2026-12-24, noch nicht veröffentlicht), siehe „Etappen“.
 
 ## Ziel
 
@@ -296,7 +296,7 @@ Alles auf dem Branch `mein-verein` des Online-Repos, nicht auf `master` (Entsche
 | 1.5 Nachfolge (umgesetzt) | Kontolöschung des Owners übergibt den Verein an den dienstältesten Vereins-Admin | Selbst- und Admin-Löschung getestet | 1.3 |
 | 1.6 „Ich verwalte diesen Verein“ (umgesetzt) | Antrag, Entscheidung durch Plattform bzw. Owner und Admins | Zusage macht zum Owner bzw. Admin oder Bearbeiter | 1.3 |
 | **Mitglieder** | | | |
-| 1.7 Mitglieder | Antrag, Einladung, Liste, Entfernen, Austritt, Obergrenze | beide Seiten müssen zustimmen | 1.3 |
+| 1.7 Mitglieder (umgesetzt) | Antrag, Einladung, Liste, Entfernen, Austritt, Obergrenze | beide Seiten müssen zustimmen | 1.3 |
 | 1.8 Hauptverein | Auswahl im Profil, Zeichen „bestätigt“, Vorschlag aus dem Profilverein | bestehende Profile bleiben unverändert | 1.7 |
 | **Mannschaften** | | | |
 | 1.9 Mannschaften | Anlegen, Umbenennen, Sortieren, Löschen; Kader durch Verwalter; Mannschaftsseite mit Kader | jedes Mitglied steht in höchstens einer Mannschaft | 1.7 |
@@ -317,6 +317,8 @@ Alles auf dem Branch `mein-verein` des Online-Repos, nicht auf `master` (Entsche
 **Stand 1.5:** Keine Migration, Tests in `worker.user-deletion.test.js`. Die Nachfolge läuft im selben Batch wie die Löschung, je Verein einzeln. „Dienstältester“ zählt ab der Ernennung zum Vereins-Admin: Beim Rollenwechsel werden `approved_at` und `approved_by` neu gesetzt, bei reinen Rechteänderungen nicht. Ohne vertrauenswürdigen Vereins-Admin geht der Verein bei der Selbstlöschung an den ältesten Plattform-Admin, bei der Admin-Löschung an den löschenden. Der neue Owner bekommt eine Nachricht (Postfach und Push), außer er hat selbst gelöscht. Selbst gemeldete Bouleplätze gehen wie bisher an einen Plattform-Admin.
 
 **Stand 1.6:** Migration `0187_club_claims.sql`, Tests in `worker.club-claims.test.js` und `ClubClaims.test.jsx`. Beantragt wird in „Mein Verein“. Entschieden wird dort in der Übersicht (Owner, Vereins-Admins) oder in der Vereinsverwaltung der Plattform-Admins, die eine Aufgabe in der Postbox bekommen. Beim Umsetzen festgelegt: höchstens 3 offene Anträge je Person; nach einer Ablehnung 7 Tage Sperre wie bei der Freischaltung; nur mit bestätigter E-Mail-Adresse; eigene Anträge lassen sich zurückziehen. Sind bei einem fremden Verein weder Owner noch Vereins-Admins freigeschaltet, entscheidet die Plattform; die Person bekommt dann eine Rolle, der Owner bleibt. Wird jemand auf anderem Weg Owner oder Bearbeiter, entfällt der Antrag. Die alte, nie befüllte Admin-Liste der Bearbeiter-Anfragen samt Endpunkten ist entfernt.
+
+**Stand 1.7:** Migration `0188_club_members.sql` (`club_members` noch ohne `team_id`, das kommt mit 1.9), Server in `club-members.js`, Tests in `worker.club-members.test.js` und `ClubMembership.test.jsx`. „Mein Verein“ lädt über `GET /api/my-clubs`; `GET /api/clubs/mine` liefert weiterhin nur verwaltete Vereine (Vermietung). Offene Anträge entscheidet der Reiter „Mitglieder“, der ihre Zahl zeigt, statt der Übersicht. Beim Umsetzen festgelegt: höchstens 5 offene Mitgliedsanträge je Person; Einladungen nur an Konten mit bestätigter E-Mail-Adresse und erst nach Freigabe des Vereins; wer Mitglieder verwaltet, trägt sich selbst ohne Antrag ein; die Lizenznummer sieht der Verein erst nach beidseitiger Zustimmung; eine abgelehnte Einladung sperrt nur den Verein, die Person kann weiterhin selbst beantragen. Entfernen und Austritt lösen keine Nachricht aus. Bei Vereinen, die einem Plattform-Admin gehören, gehen Mitgliedsanträge auch an diesen.
 
 ### Schritt 2
 
