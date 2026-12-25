@@ -1,6 +1,6 @@
 # Konzept: Bereich „Mein Verein“ (E-63)
 
-Stand 2026-12-24. Anlass ist [Issue #49](https://github.com/michaelmassee/Petanque-Turnier-Manager/issues/49). Grundlage sind E-61 und E-62 in [turnieranmeldung-ptmonline.md](turnieranmeldung-ptmonline.md) sowie das Training am Desktop ([18_Training.md](../turniersysteme/18_Training.md)). Umgesetzt sind die Etappen 1.1 bis 1.7 (2026-12-24, noch nicht veröffentlicht), siehe „Etappen“.
+Stand 2026-12-25. Anlass ist [Issue #49](https://github.com/michaelmassee/Petanque-Turnier-Manager/issues/49). Grundlage sind E-61 und E-62 in [turnieranmeldung-ptmonline.md](turnieranmeldung-ptmonline.md) sowie das Training am Desktop ([18_Training.md](../turniersysteme/18_Training.md)). Umgesetzt sind die Etappen 1.1 bis 1.10, also Schritt 1 (2026-12-25, noch nicht veröffentlicht), siehe „Etappen“.
 
 ## Ziel
 
@@ -299,8 +299,8 @@ Alles auf dem Branch `mein-verein` des Online-Repos, nicht auf `master` (Entsche
 | 1.7 Mitglieder (umgesetzt) | Antrag, Einladung, Liste, Entfernen, Austritt, Obergrenze | beide Seiten müssen zustimmen | 1.3 |
 | 1.8 Hauptverein (umgesetzt) | Auswahl im Profil, Zeichen „bestätigt“, Vorschlag aus dem Profilverein | bestehende Profile bleiben unverändert | 1.7 |
 | **Mannschaften** | | | |
-| 1.9 Mannschaften | Anlegen, Umbenennen, Sortieren, Löschen; Kader durch Verwalter; Mannschaftsseite mit Kader | jedes Mitglied steht in höchstens einer Mannschaft | 1.7 |
-| 1.10 Mannschaftsführer | Mannschaftsführer und Stellvertreter bestimmen; sie pflegen ihren Kader selbst | kein Zugriff auf andere Mannschaften | 1.9 |
+| 1.9 Mannschaften (umgesetzt) | Anlegen, Umbenennen, Sortieren, Löschen; Kader durch Verwalter; Mannschaftsseite mit Kader | jedes Mitglied steht in höchstens einer Mannschaft | 1.7 |
+| 1.10 Mannschaftsführer (umgesetzt) | Mannschaftsführer und Stellvertreter bestimmen; sie pflegen ihren Kader selbst | kein Zugriff auf andere Mannschaften | 1.9 |
 
 1.1 und 1.4 ändern bestehende Rechteprüfungen und sind am heikelsten. Vor beiden werden zuerst Tests geschrieben, die das heutige Verhalten festhalten.
 
@@ -323,6 +323,10 @@ Alles auf dem Branch `mein-verein` des Online-Repos, nicht auf `master` (Entsche
 **Stand 1.8:** Ohne Migration: Hauptverein ist `users.club_id`, „bestätigt“ ist er, wenn dort eine Mitgliedschaft besteht. Server in `club-members.js` (`mainClubSuccessionStatement`, `GET /api/me/memberships`), Oberfläche in `ProfileClubField.jsx`, Tests in `worker.club-members.test.js` und `ProfileClubField.test.jsx`. Beim Umsetzen festgelegt: Die erste Mitgliedschaft ersetzt auch einen vorhandenen Freitext im Profil; darauf weisen Antrag und Annahme der Einladung hin. Weitere Mitgliedschaften ändern den Hauptverein nicht. Nach Austritt, Entfernen oder Löschen des Vereins rückt die älteste andere Mitgliedschaft nach. „Bestätigt“ sieht nur die Person selbst im Profil, andere Nutzer sehen wie bisher den Vereinsnamen. „Mein Verein“ schlägt den Profilverein nur vor, solange es keine Mitgliedschaft und dort keinen offenen Antrag gibt. Ein offenes Profilformular überschreibt einen inzwischen neuen Hauptverein nicht.
 
 **Nachtrag 2026-12-24 (vor 1.9):** Rollen und Rechte lassen sich erst vergeben oder ändern, wenn der Verein freigegeben ist, auch durch Plattform-Admins und über einen Antrag auf Vereinsverwaltung; entziehen geht immer. Bestehende Rollen bleiben, falls ein Verein die Freigabe verliert. Eigene Einladungen und Anträge stehen in „Mein Verein“ über dem Vereinsblock und nur in der Übersicht, weil sie andere Vereine betreffen als den gewählten; dort steht auch „Mitgliedschaft beantragen“.
+
+**Stand 1.9:** Migration `0189_club_teams.sql` (`club_teams`, `club_members.team_id`, zwei Trigger für „selber Verein“), Server in `club-teams.js`, Oberfläche in `ClubTeams.jsx`, Tests in `worker.club-teams.test.js` und `ClubTeams.test.jsx`. Reiter „Mannschaften“ für alle Mitglieder und Verwalter, je Mannschaft die Adresse `/mein-verein/<Vereins-ID>/mannschaften/<Mannschafts-ID>`. Beim Umsetzen festgelegt: Name höchstens 60 Zeichen, eindeutig ohne Unterscheidung von Groß- und Kleinschreibung; anlegen erst nach Freigabe des Vereins; sortiert wird mit Pfeilen; Verwalter können ein Mitglied direkt aus einer anderen Mannschaft übernehmen, der Dialog weist darauf hin; Kaderänderungen lösen keine Nachricht aus. Die Mitgliederliste zeigt die Mannschaft, die Übersicht „Deine Mannschaft“. Lizenznummern im Kader liefert der Server nur an Verwalter von Mitgliedern; für Mannschaftsführer kamen sie mit 1.10.
+
+**Stand 1.10:** Migration `0190_club_team_leaders.sql`, Endpunkte `PUT /api/clubs/:id/teams/:teamId/leaders` und `GET …/:teamId/candidates`, Tests in denselben Dateien wie 1.9. Verwalter bestimmen auf der Mannschaftsseite Mannschaftsführer und Stellvertreter (zwei verschiedene Mitglieder, beide freiwillig). Diese pflegen nur den eigenen Kader, brauchen keine Freischaltung und nehmen nur Mitglieder ohne Mannschaft auf; das prüft der Schreibvorgang selbst. Zur Auswahl bekommen sie nur Namen und Benutzernamen dieser Mitglieder, nicht die ganze Mitgliederliste. Neu Ernannte bekommen eine Nachricht (Postfach und Push), der Entzug bleibt ohne Nachricht. Wer genau eine Mannschaft führt und in keinem Verein eine Verwalterrolle hat, landet in „Mein Verein“ direkt auf ihrer Seite.
 
 ### Schritt 2
 
