@@ -9,12 +9,14 @@ import org.jspecify.annotations.Nullable;
 
 import de.petanqueturniermanager.spielerdb.LabelDatensatz;
 import de.petanqueturniermanager.spielerdb.LabelRepository;
+import de.petanqueturniermanager.spielerdb.MannschaftsBahnen;
 import de.petanqueturniermanager.spielerdb.SpielerDbException;
 import de.petanqueturniermanager.spielerdb.SpielerMitVerein;
 import de.petanqueturniermanager.spielerdb.SpielerRepository;
 import de.petanqueturniermanager.spielerdb.VereinDatenRepository;
 import de.petanqueturniermanager.spielerdb.VereinDatensatz;
 import de.petanqueturniermanager.spielerdb.VereinRepository;
+import de.petanqueturniermanager.spielerdb.VereinsdatenBereich;
 import de.petanqueturniermanager.spielerdb.VereinsdatenBestand;
 import de.petanqueturniermanager.spielerdb.VereinsmannschaftDatensatz;
 import de.petanqueturniermanager.spielerdb.VereinsmannschaftRepository;
@@ -25,7 +27,8 @@ import de.petanqueturniermanager.spielerdb.VereinsmannschaftRepository;
  * sobald sowohl Spieler als auch Labels exportiert werden sollen — die
  * Junction wird dabei aus den ohnehin in {@link SpielerMitVerein} hinterlegten
  * {@code labelNrs}-Listen rekonstruiert, ein zusätzlicher DB-Zugriff entfällt.
- * Vereinsmannschaften und Vereinsdaten werden mit den Vereinen geladen.
+ * Vereinsmannschaften samt Lieblingsbahnen werden mit den Vereinen geladen, die
+ * übrigen Vereinsdaten nur, wenn {@link ExportEntity#VEREINSDATEN} im Scope liegt.
  */
 public final class SpielerDbExportLoader {
 
@@ -62,16 +65,26 @@ public final class SpielerDbExportLoader {
         List<VereinDatensatz> vereine = ladeVereine ? vereinRepo.findAll() : List.of();
         List<LabelDatensatz> labels = ladeLabels ? labelRepo.findAll() : List.of();
         List<VereinsmannschaftDatensatz> mannschaften = ladeVereine ? mannschaftRepo.findAll() : List.of();
-        VereinsdatenBestand vereinsdaten = ladeVereine
-                ? new VereinsdatenBestand(vereinDatenRepo.findAlle(), vereinDatenRepo.findAlleLogos(),
-                        mannschaftRepo.findAlleLieblingsbahnen(), true)
-                : VereinsdatenBestand.LEER;
+        VereinsdatenBestand vereinsdaten = ladeVereinsdaten(scope);
         List<SpielerLabelZuordnung> junction = ladeJunction
                 ? extrahiereJunction(spieler)
                 : List.of();
 
         ExportMeta meta = new ExportMeta(ExportMeta.AKTUELLE_VERSION, Instant.now(), appVersion);
         return new SpielerDbExportData(meta, spieler, vereine, labels, junction, mannschaften, vereinsdaten);
+    }
+
+    private VereinsdatenBestand ladeVereinsdaten(EnumSet<ExportEntity> scope) throws SpielerDbException {
+        if (!scope.contains(ExportEntity.VEREINE)) {
+            return VereinsdatenBestand.LEER;
+        }
+        List<MannschaftsBahnen> lieblingsbahnen = mannschaftRepo.findAlleLieblingsbahnen();
+        if (!ExportEntity.mitVereinsdaten(scope)) {
+            return new VereinsdatenBestand(List.of(), List.of(), lieblingsbahnen,
+                    EnumSet.of(VereinsdatenBereich.LIEBLINGSBAHNEN));
+        }
+        return new VereinsdatenBestand(vereinDatenRepo.findAlle(), vereinDatenRepo.findAlleLogos(),
+                lieblingsbahnen, EnumSet.allOf(VereinsdatenBereich.class));
     }
 
     private static List<SpielerLabelZuordnung> extrahiereJunction(List<SpielerMitVerein> spieler) {

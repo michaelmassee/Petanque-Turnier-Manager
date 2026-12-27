@@ -35,7 +35,10 @@ Trainingstag. Tabellen `VEREINSMANNSCHAFT` (je Verein, Name eindeutig ohne Groß
 Mannschaft aus einem fremden Verein ab, `TRG_SM_VEREINSWECHSEL` löst die Zuordnung bei einem Vereinswechsel –
 gilt für jeden Schreibpfad (Dialog, Import). Pflege: `VereinsmannschaftVerwaltenDialog`, Auswahl im
 `SpielerErfassenDialog`, Filter im `SpielerSucheDialog`. JSON-Export/-Import und Backup enthalten die
-Mannschaften (gehören zu `ExportEntity.VEREINE`, ältere JSON ohne Sektion bleiben lesbar); CSV/Calc nicht.
+Mannschaften (gehören zu `ExportEntity.VEREINE`, ältere JSON ohne Sektion bleiben lesbar); CSV nicht. Calc: Blatt `Mannschaften` (mit
+Lieblingsbahnen) und Spalten `mannschaftNr`/`mannschaftName` im Blatt `Spieler` (`SpielerDbCalcFormat`, UNO-freie Auswertung in
+`CalcRohdatenLeser`: Nummer vor Name, fehlende Blätter lassen das Ziel unverändert). Vereinsdaten sind mit
+`ExportEntity.VEREINSDATEN` wählbar; Calc ohne Logo, daher `VereinsdatenBestand.vollstaendig` je `VereinsdatenBereich`.
 
 **Lieblingsbahnen:** Tabelle `VEREINSMANNSCHAFT_BAHNEN` (Mannschaft → Text in Sperrlisten-Syntax, Cascade),
 `VereinsmannschaftRepository.findLieblingsbahnen/speichereLieblingsbahnen/findLieblingsbahnenDesVereins`, gepflegt

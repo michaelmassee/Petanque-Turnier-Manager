@@ -52,8 +52,11 @@ public final class SpielerDbJsonExporter implements SpielerDbExporter {
         }
         if (mitVereinen) {
             root.add("vereine", baueVereineArray(data));
-            root.add("vereinsmannschaften", baueMannschaftenArray(data));
-            root.add("vereinsdaten", baueVereinsdatenArray(data.vereinsdaten()));
+            boolean mitVereinsdaten = ExportEntity.mitVereinsdaten(entities);
+            root.add("vereinsmannschaften", baueMannschaftenArray(data, !mitVereinsdaten));
+            if (mitVereinsdaten) {
+                root.add("vereinsdaten", baueVereinsdatenArray(data.vereinsdaten()));
+            }
         }
         if (entities.contains(ExportEntity.LABELS)) {
             root.add("labels", baueLabelsArray(data));
@@ -115,8 +118,12 @@ public final class SpielerDbJsonExporter implements SpielerDbExporter {
         return arr;
     }
 
-    /** Mannschaften mit ihren Lieblingsbahnen ({@code lieblingsbahnen}, nur wenn eingetragen). */
-    private static JsonArray baueMannschaftenArray(SpielerDbExportData data) {
+    /**
+     * Mannschaften mit ihren Lieblingsbahnen ({@code lieblingsbahnen}). Leere Lieblingsbahnen fehlen normalerweise; die
+     * Sektion {@code vereinsdaten} zeigt dem Import, dass sie leer sind. Ohne diese Sektion müssen sie ausdrücklich in
+     * der Datei stehen ({@code leereAngeben}).
+     */
+    private static JsonArray baueMannschaftenArray(SpielerDbExportData data, boolean leereAngeben) {
         Map<Integer, String> bahnen = new HashMap<>();
         data.vereinsdaten().mannschaftsBahnen().forEach(b -> bahnen.put(b.mannschaftNr(), b.bahnen()));
         JsonArray arr = new JsonArray();
@@ -125,8 +132,11 @@ public final class SpielerDbJsonExporter implements SpielerDbExporter {
             addNullableInt(o, "nr", m.nr());
             o.addProperty("vereinNr", m.vereinNr());
             o.addProperty("name", m.name());
-            if (m.nr() != null && bahnen.containsKey(m.nr())) {
-                o.addProperty("lieblingsbahnen", bahnen.get(m.nr()));
+            String lieblingsbahnen = m.nr() == null ? null : bahnen.get(m.nr());
+            if (lieblingsbahnen != null) {
+                o.addProperty("lieblingsbahnen", lieblingsbahnen);
+            } else if (leereAngeben) {
+                o.addProperty("lieblingsbahnen", "");
             }
             arr.add(o);
         }

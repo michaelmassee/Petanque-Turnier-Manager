@@ -13,6 +13,9 @@ import de.petanqueturniermanager.spielerdb.VereinsdatenBestand;
  *
  * <p>Listen für Entities außerhalb des Scopes bleiben leer (statt null).
  *
+ * <p>{@code warnungen} sind Hinweise, die schon beim Lesen anfallen (z. B. ein
+ * nicht zuzuordnender Name in Calc); der Validator reicht sie weiter.
+ *
  * <p>{@code nr}-Felder sind die <b>alten</b> NRs aus der Import-Datei und
  * werden ausschließlich für die Junction-Auflösung verwendet — niemals als
  * Ziel-IDs in der DB.
@@ -24,7 +27,8 @@ public record ImportRohdaten(
         List<RohSpielerLabel> spielerLabels,
         List<RohMannschaft> mannschaften,
         List<RohSpielerMannschaft> spielerMannschaften,
-        VereinsdatenBestand vereinsdaten) {
+        VereinsdatenBestand vereinsdaten,
+        List<ImportWarnung> warnungen) {
 
     public ImportRohdaten {
         spieler = List.copyOf(spieler);
@@ -33,6 +37,14 @@ public record ImportRohdaten(
         spielerLabels = List.copyOf(spielerLabels);
         mannschaften = List.copyOf(mannschaften);
         spielerMannschaften = List.copyOf(spielerMannschaften);
+        warnungen = List.copyOf(warnungen);
+    }
+
+    /** Quellen, deren Reader selbst keine Hinweise liefert (JSON). */
+    public ImportRohdaten(List<RohSpieler> spieler, List<RohVerein> vereine, List<RohLabel> labels,
+            List<RohSpielerLabel> spielerLabels, List<RohMannschaft> mannschaften,
+            List<RohSpielerMannschaft> spielerMannschaften, VereinsdatenBestand vereinsdaten) {
+        this(spieler, vereine, labels, spielerLabels, mannschaften, spielerMannschaften, vereinsdaten, List.of());
     }
 
     /** Quellen ohne Vereinsdaten (JSON älterer Versionen). */
@@ -42,7 +54,7 @@ public record ImportRohdaten(
         this(spieler, vereine, labels, spielerLabels, mannschaften, spielerMannschaften, VereinsdatenBestand.LEER);
     }
 
-    /** Quellen ohne Vereinsmannschaften (CSV, Calc, JSON älterer Versionen). */
+    /** Quellen ohne Vereinsmannschaften (CSV, JSON älterer Versionen). */
     public ImportRohdaten(List<RohSpieler> spieler, List<RohVerein> vereine, List<RohLabel> labels,
             List<RohSpielerLabel> spielerLabels) {
         this(spieler, vereine, labels, spielerLabels, List.of(), List.of());

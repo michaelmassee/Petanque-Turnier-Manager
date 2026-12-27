@@ -29,6 +29,7 @@ import de.petanqueturniermanager.spielerdb.VereinDatenRepository;
 import de.petanqueturniermanager.spielerdb.VereinDatensatz;
 import de.petanqueturniermanager.spielerdb.VereinRepository;
 import de.petanqueturniermanager.spielerdb.VereinsName;
+import de.petanqueturniermanager.spielerdb.VereinsdatenBereich;
 import de.petanqueturniermanager.spielerdb.VereinsdatenBestand;
 import de.petanqueturniermanager.spielerdb.VereinsmannschaftRepository;
 import de.petanqueturniermanager.spielerdb.importer.ValidierteDaten.ValLabel;
@@ -262,8 +263,8 @@ public final class SpielerDbImporter {
     // ---- Vereinsdaten ------------------------------------------------------
 
     /**
-     * Angaben, Logo und Lieblingsbahnen kommen in die DB, wenn dort noch keine stehen oder beim Aktualisieren. Ist der
-     * Bestand vollständig, entfernt „Aktualisieren“ außerdem, was in der Datei fehlt (z. B. ein gelöschtes Logo). Läuft
+     * Angaben, Logo und Lieblingsbahnen kommen in die DB, wenn dort noch keine stehen oder beim Aktualisieren. In den
+     * vollständigen Bereichen der Datei entfernt „Aktualisieren“ außerdem, was fehlt (z. B. ein gelöschtes Logo). Läuft
      * auf derselben Verbindung, also in der Import-Transaktion.
      */
     private void verarbeiteVereinsdaten(ValidierteDaten daten, ImportIdMapping mapping, ImportModus modus)
@@ -272,7 +273,7 @@ public final class SpielerDbImporter {
         boolean ueberschreiben = modus == ImportModus.AKTUALISIEREN;
         VereinDatenRepository repo = new VereinDatenRepository(dbConn);
         VereinsmannschaftRepository mannschaftRepo = new VereinsmannschaftRepository(dbConn);
-        if (ueberschreiben && bestand.vollstaendig()) {
+        if (ueberschreiben) {
             leereFehlendeVereinsdaten(daten, mapping, repo, mannschaftRepo);
         }
         for (VereinDatenRepository.Eintrag eintrag : bestand.daten()) {
@@ -303,7 +304,8 @@ public final class SpielerDbImporter {
     }
 
     /**
-     * Leert bei den Vereinen und Mannschaften der Datei, was dort fehlt: Angaben und Bahnen, Logo, Lieblingsbahnen.
+     * Leert bei den Vereinen und Mannschaften der Datei, was dort fehlt: Angaben und Bahnen, Logo, Lieblingsbahnen –
+     * jeweils nur, wenn die Datei diesen Bereich vollständig enthält.
      * Was die Datei enthält, schreibt {@link #verarbeiteVereinsdaten} danach. Ein übersprungenes (ungültiges) Logo
      * oder übersprungene Lieblingsbahnen fehlen nicht, sondern bleiben unverändert.
      */
@@ -324,13 +326,16 @@ public final class SpielerDbImporter {
             if (vereinNr == null) {
                 continue;
             }
-            if (!mitDaten.contains(altNr)) {
+            if (bestand.vollstaendig().contains(VereinsdatenBereich.ANGABEN) && !mitDaten.contains(altNr)) {
                 repo.speichereDaten(vereinNr, VereinDaten.LEER);
                 repo.speichereBahnen(vereinNr, VereinBahnen.KEINE);
             }
-            if (!mitLogo.contains(altNr)) {
+            if (bestand.vollstaendig().contains(VereinsdatenBereich.LOGOS) && !mitLogo.contains(altNr)) {
                 repo.loescheLogo(vereinNr);
             }
+        }
+        if (!bestand.vollstaendig().contains(VereinsdatenBereich.LIEBLINGSBAHNEN)) {
+            return;
         }
         for (ValMannschaft m : daten.mannschaften()) {
             Integer altNr = m.altNr();

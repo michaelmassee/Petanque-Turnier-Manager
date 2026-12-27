@@ -42,9 +42,12 @@ import de.petanqueturniermanager.spielerdb.export.SpielerDbJsonExporter;
 class SpielerDbVereinsdatenJsonRoundtripTest {
 
 	private static final EnumSet<ExportEntity> ALLES = EnumSet.of(ExportEntity.SPIELER, ExportEntity.VEREINE,
-			ExportEntity.LABELS);
+			ExportEntity.VEREINSDATEN, ExportEntity.LABELS);
+	private static final EnumSet<ExportEntity> OHNE_VEREINSDATEN = EnumSet.of(ExportEntity.SPIELER,
+			ExportEntity.VEREINE, ExportEntity.LABELS);
 	private static final VereinDaten DATEN = new VereinDaten("BFÜ", 0x336699, "Anna Arm", "info@bf.de", "0681 1",
 			"bf.de", "Weg 1", "66802", "Überherrn");
+	private static final VereinDaten EIGENE = new VereinDaten("EIG", null, "Eigener", "", "", "", "", "", "");
 	private static final VereinLogo LOGO = new VereinLogo(VereinLogo.MIME_PNG, new byte[] { 1, 2, 3, 4 });
 
 	@TempDir
@@ -120,6 +123,49 @@ class SpielerDbVereinsdatenJsonRoundtripTest {
 		assertThat(zielDaten.findBahnen(imZiel)).isEqualTo(VereinBahnen.KEINE);
 		assertThat(zielDaten.findLogo(imZiel)).isEmpty();
 		assertThat(new VereinsmannschaftRepository(ziel).findLieblingsbahnenDesVereins(imZiel)).isEmpty();
+	}
+
+	@Test
+	void exportOhneVereinsdaten_laesstSieImZielStehenUndGleichtLieblingsbahnenAb() throws Exception {
+		int verein = new VereinRepository(quelle).insert("BF Überherrn").nr();
+		new VereinDatenRepository(quelle).speichereDaten(verein, DATEN);
+		new VereinsmannschaftRepository(quelle).insert(verein, "Überherrn 1");
+		int imZiel = zielMitEigenenVereinsdaten();
+
+		importiere(exportiere(OHNE_VEREINSDATEN));
+
+		pruefeEigeneVereinsdatenUnveraendert(imZiel);
+		assertThat(new VereinsmannschaftRepository(ziel).findLieblingsbahnenDesVereins(imZiel))
+				.as("in der Quelle leer").isEmpty();
+	}
+
+	@Test
+	void importOhneVereinsdaten_laesstSieImZielStehenUndGleichtLieblingsbahnenAb() throws Exception {
+		int verein = new VereinRepository(quelle).insert("BF Überherrn").nr();
+		new VereinDatenRepository(quelle).speichereDaten(verein, DATEN);
+		new VereinsmannschaftRepository(quelle).insert(verein, "Überherrn 1");
+		int imZiel = zielMitEigenenVereinsdaten();
+
+		importiere(exportiere(), ImportModus.AKTUALISIEREN, OHNE_VEREINSDATEN);
+
+		pruefeEigeneVereinsdatenUnveraendert(imZiel);
+		assertThat(new VereinsmannschaftRepository(ziel).findLieblingsbahnenDesVereins(imZiel)).isEmpty();
+	}
+
+	private int zielMitEigenenVereinsdaten() throws Exception {
+		int imZiel = new VereinRepository(ziel).insert("BF Überherrn").nr();
+		VereinDatenRepository zielDaten = new VereinDatenRepository(ziel);
+		zielDaten.speichereDaten(imZiel, EIGENE);
+		zielDaten.speichereLogo(imZiel, LOGO);
+		VereinsmannschaftRepository zielMannschaften = new VereinsmannschaftRepository(ziel);
+		zielMannschaften.speichereLieblingsbahnen(zielMannschaften.insert(imZiel, "Überherrn 1").nr(), "1-3");
+		return imZiel;
+	}
+
+	private void pruefeEigeneVereinsdatenUnveraendert(int imZiel) throws Exception {
+		VereinDatenRepository zielDaten = new VereinDatenRepository(ziel);
+		assertThat(zielDaten.findDaten(imZiel)).isEqualTo(EIGENE);
+		assertThat(zielDaten.findLogo(imZiel)).contains(LOGO);
 	}
 
 	@Test
@@ -238,12 +284,11 @@ class SpielerDbVereinsdatenJsonRoundtripTest {
 		new VereinDatenRepository(quelle).speichereDaten(verein, DATEN);
 		Path datei = exportiere();
 		int imZiel = new VereinRepository(ziel).insert("BF Überherrn").nr();
-		VereinDaten eigene = new VereinDaten("EIG", null, "Eigener", "", "", "", "", "", "");
-		new VereinDatenRepository(ziel).speichereDaten(imZiel, eigene);
+		new VereinDatenRepository(ziel).speichereDaten(imZiel, EIGENE);
 
 		importiere(datei, ImportModus.NUR_NEUE);
 
-		assertThat(new VereinDatenRepository(ziel).findDaten(imZiel)).isEqualTo(eigene);
+		assertThat(new VereinDatenRepository(ziel).findDaten(imZiel)).isEqualTo(EIGENE);
 	}
 
 	@Test
@@ -279,11 +324,15 @@ class SpielerDbVereinsdatenJsonRoundtripTest {
 	}
 
 	private Path exportiere() throws Exception {
+		return exportiere(ALLES);
+	}
+
+	private Path exportiere(EnumSet<ExportEntity> umfang) throws Exception {
 		Path datei = tmp.resolve("export.json");
 		new SpielerDbJsonExporter().export(new SpielerDbExportLoader(new SpielerRepository(quelle),
 				new VereinRepository(quelle), new LabelRepository(quelle), new VereinsmannschaftRepository(quelle),
-				new VereinDatenRepository(quelle)).lade(ALLES, null),
-				new ExportRequest(SpielerDbDateiFormat.JSON, ALLES, new AllExportFilter(), datei));
+				new VereinDatenRepository(quelle)).lade(umfang, null),
+				new ExportRequest(SpielerDbDateiFormat.JSON, umfang, new AllExportFilter(), datei));
 		return datei;
 	}
 
@@ -292,7 +341,11 @@ class SpielerDbVereinsdatenJsonRoundtripTest {
 	}
 
 	private void importiere(Path datei, ImportModus modus) throws Exception {
-		ImportRequest request = new ImportRequest(SpielerDbDateiFormat.JSON, ALLES, datei, modus, false);
+		importiere(datei, modus, ALLES);
+	}
+
+	private void importiere(Path datei, ImportModus modus, EnumSet<ExportEntity> umfang) throws Exception {
+		ImportRequest request = new ImportRequest(SpielerDbDateiFormat.JSON, umfang, datei, modus, false);
 		ValidierteDaten daten = new SpielerDbImportValidator().validiere(new SpielerDbJsonImportReader().read(request));
 		new SpielerDbImporter(ziel).importiere(daten, request);
 	}

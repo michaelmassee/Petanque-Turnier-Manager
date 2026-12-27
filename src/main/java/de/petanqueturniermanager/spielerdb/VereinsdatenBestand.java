@@ -10,9 +10,9 @@ import java.util.Set;
  * Vereinsdaten für Export und Import: Angaben und Logos je Verein, Lieblingsbahnen je Vereinsmannschaft. Im Export
  * sind die Vereins- und Mannschaftsnummern die der DB, beim Import die der Datei.
  *
- * @param vollstaendig {@code true}, wenn die Quelle die Vereinsdaten aller ihrer Vereine und die Lieblingsbahnen
- *                     aller ihrer Mannschaften enthält: Was dann fehlt, ist in der Quelle leer, und „Aktualisieren“
- *                     entfernt es auch im Ziel. {@code false} bei Quellen ohne Vereinsdaten.
+ * @param vollstaendig Bereiche, die die Quelle für alle ihre Vereine bzw. Mannschaften enthält: Was dort fehlt, ist in
+ *                     der Quelle leer, und „Aktualisieren“ entfernt es auch im Ziel. Fehlt ein Bereich (z. B. die
+ *                     Logos in Calc), bleibt er im Ziel unverändert. Leer bei Quellen ohne Vereinsdaten.
  * @param logosUebersprungen  Vereine, deren Logo in der Quelle steht, aber unlesbar oder ungültig ist: Es fehlt in
  *                            {@code logos}, ist in der Quelle aber nicht leer – das Logo im Ziel bleibt.
  * @param bahnenUebersprungen Mannschaften, deren Lieblingsbahnen in der Quelle stehen, aber unlesbar sind: Sie
@@ -20,15 +20,16 @@ import java.util.Set;
  */
 public record VereinsdatenBestand(List<VereinDatenRepository.Eintrag> daten,
 		List<VereinDatenRepository.LogoEintrag> logos, List<MannschaftsBahnen> mannschaftsBahnen,
-		boolean vollstaendig, Set<Integer> logosUebersprungen, Set<Integer> bahnenUebersprungen) {
+		Set<VereinsdatenBereich> vollstaendig, Set<Integer> logosUebersprungen, Set<Integer> bahnenUebersprungen) {
 
-	/** Quellen ohne Vereinsdaten (CSV, Calc, ältere JSON). */
-	public static final VereinsdatenBestand LEER = new VereinsdatenBestand(List.of(), List.of(), List.of(), false);
+	/** Quellen ohne Vereinsdaten (CSV, ältere JSON- und Calc-Dateien). */
+	public static final VereinsdatenBestand LEER = new VereinsdatenBestand(List.of(), List.of(), List.of(), Set.of());
 
 	public VereinsdatenBestand {
 		daten = List.copyOf(daten);
 		logos = List.copyOf(logos);
 		mannschaftsBahnen = List.copyOf(mannschaftsBahnen);
+		vollstaendig = Set.copyOf(vollstaendig);
 		logosUebersprungen = Set.copyOf(logosUebersprungen);
 		bahnenUebersprungen = Set.copyOf(bahnenUebersprungen);
 	}
@@ -36,7 +37,7 @@ public record VereinsdatenBestand(List<VereinDatenRepository.Eintrag> daten,
 	/** Bestand, in dem nichts übersprungen wurde. */
 	public VereinsdatenBestand(List<VereinDatenRepository.Eintrag> daten,
 			List<VereinDatenRepository.LogoEintrag> logos, List<MannschaftsBahnen> mannschaftsBahnen,
-			boolean vollstaendig) {
+			Set<VereinsdatenBereich> vollstaendig) {
 		this(daten, logos, mannschaftsBahnen, vollstaendig, Set.of(), Set.of());
 	}
 }

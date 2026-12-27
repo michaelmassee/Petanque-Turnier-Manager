@@ -31,6 +31,7 @@ import de.petanqueturniermanager.spielerdb.VereinBahnen;
 import de.petanqueturniermanager.spielerdb.VereinDaten;
 import de.petanqueturniermanager.spielerdb.VereinDatenRepository;
 import de.petanqueturniermanager.spielerdb.VereinLogo;
+import de.petanqueturniermanager.spielerdb.VereinsdatenBereich;
 import de.petanqueturniermanager.spielerdb.VereinsdatenBestand;
 import de.petanqueturniermanager.spielerdb.export.ExportEntity;
 import de.petanqueturniermanager.spielerdb.importer.ImportRohdaten.RohLabel;
@@ -83,9 +84,12 @@ public final class SpielerDbJsonImportReader implements SpielerDbImportReader {
                 ? holeArrayOptional(datei, root, "vereinsmannschaften")
                 : new JsonArray();
         List<RohMannschaft> mannschaften = leseMannschaften(datei, mannschaftenArray);
+        JsonArray vereinsdatenArray = ExportEntity.mitVereinsdaten(entities)
+                ? holeArrayOptional(datei, root, "vereinsdaten")
+                : new JsonArray();
         VereinsdatenBestand vereinsdaten = mitMannschaften
-                ? leseVereinsdaten(datei, holeArrayOptional(datei, root, "vereinsdaten"),
-                        leseMannschaftsBahnen(mannschaftenArray), root.has("vereinsdaten"))
+                ? leseVereinsdaten(datei, vereinsdatenArray, leseMannschaftsBahnen(mannschaftenArray),
+                        vollstaendigeBereiche(root, entities, mannschaftenArray))
                 : VereinsdatenBestand.LEER;
         List<RohSpielerMannschaft> spielerMannschaften = mitMannschaften && root.has("vereinsmannschaften")
                 ? leseSpielerMannschaften(spielerArray)
@@ -154,12 +158,38 @@ public final class SpielerDbJsonImportReader implements SpielerDbImportReader {
     }
 
     /**
-     * Vereinsdaten ({@code vereinsdaten[]}); fehlen sie, ist die Datei älter. Der Exporter schreibt Angaben, Logo und
-     * Lieblingsbahnen nur, wenn sie gesetzt sind; mit dieser Sektion ist die Datei daher {@code vollstaendig}:
-     * Fehlendes ist in der Quelle leer. Ein angegebenes, aber unlesbares Logo fehlt nicht, sondern ist übersprungen.
+     * Was die Datei vollständig enthält. Der Exporter schreibt Angaben, Logo und Lieblingsbahnen nur, wenn sie gesetzt
+     * sind; mit der Sektion {@code vereinsdaten} ist Fehlendes daher in der Quelle leer. Fehlt die Sektion, ist die
+     * Datei älter oder ohne Vereinsdaten exportiert – dann stehen auch leere Lieblingsbahnen ausdrücklich darin.
+     */
+    private static Set<VereinsdatenBereich> vollstaendigeBereiche(JsonObject root, EnumSet<ExportEntity> entities,
+            JsonArray mannschaften) {
+        boolean mitSektion = root.has("vereinsdaten");
+        Set<VereinsdatenBereich> bereiche = EnumSet.noneOf(VereinsdatenBereich.class);
+        if (mitSektion && ExportEntity.mitVereinsdaten(entities)) {
+            bereiche.add(VereinsdatenBereich.ANGABEN);
+            bereiche.add(VereinsdatenBereich.LOGOS);
+        }
+        if (mitSektion || alleMitLieblingsbahnen(mannschaften)) {
+            bereiche.add(VereinsdatenBereich.LIEBLINGSBAHNEN);
+        }
+        return bereiche;
+    }
+
+    private static boolean alleMitLieblingsbahnen(JsonArray mannschaften) {
+        for (JsonElement el : mannschaften) {
+            if (!el.isJsonObject() || !el.getAsJsonObject().has("lieblingsbahnen")) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /**
+     * Vereinsdaten ({@code vereinsdaten[]}); fehlen sie, ist die Liste leer. Ein angegebenes, aber unlesbares Logo fehlt nicht, sondern ist übersprungen.
      */
     private static VereinsdatenBestand leseVereinsdaten(Path datei, JsonArray arr,
-            List<MannschaftsBahnen> mannschaftsBahnen, boolean vollstaendig) throws SpielerDbException {
+            List<MannschaftsBahnen> mannschaftsBahnen, Set<VereinsdatenBereich> vollstaendig) throws SpielerDbException {
         List<VereinDatenRepository.Eintrag> daten = new ArrayList<>();
         List<VereinDatenRepository.LogoEintrag> logos = new ArrayList<>();
         Set<Integer> logosUnlesbar = new HashSet<>();

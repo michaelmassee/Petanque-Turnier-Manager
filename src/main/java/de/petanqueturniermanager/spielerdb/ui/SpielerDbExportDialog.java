@@ -43,7 +43,7 @@ import de.petanqueturniermanager.spielerdb.export.SpielerDbSqliteBackupExporter;
 
 /**
  * Dialog für den Export der Spieler-DB. Bietet Format-Auswahl (CSV, JSON,
- * Calc, SQLite-Backup), Umfang-Checkboxen (Spieler/Vereine/Labels) und ein
+ * Calc, SQLite-Backup), Umfang-Checkboxen ({@link UmfangAuswahl}) und ein
  * Pfad-Feld, das je nach Format einen Datei- oder Ordner-Picker öffnet.
  *
  * <p>Die Junction {@code SPIELER_LABELS} wird vom {@link SpielerDbExportLoader}
@@ -55,7 +55,7 @@ public final class SpielerDbExportDialog extends AbstractUnoDialog {
     private static final Logger logger = LogManager.getLogger(SpielerDbExportDialog.class);
 
     private static final int B = 380;
-    private static final int H = 220;
+    private static final int H = 234;
 
     private static final SpielerDbDateiFormat[] FORMATE = SpielerDbDateiFormat.values();
 
@@ -64,6 +64,7 @@ public final class SpielerDbExportDialog extends AbstractUnoDialog {
     private final ExportSettings settings = new ExportSettings();
 
     @Nullable private UnoControlsHelper controls;
+    @Nullable private UmfangAuswahl umfang;
 
     public SpielerDbExportDialog(XComponentContext xContext, SpielerDbExportLoader loader,
             SpielerDbConnection dbConnection) {
@@ -97,18 +98,17 @@ public final class SpielerDbExportDialog extends AbstractUnoDialog {
         c.dropdownListBox("cmbFormat", formatNamen, 90, 8, 200, 14);
 
         c.fixedText("lblUmfang", I18n.get("spielerdb.export.label.umfang"), 8, 32, 80, 10);
-        c.checkBox("cbSpieler", I18n.get("spielerdb.export.scope.spieler"), 90, 32, 200, 10, true);
-        c.checkBox("cbVereine", I18n.get("spielerdb.export.scope.vereine"), 90, 46, 200, 10, true);
-        c.checkBox("cbLabels", I18n.get("spielerdb.export.scope.labels"), 90, 60, 200, 10, true);
+        UmfangAuswahl u = new UmfangAuswahl(c, 90, 32);
+        this.umfang = u;
 
-        c.fixedText("lblZiel", I18n.get("spielerdb.export.label.ziel"), 8, 84, 80, 10);
-        c.edit("edZiel", "", 90, 82, 200, 14);
-        c.button("btnWaehlen", I18n.get("spielerdb.export.btn.waehlen"), 295, 82, 75, 14);
+        c.fixedText("lblZiel", I18n.get("spielerdb.export.label.ziel"), 8, 98, 80, 10);
+        c.edit("edZiel", "", 90, 96, 200, 14);
+        c.button("btnWaehlen", I18n.get("spielerdb.export.btn.waehlen"), 295, 96, 75, 14);
 
         c.button("btnExport", I18n.get("spielerdb.export.btn.exportieren"),
-                90, 175, 90, 16);
+                90, 189, 90, 16);
         c.button("btnAbbrechen", I18n.get("spielerdb.export.btn.abbrechen"),
-                200, 175, 90, 16, (short) PushButtonType.CANCEL_value);
+                200, 189, 90, 16, (short) PushButtonType.CANCEL_value);
 
         c.registriereListBoxAuswahl("cmbFormat", this::beimFormatGewechselt, () -> { /* no-op */ });
         c.registriereActionListener("btnWaehlen", this::beimWaehlen);
@@ -135,17 +135,11 @@ public final class SpielerDbExportDialog extends AbstractUnoDialog {
 
     private void wendeFormatAn(SpielerDbDateiFormat format) {
         UnoControlsHelper c = this.controls;
-        if (c == null) {
+        UmfangAuswahl u = this.umfang;
+        if (c == null || u == null) {
             return;
         }
-        boolean scopeAktiv = format != SpielerDbDateiFormat.SQLITE_BACKUP;
-        // Flache CSV deckt nur Spieler+Vereinsname ab; Vereine und Labels werden
-        // vom Exporter ignoriert. Im UI als deaktiviert darstellen, damit der
-        // Anwender die Einschränkung sieht.
-        boolean csv = format == SpielerDbDateiFormat.CSV;
-        c.enabled("cbSpieler", scopeAktiv);
-        c.enabled("cbVereine", scopeAktiv && !csv);
-        c.enabled("cbLabels", scopeAktiv && !csv);
+        u.wendeFormatAn(format);
 
         String letzter = settings.letzterPfad(format);
         c.setzeText("edZiel", letzter == null ? "" : letzter);
@@ -181,7 +175,8 @@ public final class SpielerDbExportDialog extends AbstractUnoDialog {
 
     private void beimExport() {
         UnoControlsHelper c = this.controls;
-        if (c == null) {
+        UmfangAuswahl u = this.umfang;
+        if (c == null || u == null) {
             return;
         }
         SpielerDbDateiFormat format = aktuellesFormat();
@@ -190,7 +185,7 @@ public final class SpielerDbExportDialog extends AbstractUnoDialog {
             zeigeFehler(I18n.get("spielerdb.export.fehler.kein_pfad"));
             return;
         }
-        EnumSet<ExportEntity> scope = leseScope(format, c);
+        EnumSet<ExportEntity> scope = u.umfang();
         if (format != SpielerDbDateiFormat.SQLITE_BACKUP && scope.isEmpty()) {
             zeigeFehler(I18n.get("spielerdb.export.fehler.kein_scope"));
             return;
@@ -232,27 +227,6 @@ public final class SpielerDbExportDialog extends AbstractUnoDialog {
         };
     }
 
-    private static EnumSet<ExportEntity> leseScope(SpielerDbDateiFormat format, UnoControlsHelper c) {
-        if (format == SpielerDbDateiFormat.SQLITE_BACKUP) {
-            return EnumSet.noneOf(ExportEntity.class);
-        }
-        if (format == SpielerDbDateiFormat.CSV) {
-            // Flache CSV deckt nur Spieler+Vereinsname ab — Scope ist fix.
-            return EnumSet.of(ExportEntity.SPIELER);
-        }
-        EnumSet<ExportEntity> scope = EnumSet.noneOf(ExportEntity.class);
-        if (c.istAngekreuzt("cbSpieler")) {
-            scope.add(ExportEntity.SPIELER);
-        }
-        if (c.istAngekreuzt("cbVereine")) {
-            scope.add(ExportEntity.VEREINE);
-        }
-        if (c.istAngekreuzt("cbLabels")) {
-            scope.add(ExportEntity.LABELS);
-        }
-        return scope;
-    }
-
     private void zeigeErfolg(SpielerDbDateiFormat format, EnumSet<ExportEntity> scope, Path target,
             SpielerDbExportData data) {
         List<String> zeilen = new ArrayList<>();
@@ -266,12 +240,17 @@ public final class SpielerDbExportDialog extends AbstractUnoDialog {
             }
             if (scope.contains(ExportEntity.VEREINE)) {
                 zeilen.add(I18n.get("spielerdb.export.fertig.vereine", data.vereine().size()));
+                zeilen.add(I18n.get("spielerdb.export.fertig.mannschaften", data.mannschaften().size()));
             }
             if (scope.contains(ExportEntity.LABELS)) {
                 zeilen.add(I18n.get("spielerdb.export.fertig.labels", data.labels().size()));
             }
             if (scope.contains(ExportEntity.SPIELER) && scope.contains(ExportEntity.LABELS)) {
                 zeilen.add(I18n.get("spielerdb.export.fertig.junction", data.spielerLabels().size()));
+            }
+            if (format == SpielerDbDateiFormat.CALC && !data.vereinsdaten().logos().isEmpty()) {
+                zeilen.add("");
+                zeilen.add(I18n.get("spielerdb.export.fertig.ohne_logo"));
             }
         }
         MessageBox.from(xContext, MessageBoxTypeEnum.INFO_OK)

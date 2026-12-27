@@ -4,12 +4,10 @@ import java.net.MalformedURLException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
-import java.util.EnumSet;
 import java.util.List;
 
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
-import org.jspecify.annotations.Nullable;
 
 import com.sun.star.beans.PropertyValue;
 import com.sun.star.frame.XComponentLoader;
@@ -17,24 +15,18 @@ import com.sun.star.lang.XComponent;
 import com.sun.star.sheet.XSpreadsheet;
 import com.sun.star.sheet.XSpreadsheetDocument;
 import com.sun.star.sheet.XSpreadsheets;
-import com.sun.star.table.XCell;
 import com.sun.star.text.XText;
 import com.sun.star.uno.XComponentContext;
 
 import de.petanqueturniermanager.comp.OfficeDocumentHelper;
 import de.petanqueturniermanager.helper.Lo;
 import de.petanqueturniermanager.spielerdb.SpielerDbException;
-import de.petanqueturniermanager.spielerdb.export.ExportEntity;
-import de.petanqueturniermanager.spielerdb.importer.ImportRohdaten.RohLabel;
-import de.petanqueturniermanager.spielerdb.importer.ImportRohdaten.RohSpieler;
-import de.petanqueturniermanager.spielerdb.importer.ImportRohdaten.RohSpielerLabel;
-import de.petanqueturniermanager.spielerdb.importer.ImportRohdaten.RohVerein;
 
 /**
- * Liest eine ODS-Datei mit Sheets {@code Spieler}/{@code Vereine}/{@code Labels}/
- * {@code SpielerLabels}. <b>Strikt</b>: Sheet-Namen und Header-Zeile 1 müssen
- * exakt mit dem Export-Schema übereinstimmen — abweichende Strukturen führen
- * zum Abbruch.
+ * Liest eine ODS-Datei mit den Blättern aus {@code SpielerDbCalcFormat}. <b>Strikt</b>:
+ * Blattnamen und Kopfzeile müssen exakt mit dem Export-Schema übereinstimmen —
+ * abweichende Strukturen führen zum Abbruch. Die Auswertung der Zeilen übernimmt
+ * {@link CalcRohdatenLeser}.
  *
  * <p>Calc-Import ist als experimentell markiert; ODS ist kein robustes
  * Datenaustauschformat (User können Spalten verschieben, Filter setzen,
@@ -44,7 +36,7 @@ public final class SpielerDbCalcImportReader implements SpielerDbImportReader {
 
     private static final Logger logger = LogManager.getLogger(SpielerDbCalcImportReader.class);
 
-    /** Maximale Zeilenzahl, die eingelesen wird (Schutz gegen ewig-Schleife). */
+    /** Maximale Zeilenzahl, die eingelesen wird (Schutz gegen Endlosschleife). */
     private static final int MAX_ZEILEN = 100_000;
 
     private final XComponentContext xContext;
@@ -59,27 +51,9 @@ public final class SpielerDbCalcImportReader implements SpielerDbImportReader {
         if (!Files.isRegularFile(datei)) {
             throw ImportLesefehler.von("ods_fehlt", datei);
         }
-        EnumSet<ExportEntity> entities = request.entities();
-
         XSpreadsheetDocument doc = oeffneVersteckt(datei);
         try {
-            XSpreadsheets sheets = doc.getSheets();
-
-            List<RohSpieler> spieler = entities.contains(ExportEntity.SPIELER)
-                    ? leseSpieler(sheets)
-                    : List.of();
-            List<RohVerein> vereine = entities.contains(ExportEntity.VEREINE)
-                    ? leseVereine(sheets)
-                    : List.of();
-            List<RohLabel> labels = entities.contains(ExportEntity.LABELS)
-                    ? leseLabels(sheets)
-                    : List.of();
-            List<RohSpielerLabel> junction =
-                    entities.contains(ExportEntity.SPIELER) && entities.contains(ExportEntity.LABELS)
-                            ? leseJunction(sheets)
-                            : List.of();
-
-            return new ImportRohdaten(spieler, vereine, labels, junction);
+            return new CalcRohdatenLeser(new DokumentQuelle(doc.getSheets()), request.entities()).lese();
         } finally {
             OfficeDocumentHelper.closeDoc(doc);
         }
@@ -109,133 +83,51 @@ public final class SpielerDbCalcImportReader implements SpielerDbImportReader {
         }
     }
 
-    private static List<RohSpieler> leseSpieler(XSpreadsheets sheets) throws SpielerDbException {
-        XSpreadsheet sheet = holePflichtSheet(sheets, "Spieler");
-        validiereHeader(sheet, "Spieler", "nr", "vorname", "nachname",
-                "vereinNr", "vereinName", "lizenznr");
-        List<RohSpieler> erg = new ArrayList<>();
-        for (int row = 1; row < MAX_ZEILEN; row++) {
-            String vorname = leseString(sheet, 1, row);
-            String nachname = leseString(sheet, 2, row);
-            if (vorname.isEmpty() && nachname.isEmpty()
-                    && leseString(sheet, 0, row).isEmpty()) {
-                break;
-            }
-            erg.add(new RohSpieler(
-                    leseInteger(sheet, 0, row),
-                    vorname,
-                    nachname,
-                    leseInteger(sheet, 3, row),
-                    leerAlsNull(leseString(sheet, 4, row)),
-                    leerAlsNull(leseString(sheet, 5, row))));
-        }
-        return erg;
-    }
+    /** Liest die angezeigten Zelltexte der Blätter eines geöffneten Dokuments. */
+    private record DokumentQuelle(XSpreadsheets blaetter) implements CalcBlattQuelle {
 
-    private static List<RohVerein> leseVereine(XSpreadsheets sheets) throws SpielerDbException {
-        XSpreadsheet sheet = holePflichtSheet(sheets, "Vereine");
-        validiereHeader(sheet, "Vereine", "nr", "name");
-        List<RohVerein> erg = new ArrayList<>();
-        for (int row = 1; row < MAX_ZEILEN; row++) {
-            String name = leseString(sheet, 1, row);
-            if (name.isEmpty() && leseString(sheet, 0, row).isEmpty()) {
-                break;
-            }
-            erg.add(new RohVerein(leseInteger(sheet, 0, row), name));
+        @Override
+        public boolean hatBlatt(String name) {
+            return blaetter.hasByName(name);
         }
-        return erg;
-    }
 
-    private static List<RohLabel> leseLabels(XSpreadsheets sheets) throws SpielerDbException {
-        XSpreadsheet sheet = holePflichtSheet(sheets, "Labels");
-        validiereHeader(sheet, "Labels", "nr", "name");
-        List<RohLabel> erg = new ArrayList<>();
-        for (int row = 1; row < MAX_ZEILEN; row++) {
-            String name = leseString(sheet, 1, row);
-            if (name.isEmpty() && leseString(sheet, 0, row).isEmpty()) {
-                break;
+        @Override
+        public List<List<String>> leseZeilen(String name, int spalten) throws SpielerDbException {
+            XSpreadsheet blatt = holeBlatt(name);
+            List<List<String>> zeilen = new ArrayList<>();
+            for (int zeile = 0; zeile < MAX_ZEILEN; zeile++) {
+                List<String> zellen = new ArrayList<>(spalten);
+                for (int spalte = 0; spalte < spalten; spalte++) {
+                    zellen.add(leseText(blatt, spalte, zeile));
+                }
+                if (zeile > 0 && zellen.stream().allMatch(String::isBlank)) {
+                    break;
+                }
+                zeilen.add(zellen);
             }
-            erg.add(new RohLabel(leseInteger(sheet, 0, row), name));
+            return zeilen;
         }
-        return erg;
-    }
 
-    private static List<RohSpielerLabel> leseJunction(XSpreadsheets sheets)
-            throws SpielerDbException {
-        XSpreadsheet sheet = holePflichtSheet(sheets, "SpielerLabels");
-        validiereHeader(sheet, "SpielerLabels", "spielerNr", "labelNr");
-        List<RohSpielerLabel> erg = new ArrayList<>();
-        for (int row = 1; row < MAX_ZEILEN; row++) {
-            Integer sNr = leseInteger(sheet, 0, row);
-            Integer lNr = leseInteger(sheet, 1, row);
-            if (sNr == null && lNr == null) {
-                break;
-            }
-            if (sNr == null || lNr == null) {
-                throw ImportLesefehler.von("ods_label_zuordnung_nr", row + 1);
-            }
-            erg.add(new RohSpielerLabel(sNr, lNr));
-        }
-        return erg;
-    }
-
-    private static XSpreadsheet holePflichtSheet(XSpreadsheets sheets, String name)
-            throws SpielerDbException {
-        if (!sheets.hasByName(name)) {
-            throw ImportLesefehler.von("ods_blatt_fehlt", name);
-        }
-        try {
-            XSpreadsheet sheet = Lo.qi(XSpreadsheet.class, sheets.getByName(name));
-            if (sheet == null) {
-                throw ImportLesefehler.von("ods_blatt_unlesbar", name);
-            }
-            return sheet;
-        } catch (com.sun.star.uno.Exception e) {
-            throw ImportLesefehler.mitUrsache(e, "ods_blatt_unlesbar", name);
-        }
-    }
-
-    private static void validiereHeader(XSpreadsheet sheet, String sheetName, String... erwartet)
-            throws SpielerDbException {
-        for (int i = 0; i < erwartet.length; i++) {
-            String wert = leseString(sheet, i, 0);
-            if (!erwartet[i].equals(wert)) {
-                throw ImportLesefehler.von("ods_header_spalte", sheetName, i + 1, erwartet[i], wert);
-            }
-        }
-    }
-
-    private static String leseString(XSpreadsheet sheet, int col, int row) {
-        try {
-            XCell cell = sheet.getCellByPosition(col, row);
-            XText text = Lo.qi(XText.class, cell);
-            return text == null ? "" : text.getString();
-        } catch (com.sun.star.lang.IndexOutOfBoundsException e) {
-            logger.debug("Zelle ({}, {}) nicht zugreifbar: {}", col, row, e.getMessage());
-            return "";
-        }
-    }
-
-    @Nullable
-    private static Integer leseInteger(XSpreadsheet sheet, int col, int row) {
-        String s = leseString(sheet, col, row).strip();
-        if (s.isEmpty()) {
-            return null;
-        }
-        try {
-            return Integer.valueOf(s);
-        } catch (NumberFormatException e) {
-            // Calc liefert numerische Zellen als „1234" oder „1234,0" je nach Locale.
+        private XSpreadsheet holeBlatt(String name) throws SpielerDbException {
             try {
-                return (int) Double.parseDouble(s.replace(',', '.'));
-            } catch (NumberFormatException ex) {
-                return null;
+                XSpreadsheet blatt = Lo.qi(XSpreadsheet.class, blaetter.getByName(name));
+                if (blatt == null) {
+                    throw ImportLesefehler.von("ods_blatt_unlesbar", name);
+                }
+                return blatt;
+            } catch (com.sun.star.uno.Exception e) {
+                throw ImportLesefehler.mitUrsache(e, "ods_blatt_unlesbar", name);
             }
         }
-    }
 
-    @Nullable
-    private static String leerAlsNull(String s) {
-        return s.isEmpty() ? null : s;
+        private static String leseText(XSpreadsheet blatt, int spalte, int zeile) {
+            try {
+                XText text = Lo.qi(XText.class, blatt.getCellByPosition(spalte, zeile));
+                return text == null ? "" : text.getString();
+            } catch (com.sun.star.lang.IndexOutOfBoundsException e) {
+                logger.debug("Zelle ({}, {}) nicht zugreifbar: {}", spalte, zeile, e.getMessage());
+                return "";
+            }
+        }
     }
 }

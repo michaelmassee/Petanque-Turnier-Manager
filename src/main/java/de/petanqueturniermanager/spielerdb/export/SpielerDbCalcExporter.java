@@ -2,7 +2,10 @@ package de.petanqueturniermanager.spielerdb.export;
 
 import java.net.MalformedURLException;
 import java.util.ArrayList;
+import java.util.EnumSet;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
@@ -15,11 +18,16 @@ import com.sun.star.container.XIndexAccess;
 import com.sun.star.frame.XComponentLoader;
 import com.sun.star.frame.XStorable;
 import com.sun.star.io.IOException;
+import com.sun.star.lang.Locale;
 import com.sun.star.sheet.XSpreadsheet;
 import com.sun.star.sheet.XSpreadsheetDocument;
 import com.sun.star.sheet.XSpreadsheets;
 import com.sun.star.table.XCellRange;
+import com.sun.star.table.XColumnRowRange;
 import com.sun.star.uno.XComponentContext;
+import com.sun.star.util.NumberFormat;
+import com.sun.star.util.XNumberFormatTypes;
+import com.sun.star.util.XNumberFormatsSupplier;
 
 import de.petanqueturniermanager.comp.OfficeDocumentHelper;
 import de.petanqueturniermanager.exception.GenerateException;
@@ -29,14 +37,19 @@ import de.petanqueturniermanager.helper.sheet.RangeHelper;
 import de.petanqueturniermanager.helper.sheet.rangedata.RangeData;
 import de.petanqueturniermanager.helper.sheet.rangedata.RowData;
 import de.petanqueturniermanager.spielerdb.LabelDatensatz;
+import de.petanqueturniermanager.spielerdb.SpielerDbCalcFormat;
+import de.petanqueturniermanager.spielerdb.SpielerDbCalcFormat.Blatt;
 import de.petanqueturniermanager.spielerdb.SpielerDbException;
 import de.petanqueturniermanager.spielerdb.SpielerMitVerein;
+import de.petanqueturniermanager.spielerdb.VereinDaten;
+import de.petanqueturniermanager.spielerdb.VereinDatenRepository;
 import de.petanqueturniermanager.spielerdb.VereinDatensatz;
+import de.petanqueturniermanager.spielerdb.VereinsmannschaftDatensatz;
 
 /**
  * Schreibt einen Calc-Export in eine ODS-Datei. Erstellt ein verstecktes
- * Calc-Dokument, schreibt pro gewählter Entity ein Sheet als Block (via
- * {@link RangeHelper}), formatiert die Header-Zeile fett und speichert das
+ * Calc-Dokument, schreibt die Blätter aus {@link SpielerDbCalcFormat} als Block
+ * (via {@link RangeHelper}; Vereinslogos fehlen, sie passen nicht in Zellen), formatiert die Header-Zeile fett und speichert das
  * Ergebnis. Es wird kein Frame/Window sichtbar — der Export verändert den
  * UI-Fokus nicht.
  */
@@ -86,18 +99,27 @@ public final class SpielerDbCalcExporter implements SpielerDbExporter {
         XSpreadsheets sheets = doc.getSheets();
         List<String> geschriebeneSheetNamen = new ArrayList<>();
 
-        if (request.entities().contains(ExportEntity.SPIELER)) {
-            geschriebeneSheetNamen.add(schreibeSpielerSheet(doc, sheets, data));
+        EnumSet<ExportEntity> umfang = request.entities();
+        boolean mitSpielern = umfang.contains(ExportEntity.SPIELER);
+        boolean mitVereinen = umfang.contains(ExportEntity.VEREINE);
+        boolean mitLabels = umfang.contains(ExportEntity.LABELS);
+
+        if (mitSpielern) {
+            geschriebeneSheetNamen.add(schreibeSpieler(doc, sheets, data, mitVereinen));
         }
-        if (request.entities().contains(ExportEntity.VEREINE)) {
-            geschriebeneSheetNamen.add(schreibeVereineSheet(doc, sheets, data));
+        if (mitVereinen) {
+            Map<Integer, String> vereinNamen = vereinNamen(data);
+            geschriebeneSheetNamen.add(schreibeVereine(doc, sheets, data));
+            geschriebeneSheetNamen.add(schreibeMannschaften(doc, sheets, data, vereinNamen));
+            if (ExportEntity.mitVereinsdaten(umfang)) {
+                geschriebeneSheetNamen.add(schreibeVereinsdaten(doc, sheets, data, vereinNamen));
+            }
         }
-        if (request.entities().contains(ExportEntity.LABELS)) {
-            geschriebeneSheetNamen.add(schreibeLabelsSheet(doc, sheets, data));
+        if (mitLabels) {
+            geschriebeneSheetNamen.add(schreibeLabels(doc, sheets, data));
         }
-        if (request.entities().contains(ExportEntity.SPIELER)
-                && request.entities().contains(ExportEntity.LABELS)) {
-            geschriebeneSheetNamen.add(schreibeJunctionSheet(doc, sheets, data));
+        if (mitSpielern && mitLabels) {
+            geschriebeneSheetNamen.add(schreibeSpielerLabels(doc, sheets, data));
         }
 
         if (geschriebeneSheetNamen.isEmpty()) {
@@ -106,96 +128,150 @@ public final class SpielerDbCalcExporter implements SpielerDbExporter {
         entferneStandardSheet(sheets, geschriebeneSheetNamen);
     }
 
-    private String schreibeSpielerSheet(XSpreadsheetDocument doc, XSpreadsheets sheets,
-            SpielerDbExportData data) throws SpielerDbException {
-        String name = "Spieler";
-        XSpreadsheet sheet = sheetAnlegen(sheets, name);
-        String[] header = { "nr", "vorname", "nachname", "vereinNr", "vereinName", "lizenznr" };
-        RangeData rd = new RangeData();
-        rd.add(headerZeile(header));
+    private static String schreibeSpieler(XSpreadsheetDocument doc, XSpreadsheets sheets,
+            SpielerDbExportData data, boolean mitMannschaft) throws SpielerDbException {
+        RangeData zeilen = new RangeData();
         for (SpielerMitVerein s : data.spieler()) {
-            RowData row = new RowData();
-            row.newInt(s.nr());
-            row.newString(s.vorname());
-            row.newString(s.nachname());
-            if (s.vereinNr() == null) {
-                row.newEmpty();
-            } else {
-                row.newInt(s.vereinNr());
+            RowData zeile = zeilen.addNewRow();
+            zeile.newInt(s.nr());
+            zeile.newString(s.vorname());
+            zeile.newString(s.nachname());
+            zahlOderLeer(zeile, s.vereinNr());
+            zeile.newString(textOderLeer(s.vereinName()));
+            zeile.newString(textOderLeer(s.lizenznr()));
+            if (mitMannschaft) {
+                zahlOderLeer(zeile, s.mannschaftNr());
+                zeile.newString(textOderLeer(s.mannschaftName()));
             }
-            row.newString(s.vereinName() == null ? "" : s.vereinName());
-            row.newString(s.lizenznr() == null ? "" : s.lizenznr());
-            rd.add(row);
         }
-        schreibeBlock(doc, sheet, rd, header.length);
-        return name;
+        return schreibeBlatt(doc, sheets,
+                mitMannschaft ? SpielerDbCalcFormat.SPIELER_MIT_MANNSCHAFT : SpielerDbCalcFormat.SPIELER, zeilen);
     }
 
-    private String schreibeVereineSheet(XSpreadsheetDocument doc, XSpreadsheets sheets,
+    private static String schreibeVereine(XSpreadsheetDocument doc, XSpreadsheets sheets,
             SpielerDbExportData data) throws SpielerDbException {
-        String name = "Vereine";
-        XSpreadsheet sheet = sheetAnlegen(sheets, name);
-        String[] header = { "nr", "name" };
-        RangeData rd = new RangeData();
-        rd.add(headerZeile(header));
+        RangeData zeilen = new RangeData();
         for (VereinDatensatz v : data.vereine()) {
-            RowData row = new RowData();
-            if (v.nr() == null) {
-                row.newEmpty();
-            } else {
-                row.newInt(v.nr());
-            }
-            row.newString(v.name());
-            rd.add(row);
+            RowData zeile = zeilen.addNewRow();
+            zahlOderLeer(zeile, v.nr());
+            zeile.newString(v.name());
         }
-        schreibeBlock(doc, sheet, rd, header.length);
+        return schreibeBlatt(doc, sheets, SpielerDbCalcFormat.VEREINE, zeilen);
+    }
+
+    private static String schreibeMannschaften(XSpreadsheetDocument doc, XSpreadsheets sheets,
+            SpielerDbExportData data, Map<Integer, String> vereinNamen) throws SpielerDbException {
+        Map<Integer, String> bahnen = new HashMap<>();
+        data.vereinsdaten().mannschaftsBahnen().forEach(b -> bahnen.put(b.mannschaftNr(), b.bahnen()));
+        RangeData zeilen = new RangeData();
+        for (VereinsmannschaftDatensatz m : data.mannschaften()) {
+            RowData zeile = zeilen.addNewRow();
+            zahlOderLeer(zeile, m.nr());
+            zeile.newString(m.name());
+            zeile.newInt(m.vereinNr());
+            zeile.newString(textOderLeer(vereinNamen.get(m.vereinNr())));
+            zeile.newString(textOderLeer(bahnen.get(m.nr())));
+        }
+        String name = schreibeBlatt(doc, sheets, SpielerDbCalcFormat.MANNSCHAFTEN, zeilen);
+        formatiereAlsText(doc, sheets, SpielerDbCalcFormat.MANNSCHAFTEN, "lieblingsbahnen");
         return name;
     }
 
-    private String schreibeLabelsSheet(XSpreadsheetDocument doc, XSpreadsheets sheets,
+    private static String schreibeVereinsdaten(XSpreadsheetDocument doc, XSpreadsheets sheets,
+            SpielerDbExportData data, Map<Integer, String> vereinNamen) throws SpielerDbException {
+        RangeData zeilen = new RangeData();
+        for (VereinDatenRepository.Eintrag eintrag : data.vereinsdaten().daten()) {
+            VereinDaten d = eintrag.daten();
+            RowData zeile = zeilen.addNewRow();
+            zeile.newInt(eintrag.vereinNr());
+            zeile.newString(textOderLeer(vereinNamen.get(eintrag.vereinNr())));
+            zeile.newString(d.kuerzel());
+            zeile.newString(d.farbe() == null ? "" : "#%06X".formatted(d.farbe() & 0xFFFFFF));
+            zeile.newString(d.ansprechpartner());
+            zeile.newString(d.email());
+            zeile.newString(d.telefon());
+            zeile.newString(d.webseite());
+            zeile.newString(d.strasse());
+            zeile.newString(d.plz());
+            zeile.newString(d.ort());
+            zahlOderLeer(zeile, eintrag.bahnen().istAngegeben() ? eintrag.bahnen().anzahl() : null);
+            zeile.newString(eintrag.bahnen().gesperrte());
+        }
+        String name = schreibeBlatt(doc, sheets, SpielerDbCalcFormat.VEREINSDATEN, zeilen);
+        formatiereAlsText(doc, sheets, SpielerDbCalcFormat.VEREINSDATEN, "telefon", "plz", "gesperrteBahnen");
+        return name;
+    }
+
+    private static String schreibeLabels(XSpreadsheetDocument doc, XSpreadsheets sheets,
             SpielerDbExportData data) throws SpielerDbException {
-        String name = "Labels";
-        XSpreadsheet sheet = sheetAnlegen(sheets, name);
-        String[] header = { "nr", "name" };
-        RangeData rd = new RangeData();
-        rd.add(headerZeile(header));
+        RangeData zeilen = new RangeData();
         for (LabelDatensatz l : data.labels()) {
-            RowData row = new RowData();
-            if (l.nr() == null) {
-                row.newEmpty();
-            } else {
-                row.newInt(l.nr());
-            }
-            row.newString(l.name());
-            rd.add(row);
+            RowData zeile = zeilen.addNewRow();
+            zahlOderLeer(zeile, l.nr());
+            zeile.newString(l.name());
         }
-        schreibeBlock(doc, sheet, rd, header.length);
-        return name;
+        return schreibeBlatt(doc, sheets, SpielerDbCalcFormat.LABELS, zeilen);
     }
 
-    private String schreibeJunctionSheet(XSpreadsheetDocument doc, XSpreadsheets sheets,
+    private static String schreibeSpielerLabels(XSpreadsheetDocument doc, XSpreadsheets sheets,
             SpielerDbExportData data) throws SpielerDbException {
-        String name = "SpielerLabels";
-        XSpreadsheet sheet = sheetAnlegen(sheets, name);
-        String[] header = { "spielerNr", "labelNr" };
-        RangeData rd = new RangeData();
-        rd.add(headerZeile(header));
+        RangeData zeilen = new RangeData();
         for (SpielerLabelZuordnung z : data.spielerLabels()) {
-            RowData row = new RowData();
-            row.newInt(z.spielerNr());
-            row.newInt(z.labelNr());
-            rd.add(row);
+            RowData zeile = zeilen.addNewRow();
+            zeile.newInt(z.spielerNr());
+            zeile.newInt(z.labelNr());
         }
-        schreibeBlock(doc, sheet, rd, header.length);
-        return name;
+        return schreibeBlatt(doc, sheets, SpielerDbCalcFormat.SPIELER_LABELS, zeilen);
     }
 
-    private static RowData headerZeile(String[] spalten) {
-        RowData row = new RowData();
-        for (String s : spalten) {
-            row.newString(s);
+    private static Map<Integer, String> vereinNamen(SpielerDbExportData data) {
+        Map<Integer, String> namen = new HashMap<>();
+        data.vereine().forEach(v -> namen.put(v.nr(), v.name()));
+        return namen;
+    }
+
+    private static void zahlOderLeer(RowData zeile, @Nullable Integer zahl) {
+        if (zahl == null) {
+            zeile.newEmpty();
+        } else {
+            zeile.newInt(zahl);
         }
-        return row;
+    }
+
+    private static String textOderLeer(@Nullable String text) {
+        return text == null ? "" : text;
+    }
+
+    /** Legt das Blatt mit Kopfzeile und Datenzeilen an und liefert seinen Namen. */
+    private static String schreibeBlatt(XSpreadsheetDocument doc, XSpreadsheets sheets, Blatt blatt,
+            RangeData datenZeilen) throws SpielerDbException {
+        XSpreadsheet sheet = sheetAnlegen(sheets, blatt.name());
+        RangeData block = new RangeData();
+        block.add(new RowData(blatt.spalten().toArray()));
+        block.addAll(datenZeilen);
+        schreibeBlock(doc, sheet, block, blatt.spalten().size());
+        return blatt.name();
+    }
+
+    /**
+     * Textformat für ganze Spalten, damit Calc von Hand ergänzte Angaben wie „1-3“, „4,5“ oder „06621“ nicht als Datum
+     * oder Zahl deutet.
+     */
+    private static void formatiereAlsText(XSpreadsheetDocument doc, XSpreadsheets sheets, Blatt blatt,
+            String... spalten) {
+        try {
+            XNumberFormatTypes formate = Lo.qi(XNumberFormatTypes.class,
+                    Lo.qi(XNumberFormatsSupplier.class, doc).getNumberFormats());
+            int textFormat = formate.getStandardFormat(NumberFormat.TEXT, new Locale());
+            XColumnRowRange bereich = Lo.qi(XColumnRowRange.class, sheets.getByName(blatt.name()));
+            for (String spalte : spalten) {
+                Object spaltenBereich = bereich.getColumns().getByIndex(blatt.spalte(spalte));
+                Lo.qi(XPropertySet.class, spaltenBereich).setPropertyValue("NumberFormat", textFormat);
+            }
+        } catch (com.sun.star.uno.Exception e) {
+            // Formatierung ist Polish — Export bleibt nutzbar, also nur loggen.
+            logger.warn("Textformat im Blatt {} konnte nicht gesetzt werden", blatt.name(), e);
+        }
     }
 
     private static XSpreadsheet sheetAnlegen(XSpreadsheets sheets, String name)

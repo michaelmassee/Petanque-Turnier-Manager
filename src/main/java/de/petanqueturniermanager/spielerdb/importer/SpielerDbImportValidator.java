@@ -55,7 +55,7 @@ public final class SpielerDbImportValidator {
 
     public ValidierteDaten validiere(ImportRohdaten roh) throws SpielerDbException {
         List<String> fehler = new ArrayList<>();
-        List<ImportWarnung> warnungen = new ArrayList<>();
+        List<ImportWarnung> warnungen = new ArrayList<>(roh.warnungen());
 
         List<ValVerein> vereine = validiereVereine(roh.vereine(), fehler, warnungen);
         List<ValLabel> labels = validiereLabels(roh.labels(), fehler, warnungen);

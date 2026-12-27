@@ -48,7 +48,7 @@ import de.petanqueturniermanager.spielerdb.importer.ValidierteDaten;
 
 /**
  * Dialog für den Import der Spieler-DB. Bietet Format-Auswahl (CSV, JSON, Calc,
- * SQLite-Restore), Umfang-Checkboxen (Spieler/Vereine/Labels) und einen
+ * SQLite-Restore), Umfang-Checkboxen ({@link UmfangAuswahl}) und einen
  * Modus-Dropdown („Nur neue Daten" / „Vorhandene aktualisieren" /
  * „Duplikate separat importieren"). Für SQLite-Restore werden Scope und Modus
  * deaktiviert — die Backup-Datei ersetzt die DB komplett.
@@ -58,7 +58,7 @@ public final class SpielerDbImportDialog extends AbstractUnoDialog {
     private static final Logger logger = LogManager.getLogger(SpielerDbImportDialog.class);
 
     private static final int B = 380;
-    private static final int H = 250;
+    private static final int H = 264;
 
     private static final SpielerDbDateiFormat[] FORMATE = SpielerDbDateiFormat.values();
     private static final ImportModus[] MODI = ImportModus.values();
@@ -67,6 +67,7 @@ public final class SpielerDbImportDialog extends AbstractUnoDialog {
     private final ImportSettings settings = new ImportSettings();
 
     @Nullable private UnoControlsHelper controls;
+    @Nullable private UmfangAuswahl umfang;
 
     public SpielerDbImportDialog(XComponentContext xContext, SpielerDbConnection dbConnection) {
         super(xContext);
@@ -98,27 +99,26 @@ public final class SpielerDbImportDialog extends AbstractUnoDialog {
         c.dropdownListBox("cmbFormat", formatNamen, 90, 8, 200, 14);
 
         c.fixedText("lblUmfang", I18n.get("spielerdb.import.label.umfang"), 8, 32, 80, 10);
-        c.checkBox("cbSpieler", I18n.get("spielerdb.import.scope.spieler"), 90, 32, 200, 10, true);
-        c.checkBox("cbVereine", I18n.get("spielerdb.import.scope.vereine"), 90, 46, 200, 10, true);
-        c.checkBox("cbLabels", I18n.get("spielerdb.import.scope.labels"), 90, 60, 200, 10, true);
+        UmfangAuswahl u = new UmfangAuswahl(c, 90, 32);
+        this.umfang = u;
 
-        c.fixedText("lblModus", I18n.get("spielerdb.import.label.modus"), 8, 84, 80, 10);
+        c.fixedText("lblModus", I18n.get("spielerdb.import.label.modus"), 8, 98, 80, 10);
         String[] modusNamen = new String[MODI.length];
         for (int i = 0; i < MODI.length; i++) {
             modusNamen[i] = I18n.get(modusI18nKey(MODI[i]));
         }
-        c.dropdownListBox("cmbModus", modusNamen, 90, 82, 200, 14);
+        c.dropdownListBox("cmbModus", modusNamen, 90, 96, 200, 14);
         // Default: AKTUALISIEREN (Index 1)
         c.setzeAusgewaehlteIndizes("cmbModus", new short[] { 1 });
 
-        c.fixedText("lblQuelle", I18n.get("spielerdb.import.label.quelle"), 8, 110, 80, 10);
-        c.edit("edQuelle", "", 90, 108, 200, 14);
-        c.button("btnWaehlen", I18n.get("spielerdb.import.btn.waehlen"), 295, 108, 75, 14);
+        c.fixedText("lblQuelle", I18n.get("spielerdb.import.label.quelle"), 8, 124, 80, 10);
+        c.edit("edQuelle", "", 90, 122, 200, 14);
+        c.button("btnWaehlen", I18n.get("spielerdb.import.btn.waehlen"), 295, 122, 75, 14);
 
         c.button("btnImport", I18n.get("spielerdb.import.btn.importieren"),
-                90, 205, 90, 16);
+                90, 219, 90, 16);
         c.button("btnAbbrechen", I18n.get("spielerdb.import.btn.abbrechen"),
-                200, 205, 90, 16, (short) PushButtonType.CANCEL_value);
+                200, 219, 90, 16, (short) PushButtonType.CANCEL_value);
 
         c.registriereListBoxAuswahl("cmbFormat", this::beimFormatGewechselt, () -> { /* no-op */ });
         c.registriereActionListener("btnWaehlen", this::beimWaehlen);
@@ -165,17 +165,12 @@ public final class SpielerDbImportDialog extends AbstractUnoDialog {
 
     private void wendeFormatAn(SpielerDbDateiFormat format) {
         UnoControlsHelper c = this.controls;
-        if (c == null) {
+        UmfangAuswahl u = this.umfang;
+        if (c == null || u == null) {
             return;
         }
-        boolean konfigAktiv = format != SpielerDbDateiFormat.SQLITE_BACKUP;
-        // Flache CSV deckt nur Spieler+Vereinsname ab; Vereine/Labels-Scope hat
-        // keine Wirkung. Im UI als deaktiviert darstellen.
-        boolean csv = format == SpielerDbDateiFormat.CSV;
-        c.enabled("cbSpieler", konfigAktiv);
-        c.enabled("cbVereine", konfigAktiv && !csv);
-        c.enabled("cbLabels", konfigAktiv && !csv);
-        c.enabled("cmbModus", konfigAktiv);
+        u.wendeFormatAn(format);
+        c.enabled("cmbModus", format != SpielerDbDateiFormat.SQLITE_BACKUP);
 
         String letzter = settings.letzterPfad(format);
         c.setzeText("edQuelle", letzter == null ? "" : letzter);
@@ -211,7 +206,8 @@ public final class SpielerDbImportDialog extends AbstractUnoDialog {
 
     private void beimImport() {
         UnoControlsHelper c = this.controls;
-        if (c == null) {
+        UmfangAuswahl u = this.umfang;
+        if (c == null || u == null) {
             return;
         }
         SpielerDbDateiFormat format = aktuellesFormat();
@@ -228,7 +224,7 @@ public final class SpielerDbImportDialog extends AbstractUnoDialog {
             return;
         }
 
-        EnumSet<ExportEntity> scope = scopeFuer(format, c);
+        EnumSet<ExportEntity> scope = u.umfang();
         if (scope.isEmpty()) {
             zeigeFehler(I18n.get("spielerdb.import.fehler.kein_scope"));
             return;
@@ -284,24 +280,6 @@ public final class SpielerDbImportDialog extends AbstractUnoDialog {
             case SQLITE_BACKUP ->
                     throw new SpielerDbException("SQLite-Restore läuft über separaten Pfad");
         };
-    }
-
-    private static EnumSet<ExportEntity> scopeFuer(SpielerDbDateiFormat format, UnoControlsHelper c) {
-        if (format == SpielerDbDateiFormat.CSV) {
-            // Flache CSV deckt nur Spieler+Vereinsname ab — Scope ist fix.
-            return EnumSet.of(ExportEntity.SPIELER);
-        }
-        EnumSet<ExportEntity> scope = EnumSet.noneOf(ExportEntity.class);
-        if (c.istAngekreuzt("cbSpieler")) {
-            scope.add(ExportEntity.SPIELER);
-        }
-        if (c.istAngekreuzt("cbVereine")) {
-            scope.add(ExportEntity.VEREINE);
-        }
-        if (c.istAngekreuzt("cbLabels")) {
-            scope.add(ExportEntity.LABELS);
-        }
-        return scope;
     }
 
     private void zeigeErfolg(ImportErgebnis erg) {
