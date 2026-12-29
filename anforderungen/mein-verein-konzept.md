@@ -328,6 +328,8 @@ Alles auf dem Branch `mein-verein` des Online-Repos, nicht auf `master` (Entsche
 
 **Stand 1.10:** Migration `0190_club_team_leaders.sql`, Endpunkte `PUT /api/clubs/:id/teams/:teamId/leaders` und `GET …/:teamId/candidates`, Tests in denselben Dateien wie 1.9. Verwalter bestimmen auf der Mannschaftsseite Mannschaftsführer und Stellvertreter (zwei verschiedene Mitglieder, beide freiwillig). Diese pflegen nur den eigenen Kader, brauchen keine Freischaltung und nehmen nur Mitglieder ohne Mannschaft auf; das prüft der Schreibvorgang selbst. Zur Auswahl bekommen sie nur Namen und Benutzernamen dieser Mitglieder, nicht die ganze Mitgliederliste. Neu Ernannte bekommen eine Nachricht (Postfach und Push), der Entzug bleibt ohne Nachricht. Wer genau eine Mannschaft führt und in keinem Verein eine Verwalterrolle hat, landet in „Mein Verein“ direkt auf ihrer Seite.
 
+**Nachtrag 2026-12-29:** Verliert ein Verein die Freigabe, lassen sich offene Einladungen und Mitgliedsanträge nicht mehr annehmen, nur noch ablehnen oder zurückziehen; das prüft der Schreibvorgang selbst. Sie bleiben erhalten und gelten nach erneuter Freigabe wieder. Dasselbe gilt für Anträge auf Vereinsverwaltung, auch wenn die Person dadurch Owner würde. Ein Mitgliedsantrag entsteht nur, wenn ihn beim Speichern noch jemand entscheiden kann. Profil speichern ohne Vereinsangabe lässt den Hauptverein unverändert, auch wenn währenddessen eine Mitgliedschaft bestätigt wird. `GET /api/my-clubs` liefert zusätzlich `trusted`, damit eine Freischaltung durch Vereinsübernahme ohne Neuladen der App wirkt.
+
 ### Schritt 2
 
 | Etappe | Inhalt | Baut auf |
