@@ -1,9 +1,12 @@
 package de.petanqueturniermanager.algorithmen.liga;
 
+import java.util.Arrays;
 import java.util.Objects;
 
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
+
+import de.petanqueturniermanager.algorithmen.common.ErgebnisZahl;
 
 /**
  * Erstellung 23.06.2022 / Michael Massee
@@ -34,6 +37,32 @@ public class Direktvergleich {
 		this.paarungen = Objects.requireNonNull(paarungen);
 		this.siege = Objects.requireNonNull(siege);
 		this.spielpunkte = Objects.requireNonNull(spielpunkte);
+	}
+
+	/**
+	 * Direktvergleich aus den unveränderten Zellwerten eines Spielplans. Begegnungen ohne gültiges Ergebnis zählen wie
+	 * in der Rangliste nicht: ungültige Eingabe (siehe {@link ErgebnisZahl}) oder gleich viele Siege.
+	 */
+	public static Direktvergleich ausZellwerten(int teamA, int teamB, int[][] paarungen, Object[][] siege,
+			Object[][] spielpunkte) {
+		int[][] gewerteteSiege = new int[siege.length][2];
+		int[][] gewerteteSpielpunkte = new int[spielpunkte.length][2];
+		for (int idx = 0; idx < Math.min(siege.length, spielpunkte.length); idx++) {
+			if (istGewertet(siege[idx], spielpunkte[idx])) {
+				gewerteteSiege[idx] = alsZahlen(siege[idx]);
+				gewerteteSpielpunkte[idx] = alsZahlen(spielpunkte[idx]);
+			}
+		}
+		return new Direktvergleich(teamA, teamB, paarungen, gewerteteSiege, gewerteteSpielpunkte);
+	}
+
+	private static boolean istGewertet(Object[] siege, Object[] spielpunkte) {
+		return ErgebnisZahl.sindGueltig(siege) && ErgebnisZahl.sindGueltig(spielpunkte)
+				&& ErgebnisZahl.alsZahl(siege[0]) != ErgebnisZahl.alsZahl(siege[1]);
+	}
+
+	private static int[] alsZahlen(Object[] zellwerte) {
+		return Arrays.stream(zellwerte).mapToInt(ErgebnisZahl::alsZahl).toArray();
 	}
 
 	public final DirektvergleichResult calc() {

@@ -35,6 +35,10 @@ Eingabehilfe: der Tooltip verdeckte beim schnellen Eintragen die Nachbarzeilen.
 zurück, damit Dokumente mit der früheren STOP-Regel beim Neuaufbau bereinigt werden. Jeder Aufrufer
 MUSS selbst die Fehler-Formatierung setzen.
 
+Rot heißt auch „zählt nicht“: Rangliste und Direktvergleich von Liga und JGJ prüfen Text, negative und Kommazahlen über
+dieselbe Klasse `algorithmen/common/ErgebnisZahl`. Neue Auswertungen dieser Ergebnisse müssen sie ebenfalls nutzen, sonst
+widersprechen sich die Blätter.
+
 ## Spielbahn: bewusst locker
 
 Die Bahnspalte ist nur dann eine Eingabespalte, wenn die Bahnvergabe auf „leer, manuell“

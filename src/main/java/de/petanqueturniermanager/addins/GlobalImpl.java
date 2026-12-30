@@ -292,9 +292,9 @@ public final class GlobalImpl extends AbstractAddInImpl implements XGlobal {
 	}
 
 	@Override
-	public int ptmdirektvergleich(int teamA, int teamB, int[][] begegnungen, int[][] siege, int[][] spielpunkte) {
-		Direktvergleich dvrgl = new Direktvergleich(teamA, teamB, begegnungen, siege, spielpunkte);
-		return dvrgl.calc().getCode();
+	public int ptmdirektvergleich(int teamA, int teamB, int[][] begegnungen, Object[][] siege,
+			Object[][] spielpunkte) {
+		return Direktvergleich.ausZellwerten(teamA, teamB, begegnungen, siege, spielpunkte).calc().getCode();
 	}
 
 	@Override

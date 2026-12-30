@@ -183,4 +183,23 @@ public class DirektvergleichTest {
 		assertThat(new Direktvergleich(teamA, teamB, paarungen, siege, spielpunkte).calc())
 				.isEqualTo(DirektvergleichResult.GEWONNEN);
 	}
+
+	@Test
+	void ungueltigeBegegnungenAusZellwertenZaehlenNicht() {
+		assertThat(ausZellwerten(new Object[] { 3.0, 2.0 }, new Object[] { 44.0, 32.0 }))
+				.isEqualTo(DirektvergleichResult.GEWONNEN);
+		assertThat(ausZellwerten(new Object[] { 3.0, "x" }, new Object[] { 44.0, 32.0 })).as("Text in Siegen")
+				.isEqualTo(DirektvergleichResult.KEINERGEBNIS);
+		assertThat(ausZellwerten(new Object[] { 3.0, 2.5 }, new Object[] { 44.0, 32.0 })).as("Kommazahl")
+				.isEqualTo(DirektvergleichResult.KEINERGEBNIS);
+		assertThat(ausZellwerten(new Object[] { 3.0, 2.0 }, new Object[] { 44.0, -1.0 })).as("negative Spielpunkte")
+				.isEqualTo(DirektvergleichResult.KEINERGEBNIS);
+		assertThat(ausZellwerten(new Object[] { 2.0, 2.0 }, new Object[] { 44.0, 32.0 })).as("gleich viele Siege")
+				.isEqualTo(DirektvergleichResult.KEINERGEBNIS);
+	}
+
+	private static DirektvergleichResult ausZellwerten(Object[] siege, Object[] spielpunkte) {
+		return Direktvergleich.ausZellwerten(1, 2, new int[][] { { 1, 2 } }, new Object[][] { siege },
+				new Object[][] { spielpunkte }).calc();
+	}
 }

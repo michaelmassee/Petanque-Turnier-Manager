@@ -2,6 +2,8 @@ package de.petanqueturniermanager.liga.spielplan;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import java.util.List;
+
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 import org.junit.jupiter.api.BeforeEach;
@@ -10,6 +12,9 @@ import org.junit.jupiter.api.Test;
 import com.sun.star.sheet.XCalculatable;
 import com.sun.star.sheet.XSpreadsheet;
 
+import de.petanqueturniermanager.algorithmen.liga.DirektvergleichResult;
+import de.petanqueturniermanager.helper.sheet.rangedata.CellData;
+import de.petanqueturniermanager.liga.rangliste.LigaRanglisteDirektvergleichSheet;
 import de.petanqueturniermanager.BaseCalcUITest;
 import de.petanqueturniermanager.helper.Lo;
 import de.petanqueturniermanager.exception.GenerateException;
@@ -208,10 +213,10 @@ public class LigaSpielPlanSheetUITest extends BaseCalcUITest {
 		XSpreadsheet sheet = spielPlan.getXSpreadSheet();
 		int ersteZeile = LigaSpielPlanSheet.ERSTE_SPIELTAG_DATEN_ZEILE;
 		Object[][] ergebnisse = { { 3, 0, 44, 32 }, { "gfh", 3, 32, 44 }, { 2, -3, 32, 44 }, { 2.5, 3, 32, 44 },
-				{ 2, 3, "kjk", 44 }, { 2, 3, 32, -1 } };
+				{ 2, 3, "kjk", 44 }, { 2, 3, 32, -1 }, { 2, 2, 44, 32 } };
 		boolean[][] rot = { { false, false, false, false }, { true, false, false, false },
 				{ false, true, false, false }, { true, false, false, false }, { false, false, true, false },
-				{ false, false, false, true } };
+				{ false, false, false, true }, { true, true, false, false } };
 		RangeHelper.from(sheet, wkingSpreadsheet.getWorkingSpreadsheetDocument(),
 				RangePosition.from(LigaSpielPlanSheet.SPIELE_A_SPALTE, ersteZeile,
 						LigaSpielPlanSheet.SPIELPNKT_B_SPALTE, ersteZeile + ergebnisse.length - 1))
@@ -235,6 +240,19 @@ public class LigaSpielPlanSheetUITest extends BaseCalcUITest {
 						RANGLISTE_BEGEGNUNGEN_SPALTE, RANGLISTE_ERSTE_DATEN_ZEILE + 3))
 				.getDataFromRange().stream().mapToInt(zeile -> zeile.get(0).getIntVal(0)).sum();
 		assertThat(begegnungen).as("Nur die gültige Begegnung zählt, je einmal für Heim und Gast").isEqualTo(2);
+
+		LigaRanglisteDirektvergleichSheet direktvergleich = new LigaRanglisteDirektvergleichSheet(wkingSpreadsheet);
+		direktvergleich.run();
+		int ersteSpalte = LigaRanglisteDirektvergleichSheet.ERSTE_SPALTE_DIREKTVERGLEICH;
+		int ersteTeamZeile = LigaRanglisteDirektvergleichSheet.TEAM_NR_HEADER_ZEILE + 1;
+		List<Integer> gewertet = RangeHelper
+				.from(direktvergleich.getXSpreadSheet(), wkingSpreadsheet.getWorkingSpreadsheetDocument(),
+						RangePosition.from(ersteSpalte, ersteTeamZeile, ersteSpalte + 3, ersteTeamZeile + 3))
+				.getDataFromRange().stream().flatMap(List::stream).filter(zelle -> zelle.getData() instanceof Number)
+				.map(CellData::getIntVal).filter(code -> code != DirektvergleichResult.KEINERGEBNIS.getCode()).toList();
+		assertThat(gewertet).as("Direktvergleich wertet dieselbe eine Begegnung wie die Rangliste")
+				.containsExactlyInAnyOrder(DirektvergleichResult.GEWONNEN.getCode(),
+						DirektvergleichResult.VERLOREN.getCode());
 	}
 
 	@Test

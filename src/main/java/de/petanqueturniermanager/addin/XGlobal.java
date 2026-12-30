@@ -72,7 +72,7 @@ public interface XGlobal extends XInterface {
 
     String ptmturniersystem(XPropertySet dokument);
 
-    int ptmdirektvergleich(int teamA, int teamB, int[][] begegnungen, int[][] siege, int[][] spielpunkte);
+    int ptmdirektvergleich(int teamA, int teamB, int[][] begegnungen, Object[][] siege, Object[][] spielpunkte);
 
     int ptmaktuellerunde(XPropertySet dokument);
 

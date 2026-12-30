@@ -10,6 +10,8 @@ import java.util.Set;
 
 import com.sun.star.sheet.XSpreadsheet;
 
+import de.petanqueturniermanager.algorithmen.common.ErgebnisZahl;
+import de.petanqueturniermanager.helper.sheet.rangedata.CellData;
 import de.petanqueturniermanager.comp.WorkingSpreadsheet;
 import de.petanqueturniermanager.exception.GenerateException;
 import de.petanqueturniermanager.helper.position.RangePosition;
@@ -253,7 +255,7 @@ public class JGJRanglisteRechner {
 			int pktA = punkteZeile.size() > 0 ? punkteZeile.get(0).getIntVal(0) : 0;
 			int pktB = punkteZeile.size() > 1 ? punkteZeile.get(1).getIntVal(0) : 0;
 
-			if (pktA <= 0 && pktB <= 0) {
+			if (!istGueltigesErgebnis(punkteZeile) || pktA <= 0 && pktB <= 0) {
 				continue;
 			}
 
@@ -271,6 +273,11 @@ public class JGJRanglisteRechner {
 			}
 		}
 		return statsMap;
+	}
+
+	/** Text, negative Zahlen und Kommazahlen sind im Spielplan rot und zählen auch im Direktvergleich nicht. */
+	private static boolean istGueltigesErgebnis(RowData spielpunkte) {
+		return ErgebnisZahl.sindGueltig(spielpunkte.stream().map(CellData::getData).toArray());
 	}
 
 	private XSpreadsheet spielplanSheet() {

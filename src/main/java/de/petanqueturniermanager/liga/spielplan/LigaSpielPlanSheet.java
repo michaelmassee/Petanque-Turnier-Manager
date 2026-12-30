@@ -9,10 +9,10 @@ import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 import com.google.common.annotations.VisibleForTesting;
-import com.google.common.math.DoubleMath;
 import com.sun.star.sheet.ConditionOperator;
 import com.sun.star.sheet.XSpreadsheet;
 
+import de.petanqueturniermanager.algorithmen.common.ErgebnisZahl;
 import de.petanqueturniermanager.SheetRunner;
 import de.petanqueturniermanager.addins.GlobalImpl;
 import de.petanqueturniermanager.basesheet.meldeliste.MeldeListeHelper;
@@ -46,7 +46,6 @@ import de.petanqueturniermanager.helper.sheet.SheetFreeze;
 import de.petanqueturniermanager.helper.sheet.SheetMetadataHelper;
 import de.petanqueturniermanager.helper.sheet.TurnierSheet;
 import de.petanqueturniermanager.helper.sheet.numberformat.UserNumberFormat;
-import de.petanqueturniermanager.helper.sheet.rangedata.CellData;
 import de.petanqueturniermanager.helper.sheet.rangedata.RangeData;
 import de.petanqueturniermanager.helper.sheet.rangedata.RowData;
 import de.petanqueturniermanager.helper.sheet.search.RangeSearchHelper;
@@ -552,24 +551,12 @@ public class LigaSpielPlanSheet extends SheetRunner implements ISheet {
 
 	/**
 	 * Bedingung für eine ungültige Ergebniszahl: Text, negativ oder keine ganze Zahl. Eine leere Zelle ist gültig
-	 * (noch kein Ergebnis). Gegenstück zu {@link #istGueltigesErgebnis}.
+	 * (noch kein Ergebnis). Gegenstück zu {@link ErgebnisZahl#sindGueltig}.
 	 */
 	@VisibleForTesting
 	static String formelUngueltigeZahl(String zelle) {
 		// N() macht aus Text 0, sonst ergäbe der Vergleich einen Formelfehler
 		return "OR(ISTEXT(" + zelle + ");N(" + zelle + ")<0;N(" + zelle + ")<>INT(N(" + zelle + ")))";
-	}
-
-	/** Ob alle Werte leer oder ganze Zahlen ab 0 sind; sonst zählt die Begegnung nicht. */
-	public static boolean istGueltigesErgebnis(List<CellData> siegeUndSpielpunkte) {
-		return siegeUndSpielpunkte.stream().map(CellData::getData).allMatch(LigaSpielPlanSheet::istLeerOderGanzzahlAbNull);
-	}
-
-	private static boolean istLeerOderGanzzahlAbNull(Object wert) {
-		if (wert instanceof Number zahl) {
-			return zahl.doubleValue() >= 0 && DoubleMath.isMathematicalInteger(zahl.doubleValue());
-		}
-		return wert == null || "".equals(wert);
 	}
 
 	/**
