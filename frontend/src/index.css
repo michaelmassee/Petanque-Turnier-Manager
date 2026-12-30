@@ -176,13 +176,24 @@ td {
   container-type: size;
 }
 
-/* Verfügbare Fläche: Sicherheitsrand gegen Overscan an Fernsehern. */
-.timer-flaeche {
+/* Timer und Ton-Hinweis untereinander, mit Sicherheitsrand gegen Overscan an Fernsehern. */
+.timer-aufbau {
   position: absolute;
   top: 3%;
   right: 3%;
   bottom: 3%;
   left: 3%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+/* Verfügbare Fläche: alles, was der Ton-Hinweis übrig lässt. */
+.timer-flaeche {
+  position: relative;
+  flex: 1;
+  width: 100%;
+  min-height: 0;
 }
 
 /* Natürliche Größe; TimerPanel.jsx skaliert den Block auf die verfügbare Fläche. */
@@ -224,17 +235,9 @@ td {
   text-shadow: 0 2px 8px rgba(0, 0, 0, 0.85);
 }
 
-.timer-overlay {
-  position: absolute;
-  right: 3%;
-  bottom: 3%;
-  left: 3%;
-  display: flex;
-  justify-content: center;
-}
-
 .timer-tonstatus {
-  padding: 0.75rem 1.3rem;
+  margin-top: 2cqh;
+  padding: clamp(0.2rem, 3cqh, 0.75rem) 1.3rem;
   border: 3px solid #ffcc00;
   background: #201600;
   color: #ffdd44;
@@ -266,6 +269,11 @@ td {
   font-size: clamp(0.8rem, min(2.2cqw, 4.5cqh), 1.6rem);
   line-height: 1.2;
   color: #fff4b8;
+}
+
+/* Kleine Panels: nur der Titel, damit die Restzeit lesbar bleibt. */
+@container (max-height: 240px) {
+  .timer-tonstatus-hinweis { display: none; }
 }
 
 @keyframes timer-blink {

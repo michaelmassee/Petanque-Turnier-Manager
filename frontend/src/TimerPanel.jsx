@@ -25,25 +25,23 @@ function TonHinweis({ timerAudio }) {
     }
   };
   return (
-    <div className="timer-overlay">
-      <div
-        className={`timer-tonstatus${timerAudio.fehler ? ' timer-tonstatus-fehler' : ''}`}
-        role="button"
-        tabIndex={0}
-        onPointerDown={(event) => event.stopPropagation()}
-        onClick={aktivieren}
-        onKeyDown={keyDown}
-      >
-        <div className="timer-tonstatus-titel">{timerAudio.titel || 'Kein Ton aktiv'}</div>
-        <div className="timer-tonstatus-hinweis">{timerAudio.hinweis || 'OK drücken / antippen für Ton'}</div>
-      </div>
+    <div
+      className={`timer-tonstatus${timerAudio.fehler ? ' timer-tonstatus-fehler' : ''}`}
+      role="button"
+      tabIndex={0}
+      onPointerDown={(event) => event.stopPropagation()}
+      onClick={aktivieren}
+      onKeyDown={keyDown}
+    >
+      <div className="timer-tonstatus-titel">{timerAudio.titel || 'Kein Ton aktiv'}</div>
+      <div className="timer-tonstatus-hinweis">{timerAudio.hinweis || 'OK drücken / antippen für Ton'}</div>
     </div>
   );
 }
 
 /**
  * Timer-Ansicht: skaliert Bezeichnung und Restzeit gemeinsam so weit, bis sie das Panel ausfüllen.
- * Der Ton-Hinweis liegt als Overlay darüber und beeinflusst die Timergröße nicht.
+ * Der Ton-Hinweis hat eigenen Platz darunter; der Timer nutzt die verbleibende Fläche.
  *
  * @param {Object} props.table        Panelzustand mit den `timer*`-Feldern
  * @param {Object} [props.timerAudio] Zustand und Aktivierung des Gongs
@@ -66,24 +64,26 @@ export default function TimerPanel({ table, timerAudio }) {
         ? { backgroundColor: `${table.timerHintergrundFarbe}cc` }
         : undefined}
     >
-      <div ref={flaecheRef} className="timer-flaeche">
-        <div
-          ref={inhaltRef}
-          className="timer-inhalt"
-          style={{
-            left,
-            top,
-            transform: `translate(${translateX}, ${translateY}) scale(${scale})`,
-            transformOrigin: transformOrigin(hAlign, vAlign),
-          }}
-        >
-          {table.timerBezeichnung && (
-            <div className="timer-bezeichnung">{table.timerBezeichnung}</div>
-          )}
-          <div className="timer-anzeige">{table.timerAnzeige}</div>
+      <div className="timer-aufbau">
+        <div ref={flaecheRef} className="timer-flaeche">
+          <div
+            ref={inhaltRef}
+            className="timer-inhalt"
+            style={{
+              left,
+              top,
+              transform: `translate(${translateX}, ${translateY}) scale(${scale})`,
+              transformOrigin: transformOrigin(hAlign, vAlign),
+            }}
+          >
+            {table.timerBezeichnung && (
+              <div className="timer-bezeichnung">{table.timerBezeichnung}</div>
+            )}
+            <div className="timer-anzeige">{table.timerAnzeige}</div>
+          </div>
         </div>
+        {timerAudio?.vorhanden && !timerAudio.aktiv && <TonHinweis timerAudio={timerAudio} />}
       </div>
-      {timerAudio?.vorhanden && !timerAudio.aktiv && <TonHinweis timerAudio={timerAudio} />}
     </div>
   );
 }
