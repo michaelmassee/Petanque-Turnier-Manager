@@ -12,13 +12,23 @@ import org.apache.commons.lang3.StringUtils;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 
+import com.sun.star.beans.PropertyVetoException;
+import com.sun.star.beans.UnknownPropertyException;
+import com.sun.star.beans.XPropertySet;
 import com.sun.star.lang.IllegalArgumentException;
+import com.sun.star.lang.WrappedTargetException;
+import com.sun.star.sheet.CellFlags;
+import com.sun.star.sheet.XSheetOperation;
 import com.sun.star.sheet.XSpreadsheet;
 import com.sun.star.sheet.XSpreadsheetDocument;
+import com.sun.star.table.XColumnRowRange;
+import com.sun.star.util.XMergeable;
 
 import de.petanqueturniermanager.comp.DocumentHelper;
 import de.petanqueturniermanager.exception.GenerateException;
 import de.petanqueturniermanager.helper.ISheet;
+import de.petanqueturniermanager.helper.Lo;
+import de.petanqueturniermanager.helper.Neuberechnung;
 import de.petanqueturniermanager.helper.i18n.I18n;
 import de.petanqueturniermanager.helper.msgbox.MessageBox;
 import de.petanqueturniermanager.helper.msgbox.MessageBoxResult;
@@ -32,6 +42,12 @@ import de.petanqueturniermanager.supermelee.SpielTagNr;
 public class NewSheet extends BaseHelper {
 
 	private static final Logger logger = LogManager.getLogger(NewSheet.class);
+
+	/** Spaltenbreite eines neuen Calc-Blatts in 1/100 mm (LibreOffice: {@code STD_COL_WIDTH}). */
+	private static final Integer STANDARD_SPALTENBREITE = 2258;
+	private static final int ALLE_ZELLINHALTE_UND_FORMATE = CellFlags.VALUE | CellFlags.DATETIME | CellFlags.STRING
+			| CellFlags.ANNOTATION | CellFlags.FORMULA | CellFlags.HARDATTR | CellFlags.STYLES | CellFlags.OBJECTS
+			| CellFlags.EDITATTR | CellFlags.FORMATTED;
 
 	private final SheetHelper sheetHelper;
 	private final String sheetName;
@@ -139,7 +155,9 @@ public class NewSheet extends BaseHelper {
 	 * Erstellt oder öffnet das Sheet.<br>
 	 * Bei permanenten Sheets (nicht {@code temporary}) werden Named-Range-Metadaten geschrieben, sofern sie fehlen oder
 	 * veraltet sind.<br>
-	 * Wenn das Sheet unter einem anderen Namen existiert (z.B. nach Sprachenwechsel), wird es automatisch umbenannt.
+	 * Wenn das Sheet unter einem anderen Namen existiert (z.B. nach Sprachenwechsel), wird es automatisch umbenannt.<br>
+	 * In einem {@linkplain Neuberechnung#eingabeschonend eingabeschonenden} Hintergrundlauf wird ein vorhandenes Sheet
+	 * geleert statt gelöscht und neu angelegt.
 	 */
 	public NewSheet create() throws GenerateException {
 		XSpreadsheetDocument xDoc = getWorkingSpreadsheet().getWorkingSpreadsheetDocument();
@@ -169,7 +187,10 @@ public class NewSheet extends BaseHelper {
 
 		if (sheet != null) {
 			turnierSheet = TurnierSheet.from(sheet, getWorkingSpreadsheet());
-			if (createNewIfExist) {
+			if (createNewIfExist && forceOkCreateNewWhenExist && Neuberechnung.istEingabeschonend()) {
+				leereVorhandenesBlatt();
+				didCreate = true;
+			} else if (createNewIfExist) {
 				// setActiv() nur wenn der User einen Dialog sieht – bei forceCreate() (programmatisch)
 				// würde setActiv() unnötig den SheetSyncListener auslösen (isRunning=false im Test)
 				if (!forceOkCreateNewWhenExist) {
@@ -241,6 +262,31 @@ public class NewSheet extends BaseHelper {
 		}
 
 		return this;
+	}
+
+	/**
+	 * Hintergrundlauf: Das Blatt wird geleert statt gelöscht und neu angelegt. So bleiben das angezeigte Blatt,
+	 * Reiterposition, Fixierung und ausgeblendetes Gitternetz erhalten – die beiden letzten ließen sich nur mit einem
+	 * Blattwechsel wiederherstellen.
+	 */
+	private void leereVorhandenesBlatt() {
+		BlattschutzManager.get().ensureUnprotectedInScope(sheet);
+		Lo.qi(XMergeable.class, sheet).merge(false);
+		Lo.qi(XSheetOperation.class, sheet).clearContents(ALLE_ZELLINHALTE_UND_FORMATE);
+		var spaltenUndZeilen = Lo.qi(XColumnRowRange.class, sheet);
+		setzeEigenschaft(spaltenUndZeilen.getColumns(), "IsVisible", Boolean.TRUE);
+		setzeEigenschaft(spaltenUndZeilen.getColumns(), "Width", STANDARD_SPALTENBREITE);
+		setzeEigenschaft(spaltenUndZeilen.getRows(), "IsVisible", Boolean.TRUE);
+		setzeEigenschaft(spaltenUndZeilen.getRows(), "OptimalHeight", Boolean.TRUE);
+	}
+
+	private static void setzeEigenschaft(Object spaltenOderZeilen, String name, Object wert) {
+		try {
+			Lo.qi(XPropertySet.class, spaltenOderZeilen).setPropertyValue(name, wert);
+		} catch (IllegalArgumentException | UnknownPropertyException | PropertyVetoException
+				| WrappedTargetException e) {
+			logger.error(e.getMessage(), e);
+		}
 	}
 
 	/**

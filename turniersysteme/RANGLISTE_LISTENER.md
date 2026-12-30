@@ -84,7 +84,7 @@ Regeln:
 - `zieheNach` **muss im laufenden SheetRunner** laufen (`SheetRunner.fuehreInLaufendemRunnerAus()` statt
   verschachteltem `start()`). `istVeraltet` liest nur und darf vorher außerhalb laufen.
 - `NUR_VORHANDENE` (Hintergrund): nur vorhandene Blätter, nur Datenbereich – **kein Fokuswechsel**. Fehlende
-  Blätter werden nicht angelegt (der `forceCreate`-Fallback eines `*SheetUpdate` könnte das Blatt aktivieren).
+  Blätter werden nicht angelegt.
   Einträge, deren Update Blätter löscht/neu anlegt (Liga-Termine), sind per `nichtImHintergrund()` ausgenommen.
 - `FEHLENDE_ANLEGEN` (Export): zusätzlich die `SheetSyncAusgabe`n des Eintrags (`mitExportAusgaben`):
   fehlende Blätter anlegen, abhängige Blätter wie JGJ-/Liga-Direktvergleich (legt per `forceCreate` an und
@@ -146,15 +146,24 @@ Jeder neue Konsument (Rangliste oder anderer Sheet-Typ), der einen `SheetSyncLis
 ### Auch indirekt kein Blatt aktivieren
 
 Das Nachziehen läuft bei aktivem Webserver bzw. PTM-Online nach **jeder** Ergebniseingabe. Aktiviert der Lauf ein Blatt,
-springt die Turnierleitung mitten in der Eingabe dorthin. Diese Aufrufe aktivieren implizit und gehören deshalb nur in den
+springt die Turnierleitung mitten in der Eingabe dorthin.
+
+**Zentrale Absicherung:** Hintergrundläufe starten mit `SheetRunner.eingabeschonend()`. Darin ist
+`TurnierSheet.setActiv()` wirkungslos, `doFreeze()`/`toggleSheetGrid()` wirken nur auf das schon angezeigte Blatt, und
+`NewSheet.forceCreate()` **leert** ein vorhandenes Blatt, statt es zu löschen und neu anzulegen (Fixierung, Gitternetz und
+Reiterposition bleiben). Auch ein Vollaufbau darf deshalb im Hintergrund laufen, z. B. die Supermêlée-Endrangliste bei
+geänderter Anzahl Spieltage – Webserver und PTM-Online zeigen immer den aktuellen Stand. Nie an `TurnierSheet` vorbei
+`XSpreadsheetView.setActiveSheet()` aufrufen.
+
+Unabhängig davon gilt für die Update-Pfade: Diese Aufrufe aktivieren implizit und gehören deshalb nur in den
 Vollaufbau, nicht in den gemeinsamen Schreibpfad (`berechnungUndSchreiben()`):
 
 - `SheetFreeze.doFreeze()` – die Fixierung bleibt beim Update erhalten; wo nötig `doFreezeOhneBlattwechsel()`
 - `meldeListe.upDateSheet()` – aktiviert, sortiert und nummeriert die Meldeliste; Updates lesen sie nur
 - `NewSheet.hideGrid()` / `TurnierSheet.toggleSheetGrid()`
 
-Abgesichert durch `NachziehenOhneBlattwechselUITest` (alle Turniersysteme, echter Hintergrundlauf). Ein neues
-Turniersystem dort als Fall ergänzen.
+Abgesichert durch `NachziehenOhneBlattwechselUITest` (alle Turniersysteme, echter Hintergrundlauf). Ein neuer Eintrag im
+`SheetSyncKatalog` braucht dort einen Fall; fehlt er, bricht `NachziehenAbdeckungTest` den Build.
 
 ## Rangliste beim Erstellen der ersten Runde anlegen
 

@@ -271,6 +271,7 @@ Details und Muster: `turniersysteme/RANGLISTE_LISTENER.md`. Generische Infrastru
 
 - `XCalculatable` nur über `WorkingSpreadsheet.getxCalculatable()` bzw. `helper/Neuberechnung` beziehen.
 - Automatische Läufe während der Ergebniserfassung (Sheet-Sync beim Tabwechsel, Nachzieher des Webservers, PTM-Online) starten mit `SheetRunner.eingabeschonend()`: Die Automatik bleibt an (`enableAutomaticCalculation(false)` wird ignoriert), `calculate()`/`calculateAll()` laufen nur bei ausgeschalteter Automatik – Calc rechnet veraltete Formeln beim Lesen/Sortieren ohnehin nach.
+- Derselbe Modus verhindert Blattwechsel: `TurnierSheet.setActiv()` ist darin wirkungslos, `NewSheet.forceCreate()` leert ein vorhandenes Blatt statt es neu anzulegen. Blätter nie an `TurnierSheet` vorbei aktivieren.
 - Webserver-Leser: `Neuberechnung.nurFallsAutomatikAus(...)`.
 - Gate: `NeuberechnungEingabeschonendKonventionTest` (Quelltext-Scan nach `XCalculatable.class`, begründete Allowlist).
 

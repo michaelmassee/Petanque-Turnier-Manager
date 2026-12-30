@@ -28,6 +28,7 @@ import com.sun.star.util.XProtectable;
 
 import de.petanqueturniermanager.comp.WorkingSpreadsheet;
 import de.petanqueturniermanager.exception.GenerateException;
+import de.petanqueturniermanager.helper.Neuberechnung;
 import de.petanqueturniermanager.helper.Lo;
 import de.petanqueturniermanager.helper.position.Position;
 import de.petanqueturniermanager.helper.i18n.I18n;
@@ -72,7 +73,15 @@ public class TurnierSheet {
 		return this;
 	}
 
+	/**
+	 * Zeigt dieses Blatt an. In einem {@linkplain Neuberechnung#eingabeschonend eingabeschonenden} Hintergrundlauf
+	 * wirkungslos: Welches Blatt angezeigt wird, bestimmt dann allein der Anwender.
+	 */
 	public TurnierSheet setActiv() {
+		if (Neuberechnung.istEingabeschonend()) {
+			logger.trace("Blattaktivierung im Hintergrundlauf ausgelassen");
+			return this;
+		}
 		if (logger.isTraceEnabled()) {
 			logger.trace("Blattaktivierung BEGIN", new Throwable("Aufrufpfad der Blattaktivierung"));
 		}
@@ -98,13 +107,16 @@ public class TurnierSheet {
 	/**
 	 * grid nur auch aktuelle sheet ein oder ausschalten.<br>
 	 * verwendet DispatchHelper<br>
-	 * Sheet wird Aktiviert !
+	 * Sheet wird Aktiviert ! Im Hintergrundlauf (siehe {@link #setActiv()}) nur, wenn das Blatt schon angezeigt wird.
 	 *
 	 * @return
 	 */
 	public TurnierSheet toggleSheetGrid() {
 		// sheet muss activ sein !
 		setActiv();
+		if (Neuberechnung.istEingabeschonend() && !istAktiv()) {
+			return this;
+		}
 
 		// VB Code, mit Macro recorder aufgezeichnet
 		// document = ThisComponent.CurrentController.Frame

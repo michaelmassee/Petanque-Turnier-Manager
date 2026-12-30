@@ -82,6 +82,8 @@ public final class SheetSyncListener implements SheetAktivierungsHandler, ITurni
     private final BiFunction<XSpreadsheetDocument, XSpreadsheet, EingabeSignatur> signaturLieferant;
     /** Persistenz-Schlüssel pro (Doc, Ziel-Sheet). Spieltag-Variante: inkl. Nr. */
     private final BiFunction<XSpreadsheetDocument, XSpreadsheet, String> schluesselLieferant;
+    /** Fester Persistenz-Schlüssel bzw. Präfix der dynamischen Schlüssel – benennt den Eintrag ohne Dokument. */
+    private final String schluesselKennung;
     /** Export-Ausgaben für {@link NachziehModus#FEHLENDE_ANLEGEN}; {@code null} ohne. */
     private final SheetSyncAusgabe.Lieferant exportAusgaben;
     /** {@code false}: Update baut Blätter neu an – nicht im Hintergrund ({@link NachziehModus#NUR_VORHANDENE}). */
@@ -110,7 +112,7 @@ public final class SheetSyncListener implements SheetAktivierungsHandler, ITurni
                 erwartesTurnierSystem,
                 (xDoc, sheet) -> signatur,
                 (xDoc, sheet) -> namedRangeKey,
-                runnerFactory);
+                namedRangeKey, runnerFactory);
     }
 
     /**
@@ -129,7 +131,7 @@ public final class SheetSyncListener implements SheetAktivierungsHandler, ITurni
                 erwartesTurnierSystem,
                 (xDoc, sheet) -> signatur,
                 (xDoc, sheet) -> eingabeBlattSchluessel,
-                runnerFactory);
+                eingabeBlattSchluessel, runnerFactory);
     }
 
     /**
@@ -150,7 +152,7 @@ public final class SheetSyncListener implements SheetAktivierungsHandler, ITurni
                 erwartesTurnierSystem,
                 (xDoc, sheet) -> signatur,
                 (xDoc, sheet) -> namedRangeKey,
-                runnerFactory);
+                namedRangeKey, runnerFactory);
     }
 
     /**
@@ -208,7 +210,7 @@ public final class SheetSyncListener implements SheetAktivierungsHandler, ITurni
                         .orElse(null),
                 (xDoc, sheet) -> nrLookup.apply(xDoc, sheet)
                         .map(n -> persistenzPrefix + n).orElse(null),
-                runnerFactory);
+                persistenzPrefix, runnerFactory);
     }
 
     SheetSyncListener(XComponentContext xContext,
@@ -216,9 +218,10 @@ public final class SheetSyncListener implements SheetAktivierungsHandler, ITurni
             TurnierSystem erwartesTurnierSystem,
             BiFunction<XSpreadsheetDocument, XSpreadsheet, EingabeSignatur> signaturLieferant,
             BiFunction<XSpreadsheetDocument, XSpreadsheet, String> schluesselLieferant,
+            String schluesselKennung,
             BiFunction<WorkingSpreadsheet, XSpreadsheet, SheetRunner> runnerFactory) {
         this(xContext, zielSheetMatch, erwartesTurnierSystem, signaturLieferant, schluesselLieferant,
-                runnerFactory, null, true);
+                schluesselKennung, runnerFactory, null, true);
     }
 
     private SheetSyncListener(XComponentContext xContext,
@@ -226,6 +229,7 @@ public final class SheetSyncListener implements SheetAktivierungsHandler, ITurni
             TurnierSystem erwartesTurnierSystem,
             BiFunction<XSpreadsheetDocument, XSpreadsheet, EingabeSignatur> signaturLieferant,
             BiFunction<XSpreadsheetDocument, XSpreadsheet, String> schluesselLieferant,
+            String schluesselKennung,
             BiFunction<WorkingSpreadsheet, XSpreadsheet, SheetRunner> runnerFactory,
             SheetSyncAusgabe.Lieferant exportAusgaben, boolean imHintergrund) {
         this.xContext = checkNotNull(xContext);
@@ -233,6 +237,7 @@ public final class SheetSyncListener implements SheetAktivierungsHandler, ITurni
         this.erwartesTurnierSystem = checkNotNull(erwartesTurnierSystem);
         this.signaturLieferant = checkNotNull(signaturLieferant);
         this.schluesselLieferant = checkNotNull(schluesselLieferant);
+        this.schluesselKennung = checkNotNull(schluesselKennung);
         this.runnerFactory = checkNotNull(runnerFactory);
         this.exportAusgaben = exportAusgaben;
         this.imHintergrund = imHintergrund;
@@ -244,7 +249,7 @@ public final class SheetSyncListener implements SheetAktivierungsHandler, ITurni
      */
     public SheetSyncListener mitExportAusgaben(SheetSyncAusgabe.Lieferant ausgaben) {
         return new SheetSyncListener(xContext, zielSheetMatch, erwartesTurnierSystem, signaturLieferant,
-                schluesselLieferant, runnerFactory, checkNotNull(ausgaben), imHintergrund);
+                schluesselLieferant, schluesselKennung, runnerFactory, checkNotNull(ausgaben), imHintergrund);
     }
 
     /**
@@ -254,11 +259,21 @@ public final class SheetSyncListener implements SheetAktivierungsHandler, ITurni
      */
     public SheetSyncListener nichtImHintergrund() {
         return new SheetSyncListener(xContext, zielSheetMatch, erwartesTurnierSystem, signaturLieferant,
-                schluesselLieferant, runnerFactory, exportAusgaben, false);
+                schluesselLieferant, schluesselKennung, runnerFactory, exportAusgaben, false);
     }
 
     public TurnierSystem getTurnierSystem() {
         return erwartesTurnierSystem;
+    }
+
+    /** Fester Persistenz-Schlüssel oder, bei je Spieltag eigenen Schlüsseln, deren gemeinsamer Präfix. */
+    public String getSchluesselKennung() {
+        return schluesselKennung;
+    }
+
+    /** Ob das Blatt ohne Tab-Wechsel nachgezogen wird ({@link NachziehModus#NUR_VORHANDENE}). */
+    public boolean laeuftImHintergrund() {
+        return imHintergrund;
     }
 
     private boolean istPassendesDokument(XSpreadsheetDocument xDoc) {

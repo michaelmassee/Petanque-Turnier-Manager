@@ -492,7 +492,7 @@ public abstract class SheetRunner extends Thread {
 	/**
 	 * Der Lauf darf eine gerade laufende Zelleingabe des Anwenders nicht abbrechen (automatischer Hintergrundlauf
 	 * während der Ergebniserfassung): explizite Neuberechnungen entfallen, die automatische Berechnung bleibt an
-	 * (siehe {@link Neuberechnung}).
+	 * (siehe {@link Neuberechnung}). Auch das angezeigte Blatt wechselt der Lauf nicht.
 	 */
 	public SheetRunner eingabeschonend() {
 		eingabeschonend = true;

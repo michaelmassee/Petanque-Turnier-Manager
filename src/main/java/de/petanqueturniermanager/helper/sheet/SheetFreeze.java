@@ -6,6 +6,7 @@ import com.sun.star.sheet.XSpreadsheet;
 import com.sun.star.sheet.XViewFreezable;
 
 import de.petanqueturniermanager.comp.WorkingSpreadsheet;
+import de.petanqueturniermanager.helper.Neuberechnung;
 
 /**
  * Erstellung 08.06.2022 / Michael Massee
@@ -49,7 +50,11 @@ public class SheetFreeze {
 
 	public SheetFreeze doFreeze() {
 		// XViewFreezable wirkt auf das aktive Sheet im View-Controller → Sheet muss zuerst aktiviert werden
+		// (im Hintergrundlauf wirkungslos, dann nicht das vom Anwender angezeigte Blatt fixieren)
 		turnierSheet.setActiv();
+		if (Neuberechnung.istEingabeschonend()) {
+			return doFreezeOhneBlattwechsel();
+		}
 		sheetFreeze.freezeAtPosition(this.anzSpalten, this.anzZeilen);
 		return this;
 	}

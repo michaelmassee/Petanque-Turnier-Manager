@@ -22,6 +22,10 @@ import de.petanqueturniermanager.exception.GenerateException;
  * Sortieren. Hintergrundläufe (Sheet-Synchronisation, Webserver, PTM-Online) laufen daher
  * {@linkplain #eingabeschonend(Aktion) eingabeschonend}: Die Automatik bleibt an, explizite Neuberechnungen
  * entfallen.
+ * <p>
+ * Derselbe Modus verhindert Blattwechsel: {@link de.petanqueturniermanager.helper.sheet.TurnierSheet#setActiv()} ist
+ * darin wirkungslos, {@link de.petanqueturniermanager.helper.sheet.NewSheet} leert ein vorhandenes Blatt, statt es zu
+ * löschen und neu anzulegen.
  */
 public final class Neuberechnung {
 
