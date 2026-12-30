@@ -48,3 +48,28 @@ export function transformOrigin(h, v) {
   }
   return `${yWort} ${xWort}`;
 }
+
+/** Position und Verschiebung eines absolut positionierten Inhalts, aus beiden Achsen abgeleitet. */
+export function alignPosition(h, v) {
+  let left = '0%';
+  let translateX = '0%';
+  if (h === 'mitte') {
+    left = '50%';
+    translateX = '-50%';
+  } else if (h === 'rechts') {
+    left = '100%';
+    translateX = '-100%';
+  }
+
+  let top = '0%';
+  let translateY = '0%';
+  if (v === 'mitte') {
+    top = '50%';
+    translateY = '-50%';
+  } else if (v === 'unten') {
+    top = '100%';
+    translateY = '-100%';
+  }
+
+  return { left, top, translateX, translateY };
+}

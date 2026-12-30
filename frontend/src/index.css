@@ -165,10 +165,9 @@ td {
 
 /* ── Timer-Panel ───────────────────────────────────────────────────────────── */
 .timer-panel {
+  position: relative;
   width: 100%;
   height: 100%;
-  display: flex;
-  flex-direction: column;
   background: #000;
   transition: color 0.3s ease, background 0.5s ease;
   font-family: 'Courier New', Courier, monospace;
@@ -177,15 +176,19 @@ td {
   container-type: size;
 }
 
-.timer-panel-content {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  width: 100%;
-  max-width: 100%;
-  max-height: 100%;
-  padding: min(4cqw, 4cqh);
+/* Verfügbare Fläche: Sicherheitsrand gegen Overscan an Fernsehern. */
+.timer-flaeche {
+  position: absolute;
+  top: 3%;
+  right: 3%;
+  bottom: 3%;
+  left: 3%;
+}
+
+/* Natürliche Größe; TimerPanel.jsx skaliert den Block auf die verfügbare Fläche. */
+.timer-inhalt {
+  position: absolute;
+  width: max-content;
   text-align: center;
 }
 
@@ -195,25 +198,42 @@ td {
 .timer-zustand-inaktiv  { color: #555; }
 
 .timer-anzeige {
-  font-size: clamp(2rem, min(18cqw, 42cqh), 12rem);
+  font-size: 200px;
   font-weight: bold;
   line-height: 1;
   letter-spacing: 0.05em;
+  white-space: nowrap;
 }
 
+/* width 0 + min-width 100%: Die Breite gibt allein die Zeit vor, langer Text bricht um. */
 .timer-bezeichnung {
-  font-size: clamp(1rem, min(5cqw, 12cqh), 4rem);
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  width: 0;
+  min-width: 100%;
+  font-size: 56px;
+  line-height: 1.2;
   color: #fff;
   font-weight: bold;
   letter-spacing: 0.08em;
   text-transform: uppercase;
-  margin-bottom: 0.55em;
-  text-align: center;
+  overflow-wrap: break-word;
+  margin-bottom: 0.4em;
   text-shadow: 0 2px 8px rgba(0, 0, 0, 0.85);
 }
 
+.timer-overlay {
+  position: absolute;
+  right: 3%;
+  bottom: 3%;
+  left: 3%;
+  display: flex;
+  justify-content: center;
+}
+
 .timer-tonstatus {
-  margin-top: 1.2rem;
   padding: 0.75rem 1.3rem;
   border: 3px solid #ffcc00;
   background: #201600;

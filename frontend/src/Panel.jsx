@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import Cell from './Cell';
 import StartseiteApp from './StartseiteApp';
-import { transformOrigin } from './alignment';
+import TimerPanel from './TimerPanel';
+import { alignPosition, transformOrigin } from './alignment';
 import { useAutoFitScale } from './useAutoFit';
 
 // 1/100 mm → Pixel (gerundet, verhindert Sub-Pixel-Layout-Drift)
@@ -12,36 +13,6 @@ const toPx = (v) => Math.round((v || 0) / 37.795) + 'px';
 const AUTO_FIT_MAX_SCALE = 8;
 const PANEL_SCROLL_PX_PRO_SEKUNDE = 24;
 const PANEL_SCROLL_PAUSE_MS = 1800;
-
-function alignPosition(h, v) {
-  let left = '0%';
-  let translateX = '0%';
-  if (h === 'mitte') {
-    left = '50%';
-    translateX = '-50%';
-  } else if (h === 'rechts') {
-    left = '100%';
-    translateX = '-100%';
-  }
-
-  let top = '0%';
-  let translateY = '0%';
-  if (v === 'mitte') {
-    top = '50%';
-    translateY = '-50%';
-  } else if (v === 'unten') {
-    top = '100%';
-    translateY = '-100%';
-  }
-
-  return { left, top, translateX, translateY };
-}
-
-function timerAusrichtung(h, v) {
-  const alignItems = h === 'links' ? 'flex-start' : h === 'rechts' ? 'flex-end' : 'center';
-  const justifyContent = v === 'oben' ? 'flex-start' : v === 'unten' ? 'flex-end' : 'center';
-  return { alignItems, justifyContent };
-}
 
 /**
  * Rendert eine einzelne Tabellen-Ansicht (Sheet).
@@ -160,64 +131,7 @@ export default function Panel({ table, sheetnamenAnzeigen, headerFooterUnterdrue
   }
 
   if (table.timerAnzeige != null) {
-    const zustand = (table.timerZustand ?? 'INAKTIV').toLowerCase();
-    const GUELTIGE_ZUSTAENDE = ['inaktiv', 'laeuft', 'pausiert', 'beendet'];
-    const cls = GUELTIGE_ZUSTAENDE.includes(zustand)
-      ? `timer-zustand-${zustand}`
-      : 'timer-zustand-inaktiv';
-    const hintergrundStyle = table.timerHintergrundFarbe
-      ? { backgroundColor: `${table.timerHintergrundFarbe}cc` }
-      : {};
-    const timerZoom = (table.zoom ?? 100) / 100;
-    const tonStatusAnzeigen = timerAudio?.vorhanden && !timerAudio?.aktiv;
-    const tonAktivieren = () => {
-      timerAudio?.aktivieren?.();
-    };
-    const tonPointerDown = (event) => {
-      event.stopPropagation();
-    };
-    const tonKeyDown = (event) => {
-      if (event.key === 'Enter' || event.key === ' ') {
-        event.preventDefault();
-        event.stopPropagation();
-        tonAktivieren();
-      }
-    };
-    return (
-      <div
-        className={`timer-panel ${cls}`}
-        style={{
-          ...hintergrundStyle,
-          ...timerAusrichtung(table.hAlign, table.vAlign),
-        }}
-      >
-        <div
-          className="timer-panel-content"
-          style={{
-            transform: timerZoom !== 1 ? `scale(${timerZoom})` : undefined,
-            transformOrigin: transformOrigin(table.hAlign, table.vAlign),
-          }}
-        >
-          {table.timerBezeichnung && (
-            <div className="timer-bezeichnung">{table.timerBezeichnung}</div>
-          )}
-          <div className="timer-anzeige">{table.timerAnzeige ?? '--:--'}</div>
-          {tonStatusAnzeigen && (
-            <div
-              className={`timer-tonstatus${timerAudio?.fehler ? ' timer-tonstatus-fehler' : ''}`}
-              role="button"
-              tabIndex={0}
-              onPointerDown={tonPointerDown}
-              onClick={tonAktivieren}
-              onKeyDown={tonKeyDown}
-            >
-              <div className="timer-tonstatus-titel">{timerAudio?.titel || 'Kein Ton aktiv'}</div>
-              <div className="timer-tonstatus-hinweis">{timerAudio?.hinweis || 'OK drücken / antippen für Ton'}</div>
-            </div>
-          )}
-        </div>
-      </div>
-    );
+    return <TimerPanel table={table} timerAudio={timerAudio} />;
   }
 
   if (table.startseite) {

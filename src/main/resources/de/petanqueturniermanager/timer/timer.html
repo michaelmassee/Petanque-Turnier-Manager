@@ -13,10 +13,6 @@
       background: var(--bg-custom);
       color: #fff;
       font-family: 'Courier New', Courier, monospace;
-      display: flex;
-      flex-direction: column;
-      justify-content: center;
-      align-items: center;
       height: 100vh;
       overflow: hidden;
       transition: background 0.5s ease;
@@ -28,23 +24,55 @@
       50%       { color: #ff8888; }
     }
 
+    /* Verfügbare Fläche: Sicherheitsrand gegen Overscan an Fernsehern. */
+    #flaeche {
+      position: fixed;
+      top: 3%;
+      right: 3%;
+      bottom: 3%;
+      left: 3%;
+    }
+
+    /* Natürliche Größe; passeGroesseAn() skaliert den Block auf die verfügbare Fläche. */
+    #inhalt {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      width: max-content;
+      text-align: center;
+      transform: translate(-50%, -50%);
+    }
+
+    /* width 0 + min-width 100%: Die Breite gibt allein die Zeit vor, langer Text bricht um. */
+    #bezeichnung, #status {
+      width: 0;
+      min-width: 100%;
+      overflow: hidden;
+      text-transform: uppercase;
+    }
+
     #bezeichnung {
-      font-size: clamp(1.4rem, 4vw, 4rem);
+      display: -webkit-box;
+      -webkit-box-orient: vertical;
+      -webkit-line-clamp: 2;
+      font-size: 56px;
+      line-height: 1.2;
       color: #fff;
       font-weight: bold;
       letter-spacing: 0.08em;
-      text-transform: uppercase;
-      margin-bottom: 0.55em;
-      min-height: 1.2em;
-      text-align: center;
+      overflow-wrap: break-word;
+      margin-bottom: 0.4em;
       text-shadow: 0 2px 8px rgba(0, 0, 0, 0.85);
     }
 
+    #bezeichnung:empty { display: none; }
+
     #timer {
-      font-size: clamp(4rem, 20vw, 20rem);
+      font-size: 200px;
       font-weight: bold;
       letter-spacing: 0.05em;
       line-height: 1;
+      white-space: nowrap;
       transition: color 0.3s ease;
     }
 
@@ -53,19 +81,30 @@
     body.zustand-beendet  #timer { color: #ff2222; animation: blinken 1s infinite; }
     body.zustand-inaktiv  #timer { color: #555; }
 
+    /* Feste Höhe, damit sich die Timergröße beim Ablauf nicht ändert. */
     #status {
-      font-size: clamp(0.8rem, 2.5vw, 2rem);
+      height: 40px;
+      margin-top: 12px;
+      font-size: 25px;
+      line-height: 40px;
       color: #888;
       letter-spacing: 0.3em;
-      text-transform: uppercase;
-      margin-top: 0.5em;
-      min-height: 1.5em;
+      white-space: nowrap;
     }
 
-    body.zustand-beendet #status { color: #ff4444; font-size: clamp(1rem, 3vw, 2.5rem); }
+    body.zustand-beendet #status { color: #ff4444; font-size: 30px; }
+
+    #overlay {
+      position: fixed;
+      right: 3%;
+      bottom: 3%;
+      left: 3%;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
 
     #tonstatus {
-      margin-top: 1.2rem;
       padding: 0.75rem 1.3rem;
       border: 3px solid #ffcc00;
       background: #201600;
@@ -112,7 +151,7 @@
 
     #snooze {
       display: none;
-      margin-top: 1.5em;
+      margin-bottom: 0.8em;
       padding: 0.6em 1.6em;
       font-size: clamp(1rem, 2.5vw, 1.6rem);
       font-family: inherit;
@@ -132,17 +171,25 @@
   </style>
 </head>
 <body class="zustand-inaktiv">
-  <div id="bezeichnung"></div>
-  <div id="timer">--:--</div>
-  <div id="status">Bereit</div>
-  <div id="tonstatus" role="button" tabindex="0">
-    <div class="titel">Kein Ton aktiv</div>
-    <div class="hinweis">OK drücken / antippen für Ton</div>
+  <div id="flaeche">
+    <div id="inhalt">
+      <div id="bezeichnung"></div>
+      <div id="timer">--:--</div>
+      <div id="status">Bereit</div>
+    </div>
   </div>
-  <button id="snooze" type="button">Snooze</button>
+  <div id="overlay">
+    <button id="snooze" type="button">Snooze</button>
+    <div id="tonstatus" role="button" tabindex="0">
+      <div class="titel">Kein Ton aktiv</div>
+      <div class="hinweis">OK drücken / antippen für Ton</div>
+    </div>
+  </div>
   <div id="verbindung">⬤</div>
 
   <script>
+    const flaecheEl     = document.getElementById('flaeche');
+    const inhaltEl      = document.getElementById('inhalt');
     const timerEl       = document.getElementById('timer');
     const statusEl      = document.getElementById('status');
     const bezeichnungEl = document.getElementById('bezeichnung');
@@ -157,6 +204,14 @@
     let aktuellerZustand = 'inaktiv';
     let aktuellSnoozed = false;
     let letzterGongStart = 0;
+
+    function passeGroesseAn() {
+      const faktor = Math.min(
+        flaecheEl.clientWidth / inhaltEl.offsetWidth,
+        flaecheEl.clientHeight / inhaltEl.offsetHeight
+      );
+      inhaltEl.style.transform = `translate(-50%, -50%) scale(${faktor})`;
+    }
 
     function verbinde() {
       if (esQuelle) {
@@ -188,6 +243,7 @@
       timerEl.textContent = d.anzeige || '--:--';
       statusEl.textContent = d.statusText || '';
       bezeichnungEl.textContent = d.bezeichnung || '';
+      passeGroesseAn();
 
       if (d.hintergrundFarbe) {
         document.documentElement.style.setProperty('--bg-custom', d.hintergrundFarbe);
@@ -263,6 +319,8 @@
       }
     });
 
+    window.addEventListener('resize', passeGroesseAn);
+    passeGroesseAn();
     verbinde();
   </script>
 </body>
