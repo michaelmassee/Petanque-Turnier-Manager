@@ -13,7 +13,10 @@
       background: var(--bg-custom);
       color: #fff;
       font-family: 'Courier New', Courier, monospace;
+      display: flex;
+      flex-direction: column;
       height: 100vh;
+      padding: 3vh 3vw; /* Sicherheitsrand gegen Overscan an Fernsehern. */
       overflow: hidden;
       transition: background 0.5s ease;
       user-select: none;
@@ -24,13 +27,11 @@
       50%       { color: #ff8888; }
     }
 
-    /* Verfügbare Fläche: Sicherheitsrand gegen Overscan an Fernsehern. */
+    /* Verfügbare Fläche: alles, was die Bedienleiste übrig lässt. */
     #flaeche {
-      position: fixed;
-      top: 3%;
-      right: 3%;
-      bottom: 3%;
-      left: 3%;
+      position: relative;
+      flex: 1;
+      min-height: 0;
     }
 
     /* Natürliche Größe; passeGroesseAn() skaliert den Block auf die verfügbare Fläche. */
@@ -94,15 +95,16 @@
 
     body.zustand-beendet #status { color: #ff4444; font-size: 30px; }
 
-    #overlay {
-      position: fixed;
-      right: 3%;
-      bottom: 3%;
-      left: 3%;
+    /* Eigener Platz unter dem Timer, damit die Bedienelemente nichts verdecken. */
+    #bedienleiste {
       display: flex;
-      flex-direction: column;
+      flex-wrap: wrap;
+      justify-content: center;
       align-items: center;
+      margin-top: 1vh;
     }
+
+    #bedienleiste > * { margin: 0.4rem 0.75rem; }
 
     #tonstatus {
       padding: 0.75rem 1.3rem;
@@ -151,7 +153,6 @@
 
     #snooze {
       display: none;
-      margin-bottom: 0.8em;
       padding: 0.6em 1.6em;
       font-size: clamp(1rem, 2.5vw, 1.6rem);
       font-family: inherit;
@@ -166,8 +167,10 @@
     }
     #snooze:hover  { background: #aa4400; }
     #snooze:active { background: #662200; }
-    body.zustand-beendet #snooze { display: inline-block; }
-    body.snoozed #snooze         { display: none; }
+    /* Bei aktivem Ton hält der unsichtbare Knopf seinen Platz frei (sonst der Ton-Hinweis),
+       damit sich die Timergröße beim Ablauf nicht ändert. */
+    body.ton-aktiv #snooze { display: block; visibility: hidden; }
+    body.zustand-beendet:not(.snoozed) #snooze { display: block; visibility: visible; }
   </style>
 </head>
 <body class="zustand-inaktiv">
@@ -178,7 +181,7 @@
       <div id="status">Bereit</div>
     </div>
   </div>
-  <div id="overlay">
+  <div id="bedienleiste">
     <button id="snooze" type="button">Snooze</button>
     <div id="tonstatus" role="button" tabindex="0">
       <div class="titel">Kein Ton aktiv</div>
@@ -243,7 +246,6 @@
       timerEl.textContent = d.anzeige || '--:--';
       statusEl.textContent = d.statusText || '';
       bezeichnungEl.textContent = d.bezeichnung || '';
-      passeGroesseAn();
 
       if (d.hintergrundFarbe) {
         document.documentElement.style.setProperty('--bg-custom', d.hintergrundFarbe);
@@ -256,6 +258,7 @@
       if (d.snoozed) klassen.push('snoozed');
       if (audioAktiv) klassen.push('ton-aktiv');
       document.body.className = klassen.join(' ');
+      passeGroesseAn();
 
       if (zustand === 'beendet' && !d.snoozed && audioAktiv) {
         startGongLoop();
@@ -279,6 +282,7 @@
         audioAktiv = true;
         tonstatusEl.classList.remove('fehler');
         document.body.classList.add('ton-aktiv');
+        passeGroesseAn();
         if (aktuellerZustand === 'beendet' && !aktuellSnoozed) {
           startGongLoop();
         }
