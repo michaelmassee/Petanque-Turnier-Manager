@@ -1,9 +1,10 @@
-import { useReducer, useEffect, useRef, useState } from 'react';
+import { useCallback, useReducer, useEffect, useRef, useState } from 'react';
 import AnkuendigungBanner from './AnkuendigungBanner.jsx';
 import CompositeApp from './CompositeApp';
 import EinzelApp from './EinzelApp';
 import StartseiteApp from './StartseiteApp';
 import { liveUrl } from './liveUrls';
+import { useTonFreigabe } from './useTonFreigabe';
 import { viewKeyFromState } from './viewResolver';
 
 // Renderer-Map: hier neue Top-Level-Views ergänzen, App.jsx bleibt sonst unverändert.
@@ -480,6 +481,13 @@ export default function App() {
   const timerPanels = timerPanelsAusState(state);
   const hatTimerPanel = timerPanels.length > 0;
   const alarmAktiv = timerAlarmAktiv(timerPanels);
+
+  const tonFreigegeben = useCallback(() => {
+    setTimerAudioAktiv(true);
+    setTimerAudioFehler(false);
+  }, []);
+  // Nach einem Abspielfehler nicht erneut prüfen, sonst wechselte der Zustand endlos hin und her.
+  useTonFreigabe(hatTimerPanel && !timerAudioAktiv && !timerAudioFehler, tonFreigegeben);
 
   useEffect(() => {
     if (!alarmAktiv || !timerAudioAktiv) {
