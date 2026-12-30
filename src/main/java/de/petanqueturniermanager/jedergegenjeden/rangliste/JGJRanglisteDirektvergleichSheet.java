@@ -28,6 +28,7 @@ import de.petanqueturniermanager.helper.msgbox.ProcessBox;
 import de.petanqueturniermanager.helper.position.Position;
 import de.petanqueturniermanager.helper.position.RangePosition;
 import de.petanqueturniermanager.helper.print.PrintArea;
+import de.petanqueturniermanager.helper.sheet.DatengueltigkeitHelper;
 import de.petanqueturniermanager.helper.sheet.DefaultSheetPos;
 import de.petanqueturniermanager.helper.sheet.NewSheet;
 import de.petanqueturniermanager.helper.sheet.RangeHelper;
@@ -221,9 +222,10 @@ public class JGJRanglisteDirektvergleichSheet extends SheetRunner implements ISh
 
 	private String direktVergleichFormula(int tmA, int tmB, String spielplanBegegnungenVerweis,
 			String spielplanSpieleVerweis, String spielplanSpielPunkteVerweis) {
-		// =PTM.ALG.DIRECTCOMPARISON(1;2;$'Liga Spielplan'.O3:P32;$'Liga Spielplan'.I3:J32;$'Liga Spielplan'.K3:L32)
+		// =PTM.ALG.DIRECTCOMPARISON(1;2;$'Liga Spielplan'.O3:P32;$'Liga Spielplan'.I3:J32;$'Liga Spielplan'.K3:L32;13)
 		return GlobalImpl.PTM_DIREKTVERGLEICH + "(" + tmA + ";" + tmB + ";" + spielplanBegegnungenVerweis + ";"
-				+ spielplanSpieleVerweis + ";" + spielplanSpielPunkteVerweis + ")";
+				+ spielplanSpieleVerweis + ";" + spielplanSpielPunkteVerweis + ";" + DatengueltigkeitHelper.MAX_SPIELPUNKTE
+				+ ")";
 	}
 
 	@Override

@@ -198,8 +198,19 @@ public class DirektvergleichTest {
 				.isEqualTo(DirektvergleichResult.KEINERGEBNIS);
 	}
 
+	@Test
+	void spielpunkteUeberDemHoechstwertZaehlenNicht() {
+		assertThat(mitHoechstwert13(13.0)).isEqualTo(DirektvergleichResult.GEWONNEN);
+		assertThat(mitHoechstwert13(15.0)).isEqualTo(DirektvergleichResult.KEINERGEBNIS);
+	}
+
+	private static DirektvergleichResult mitHoechstwert13(double spielpunkteA) {
+		return Direktvergleich.ausZellwerten(1, 2, new int[][] { { 1, 2 } }, new Object[][] { { 1.0, 0.0 } },
+				new Object[][] { { spielpunkteA, 7.0 } }, 13).calc();
+	}
+
 	private static DirektvergleichResult ausZellwerten(Object[] siege, Object[] spielpunkte) {
 		return Direktvergleich.ausZellwerten(1, 2, new int[][] { { 1, 2 } }, new Object[][] { siege },
-				new Object[][] { spielpunkte }).calc();
+				new Object[][] { spielpunkte }, Integer.MAX_VALUE).calc();
 	}
 }

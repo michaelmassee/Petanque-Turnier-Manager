@@ -11,6 +11,7 @@ import java.util.Set;
 import com.sun.star.sheet.XSpreadsheet;
 
 import de.petanqueturniermanager.algorithmen.common.ErgebnisZahl;
+import de.petanqueturniermanager.helper.sheet.DatengueltigkeitHelper;
 import de.petanqueturniermanager.helper.sheet.rangedata.CellData;
 import de.petanqueturniermanager.comp.WorkingSpreadsheet;
 import de.petanqueturniermanager.exception.GenerateException;
@@ -276,9 +277,11 @@ public class JGJRanglisteRechner {
 		return statsMap;
 	}
 
-	/** Text, negative Zahlen und Kommazahlen sind im Spielplan rot und zählen auch im Direktvergleich nicht. */
+	/** Text, negative Zahlen, Kommazahlen und Werte über 13 sind im Spielplan rot und zählen nicht. */
 	private static boolean istGueltigesErgebnis(RowData spielpunkte) {
-		return ErgebnisZahl.sindGueltig(spielpunkte.stream().map(CellData::getData).toArray());
+		Object[] zellwerte = spielpunkte.stream().map(CellData::getData).toArray();
+		return ErgebnisZahl.sindGueltig(zellwerte)
+				&& ErgebnisZahl.sindHoechstens(DatengueltigkeitHelper.MAX_SPIELPUNKTE, zellwerte);
 	}
 
 	private XSpreadsheet spielplanSheet() {

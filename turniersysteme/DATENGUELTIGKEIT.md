@@ -35,7 +35,7 @@ Eingabehilfe: der Tooltip verdeckte beim schnellen Eintragen die Nachbarzeilen.
 zurück, damit Dokumente mit der früheren STOP-Regel beim Neuaufbau bereinigt werden. Jeder Aufrufer
 MUSS selbst die Fehler-Formatierung setzen.
 
-Rot heißt auch „zählt nicht“ (Ausnahme JGJ: Werte über 13). Rangliste und Direktvergleich von Liga und JGJ werten keinen
+Rot heißt auch „zählt nicht“, bei JGJ auch für Werte über 13. Rangliste und Direktvergleich von Liga und JGJ werten keinen
 Gleichstand und prüfen Text, negative und Kommazahlen über dieselbe Klasse `algorithmen/common/ErgebnisZahl`. Neue
 Auswertungen dieser Ergebnisse müssen sie ebenfalls nutzen, sonst widersprechen sich die Blätter.
 

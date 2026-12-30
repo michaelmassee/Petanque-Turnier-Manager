@@ -245,6 +245,22 @@
 								<value xml:lang="nl">2D-Array von Spielpunkten</value>
 							</prop>
 						</node>
+						<node oor:name="maxSpielpunkte" oor:op="replace">
+							<prop oor:name="DisplayName">
+								<value xml:lang="en">Maximum gamepoints</value>
+								<value xml:lang="de">Höchste Spielpunkte</value>
+								<value xml:lang="es">Puntos máximos</value>
+								<value xml:lang="fr">Points maximum</value>
+								<value xml:lang="nl">Maximale spelpunten</value>
+							</prop>
+							<prop oor:name="Description">
+								<value xml:lang="en">Optional: games with more gamepoints are not counted.</value>
+								<value xml:lang="de">Optional: Begegnungen mit mehr Spielpunkten zählen nicht.</value>
+								<value xml:lang="es">Opcional: los encuentros con más puntos no cuentan.</value>
+								<value xml:lang="fr">Facultatif : les rencontres avec plus de points ne comptent pas.</value>
+								<value xml:lang="nl">Optioneel: partijen met meer spelpunten tellen niet.</value>
+							</prop>
+						</node>
 					</node>
 					<prop oor:name="Category"><value>Add-In</value></prop>
 				</node>

@@ -293,8 +293,10 @@ public final class GlobalImpl extends AbstractAddInImpl implements XGlobal {
 
 	@Override
 	public int ptmdirektvergleich(int teamA, int teamB, int[][] begegnungen, Object[][] siege,
-			Object[][] spielpunkte) {
-		return Direktvergleich.ausZellwerten(teamA, teamB, begegnungen, siege, spielpunkte).calc().getCode();
+			Object[][] spielpunkte, Object maxSpielpunkte) {
+		int hoechstwert = maxSpielpunkte instanceof Number zahl ? zahl.intValue() : Integer.MAX_VALUE;
+		return Direktvergleich.ausZellwerten(teamA, teamB, begegnungen, siege, spielpunkte, hoechstwert).calc()
+				.getCode();
 	}
 
 	@Override

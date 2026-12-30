@@ -22,6 +22,11 @@ public final class ErgebnisZahl {
 		return Arrays.stream(zellwerte).allMatch(ErgebnisZahl::istGueltig);
 	}
 
+	/** Ob keiner der Werte über dem Höchstwert liegt; leer und Text zählen als 0. */
+	public static boolean sindHoechstens(int hoechstwert, Object... zellwerte) {
+		return Arrays.stream(zellwerte).mapToInt(ErgebnisZahl::alsZahl).allMatch(zahl -> zahl <= hoechstwert);
+	}
+
 	private static boolean istGueltig(Object zellwert) {
 		if (zellwert instanceof Number zahl) {
 			return zahl.doubleValue() >= 0 && DoubleMath.isMathematicalInteger(zahl.doubleValue());

@@ -41,14 +41,17 @@ public class Direktvergleich {
 
 	/**
 	 * Direktvergleich aus den unveränderten Zellwerten eines Spielplans. Begegnungen ohne gültiges Ergebnis zählen wie
-	 * in der Rangliste nicht: ungültige Eingabe (siehe {@link ErgebnisZahl}) oder gleich viele Siege.
+	 * in der Rangliste nicht: ungültige Eingabe (siehe {@link ErgebnisZahl}), gleich viele Siege oder Spielpunkte
+	 * über dem Höchstwert.
+	 *
+	 * @param maxSpielpunkte höchste gültige Spielpunktzahl je Mannschaft und Begegnung
 	 */
 	public static Direktvergleich ausZellwerten(int teamA, int teamB, int[][] paarungen, Object[][] siege,
-			Object[][] spielpunkte) {
+			Object[][] spielpunkte, int maxSpielpunkte) {
 		int[][] gewerteteSiege = new int[siege.length][2];
 		int[][] gewerteteSpielpunkte = new int[spielpunkte.length][2];
 		for (int idx = 0; idx < Math.min(siege.length, spielpunkte.length); idx++) {
-			if (istGewertet(siege[idx], spielpunkte[idx])) {
+			if (istGewertet(siege[idx], spielpunkte[idx], maxSpielpunkte)) {
 				gewerteteSiege[idx] = alsZahlen(siege[idx]);
 				gewerteteSpielpunkte[idx] = alsZahlen(spielpunkte[idx]);
 			}
@@ -56,8 +59,9 @@ public class Direktvergleich {
 		return new Direktvergleich(teamA, teamB, paarungen, gewerteteSiege, gewerteteSpielpunkte);
 	}
 
-	private static boolean istGewertet(Object[] siege, Object[] spielpunkte) {
+	private static boolean istGewertet(Object[] siege, Object[] spielpunkte, int maxSpielpunkte) {
 		return ErgebnisZahl.sindGueltig(siege) && ErgebnisZahl.sindGueltig(spielpunkte)
+				&& ErgebnisZahl.sindHoechstens(maxSpielpunkte, spielpunkte)
 				&& ErgebnisZahl.alsZahl(siege[0]) != ErgebnisZahl.alsZahl(siege[1]);
 	}
 

@@ -22,7 +22,9 @@ module de { module petanqueturniermanager { module addin {
     string ptmturniersystem ([in] com::sun::star::beans::XPropertySet dokument);
     // Index 3 – 2D sequence which can be assigned to a cell range in the spreadsheet.
     // siege/spielpunkte als any: long machte aus Text 0 und rundete, ungültige Ergebnisse wären nicht erkennbar.
-    long ptmdirektvergleich ([in] long teamA,[in] long teamB, [in]sequence< sequence< long > > begegnungen, [in]sequence< sequence< any > > siege ,[in] sequence< sequence< any > > spielpunkte );
+    // maxSpielpunkte: optional, ohne Angabe keine Obergrenze.
+    long ptmdirektvergleich ([in] long teamA,[in] long teamB, [in]sequence< sequence< long > > begegnungen, [in]sequence< sequence< any > > siege ,[in] sequence< sequence< any > > spielpunkte,
+      [in] any maxSpielpunkte );
     long ptmaktuellerunde([in] com::sun::star::beans::XPropertySet dokument);
     long ptmaktuellerspieltag([in] com::sun::star::beans::XPropertySet dokument);
     long ptmoperationaktiv();

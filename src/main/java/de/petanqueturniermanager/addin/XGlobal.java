@@ -62,6 +62,7 @@ public interface XGlobal extends XInterface {
         new MethodTypeInfo("ptmuuidteamnr",                     37, TypeInfo.ANY),
         new MethodTypeInfo("ptmuuidteamanzeige",                38, TypeInfo.ANY),
         new ParameterTypeInfo("spielerSpaltenVersatz", "ptmuuidteamanzeige", 5, TypeInfo.ANY),
+        new ParameterTypeInfo("maxSpielpunkte", "ptmdirektvergleich", 5, TypeInfo.ANY),
         new ParameterTypeInfo("onlineId", "ptmtnruuid",         2, TypeInfo.ANY),
         new ParameterTypeInfo("onlineId", "ptmsplruuid",        2, TypeInfo.ANY),
     };
@@ -72,7 +73,8 @@ public interface XGlobal extends XInterface {
 
     String ptmturniersystem(XPropertySet dokument);
 
-    int ptmdirektvergleich(int teamA, int teamB, int[][] begegnungen, Object[][] siege, Object[][] spielpunkte);
+    int ptmdirektvergleich(int teamA, int teamB, int[][] begegnungen, Object[][] siege, Object[][] spielpunkte,
+            Object maxSpielpunkte);
 
     int ptmaktuellerunde(XPropertySet dokument);
 
