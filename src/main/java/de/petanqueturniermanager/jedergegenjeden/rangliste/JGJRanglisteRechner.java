@@ -255,7 +255,8 @@ public class JGJRanglisteRechner {
 			int pktA = punkteZeile.size() > 0 ? punkteZeile.get(0).getIntVal(0) : 0;
 			int pktB = punkteZeile.size() > 1 ? punkteZeile.get(1).getIntVal(0) : 0;
 
-			if (!istGueltigesErgebnis(punkteZeile) || pktA <= 0 && pktB <= 0) {
+			if (!istGueltigesErgebnis(punkteZeile) || pktA == pktB) {
+				// ungültig oder kein Sieger: 0 : 0 bzw. leer ist noch nicht gespielt, ein Gleichstand ist im Spielplan rot
 				continue;
 			}
 
@@ -267,7 +268,7 @@ public class JGJRanglisteRechner {
 			if (pktA > pktB) {
 				statsMap.computeIfAbsent(nrA, k -> new int[4])[0]++;
 				statsMap.computeIfAbsent(nrB, k -> new int[4])[1]++;
-			} else if (pktB > pktA) {
+			} else {
 				statsMap.computeIfAbsent(nrB, k -> new int[4])[0]++;
 				statsMap.computeIfAbsent(nrA, k -> new int[4])[1]++;
 			}

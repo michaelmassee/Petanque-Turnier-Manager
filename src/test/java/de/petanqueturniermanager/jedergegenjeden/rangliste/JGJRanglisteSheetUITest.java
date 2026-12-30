@@ -87,16 +87,17 @@ public class JGJRanglisteSheetUITest extends BaseCalcUITest {
 		// waitEnter();
 	}
 
-	/** Ein ungültiges Ergebnis („x“ : 7) zählt weder in der Rangliste noch im Direktvergleich. */
+	/** Ungültige Ergebnisse („x“ : 7, Gleichstand 7 : 7) zählen weder in der Rangliste noch im Direktvergleich. */
 	@Test
-	public void ungueltigesErgebnisZaehltInRanglisteUndDirektvergleichNicht() throws GenerateException {
+	public void ungueltigeErgebnisseZaehlenInRanglisteUndDirektvergleichNicht() throws GenerateException {
 		JGJSpielPlanSheet spielPlan = new JGJSpielPlanSheet(wkingSpreadsheet);
 		spielPlan.run();
 		setzeDaten(spielPlan, JGJSpielPlanSheet.TEAM_A_NR_SPALTE, SPIELPAARUNGEN_HR);
-		// Alle Punkte leeren (auch die vorbelegten der Freispiele), dann 1 – 4 ungültig und 2 – 3 gültig
+		// Alle Punkte leeren (auch die vorbelegten der Freispiele), dann 1 – 4 und 3 – 1 ungültig, 2 – 3 gültig
 		Object[][] ergebnisse = new Object[SPIELPAARUNGEN_HR.length + SPIELPAARUNGEN_RR.length][2];
 		ergebnisse[1] = new Object[] { "x", 7 };
 		ergebnisse[2] = new Object[] { 13, 10 };
+		ergebnisse[4] = new Object[] { 7, 7 };
 		setzeDaten(spielPlan, JGJSpielPlanSheet.SPIELPNKT_A_SPALTE, ergebnisse);
 
 		JGJRanglisteSheet rangliste = new JGJRanglisteSheet(wkingSpreadsheet);
@@ -104,13 +105,14 @@ public class JGJRanglisteSheetUITest extends BaseCalcUITest {
 		Map<Integer, Integer> spielpunkteJeTeam = getRanglisteRange(rangliste).getDataFromRange().stream()
 				.collect(Collectors.toMap(zeile -> zeile.get(JGJRanglisteSheet.TEAM_NR_SPALTE).getIntVal(),
 						zeile -> zeile.get(JGJRanglisteSheet.SPIELPUNKTE_PLUS_SPALTE).getIntVal(0)));
-		assertThat(spielpunkteJeTeam).as("„x“ : 7 zählt nicht").containsEntry(4, 0).containsEntry(2, 13)
-				.containsEntry(3, 10);
+		assertThat(spielpunkteJeTeam).as("„x“ : 7 und 7 : 7 zählen nicht").containsEntry(1, 0).containsEntry(4, 0)
+				.containsEntry(2, 13).containsEntry(3, 10);
 
 		JGJRanglisteDirektvergleichSheet direktVergleich = new JGJRanglisteDirektvergleichSheet(wkingSpreadsheet);
 		direktVergleich.run();
 		assertThat(direktvergleichCode(direktVergleich, 1, 4)).isEqualTo(DirektvergleichResult.KEINERGEBNIS.getCode());
 		assertThat(direktvergleichCode(direktVergleich, 4, 1)).isEqualTo(DirektvergleichResult.KEINERGEBNIS.getCode());
+		assertThat(direktvergleichCode(direktVergleich, 3, 1)).isEqualTo(DirektvergleichResult.KEINERGEBNIS.getCode());
 		assertThat(direktvergleichCode(direktVergleich, 2, 3)).isEqualTo(DirektvergleichResult.GEWONNEN.getCode());
 	}
 
