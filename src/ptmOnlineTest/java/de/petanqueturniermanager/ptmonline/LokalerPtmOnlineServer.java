@@ -223,7 +223,9 @@ final class LokalerPtmOnlineServer {
             sql.append(String.format("INSERT INTO sessions (id, user_id, expires_at, created_at) VALUES ('%s', '%s', "
                     + "'%s', '%s');%n", spielerSession(n), "e2e-spieler-" + n, ablauf, jetzt));
         }
-        sql.append(String.format("UPDATE users SET tournament_limit = 1000 WHERE id = '%s';%n", ORGANISATOR_ID));
+        // Nur vertrauenswürdige Konten dürfen Turniere anlegen und API-Schlüssel nutzen (PTM-Online E-62).
+        sql.append(String.format("UPDATE users SET tournament_limit = 1000, trusted_since = '%s' WHERE id = '%s';%n",
+                jetzt, ORGANISATOR_ID));
         sql.append(String.format("INSERT INTO sessions (id, user_id, expires_at, created_at) VALUES ('%s', '%s', '%s', '%s');%n",
                 sessionId, ORGANISATOR_ID, ablauf, jetzt));
         sql.append(String.format("INSERT INTO api_keys (id, user_id, key_hash, label, status, requested_at, approved_at, "
