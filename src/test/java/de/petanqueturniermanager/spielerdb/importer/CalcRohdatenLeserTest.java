@@ -13,6 +13,7 @@ import java.util.Arrays;
 import java.util.EnumSet;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 
 import org.assertj.core.groups.Tuple;
@@ -20,6 +21,7 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
+import de.petanqueturniermanager.helper.i18n.I18n;
 import de.petanqueturniermanager.spielerdb.SpielerDbCalcFormat;
 import de.petanqueturniermanager.spielerdb.SpielerDbCalcFormat.Blatt;
 import de.petanqueturniermanager.spielerdb.SpielerDbConnection;
@@ -48,6 +50,7 @@ class CalcRohdatenLeserTest {
 
 	@BeforeEach
 	void setUp() throws Exception {
+		I18n.initFuerTest(Locale.GERMAN);
 		ziel = SpielerDbConnection.fuerJdbcUrl("jdbc:sqlite::memory:");
 	}
 
