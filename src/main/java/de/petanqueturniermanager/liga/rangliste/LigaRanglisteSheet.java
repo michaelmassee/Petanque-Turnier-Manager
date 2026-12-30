@@ -258,9 +258,9 @@ public class LigaRanglisteSheet extends SheetRunner implements ISheet, IRanglist
 				continue;
 			}
 
-			if (!hatEindeutigenSieger(spA, spB)) {
-				// noch nicht gespielt oder ungültiger Gleichstand (Liga kennt kein Unentschieden,
-				// der Spielplan markiert ihn rot) → zählt nicht in die Rangliste
+			if (!LigaSpielPlanSheet.istGueltigesErgebnis(erg.subList(2, 6)) || !hatEindeutigenSieger(spA, spB)) {
+				// noch nicht gespielt, ungültige Eingabe (Text, negativ, Kommazahl) oder Gleichstand (Liga kennt
+				// kein Unentschieden) – der Spielplan markiert Ungültiges rot → zählt nicht in die Rangliste
 				continue;
 			}
 

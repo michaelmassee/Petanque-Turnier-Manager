@@ -5,8 +5,11 @@ package de.petanqueturniermanager.liga.spielplan;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 import com.google.common.annotations.VisibleForTesting;
+import com.google.common.math.DoubleMath;
 import com.sun.star.sheet.ConditionOperator;
 import com.sun.star.sheet.XSpreadsheet;
 
@@ -43,6 +46,7 @@ import de.petanqueturniermanager.helper.sheet.SheetFreeze;
 import de.petanqueturniermanager.helper.sheet.SheetMetadataHelper;
 import de.petanqueturniermanager.helper.sheet.TurnierSheet;
 import de.petanqueturniermanager.helper.sheet.numberformat.UserNumberFormat;
+import de.petanqueturniermanager.helper.sheet.rangedata.CellData;
 import de.petanqueturniermanager.helper.sheet.rangedata.RangeData;
 import de.petanqueturniermanager.helper.sheet.rangedata.RowData;
 import de.petanqueturniermanager.helper.sheet.search.RangeSearchHelper;
@@ -342,22 +346,24 @@ public class LigaSpielPlanSheet extends SheetRunner implements ISheet {
 
 	/**
 	 * Formatiert die Eingabefelder echter Begegnungen (Freispiel-Zeilen ausgenommen): Termin (Datum..Ort),
-	 * Siege und Spielpunkte erhalten die Editierfarbe, Siege zusätzlich vorrangig die Fehlerfarbe bei
-	 * Gleichstand. Punkte H/G sind Formelspalten und bleiben ohne Editierfarbe.
+	 * Siege und Spielpunkte erhalten die Editierfarbe, vorrangig aber die Fehlerfarbe bei ungültiger Eingabe
+	 * (Siege auch bei Gleichstand). Punkte H/G sind Formelspalten und bleiben ohne Editierfarbe.
 	 */
 	private void formatiereEchteBegegnungen(List<List<TeamPaarung>> alleSpieltage) throws GenerateException {
 		for (ZeilenBlock block : zeilenBloeckeEchterBegegnungen(alleSpieltage)) {
 			EditierbaresZelleFormatHelper.anwenden(this, block.bereich(DATUM_SPALTE, ORT_SPALTE));
-			formatiereSiegeFehlerBeiGleichstand(block);
+			formatiereErgebnisFehler(block);
 			EditierbaresZelleFormatHelper.anwenden(this, block.bereich(SPIELE_A_SPALTE, SPIELPNKT_B_SPALTE));
 		}
 	}
 
 	/** Fehlerregel spaltenweise und vor der Editierfarbe, damit sie Vorrang hat. */
-	private void formatiereSiegeFehlerBeiGleichstand(ZeilenBlock block) throws GenerateException {
+	private void formatiereErgebnisFehler(ZeilenBlock block) throws GenerateException {
 		String gleichstand = formelSiegeGleichstand(block.startZeile());
-		for (int spalte = SPIELE_A_SPALTE; spalte <= SPIELE_B_SPALTE; spalte++) {
-			ConditionalFormatHelper.from(this, block.bereich(spalte, spalte)).clear().formula1(gleichstand)
+		for (int spalte = SPIELE_A_SPALTE; spalte <= SPIELPNKT_B_SPALTE; spalte++) {
+			String ungueltig = formelUngueltigeZahl("$" + Position.from(spalte, block.startZeile()).getAddress());
+			String fehler = spalte <= SPIELE_B_SPALTE ? "OR(" + ungueltig + ";" + gleichstand + ")" : ungueltig;
+			ConditionalFormatHelper.from(this, block.bereich(spalte, spalte)).clear().formula1(fehler)
 					.operator(ConditionOperator.FORMULA).styleIsFehler().applyAndDoReset();
 		}
 	}
@@ -516,8 +522,12 @@ public class LigaSpielPlanSheet extends SheetRunner implements ISheet {
 		// erste Zeile reicht, beim Fill-Down zählt die Zeilennummer automatisch hoch
 		String siegeHeim = Position.from(SPIELE_A_SPALTE, ERSTE_SPIELTAG_DATEN_ZEILE).getAddress();
 		String siegeGast = Position.from(SPIELE_B_SPALTE, ERSTE_SPIELTAG_DATEN_ZEILE).getAddress();
-		schreibePunkteFormel(PUNKTE_A_SPALTE, formelPunkte(siegeHeim, siegeGast), letzteSpielZeile);
-		schreibePunkteFormel(PUNKTE_B_SPALTE, formelPunkte(siegeGast, siegeHeim), letzteSpielZeile);
+		String spielpunkteHeim = Position.from(SPIELPNKT_A_SPALTE, ERSTE_SPIELTAG_DATEN_ZEILE).getAddress();
+		String spielpunkteGast = Position.from(SPIELPNKT_B_SPALTE, ERSTE_SPIELTAG_DATEN_ZEILE).getAddress();
+		schreibePunkteFormel(PUNKTE_A_SPALTE, formelPunkte(siegeHeim, siegeGast, spielpunkteHeim, spielpunkteGast),
+				letzteSpielZeile);
+		schreibePunkteFormel(PUNKTE_B_SPALTE, formelPunkte(siegeGast, siegeHeim, spielpunkteGast, spielpunkteHeim),
+				letzteSpielZeile);
 	}
 
 	private void schreibePunkteFormel(int spalte, String formel, int letzteSpielZeile) throws GenerateException {
@@ -528,12 +538,38 @@ public class LigaSpielPlanSheet extends SheetRunner implements ISheet {
 	/**
 	 * Punkte einer Mannschaft: 1 bei mehr Siegen als der Gegner, sonst 0. Ohne eindeutigen Sieger (noch kein
 	 * Ergebnis oder gleich viele Siege) bleibt die Zelle leer – in der Liga gibt es kein Unentschieden, ein
-	 * Gleichstand ist ein Eingabefehler und darf nicht als 0 : 0 gewertet werden.
+	 * Gleichstand ist ein Eingabefehler und darf nicht als 0 : 0 gewertet werden. Ebenso leer bei einer ungültigen
+	 * Eingabe in Siegen oder Spielpunkten, siehe {@link #formelUngueltigeZahl(String)}.
 	 */
 	@VisibleForTesting
-	static String formelPunkte(String eigeneSiege, String gegnerSiege) {
+	static String formelPunkte(String eigeneSiege, String gegnerSiege, String eigeneSpielpunkte,
+			String gegnerSpielpunkte) {
+		String ungueltig = Stream.of(eigeneSiege, gegnerSiege, eigeneSpielpunkte, gegnerSpielpunkte)
+				.map(LigaSpielPlanSheet::formelUngueltigeZahl).collect(Collectors.joining(";"));
 		return "IF(OR(AND(ISBLANK(" + eigeneSiege + ");ISBLANK(" + gegnerSiege + "));" + eigeneSiege + "="
-				+ gegnerSiege + ");\"\";IF(" + eigeneSiege + ">" + gegnerSiege + ";1;0))";
+				+ gegnerSiege + ";" + ungueltig + ");\"\";IF(" + eigeneSiege + ">" + gegnerSiege + ";1;0))";
+	}
+
+	/**
+	 * Bedingung für eine ungültige Ergebniszahl: Text, negativ oder keine ganze Zahl. Eine leere Zelle ist gültig
+	 * (noch kein Ergebnis). Gegenstück zu {@link #istGueltigesErgebnis}.
+	 */
+	@VisibleForTesting
+	static String formelUngueltigeZahl(String zelle) {
+		// N() macht aus Text 0, sonst ergäbe der Vergleich einen Formelfehler
+		return "OR(ISTEXT(" + zelle + ");N(" + zelle + ")<0;N(" + zelle + ")<>INT(N(" + zelle + ")))";
+	}
+
+	/** Ob alle Werte leer oder ganze Zahlen ab 0 sind; sonst zählt die Begegnung nicht. */
+	public static boolean istGueltigesErgebnis(List<CellData> siegeUndSpielpunkte) {
+		return siegeUndSpielpunkte.stream().map(CellData::getData).allMatch(LigaSpielPlanSheet::istLeerOderGanzzahlAbNull);
+	}
+
+	private static boolean istLeerOderGanzzahlAbNull(Object wert) {
+		if (wert instanceof Number zahl) {
+			return zahl.doubleValue() >= 0 && DoubleMath.isMathematicalInteger(zahl.doubleValue());
+		}
+		return wert == null || "".equals(wert);
 	}
 
 	/**

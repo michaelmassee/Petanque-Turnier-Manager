@@ -24,6 +24,7 @@ import de.petanqueturniermanager.helper.sheet.numberformat.UserNumberFormat;
 import de.petanqueturniermanager.helper.sheet.rangedata.RangeData;
 import de.petanqueturniermanager.liga.rangliste.LigaTestMeldeListeErstellen;
 import de.petanqueturniermanager.basesheet.meldeliste.TurnierSystem;
+import de.petanqueturniermanager.liga.rangliste.LigaRanglisteSheet;
 
 /**
  * UITest fuer den Liga-Spielplan.<br>
@@ -37,6 +38,10 @@ public class LigaSpielPlanSheetUITest extends BaseCalcUITest {
 	private static final int SPIEL_NR_SPALTE = 0; // Spalte A
 	private static final int NAME_A_SPALTE = 6; // ORT_SPALTE(5) + 1
 	private static final int NAME_B_SPALTE = 7; // NAME_A_SPALTE + 1
+
+	// private Konstanten aus LigaRanglisteSheet nachgebaut
+	private static final int RANGLISTE_ERSTE_DATEN_ZEILE = 2;
+	private static final int RANGLISTE_BEGEGNUNGEN_SPALTE = 11;
 
 	// 4 Teams: 3 Runden x 2 Paarungen = 6 pro Halbzeit, x 2 Halbzeiten = 12 gesamt
 	private static final int ANZ_HR_ZEILEN = 6;
@@ -190,6 +195,46 @@ public class LigaSpielPlanSheetUITest extends BaseCalcUITest {
 			assertThat(FehlerregelAuswertung.greift(sheet, spalte, ersteZeile + 2))
 					.as("3 : 3 ist ungültig, Spalte %d", spalte).isTrue();
 		}
+	}
+
+	/**
+	 * Text, negative Zahlen und Kommazahlen bleiben stehen, werden aber rot markiert, ergeben keine Punkte und zählen
+	 * nicht in der Rangliste.
+	 */
+	@Test
+	public void testUngueltigeErgebnisseWerdenRotUndZaehlenNicht() throws Exception {
+		LigaSpielPlanSheet spielPlan = new LigaSpielPlanSheet(wkingSpreadsheet);
+		spielPlan.run();
+		XSpreadsheet sheet = spielPlan.getXSpreadSheet();
+		int ersteZeile = LigaSpielPlanSheet.ERSTE_SPIELTAG_DATEN_ZEILE;
+		Object[][] ergebnisse = { { 3, 0, 44, 32 }, { "gfh", 3, 32, 44 }, { 2, -3, 32, 44 }, { 2.5, 3, 32, 44 },
+				{ 2, 3, "kjk", 44 }, { 2, 3, 32, -1 } };
+		boolean[][] rot = { { false, false, false, false }, { true, false, false, false },
+				{ false, true, false, false }, { true, false, false, false }, { false, false, true, false },
+				{ false, false, false, true } };
+		RangeHelper.from(sheet, wkingSpreadsheet.getWorkingSpreadsheetDocument(),
+				RangePosition.from(LigaSpielPlanSheet.SPIELE_A_SPALTE, ersteZeile,
+						LigaSpielPlanSheet.SPIELPNKT_B_SPALTE, ersteZeile + ergebnisse.length - 1))
+				.setDataInRange(new RangeData(ergebnisse));
+		Lo.qi(XCalculatable.class, doc).calculateAll();
+
+		for (int i = 0; i < ergebnisse.length; i++) {
+			for (int spalte = 0; spalte < rot[i].length; spalte++) {
+				assertThat(FehlerregelAuswertung.greift(sheet, LigaSpielPlanSheet.SPIELE_A_SPALTE + spalte,
+						ersteZeile + i)).as("Zeile %d, Ergebnisspalte %d", i, spalte).isEqualTo(rot[i][spalte]);
+			}
+			String punkteHeim = sheetHlp.getTextFromCell(sheet,
+					Position.from(LigaSpielPlanSheet.PUNKTE_A_SPALTE, ersteZeile + i));
+			assertThat(punkteHeim).as("Punkte Heim, Zeile %d", i).isEqualTo(i == 0 ? "1" : "");
+		}
+
+		LigaRanglisteSheet rangliste = new LigaRanglisteSheet(wkingSpreadsheet);
+		rangliste.run();
+		int begegnungen = RangeHelper.from(rangliste.getXSpreadSheet(), wkingSpreadsheet.getWorkingSpreadsheetDocument(),
+				RangePosition.from(RANGLISTE_BEGEGNUNGEN_SPALTE, RANGLISTE_ERSTE_DATEN_ZEILE,
+						RANGLISTE_BEGEGNUNGEN_SPALTE, RANGLISTE_ERSTE_DATEN_ZEILE + 3))
+				.getDataFromRange().stream().mapToInt(zeile -> zeile.get(0).getIntVal(0)).sum();
+		assertThat(begegnungen).as("Nur die gültige Begegnung zählt, je einmal für Heim und Gast").isEqualTo(2);
 	}
 
 	@Test
