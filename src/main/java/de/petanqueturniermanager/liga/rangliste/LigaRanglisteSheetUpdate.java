@@ -41,7 +41,8 @@ public class LigaRanglisteSheetUpdate extends LigaRanglisteSheet {
 			logger.debug("RanglisteUpdate START – Thread='{}'", Thread.currentThread().getName());
 			processBoxinfo("processbox.rangliste.aktualisieren");
 
-			getMeldeListe().upDateSheet();
+			// Meldeliste nur lesen: Ihr Update aktiviert das Blatt und sortiert um – das Ranglisten-Update läuft auch im
+			// Hintergrund, während die Turnierleitung Ergebnisse einträgt.
 			TeamMeldungen aktiveMeldungen = getAlleMeldungen();
 			if (!aktiveMeldungen.isValid()) {
 				processBoxinfo("processbox.abbruch");

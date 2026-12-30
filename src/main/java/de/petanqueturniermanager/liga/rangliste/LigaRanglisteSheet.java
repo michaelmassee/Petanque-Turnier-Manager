@@ -151,6 +151,7 @@ public class LigaRanglisteSheet extends SheetRunner implements ISheet, IRanglist
 		}
 
 		berechnungUndSchreiben(sheet, meldeListe, aktiveMeldungen);
+		SheetFreeze.from(getTurnierSheet()).anzZeilen(ERSTE_DATEN_ZEILE).anzSpalten(RANGLISTE_SPALTE + 1).doFreeze();
 
 		if (SheetRunner.isRunning()) {
 			getSheetHelper().setActiveSheet(sheet);
@@ -186,7 +187,6 @@ public class LigaRanglisteSheet extends SheetRunner implements ISheet, IRanglist
 
 		addFooter();
 		printBereichDefinieren();
-		SheetFreeze.from(getTurnierSheet()).anzZeilen(ERSTE_DATEN_ZEILE).anzSpalten(RANGLISTE_SPALTE + 1).doFreeze();
 		getxCalculatable().calculateAll();
 	}
 

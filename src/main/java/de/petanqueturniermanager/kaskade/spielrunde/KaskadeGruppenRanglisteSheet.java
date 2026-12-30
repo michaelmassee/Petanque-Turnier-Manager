@@ -125,6 +125,7 @@ public class KaskadeGruppenRanglisteSheet extends SheetRunner implements ISheet 
         processBoxinfo("processbox.kaskade.gruppenrangliste.erstellen");
         getxCalculatable().enableAutomaticCalculation(false);
 
+        meldeListe.upDateSheet();
         var plan = ermittlePlan();
         var belegungen = ermittleBelegungen(plan);
         if (belegungen.isEmpty()) {
@@ -167,7 +168,6 @@ public class KaskadeGruppenRanglisteSheet extends SheetRunner implements ISheet 
      * und der Freispiel-Konfiguration.
      */
     protected KaskadenKoRundenPlan ermittlePlan() throws GenerateException {
-        meldeListe.upDateSheet();
         int gesamtTeams = KaskadePlanGroesse.ermittleFixierteTeamAnzahl(getWorkingSpreadsheet(), konfigurationSheet,
                 meldeListe.getMeldungenSortiertNachSetzposition().size());
         boolean freispielGewonnen = konfigurationSheet.getFreispielPunktePlus()

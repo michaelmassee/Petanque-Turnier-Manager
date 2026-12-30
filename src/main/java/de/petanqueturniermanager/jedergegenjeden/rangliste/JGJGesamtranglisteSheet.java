@@ -163,6 +163,7 @@ public class JGJGesamtranglisteSheet extends SheetRunner implements ISheet {
 
 		insertHeader(sheet);
 		berechnungUndSchreiben(sheet, meldeListe, aktiveMeldungen, gruppen);
+		SheetFreeze.from(getTurnierSheet()).anzZeilen(ERSTE_DATEN_ZEILE).anzSpalten(PLATZ_SPALTE + 1).doFreeze();
 
 		if (SheetRunner.isRunning()) {
 			getSheetHelper().setActiveSheet(sheet);
@@ -205,7 +206,6 @@ public class JGJGesamtranglisteSheet extends SheetRunner implements ISheet {
 		addFooter(sheet, letzteZeile + 2);
 		setzeDruckbereich(sheet, letzteZeile + 2);
 		getSheetHelper().setOptimaleBreitePlusMarge(sheet, TEAM_NR_SPALTE, SheetHelper.OPTIMALE_BREITE_MARGE);
-		SheetFreeze.from(getTurnierSheet()).anzZeilen(ERSTE_DATEN_ZEILE).anzSpalten(PLATZ_SPALTE + 1).doFreeze();
 		getxCalculatable().calculateAll();
 	}
 

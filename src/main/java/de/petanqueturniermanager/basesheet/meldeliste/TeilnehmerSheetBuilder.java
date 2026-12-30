@@ -145,13 +145,16 @@ public final class TeilnehmerSheetBuilder {
         return this;
     }
 
-    /** Header beim Scrollen fixieren und Druckbereich + Wiederholungs-Header-Zeile setzen. */
+    /**
+     * Header beim Scrollen fixieren und Druckbereich + Wiederholungs-Header-Zeile setzen. Fixiert nur, wenn das Blatt
+     * angezeigt wird: Der Aufbau läuft auch im Hintergrund und darf die Turnierleitung nicht aus ihrer Eingabe reißen.
+     */
     public TeilnehmerSheetBuilder freezeUndPrintbereich(int letzteZeileImBereich) throws GenerateException {
         if (!aufgebaut) {
             throw new IllegalStateException("aufbauen() muss vor freezeUndPrintbereich() aufgerufen werden");
         }
         SheetFreeze.from(sheet.getXSpreadSheet(), sheet.getWorkingSpreadsheet())
-                .anzZeilen(ERSTE_DATEN_ZEILE).doFreeze();
+                .anzZeilen(ERSTE_DATEN_ZEILE).doFreezeOhneBlattwechsel();
 
         Position linksOben = Position.from(0, HEADER_ZEILE);
         Position rechtsUnten = Position.from(letzteDatenSpalte, letzteZeileImBereich);

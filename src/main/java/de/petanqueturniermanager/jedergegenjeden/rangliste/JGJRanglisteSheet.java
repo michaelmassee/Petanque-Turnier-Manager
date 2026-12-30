@@ -144,6 +144,9 @@ public class JGJRanglisteSheet extends SheetRunner implements ISheet, IRangliste
 
         insertHeader(sheet);
         berechnungUndSchreiben(sheet, meldeListe, aktiveMeldungen);
+        boolean mehrereGruppen = ermittleGruppen(aktiveMeldungen).size() > 1;
+        SheetFreeze.from(getTurnierSheet()).anzZeilen(ERSTE_DATEN_ZEILE)
+                .anzSpalten(mehrereGruppen ? 0 : PLATZ_SPALTE + 1).doFreeze();
 
         if (SheetRunner.isRunning()) {
             getSheetHelper().setActiveSheet(sheet);
@@ -190,7 +193,6 @@ public class JGJRanglisteSheet extends SheetRunner implements ISheet, IRangliste
         int letzteZeile = ERSTE_DATEN_ZEILE + sortiert.size() - 1;
         addFooter(sheet, letzteZeile + 2);
         setzeDruckbereich(sheet, letzteZeile + 2);
-        SheetFreeze.from(getTurnierSheet()).anzZeilen(ERSTE_DATEN_ZEILE).anzSpalten(PLATZ_SPALTE + 1).doFreeze();
         getxCalculatable().calculateAll();
     }
 
@@ -223,7 +225,6 @@ public class JGJRanglisteSheet extends SheetRunner implements ISheet, IRangliste
         int letzteZeile = aktuelleZeile - 1;
         addFooter(sheet, letzteZeile + 2);
         setzeDruckbereich(sheet, letzteZeile + 2);
-        SheetFreeze.from(getTurnierSheet()).anzZeilen(ERSTE_DATEN_ZEILE).anzSpalten(0).doFreeze();
         getxCalculatable().calculateAll();
     }
 

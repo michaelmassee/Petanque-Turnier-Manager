@@ -143,6 +143,19 @@ Jeder neue Konsument (Rangliste oder anderer Sheet-Typ), der einen `SheetSyncLis
 
 `setActiveSheet()` bleibt zulässig im **Vollaufbau** (`*RanglisteSheet.doRunIntern()` mit `forceCreate()`), weil das Sheet dort gelöscht und neu angelegt wird.
 
+### Auch indirekt kein Blatt aktivieren
+
+Das Nachziehen läuft bei aktivem Webserver bzw. PTM-Online nach **jeder** Ergebniseingabe. Aktiviert der Lauf ein Blatt,
+springt die Turnierleitung mitten in der Eingabe dorthin. Diese Aufrufe aktivieren implizit und gehören deshalb nur in den
+Vollaufbau, nicht in den gemeinsamen Schreibpfad (`berechnungUndSchreiben()`):
+
+- `SheetFreeze.doFreeze()` – die Fixierung bleibt beim Update erhalten; wo nötig `doFreezeOhneBlattwechsel()`
+- `meldeListe.upDateSheet()` – aktiviert, sortiert und nummeriert die Meldeliste; Updates lesen sie nur
+- `NewSheet.hideGrid()` / `TurnierSheet.toggleSheetGrid()`
+
+Abgesichert durch `NachziehenOhneBlattwechselUITest` (alle Turniersysteme, echter Hintergrundlauf). Ein neues
+Turniersystem dort als Fall ergänzen.
+
 ## Rangliste beim Erstellen der ersten Runde anlegen
 
 Der Listener legt keine Rangliste an, das passiert beim Erstellen der ersten Runde bzw. des Spielplans. Danach bleibt das neue Spielblatt aktiv (`setActiveSheet` nach dem Vollaufbau, der die Rangliste aktiv setzt).

@@ -170,6 +170,9 @@ public class PouleVorrundenRanglisteSheet extends SheetRunner implements ISheet 
         var xSheet = getXSpreadSheet();
 
         berechnungUndSchreiben(vorrundeSheet, xSheet);
+        if (SheetRunner.isRunning()) {
+            SheetFreeze.from(xSheet, getWorkingSpreadsheet()).anzZeilen(HEADER_ZEILEN).doFreeze();
+        }
 
         SheetSyncSignaturStore.commitVollaufbau(
                 getWorkingSpreadsheet().getWorkingSpreadsheetDocument(),
@@ -202,10 +205,6 @@ public class PouleVorrundenRanglisteSheet extends SheetRunner implements ISheet 
         if (letzteDatenZeile >= HEADER_ZEILEN) {
             int footerZeile = insertFooter(xSheet, letzteDatenZeile);
             printBereichSetzen(xSheet, footerZeile);
-        }
-
-        if (SheetRunner.isRunning()) {
-            SheetFreeze.from(xSheet, getWorkingSpreadsheet()).anzZeilen(HEADER_ZEILEN).doFreeze();
         }
     }
 
