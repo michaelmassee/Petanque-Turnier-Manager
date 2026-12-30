@@ -38,6 +38,7 @@ import de.petanqueturniermanager.helper.rangliste.RangListeSpalte;
 import de.petanqueturniermanager.helper.rangliste.RangListeSorter;
 import de.petanqueturniermanager.helper.rangliste.SignaturQuellen;
 import de.petanqueturniermanager.helper.sheet.ConditionalFormatHelper;
+import de.petanqueturniermanager.helper.sheet.DatengueltigkeitHelper;
 import de.petanqueturniermanager.helper.sheet.DefaultSheetPos;
 import de.petanqueturniermanager.helper.sheet.NewSheet;
 import de.petanqueturniermanager.helper.sheet.RangeHelper;
@@ -260,9 +261,11 @@ public class LigaRanglisteSheet extends SheetRunner implements ISheet, IRanglist
 				continue;
 			}
 
-			if (!ErgebnisZahl.sindGueltig(erg.subList(2, 6).stream().map(CellData::getData).toArray()) || !hatEindeutigenSieger(spA, spB)) {
-				// noch nicht gespielt, ungültige Eingabe (Text, negativ, Kommazahl) oder Gleichstand (Liga kennt
-				// kein Unentschieden) – der Spielplan markiert Ungültiges rot → zählt nicht in die Rangliste
+			if (!ErgebnisZahl.sindGueltig(erg.subList(2, 6).stream().map(CellData::getData).toArray())
+					|| !ErgebnisZahl.sindHoechstens(DatengueltigkeitHelper.MAX_SPIELPUNKTE, erg.subList(2, 6).stream().map(CellData::getData).toArray())
+					|| !hatEindeutigenSieger(spA, spB)) {
+				// noch nicht gespielt, ungültige Eingabe (Text, negativ, Kommazahl), Spielpunkte über 13 oder
+				// Gleichstand (Liga kennt kein Unentschieden) – der Spielplan markiert Ungültiges rot → zählt nicht in die Rangliste
 				continue;
 			}
 
