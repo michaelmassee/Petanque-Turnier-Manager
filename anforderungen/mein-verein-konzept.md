@@ -1,6 +1,6 @@
 # Konzept: Bereich „Mein Verein“ (E-63)
 
-Stand 2026-12-25. Anlass ist [Issue #49](https://github.com/michaelmassee/Petanque-Turnier-Manager/issues/49). Grundlage sind E-61 und E-62 in [turnieranmeldung-ptmonline.md](turnieranmeldung-ptmonline.md) sowie das Training am Desktop ([18_Training.md](../turniersysteme/18_Training.md)). Umgesetzt sind die Etappen 1.1 bis 1.10, also Schritt 1 (2026-12-25, noch nicht veröffentlicht), siehe „Etappen“.
+Stand 2027-01-01. Anlass ist [Issue #49](https://github.com/michaelmassee/Petanque-Turnier-Manager/issues/49). Grundlage sind E-61 und E-62 in [turnieranmeldung-ptmonline.md](turnieranmeldung-ptmonline.md) sowie das Training am Desktop ([18_Training.md](../turniersysteme/18_Training.md)). Umgesetzt sind die Etappen 1.1 bis 1.10, also Schritt 1 (2026-12-25, noch nicht veröffentlicht), siehe „Etappen“.
 
 ## Ziel
 
@@ -59,6 +59,7 @@ Nr. 1 bis 21 gehören zu Schritt 1, Nr. 22 bis 31 zu Schritt 2. Nr. 32 betrifft 
 | Aktion | Owner | Admin | Bearbeiter | Mannschaftsführer | Mitglied |
 | - | - | - | - | - | - |
 | Verein löschen | ja | – | – | – | – |
+| Verein übergeben | ja | – | – | – | – |
 | Rollen vergeben | ja | ja | – | – | – |
 | Vereinsdaten, Spielorte und Vermietung pflegen | ja | ja | Recht „Plätze und Vermietung“ | – | – |
 | Dem Verein zugeordnete Turniere verwalten | ja | ja | Recht „Turniere“ | – | – |
@@ -137,6 +138,7 @@ Die erste bestätigte Mitgliedschaft wird Hauptverein und ins Profil übernommen
 | Ereignis | Folge |
 | - | - |
 | Mitglied tritt aus oder wird entfernt | Mitglied, Kaderplatz, Amt als Mannschaftsführer und Terminantworten werden gelöscht. Der Chatzugang endet sofort, die eigenen Nachrichten bleiben bis zum Ablauf der 90 Tage. |
+| Owner, Vereins-Admin oder Bearbeiter beendet die eigene Mitgliedschaft | Dieselben Folgen wie beim Austritt, die Verwaltungsrolle mit allen Rechten bleibt aber. Die Aktion heißt dort deshalb „Mitgliedschaft beenden“ statt „Austreten“. |
 | Spieler verlässt oder wechselt die Mannschaft | Der Zugang zu Chat und Terminen endet sofort. Antworten zu künftigen Terminen der alten Mannschaft werden gelöscht. |
 | Konto wird gelöscht | Wie beim Austritt, zusätzlich verschwinden alle Chatnachrichten der Person. |
 | Mannschaft wird gelöscht | Termine, Umfragen und Chat verschwinden mit. Die Spieler bleiben Mitglieder ohne Mannschaft. |
@@ -153,7 +155,7 @@ Die erste bestätigte Mitgliedschaft wird Hauptverein und ins Profil übernommen
 | Antrag „Vereinsverwaltung beantragen“ | Plattform-Admins bzw. Owner und Vereins-Admins |
 | Entscheidung darüber, Vergabe einer Rolle | betroffene Person |
 | Ernennung zum Mannschaftsführer | betroffene Person |
-| Termin neu, geändert oder abgesagt; neue Umfrage | Kader und eingeladene Aushelfer |
+| Termin neu, geändert oder abgesagt; neue Umfrage | Kader, Mannschaftsführer und Stellvertreter (auch ohne Kaderplatz); bei Terminen auch eingeladene Aushelfer |
 | Erinnerung 2 Tage vor dem Termin | alle ohne Antwort |
 | Neue Chatnachricht (nur Push, nicht ins Postfach) | wer mitlesen darf und nicht stummgeschaltet hat; höchstens eine Meldung in 10 Minuten je Person, solange sie nicht liest |
 | Gemeldete Chatnachricht | Owner und Vereins-Admins |
@@ -164,6 +166,9 @@ Kaderänderungen lösen nichts aus. Wer selbst handelt, bekommt keine Nachricht.
 - **Angaben:** Art (Ligaspiel, Training, Sonstiges), Datum, Beginn, Ort (Vereinsspielort oder freie Adresse); optional Ende, Gegner, Treffpunkt mit Uhrzeit, Notiz und benötigte Spielerzahl.
 - **Antworten:** Ja, Nein oder Vielleicht, bis zum Beginn änderbar. Als zugesagt zählt nur „Ja“, Aushelfer zählen mit.
 - **Änderung:** Ändern sich Datum, Beginn oder Ort, werden alle Antworten zurückgesetzt und neu abgefragt. Andere Änderungen lassen sie stehen.
+- **Terminversion:** Jeder Termin hat einen Zähler, der nur bei Änderung von Datum, Beginn oder Ort steigt, im selben Vorgang wie das Zurücksetzen. Die Antwort schickt die angezeigte Version mit. Ist sie veraltet, lehnt der Schreibvorgang selbst die Antwort mit 409 ab; die App zeigt den geänderten Termin und fragt neu. So bestätigt ein „Ja“ zum Dienstag nie den auf Mittwoch verschobenen Termin.
+- **Mannschaftsführer und Stellvertreter ohne Kaderplatz** bekommen Meldungen und Kalendereinträge wie der Kader und dürfen antworten. Im Stand „5 von 6 zugesagt“ zählen sie nur mit, wenn sie „Ja“ gesagt haben.
+- **Neu im Kader:** Kommende Termine erscheinen als unbeantwortet.
 - **Absage:** Der Termin bleibt als „abgesagt“ sichtbar. Löschen geht nur, solange niemand geantwortet hat.
 - **Duplizieren** statt Serienterminen.
 - **Zeitzone:** Uhrzeiten gelten am Spielort und werden wie bei „Platz mieten“ mit Zeitzone gespeichert.
@@ -184,7 +189,7 @@ Der Mannschaftsführer lädt Mitglieder anderer Mannschaften oder ohne Mannschaf
 - Text wird nie als HTML ausgegeben. Links sind nur `http` und `https`.
 
 ### Kalender-Abo (Schritt 2)
-Ein geheimer, erneuerbarer Link je Person, aufgebaut wie `rental_calendar_feeds`. Enthalten sind die Termine der eigenen Mannschaften und Einladungen als Aushelfer, ohne abgesagte und ohne solche, bei denen die Person „Nein“ gesagt hat. Die Berechtigung wird bei jedem Abruf geprüft.
+Ein geheimer, erneuerbarer Link je Person, aufgebaut wie `rental_calendar_feeds`. Enthalten sind die Termine der eigenen Mannschaften (auch der geführten ohne eigenen Kaderplatz) und Einladungen als Aushelfer, ohne abgesagte und ohne solche, bei denen die Person „Nein“ gesagt hat. Die Berechtigung wird bei jedem Abruf geprüft.
 
 ## Datenmodell
 
@@ -200,7 +205,7 @@ Neue Migrationen mit der nächsten freien Nummer, kein Rebuild bestehender Tabel
 | `club_membership_requests` | `id`, `club_id`, `user_id`, `direction` (`request`, `invite`), `created_by`, `created_at`, `declined_at` | offene Vorgänge, nach der Entscheidung gelöscht (Ausnahme: abgelehnte Einladung, 30 Tage); einer je (`club_id`, `user_id`) |
 | `club_claims` | `id`, `club_id`, `user_id`, `reason`, `created_at`, `declined_at` | einer je (`club_id`, `user_id`); nach der Zusage gelöscht, nach einer Ablehnung ohne Begründung noch 7 Tage; ersetzt die ungenutzte `club_editor_requests`, diese bleibt stehen |
 | `club_privacy_confirmations` | `id`, `club_id`, `team_id`, `user_id`, `confirmed_at` | Schritt 2: Nachweis der Bestätigung beim Einschalten des Chats |
-| `club_team_events` | `id`, `team_id`, `kind`, `date`, `start_time`, `end_time`, `timezone`, `start_utc`, `boule_place_id`, `location`, `opponent`, `meeting_point`, `meeting_time`, `note`, `needed_players`, `status`, `reminded_at`, `created_by`, `created_at`, `updated_at` | CASCADE über `team_id`; `boule_place_id` und `created_by` mit SET NULL |
+| `club_team_events` | `id`, `team_id`, `kind`, `date`, `start_time`, `end_time`, `timezone`, `start_utc`, `boule_place_id`, `location`, `opponent`, `meeting_point`, `meeting_time`, `note`, `needed_players`, `status`, `answer_version` (Vorgabe 1), `reminded_at`, `created_by`, `created_at`, `updated_at` | CASCADE über `team_id`; `boule_place_id` und `created_by` mit SET NULL |
 | `club_event_responses` | `event_id`, `member_id`, `answer` (`yes`, `no`, `maybe`, leer), `is_guest`, `updated_at` | eine Zeile je Termin und Mitglied; leere Antwort nur bei eingeladenen Aushelfern |
 | `club_team_polls`, `club_poll_options`, `club_poll_votes` | Umfrage, Vorschläge, Stimme je Vorschlag und Mitglied | CASCADE; die Umfrage verweist auf den daraus entstandenen Termin |
 | `club_chat_messages` | `id`, `team_id`, `user_id`, `body`, `event_id`, `poll_id`, `created_at`, `deleted_at` | Index (`team_id`, `created_at`); CASCADE über `team_id` und `user_id`; Hinweise auf Termine ohne `user_id` |
@@ -224,7 +229,7 @@ Termine, Umfragen, Chat, WebSocket und Kalender-Abo gehören zu Schritt 2.
 | `GET /api/clubs/:id/teams`, `POST`, `PUT …/:teamId`, `DELETE …/:teamId` | Mannschaften, Reihenfolge, Mannschaftsführer |
 | `PUT` und `DELETE /api/clubs/:id/teams/:teamId/players/:memberId` | Kader |
 | `GET /api/teams/:teamId/events`, `POST`, `PUT …/:eventId`, `DELETE …/:eventId`, `POST …/:eventId/cancel` | Termine |
-| `PUT /api/teams/:teamId/events/:eventId/response` | eigene Antwort |
+| `PUT /api/teams/:teamId/events/:eventId/response` | eigene Antwort mit Terminversion; 409, wenn sie veraltet ist |
 | `PUT` und `DELETE /api/teams/:teamId/events/:eventId/guests/:memberId` | Aushelfer |
 | `POST /api/teams/:teamId/polls`, `PUT …/:pollId/votes`, `POST …/:pollId/close` | Umfrage, Stimmen, Termin daraus machen |
 | `GET /api/teams/:teamId/chat?before=…`, `POST`, `DELETE …/:messageId`, `POST …/:messageId/report` | Chat, je Abruf 50 Nachrichten |
@@ -245,7 +250,7 @@ Termine, Umfragen, Chat, WebSocket und Kalender-Abo gehören zu Schritt 2.
 ## Echtzeit und Kosten (Schritt 2)
 
 - **Durable Object je Mannschaft** nach dem Muster von `TournamentLiveHub` (WebSockets im Ruhezustand), als eigene Klasse mit eigenem Migrations-Tag. Gespeichert wird in D1, das Objekt verteilt nur.
-- Eine neue Nachricht wird den offenen Geräten direkt mitgeschickt und löst keinen Abruf je Gerät aus. Das schont das Limit von 100.000 Anfragen am Tag (Free-Plan). Beim Wiederverbinden holt die Seite nur Nachrichten nach der letzten bekannten.
+- Eine neue Nachricht wird den offenen Geräten direkt mitgeschickt und löst keinen Abruf je Gerät aus. Das schont die Monatskontingente von Workers Paid (seit 2026-12-26, vorher Free-Plan mit Tageslimits). Beim Wiederverbinden holt die Seite nur Nachrichten nach der letzten bekannten.
 - **Zugriff:** Der Worker prüft beim Verbinden. Verliert jemand den Zugang, beendet er dessen offene Verbindungen im selben Vorgang.
 - **Push** läuft über die vorhandene Queue, nicht in der Anfrage des Absenders.
 - **Schutz vor Überlast:** höchstens 20 Nachrichten je Minute und Konto, höchstens 100 kommende Termine und 10 offene Umfragen je Mannschaft.
@@ -267,7 +272,7 @@ Diese Punkte folgen aus den Entscheidungen, wurden aber nicht einzeln besprochen
 2. Beantragen kann man die Mitgliedschaft nur bei veröffentlichten Vereinen mit eigenem Owner (Entscheidung 2026-12-24). Gehört der Verein einem Plattform-Admin, etwa nach dem Import, prüft dort niemand Anträge. Einladen und sich als Verwalter selbst eintragen geht weiterhin.
 3. Nach dem Austritt aus dem Hauptverein rückt eine andere bestätigte Mitgliedschaft nach. Gibt es keine, bleibt der Vereinsname ohne „bestätigt“ im Profil stehen.
 4. Wer sich um einen Verein mit echtem Owner bewirbt und noch nicht vertrauenswürdig ist, muss zuerst die Freischaltung beantragen. Ein Verein kann dieses Merkmal nicht vergeben.
-5. Ein Vereins-Admin kann andere Admins ernennen und entfernen, aber nicht den Owner. Den Owner wechselt wie heute nur ein Plattform-Admin.
+5. Ein Vereins-Admin kann andere Admins ernennen und entfernen, aber nicht den Owner. Den Owner wechselt der Owner selbst mit „Verein übergeben“ oder ein Plattform-Admin. Übergeben geht nur bei einem freigegebenen Verein und nur an einen freigeschalteten Vereins-Admin; der bisherige Owner bleibt Vereins-Admin, der neue bekommt eine Nachricht.
 6. Lehnt eine Person eine Einladung ab, kann derselbe Verein sie 30 Tage lang nicht erneut einladen. Dafür bleibt die Ablehnung so lange gespeichert (`declined_at` in `club_membership_requests`).
 7. Ändern sich Datum, Beginn oder Ort eines Termins, müssen alle neu antworten.
 8. Wer in einer Umfrage „passt“ angekreuzt hat, ist beim daraus gemachten Termin schon mit „Ja“ eingetragen.
